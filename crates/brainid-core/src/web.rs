@@ -1,6 +1,6 @@
 use std::sync::OnceLock;
 
-use axum::body::Body;
+use axum::body::{Body, HttpBody};
 use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use axum::middleware::Next;
@@ -20,6 +20,7 @@ pub const PERMISSIONS_POLICY: &str = "camera=(), fullscreen=(self), geolocation=
 pub const VARY_API: &str = "Origin, Access-Control-Request-Method, Access-Control-Request-Headers";
 pub const VARY_OPENID: &str =
     "origin,access-control-request-method,access-control-request-headers,accept-encoding";
+const VARY_BODY_THRESHOLD: usize = 1024;
 
 #[derive(Debug, Clone)]
 pub struct WebOptions {
@@ -260,7 +261,7 @@ fn add_security_headers(
     headers: &mut HeaderMap,
     path: &str,
     unauthorized: bool,
-    body_size: usize,
+    body_size: Option<usize>,
     vary_override: Option<&str>,
     content_security_policy: Option<&str>,
 ) {
@@ -296,11 +297,10 @@ fn add_security_headers(
     if let Ok(value) = HeaderValue::from_str(content_security_policy) {
         headers.insert(HeaderName::from_static("content-security-policy"), value);
     }
-    // legacy's compression filter measures the pretty-printed JSON body against 1024 bytes.
-    let vary = vary_override.unwrap_or(if body_size >= 1024 {
-        VARY_OPENID
-    } else {
-        VARY_API
+    // Legacy switched Vary at 1024 bytes; unknown stream sizes keep the broader Vary.
+    let vary = vary_override.unwrap_or(match body_size {
+        Some(size) if size < VARY_BODY_THRESHOLD => VARY_API,
+        _ => VARY_OPENID,
     });
     if let Ok(value) = HeaderValue::from_str(vary) {
         headers.insert(header::VARY, value);
@@ -334,6 +334,18 @@ fn add_openapi_headers(headers: &mut HeaderMap, path: &str, unauthorized: bool) 
             HeaderValue::from_static(value),
         );
     }
+}
+
+fn response_sets_csrf_cookie(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .any(|value| {
+            value
+                .split_once('=')
+                .is_some_and(|(name, _)| name == CSRF_COOKIE_NAME)
+        })
 }
 
 pub async fn context_middleware(request: Request, next: Next) -> Response {
@@ -373,11 +385,8 @@ pub async fn context_middleware(request: Request, next: Next) -> Response {
 
     let response = trace::scope(trace_id.clone(), with_locale(locale, next.run(request))).await;
     let (parts, body) = response.into_parts();
-    let body_bytes = axum::body::to_bytes(body, usize::MAX)
-        .await
-        .unwrap_or_default();
-    let body_size = legacy_response_size(&body_bytes);
-    let mut response = Response::from_parts(parts, Body::from(body_bytes));
+    let body_size = response_body_size(&parts.headers, &body);
+    let mut response = Response::from_parts(parts, body);
 
     let unauthorized = response.status() == axum::http::StatusCode::UNAUTHORIZED;
     let csrf_rejection = response
@@ -402,7 +411,7 @@ pub async fn context_middleware(request: Request, next: Next) -> Response {
             content_security_policy.as_deref(),
         );
     }
-    if !is_actuator(&path) && !openapi_profile && !has_csrf {
+    if !is_actuator(&path) && !openapi_profile && !has_csrf && !response_sets_csrf_cookie(headers) {
         append_cookie(headers, csrf);
     }
     let should_visit = should_issue_visit_id(&path);
@@ -422,55 +431,16 @@ fn should_issue_visit_id(path: &str) -> bool {
     !protocol_endpoint && (path.starts_with("/apis/") || is_actuator(path))
 }
 
-fn legacy_response_size(bytes: &[u8]) -> usize {
-    match serde_json::from_slice::<serde_json::Value>(bytes) {
-        Ok(value) => legacy_pretty_json_len(&value, 0),
-        Err(_) => bytes.len(),
-    }
-}
-
-fn json_string_len(value: &str) -> usize {
-    serde_json::to_string(value)
-        .map(|serialized| serialized.len())
-        .unwrap_or(2)
-}
-
-// Jackson's indent-output pretty printer: `\n`, two-space indentation, `"key" : value`,
-// and `[ a, b ]` / `{ }` / `[ ]` for arrays and empty containers.
-fn legacy_pretty_json_len(value: &serde_json::Value, depth: usize) -> usize {
-    match value {
-        serde_json::Value::Object(map) => {
-            if map.is_empty() {
-                return 3;
-            }
-            let mut len = 2;
-            let count = map.len();
-            for (index, (key, value)) in map.iter().enumerate() {
-                len += (depth + 1) * 2 + json_string_len(key) + 3;
-                len += legacy_pretty_json_len(value, depth + 1);
-                len += if index + 1 == count { 1 } else { 2 };
-            }
-            len + depth * 2 + 1
-        }
-        serde_json::Value::Array(items) => {
-            if items.is_empty() {
-                return 3;
-            }
-            let mut len = 2;
-            for (index, item) in items.iter().enumerate() {
-                len += legacy_pretty_json_len(item, depth);
-                if index + 1 != items.len() {
-                    len += 2;
-                }
-            }
-            len + 2
-        }
-        serde_json::Value::String(value) => json_string_len(value),
-        serde_json::Value::Bool(true) => 4,
-        serde_json::Value::Bool(false) => 5,
-        serde_json::Value::Null => 4,
-        serde_json::Value::Number(number) => number.to_string().len(),
-    }
+fn response_body_size(headers: &HeaderMap, body: &Body) -> Option<usize> {
+    headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<usize>().ok())
+        .or_else(|| {
+            body.size_hint()
+                .exact()
+                .and_then(|size| usize::try_from(size).ok())
+        })
 }
 
 pub fn json_response<T: serde::Serialize>(value: &T) -> Response {
@@ -510,24 +480,99 @@ pub fn unauthorized_response_with_message(message: &str) -> Response {
 mod tests {
     use super::*;
 
-    #[test]
-    fn legacy_pretty_json_len_matches_jackson_layout() {
-        let value = serde_json::json!({"a": 1, "list": [ {"b": "中文"}, true ]});
-        let expected = "{\n  \"a\" : 1,\n  \"list\" : [ {\n    \"b\" : \"中文\"\n  }, true ]\n}";
-        assert_eq!(legacy_pretty_json_len(&value, 0), expected.len());
-        assert_eq!(legacy_response_size(expected.as_bytes()), expected.len());
+    #[tokio::test]
+    async fn context_vary_headers() {
+        use axum::Router;
+        use axum::routing::get;
+        use tower::ServiceExt;
+
+        let app = Router::new()
+            .route(
+                "/small",
+                get(|| async { Response::new(Body::from(vec![b'a'; 1023])) }),
+            )
+            .route(
+                "/large",
+                get(|| async { Response::new(Body::from(vec![b'a'; 1024])) }),
+            )
+            .layer(axum::middleware::from_fn(context_middleware));
+        for (path, expected) in [("/small", VARY_API), ("/large", VARY_OPENID)] {
+            let response = app
+                .clone()
+                .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(response.headers().get(header::VARY).unwrap(), expected);
+        }
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri("/large")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(body.len(), 1024);
     }
 
-    #[test]
-    fn legacy_pretty_json_len_handles_empty_containers() {
-        let value = serde_json::json!({"a": {}, "b": []});
-        let expected = "{\n  \"a\" : { },\n  \"b\" : [ ]\n}";
-        assert_eq!(legacy_pretty_json_len(&value, 0), expected.len());
+    #[tokio::test]
+    async fn context_middleware_honors_content_length_before_body_size_hint() {
+        use axum::Router;
+        use axum::routing::get;
+        use tower::ServiceExt;
+
+        let app = Router::new()
+            .route(
+                "/",
+                get(|| async {
+                    let mut response = Response::new(Body::from("ok"));
+                    response
+                        .headers_mut()
+                        .insert(header::CONTENT_LENGTH, HeaderValue::from_static("2048"));
+                    response
+                }),
+            )
+            .layer(axum::middleware::from_fn(context_middleware));
+        let response = app
+            .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.headers().get(header::VARY).unwrap(), VARY_OPENID);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(&body[..], b"ok");
     }
 
-    #[test]
-    fn legacy_response_size_falls_back_to_raw_bytes() {
-        assert_eq!(legacy_response_size(b"not-json"), 8);
+    #[tokio::test]
+    async fn context_middleware_does_not_buffer_streaming_bodies() {
+        use axum::Router;
+        use axum::routing::get;
+        use futures::stream;
+        use tower::ServiceExt;
+
+        let app = Router::new()
+            .route(
+                "/",
+                get(|| async {
+                    Response::new(Body::from_stream(stream::pending::<
+                        Result<axum::body::Bytes, std::io::Error>,
+                    >()))
+                }),
+            )
+            .layer(axum::middleware::from_fn(context_middleware));
+        let response = tokio::time::timeout(
+            std::time::Duration::from_secs(1),
+            app.oneshot(Request::builder().uri("/").body(Body::empty()).unwrap()),
+        )
+        .await
+        .expect("response headers must not wait for the stream to end")
+        .unwrap();
+        assert_eq!(response.headers().get(header::VARY).unwrap(), VARY_OPENID);
     }
 
     #[test]

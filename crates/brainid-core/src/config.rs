@@ -7,16 +7,28 @@ pub struct DataSourceConfig {
 
 impl DataSourceConfig {
     pub fn from_env() -> Self {
-        let jdbc = brainid_support::config::var("BRAINID_DATASOURCE_URL")
-            .unwrap_or_else(|_| "jdbc:postgresql://localhost:5432/brainid".to_string());
-        Self {
-            url: jdbc_to_postgres_url(&jdbc),
-            username: brainid_support::config::var("BRAINID_DATASOURCE_USERNAME")
-                .unwrap_or_else(|_| "brainid".to_string()),
-            password: brainid_support::config::var("BRAINID_DATASOURCE_PASSWORD")
-                .unwrap_or_else(|_| "brainid".to_string()),
-        }
+        Self::from_lookup(|name| brainid_support::config::var(name).ok())
+            .unwrap_or_else(|error| panic!("{error}"))
     }
+
+    fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
+        let jdbc = lookup("BRAINID_DATASOURCE_URL")
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "jdbc:postgresql://localhost:5432/brainid".to_string());
+        let username = required(&lookup, "BRAINID_DATASOURCE_USERNAME")?;
+        let password = required(&lookup, "BRAINID_DATASOURCE_PASSWORD")?;
+        Ok(Self {
+            url: jdbc_to_postgres_url(&jdbc),
+            username,
+            password,
+        })
+    }
+}
+
+fn required(lookup: &impl Fn(&str) -> Option<String>, name: &str) -> Result<String, String> {
+    lookup(name)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| format!("{name} must be configured"))
 }
 
 pub fn jdbc_to_postgres_url(value: &str) -> String {
@@ -64,6 +76,52 @@ pub fn listen_port(default: u16) -> u16 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn lookup(entries: Vec<(&str, &str)>) -> impl Fn(&str) -> Option<String> {
+        move |name| {
+            entries
+                .iter()
+                .find(|(entry, _)| *entry == name)
+                .map(|(_, value)| (*value).to_string())
+        }
+    }
+
+    #[test]
+    fn datasource_requires_an_explicit_username_and_password() {
+        let missing_username =
+            DataSourceConfig::from_lookup(lookup(vec![("BRAINID_DATASOURCE_PASSWORD", "secret")]))
+                .unwrap_err();
+        assert!(missing_username.contains("BRAINID_DATASOURCE_USERNAME"));
+        let missing_password =
+            DataSourceConfig::from_lookup(lookup(vec![("BRAINID_DATASOURCE_USERNAME", "brainid")]))
+                .unwrap_err();
+        assert!(missing_password.contains("BRAINID_DATASOURCE_PASSWORD"));
+        let empty_password = DataSourceConfig::from_lookup(lookup(vec![
+            ("BRAINID_DATASOURCE_USERNAME", "brainid"),
+            ("BRAINID_DATASOURCE_PASSWORD", ""),
+        ]))
+        .unwrap_err();
+        assert!(empty_password.contains("BRAINID_DATASOURCE_PASSWORD"));
+    }
+
+    #[test]
+    fn datasource_defaults_only_the_local_url_and_normalizes_jdbc() {
+        let config = DataSourceConfig::from_lookup(lookup(vec![
+            ("BRAINID_DATASOURCE_USERNAME", "app"),
+            ("BRAINID_DATASOURCE_PASSWORD", "secret"),
+        ]))
+        .unwrap();
+        assert_eq!(config.url, "postgresql://localhost:5432/brainid");
+        assert_eq!(config.username, "app");
+        assert_eq!(config.password, "secret");
+        let explicit = DataSourceConfig::from_lookup(lookup(vec![
+            ("BRAINID_DATASOURCE_URL", "jdbc:postgresql://db:5433/name"),
+            ("BRAINID_DATASOURCE_USERNAME", "app"),
+            ("BRAINID_DATASOURCE_PASSWORD", "secret"),
+        ]))
+        .unwrap();
+        assert_eq!(explicit.url, "postgresql://db:5433/name");
+    }
 
     #[test]
     fn redis_url_percent_encodes_reserved_password_characters() {

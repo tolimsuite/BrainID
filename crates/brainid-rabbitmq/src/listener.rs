@@ -214,7 +214,9 @@ impl<'a> SessionRevokedMessageListener<'a> {
         let (Some(oidc_session_registry), Some(session_registry)) =
             (self.oidc_session_registry, self.session_registry)
         else {
-            return Ok(());
+            return Err(RabbitMqError::Config(
+                "session revocation registries are not configured".to_string(),
+            ));
         };
         let removed = match oidc_session_registry.remove_by_provider_session_id(&message.sid) {
             Ok(removed) => removed,
@@ -479,11 +481,25 @@ mod tests {
     }
 
     #[test]
-    fn ignores_session_revocation_when_the_app_has_no_oidc_session_registry() {
+    fn rejects_session_revocation_when_the_app_has_no_oidc_session_registry() {
         let session_registry = FakeSessionRegistry::default();
         let listener = SessionRevokedMessageListener::new(None, Some(&session_registry));
-        listener.on_message(r#"{"sid":"sid-hash"}"#).unwrap();
+        assert_eq!(
+            listener.on_message(r#"{"sid":"sid-hash"}"#).unwrap_err(),
+            RabbitMqError::Config("session revocation registries are not configured".to_string())
+        );
         assert!(session_registry.removed.borrow().is_empty());
+    }
+
+    #[test]
+    fn rejects_session_revocation_when_the_app_has_no_local_session_registry() {
+        let oidc_registry = FakeOidcRegistry {
+            sessions: vec![OidcSessionInformation::new("client-session-1")],
+            ..FakeOidcRegistry::default()
+        };
+        let listener = SessionRevokedMessageListener::new(Some(&oidc_registry), None);
+        assert!(listener.on_message(r#"{"sid":"sid-hash"}"#).is_err());
+        assert!(oidc_registry.requested_sid.borrow().is_none());
     }
 
     #[test]

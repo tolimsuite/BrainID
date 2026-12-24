@@ -82,6 +82,6 @@ fn main() {
         "smoke-sid",
     );
     println!(
-        "rabbitmq consumer smoke ok: queue=configRefreshQueue,sessionRevokedQueue routing_key=brainid.config.refresh,brainid.session.revoked"
+        "rabbitmq consumer smoke ok: per-instance config/session queues routing_key=brainid.config.refresh,brainid.session.revoked"
     );
 }

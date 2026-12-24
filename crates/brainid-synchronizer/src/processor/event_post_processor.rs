@@ -30,7 +30,9 @@ use rand::Rng;
 use rand::distr::Alphanumeric;
 use uuid::Uuid;
 
-use crate::processor::post_processor_base::{IdentitySourcePostProcessorBase, is_blank};
+use crate::processor::post_processor_base::{
+    IdentitySourcePostProcessorBase, is_blank, log_safe_user,
+};
 use crate::repository::{
     AppAccessPolicyRepository, IdentitySourceEventRecordRepository, OrganizationMemberRepository,
     OrganizationRepository, UserDetailRepository, UserGroupMemberRepository, UserRepository,
@@ -184,8 +186,7 @@ impl DefaultIdentitySourceEventPostProcessor {
                 .base
                 .third_party_user_to_user_entity(third_party_user, identity_source)
                 .await?;
-            let user_json = serde_json::to_string(&create_user)
-                .map_err(|error| BrainIdException::new(error.to_string()))?;
+            let user_json = log_safe_user(&create_user);
             tracing::info!(
                 "{}",
                 Messages::get(
@@ -305,6 +306,7 @@ impl DefaultIdentitySourceEventPostProcessor {
             {
                 organization_list.push(organization);
             }
+            ensure_departments_resolved(third_party_user, &organization_list, root_external_id)?;
             for organization in &organization_list {
                 tracing::info!(
                     "{}",
@@ -417,7 +419,10 @@ impl DefaultIdentitySourceEventPostProcessor {
                 .find_by_identity_source_id_and_external_id(source_id, &third_party_user.user_id)
                 .await?
             else {
-                continue;
+                return Err(BrainIdException::new(Messages::get(
+                    "error.synchronizer.record.user_not_exist",
+                    std::slice::from_ref(&third_party_user.user_id),
+                )));
             };
             let organization_members = self
                 .organization_member_repository
@@ -468,6 +473,7 @@ impl DefaultIdentitySourceEventPostProcessor {
             {
                 organization_list.push(organization);
             }
+            ensure_departments_resolved(third_party_user, &organization_list, root_external_id)?;
             let mut third_party_organizations: Vec<OrganizationEntity> = Vec::new();
             for organization in organization_list {
                 if !third_party_organizations.contains(&organization) {
@@ -607,8 +613,7 @@ impl DefaultIdentitySourceEventPostProcessor {
                         )
                         .await;
                     let current_user = current_state.user.clone();
-                    let user_json = serde_json::to_string(&current_user)
-                        .map_err(|error| BrainIdException::new(error.to_string()))?;
+                    let user_json = log_safe_user(&current_user);
                     tracing::info!(
                         "{}",
                         Messages::get(
@@ -737,8 +742,7 @@ impl DefaultIdentitySourceEventPostProcessor {
             .await?;
         let mut remove_user_list: Vec<UserEntity> = Vec::new();
         for user in &list {
-            let user_json = serde_json::to_string(user)
-                .map_err(|error| BrainIdException::new(error.to_string()))?;
+            let user_json = log_safe_user(user);
             tracing::info!(
                 "{}",
                 Messages::get(
@@ -758,8 +762,7 @@ impl DefaultIdentitySourceEventPostProcessor {
                 IdentitySourceActionType::Delete,
                 Messages::get0("error.synchronizer.record.deleted"),
             );
-            let user_json = serde_json::to_string(user)
-                .map_err(|error| BrainIdException::new(error.to_string()))?;
+            let user_json = log_safe_user(user);
             tracing::info!(
                 "{}",
                 Messages::get(
@@ -836,7 +839,9 @@ impl DefaultIdentitySourceEventPostProcessor {
                 None => None,
             };
             let Some(parent_organization) = parent_optional else {
-                continue;
+                return Err(BrainIdException::new(Messages::get0(
+                    "error.synchronizer.organization.parent_missing",
+                )));
             };
             if parent_organization.leaf == Some(true) {
                 self.organization_repository
@@ -967,7 +972,9 @@ impl DefaultIdentitySourceEventPostProcessor {
                     None => None,
                 };
                 let Some(parent_organization) = parent_optional else {
-                    continue;
+                    return Err(BrainIdException::new(Messages::get0(
+                        "error.synchronizer.organization.parent_missing",
+                    )));
                 };
                 if parent_organization.base.id != current.parent_id
                     || current.name != three_party.name
@@ -1171,7 +1178,13 @@ impl DefaultIdentitySourceEventPostProcessor {
 #[async_trait]
 impl IdentitySourceEventPostProcessor for DefaultIdentitySourceEventPostProcessor {
     async fn process(&self, data: &IdentitySourceEventProcessData) -> Result<(), BrainIdException> {
-        let event_json = serde_json::to_string(data).unwrap_or_default();
+        let event_json = serde_json::json!({
+            "id": data.id,
+            "provider": data.provider,
+            "eventType": data.event_type,
+            "eventTime": data.event_time,
+        })
+        .to_string();
         tracing::info!(
             "{}",
             Messages::get(
@@ -1206,6 +1219,26 @@ fn invalid_provider_callback(provider: IdentitySourceProvider) -> BrainIdExcepti
         "error.synchronizer.event.invalid_provider_callback",
         &[provider.name()],
     ))
+}
+
+fn ensure_departments_resolved(
+    third_party_user: &User,
+    organization_list: &[OrganizationEntity],
+    root_external_id: &str,
+) -> Result<(), BrainIdException> {
+    let missing = third_party_user.dept_id_list.iter().find(|dept_id| {
+        dept_id.as_str() != root_external_id
+            && !organization_list
+                .iter()
+                .any(|organization| organization.external_id.as_deref() == Some(dept_id.as_str()))
+    });
+    match missing {
+        Some(dept_id) => Err(BrainIdException::new(Messages::get(
+            "error.synchronizer.record.department_not_exist",
+            std::slice::from_ref(dept_id),
+        ))),
+        None => Ok(()),
+    }
 }
 
 fn log_skip_create(key: &str, user: &UserEntity, value: &str) {
@@ -1610,5 +1643,154 @@ mod tests {
             Some(IdentitySourceActionType::Insert)
         );
         assert_eq!(services.transactions.calls(), vec!["commit".to_string()]);
+    }
+
+    #[tokio::test]
+    async fn unknown_user_update_fails_and_succeeds_after_dependency_arrives() {
+        let services = TestServices::new(TestStore::new());
+        let store = services.store.clone();
+        store.alter(|state| state.identity_sources.push(source()));
+        let processor = services.event_processor();
+        let mut third_party = third_party_user("external-1");
+        third_party.user_detail = Some(UserDetail {
+            name: Some("Updated Name".to_string()),
+            nick_name: Some("updated".to_string()),
+        });
+        let modify = event(
+            IdentitySourceEventReceiveType::UserModify,
+            IdentitySourceEventPayload::Users(vec![third_party.clone()]),
+        );
+
+        let error = IdentitySourceEventPostProcessor::process(&processor, &modify)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.description(),
+            Messages::get(
+                "error.synchronizer.record.user_not_exist",
+                &["external-1".to_string()]
+            )
+        );
+        assert!(store.snapshot().users.is_empty());
+        assert!(store.snapshot().event_records.is_empty());
+        assert_eq!(services.transactions.calls(), vec!["rollback".to_string()]);
+
+        let mut existing = user_entity("user-1", "external-1", "external-1");
+        existing.identity_source_id = Some("source-id".to_string());
+        store.alter(|state| state.users.push(existing));
+
+        IdentitySourceEventPostProcessor::process(&processor, &modify)
+            .await
+            .unwrap();
+        let snapshot = store.snapshot();
+        assert_eq!(snapshot.users[0].full_name.as_deref(), Some("Updated Name"));
+        assert_eq!(snapshot.event_records.len(), 1);
+        assert_eq!(snapshot.event_records[0].status, Some(SyncStatus::Success));
+        assert_eq!(
+            services.transactions.calls(),
+            vec!["rollback".to_string(), "commit".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn unknown_parent_department_fails_and_succeeds_after_dependency_arrives() {
+        let services = TestServices::new(TestStore::new());
+        let store = services.store.clone();
+        store.alter(|state| state.identity_sources.push(source()));
+        let processor = services.event_processor();
+        let dept = Dept {
+            dept_id: "child-external".to_string(),
+            parent_id: Some("missing-parent".to_string()),
+            name: Some("Child".to_string()),
+            order: Some(1),
+            children: Vec::new(),
+        };
+        let create = event(
+            IdentitySourceEventReceiveType::DeptCreate,
+            IdentitySourceEventPayload::Depts(vec![dept]),
+        );
+
+        let error = IdentitySourceEventPostProcessor::process(&processor, &create)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.description(),
+            Messages::get0("error.synchronizer.organization.parent_missing")
+        );
+        assert!(store.snapshot().organizations.is_empty());
+        assert!(store.snapshot().event_records.is_empty());
+        assert_eq!(services.transactions.calls(), vec!["rollback".to_string()]);
+
+        let mut parent = organization("parent-id", "missing-parent", "Parent", false);
+        parent.identity_source_id = Some("source-id".to_string());
+        store.alter(|state| state.organizations.push(parent));
+
+        IdentitySourceEventPostProcessor::process(&processor, &create)
+            .await
+            .unwrap();
+        let snapshot = store.snapshot();
+        assert_eq!(snapshot.organizations.len(), 2);
+        let child = snapshot
+            .organizations
+            .iter()
+            .find(|organization| organization.external_id.as_deref() == Some("child-external"))
+            .unwrap();
+        assert_eq!(child.parent_id.as_deref(), Some("parent-id"));
+        assert_eq!(snapshot.event_records.len(), 1);
+        assert_eq!(
+            services.transactions.calls(),
+            vec!["rollback".to_string(), "commit".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn user_add_waiting_for_department_fails_and_succeeds_after_dependency_arrives() {
+        let services = TestServices::new(TestStore::new());
+        let store = services.store.clone();
+        let mut root = organization("target-id", "1", "DingTalk", false);
+        root.identity_source_id = Some("source-id".to_string());
+        store.alter(|state| {
+            state.identity_sources.push(source());
+            state.organizations.push(root);
+        });
+        let processor = services.event_processor();
+        let mut third_party = third_party_user("external-new");
+        third_party.dept_id_list = vec!["missing-dept".to_string()];
+        let add = event(
+            IdentitySourceEventReceiveType::UserAdd,
+            IdentitySourceEventPayload::Users(vec![third_party]),
+        );
+
+        let error = IdentitySourceEventPostProcessor::process(&processor, &add)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.description(),
+            Messages::get(
+                "error.synchronizer.record.department_not_exist",
+                &["missing-dept".to_string()]
+            )
+        );
+        assert!(store.snapshot().users.is_empty());
+        assert!(store.snapshot().event_records.is_empty());
+
+        let mut dept = organization("dept-id", "missing-dept", "Engineering", true);
+        dept.identity_source_id = Some("source-id".to_string());
+        store.alter(|state| state.organizations.push(dept));
+
+        IdentitySourceEventPostProcessor::process(&processor, &add)
+            .await
+            .unwrap();
+        let snapshot = store.snapshot();
+        assert_eq!(snapshot.users.len(), 1);
+        assert_eq!(snapshot.users[0].username.as_deref(), Some("external-new"));
+        assert_eq!(
+            snapshot.organization_members[0].org_id.as_deref(),
+            Some("dept-id")
+        );
+        assert_eq!(
+            services.transactions.calls(),
+            vec!["rollback".to_string(), "commit".to_string()]
+        );
     }
 }

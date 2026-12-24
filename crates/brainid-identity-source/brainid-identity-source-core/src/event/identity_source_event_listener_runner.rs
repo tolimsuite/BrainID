@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
@@ -9,11 +10,15 @@ use crate::event::{
 
 pub struct IdentitySourceEventListenerRunner<L: IdentitySourceEventListener> {
     listener: Arc<L>,
+    tails: Mutex<HashMap<String, tokio::task::JoinHandle<()>>>,
 }
 
 impl<L: IdentitySourceEventListener + 'static> IdentitySourceEventListenerRunner<L> {
     pub fn new(listener: Arc<L>) -> Self {
-        Self { listener }
+        Self {
+            listener,
+            tails: Mutex::new(HashMap::new()),
+        }
     }
 
     pub const fn order(&self) -> i32 {
@@ -48,11 +53,26 @@ impl<L: IdentitySourceEventListener + 'static> IdentitySourceEventListenerRunner
 
     /// Matches legacy Data Redis's `RedisMessageListenerContainer`, which dispatches
     /// each channel message to its task executor instead of running the listener
-    /// callback inline. A slow manual sync must not delay later REGISTER/DESTROY/SYNC
-    /// messages.
+    /// callback inline. Messages for one source run in order without blocking other sources.
     pub fn dispatch_detached(self: &Arc<Self>, body: String) {
+        let source_key = serde_json::from_str::<IdentitySourceEvent>(&body)
+            .ok()
+            .and_then(|event| event.id)
+            .filter(|id| !id.is_empty())
+            .unwrap_or_else(|| "__unkeyed__".to_string());
+        let mut tails = self
+            .tails
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let previous = tails.remove(&source_key);
         let runner = Arc::clone(self);
-        tokio::spawn(async move { runner.handle(&body).await });
+        let handle = tokio::spawn(async move {
+            if let Some(previous) = previous {
+                let _ = previous.await;
+            }
+            runner.handle(&body).await;
+        });
+        tails.insert(source_key, handle);
     }
 }
 
@@ -208,5 +228,82 @@ mod tests {
         tokio::time::timeout(std::time::Duration::from_secs(5), finished.notified())
             .await
             .expect("slow sync completes after release");
+    }
+
+    #[tokio::test]
+    async fn detached_dispatch_serializes_events_for_the_same_source_in_order() {
+        let started = Arc::new(Notify::new());
+        let release = Arc::new(Notify::new());
+        let finished = Arc::new(Notify::new());
+        let listener = Arc::new(BlockingSyncListener {
+            started: started.clone(),
+            release: release.clone(),
+            finished: finished.clone(),
+            calls: Mutex::new(Vec::new()),
+        });
+        let runner = Arc::new(IdentitySourceEventListenerRunner::new(listener.clone()));
+        runner.dispatch_detached(r#"{"id":"same","identitySourceEventType":"SYNC"}"#.to_string());
+        started.notified().await;
+        runner
+            .dispatch_detached(r#"{"id":"same","identitySourceEventType":"REGISTER"}"#.to_string());
+        tokio::task::yield_now().await;
+        assert_eq!(
+            *listener.calls.lock().unwrap(),
+            vec!["sync:same".to_string()]
+        );
+
+        release.notify_one();
+        tokio::time::timeout(std::time::Duration::from_secs(5), finished.notified())
+            .await
+            .expect("first sync completes after release");
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            loop {
+                if listener
+                    .calls
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|call| call == "register:same")
+                {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("queued register runs after the blocked sync");
+        assert_eq!(
+            *listener.calls.lock().unwrap(),
+            vec!["sync:same".to_string(), "register:same".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn detached_dispatch_preserves_order_for_a_sources_queue() {
+        let listener = Arc::new(RecordingListener::default());
+        let runner = Arc::new(IdentitySourceEventListenerRunner::new(listener.clone()));
+        for event_type in ["SYNC", "SYNC", "REGISTER"] {
+            runner.dispatch_detached(format!(
+                "{{\"id\":\"same\",\"identitySourceEventType\":\"{event_type}\"}}"
+            ));
+        }
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            loop {
+                if listener.calls.lock().unwrap().len() == 3 {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("all queued events run");
+        assert_eq!(
+            *listener.calls.lock().unwrap(),
+            vec![
+                "sync:same".to_string(),
+                "sync:same".to_string(),
+                "register:same".to_string()
+            ]
+        );
     }
 }

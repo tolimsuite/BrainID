@@ -151,21 +151,12 @@ impl IdentitySourcePostProcessorBase {
             .strategy_config
             .as_ref()
             .and_then(|config| config.user.as_ref());
-        let mut enabled = false;
-        let mut default_password: Option<String> = None;
-        if let Some(strategy_user) = strategy_user {
-            enabled = strategy_user.enabled == Some(true);
-            default_password = Some(
-                strategy_user
-                    .default_password
-                    .clone()
-                    .unwrap_or_else(|| "null".to_string()),
-            );
-        }
-        if default_password.as_deref().is_none_or(is_blank) {
-            default_password = Some(self.password_generator.generate_password());
-        }
-        let default_password = default_password.unwrap_or_default();
+        let enabled = strategy_user.is_some_and(|config| config.enabled == Some(true));
+        let default_password = strategy_user
+            .and_then(|config| config.default_password.as_deref())
+            .filter(|value| !is_blank(value))
+            .map(str::to_string)
+            .unwrap_or_else(|| self.password_generator.generate_password());
         let mut entity = UserEntity {
             base: brainid_support::repository::base::BaseEntity {
                 id: Some(Uuid::new_v4().to_string()),
@@ -359,6 +350,19 @@ pub(crate) fn is_blank(value: &str) -> bool {
     value.trim().is_empty()
 }
 
+pub(crate) fn log_safe_user(user: &UserEntity) -> String {
+    serde_json::json!({
+        "id": user.base.id,
+        "username": user.username,
+        "externalId": user.external_id,
+        "identitySourceId": user.identity_source_id,
+        "status": user.status,
+        "userType": user.user_type,
+        "dataOrigin": user.data_origin,
+    })
+    .to_string()
+}
+
 fn avatar_file_base_name(avatar: &str) -> String {
     let file_name = avatar.rsplit(['/', '\\']).next().unwrap_or(avatar);
     match file_name.rfind('.') {
@@ -514,24 +518,33 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn default_password_follows_legacy_null_string_and_generator_rules() {
+    async fn blank_default_password_generates_random_password() {
         let store = TestStore::new();
         let services = TestServices::new(store);
         let base = services.base();
-        let mut source_without_password = source();
-        source_without_password
-            .strategy_config
-            .as_mut()
-            .unwrap()
-            .user
-            .as_mut()
-            .unwrap()
-            .default_password = None;
-        let entity = base
-            .third_party_user_to_user_entity(&user(), &source_without_password)
-            .await
-            .unwrap();
-        assert_eq!(entity.password_plain_text.as_deref(), Some("null"));
+        for configured in [None, Some(String::new()), Some("   ".to_string())] {
+            let mut source_without_password = source();
+            source_without_password
+                .strategy_config
+                .as_mut()
+                .unwrap()
+                .user
+                .as_mut()
+                .unwrap()
+                .default_password = configured;
+            let entity = base
+                .third_party_user_to_user_entity(&user(), &source_without_password)
+                .await
+                .unwrap();
+            assert_eq!(
+                entity.password_plain_text.as_deref(),
+                Some("generated-password")
+            );
+            assert_eq!(
+                entity.password.as_deref(),
+                Some("encoded:generated-password")
+            );
+        }
 
         let mut source_without_strategy_user = source();
         source_without_strategy_user
@@ -548,6 +561,52 @@ mod tests {
             Some("generated-password")
         );
         assert_eq!(entity.status, Some(UserStatus::Enabled));
+    }
+
+    #[test]
+    fn log_safe_user_exposes_only_whitelisted_identity_fields() {
+        let user = UserEntity {
+            base: BaseEntity {
+                id: Some("user-1".to_string()),
+                ..Default::default()
+            },
+            username: Some("alice".to_string()),
+            external_id: Some("ext-1".to_string()),
+            identity_source_id: Some("source-id".to_string()),
+            password: Some("stored-hash".to_string()),
+            password_plain_text: Some("plain-secret".to_string()),
+            email: Some("alice@example.com".to_string()),
+            phone: Some("13800138000".to_string()),
+            full_name: Some("Alice Example".to_string()),
+            nick_name: Some("Ali".to_string()),
+            last_auth_ip: Some("192.0.2.10".to_string()),
+            ..UserEntity::default()
+        };
+
+        let logged = log_safe_user(&user);
+
+        let value: serde_json::Value = serde_json::from_str(&logged).unwrap();
+        assert_eq!(value["id"], "user-1");
+        assert_eq!(value["username"], "alice");
+        assert_eq!(value["externalId"], "ext-1");
+        assert_eq!(value["identitySourceId"], "source-id");
+        for forbidden in [
+            "stored-hash",
+            "plain-secret",
+            "alice@example.com",
+            "13800138000",
+            "Alice Example",
+            "Ali",
+            "192.0.2.10",
+            "password",
+            "email",
+            "phone",
+        ] {
+            assert!(
+                !logged.contains(forbidden),
+                "log payload leaked {forbidden}"
+            );
+        }
     }
 
     #[tokio::test]

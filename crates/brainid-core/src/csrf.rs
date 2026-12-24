@@ -35,20 +35,29 @@ pub async fn enforce(
     if !web::is_api_path(&path) || is_safe_method(&method) || ignored(&method, &path) {
         return next.run(request).await;
     }
+    if has_valid_token(&mut request).await {
+        return next.run(request).await;
+    }
+    denied_response(&request, failure_mode)
+}
+
+pub async fn has_valid_token(request: &mut Request) -> bool {
     let cookie_header = request
         .headers()
         .get(header::COOKIE)
         .and_then(|value| value.to_str().ok());
-    let expected = cookie_header
+    let Some(expected) = cookie_header
         .and_then(|value| web::cookie_value(value, CSRF_COOKIE_NAME))
-        .filter(|value| !value.is_empty());
-    if let Some(expected) = expected {
-        let actual = resolve_request_token(&mut request, expected.len()).await;
-        if actual.is_some_and(|value| constant_time_eq(expected.as_bytes(), value.as_bytes())) {
-            return next.run(request).await;
-        }
-    }
-    denied_response(&request, failure_mode)
+        .filter(|value| !value.is_empty())
+    else {
+        return false;
+    };
+    let actual = resolve_request_token(request, expected.len()).await;
+    actual.is_some_and(|value| constant_time_eq(expected.as_bytes(), value.as_bytes()))
+}
+
+pub fn forbidden_json_response(path: &str) -> Response {
+    json_forbidden(path)
 }
 
 fn is_safe_method(method: &Method) -> bool {

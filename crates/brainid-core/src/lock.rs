@@ -24,6 +24,8 @@ pub const DEFAULT_LOCK_CACHE_PREFIX: &str = "brainid";
 /// `LockAspect.DEFAULT_LEASE` is used when `time` is not positive.
 pub const DEFAULT_LEASE: Duration = Duration::from_secs(30);
 pub const DEFAULT_LEASE_SECONDS: u64 = 1800;
+// Matches axum's default extractor limit so locked routes keep accepting the same payloads.
+pub const LOCK_BODY_LIMIT: usize = 2 * 1024 * 1024;
 
 const RELEASE_SCRIPT: &str = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 const RENEW_SCRIPT: &str = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) else return 0 end";
@@ -366,8 +368,8 @@ fn percent_decode(segment: &str) -> String {
     String::from_utf8(decoded).unwrap_or_else(|_| segment.to_string())
 }
 
-/// Reads the request body, computes the legacy-compatible lock key and, when a route
-/// is annotated in legacy, acquires the lease. The returned request keeps its body.
+/// Computes the legacy-compatible lock key, reads the request body only when a lock argument
+/// needs it, and acquires the lease for annotated routes. The returned request keeps its body.
 pub async fn acquire_request_lock(
     redis: &ConnectionManager,
     specs: &'static [HttpLockSpec],
@@ -386,13 +388,25 @@ pub async fn acquire_request_lock(
     };
     let actual_path = request.uri().path().to_string();
     let raw_query = request.uri().query().unwrap_or_default().to_string();
+    if !spec.args.contains(&LockArg::Body) {
+        let lease = acquire_for_spec(redis, spec, &actual_path, &raw_query, &[]).await?;
+        return Ok((request, lease));
+    }
     let (parts, body) = request.into_parts();
-    let bytes = to_bytes(body, usize::MAX)
+    let bytes = to_bytes(body, LOCK_BODY_LIMIT)
         .await
-        .map_err(|error| BrainIdException::new(error.to_string()))?;
+        .map_err(|_| request_body_too_large())?;
     let lease = acquire_for_spec(redis, spec, &actual_path, &raw_query, &bytes).await?;
     let request = Request::from_parts(parts, Body::from(bytes));
     Ok((request, lease))
+}
+
+fn request_body_too_large() -> BrainIdException {
+    BrainIdException::detailed(
+        "request_body_too_large",
+        Messages::get0("error.core.request.body_too_large"),
+        413,
+    )
 }
 
 /// Acquires the lease for one annotated route once its arguments are known.
@@ -731,6 +745,96 @@ mod tests {
                 )
         );
         assert!(guard.values.is_empty(), "lock released after the response");
+    }
+
+    #[tokio::test]
+    async fn oversized_body_on_body_lock_route_is_rejected_before_acquiring_a_lock() {
+        use axum::Router;
+        use axum::routing::post;
+        use tower::ServiceExt;
+
+        let (url, state) = spawn_fake_redis().await;
+        let redis = connection_manager(&url).await;
+        let app = Router::new()
+            .route(
+                "/apis/brainid.tolim.cn/v1/example/create",
+                post(|_: Request| async { "handled" }),
+            )
+            .layer(axum::middleware::from_fn_with_state(
+                redis.clone(),
+                test_lock_middleware,
+            ));
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/apis/brainid.tolim.cn/v1/example/create")
+                    .body(Body::from(vec![b'x'; LOCK_BODY_LIMIT + 1]))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), axum::http::StatusCode::PAYLOAD_TOO_LARGE);
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(
+            std::str::from_utf8(&body).unwrap(),
+            Messages::get0("error.core.request.body_too_large")
+        );
+        let guard = state.lock().unwrap();
+        assert!(
+            guard
+                .commands
+                .iter()
+                .all(|command| command.first().map(String::as_str) != Some("SET")),
+            "an oversized body must not acquire the Redis lock"
+        );
+    }
+
+    #[tokio::test]
+    async fn path_only_lock_routes_do_not_read_the_request_body() {
+        use axum::Router;
+        use axum::routing::delete;
+        use tower::ServiceExt;
+
+        let (url, state) = spawn_fake_redis().await;
+        let redis = connection_manager(&url).await;
+        let app = Router::new()
+            .route(
+                "/apis/brainid.tolim.cn/v1/example/delete/{id}",
+                delete(|body: Body| async move {
+                    let bytes = to_bytes(body, usize::MAX).await.unwrap();
+                    bytes.len().to_string()
+                }),
+            )
+            .layer(axum::middleware::from_fn_with_state(
+                redis.clone(),
+                test_lock_middleware,
+            ));
+        let payload_length = LOCK_BODY_LIMIT + 1024;
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri("/apis/brainid.tolim.cn/v1/example/delete/id-1")
+                    .body(Body::from(vec![b'x'; payload_length]))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 200);
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(
+            std::str::from_utf8(&body).unwrap(),
+            payload_length.to_string()
+        );
+        assert!(
+            state
+                .lock()
+                .unwrap()
+                .commands
+                .iter()
+                .any(|command| command.first().map(String::as_str) == Some("SET"))
+        );
     }
 }
 

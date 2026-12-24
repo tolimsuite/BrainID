@@ -18,9 +18,9 @@ use tracing::error;
 use crate::config::RabbitMqConfig;
 use crate::constant::{
     CONFIG_REFRESH_DEAD_LETTER_QUEUE, CONFIG_REFRESH_QUEUE, CONFIG_REFRESH_RETRY_QUEUE,
-    CONFIG_REFRESH_ROUTING_KEY, MAIL_DEAD_LETTER_QUEUE, MAIL_SEND_QUEUE, MAIL_SEND_RETRY_QUEUE,
+    MAIL_DEAD_LETTER_QUEUE, MAIL_SEND_QUEUE, MAIL_SEND_RETRY_QUEUE,
     SESSION_REVOKED_DEAD_LETTER_QUEUE, SESSION_REVOKED_QUEUE, SESSION_REVOKED_RETRY_QUEUE,
-    SESSION_REVOKED_ROUTING_KEY, SMS_DEAD_LETTER_QUEUE, SMS_SEND_QUEUE, SMS_SEND_RETRY_QUEUE,
+    SMS_DEAD_LETTER_QUEUE, SMS_SEND_QUEUE, SMS_SEND_RETRY_QUEUE,
 };
 use crate::error::RabbitMqError;
 use crate::retry::RetryPublisher;
@@ -69,6 +69,10 @@ impl ConsumerQueue {
 
 pub trait ConsumerHandler: Send + Sync {
     fn handle(&self, queue: ConsumerQueue, payload: &str) -> Result<(), RabbitMqError>;
+
+    fn handles(&self, _queue: ConsumerQueue) -> bool {
+        true
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -166,13 +170,23 @@ impl ConsumerRuntime {
             .map_err(|error| {
                 RabbitMqError::Transport(format!("rabbitmq consumer runtime: {error}"))
             })?;
+        let consumer_id = format!(
+            "{}-{}",
+            std::process::id(),
+            brainid_support::crypto::encode_hex(&brainid_support::crypto::random_bytes(16))
+        );
         std::thread::Builder::new()
             .name("brainid-rabbitmq-consumer".to_string())
             .spawn(move || {
                 runtime.block_on(async move {
                     loop {
-                        if let Err(failure) =
-                            run_session(&config, handler.as_ref(), retry_publisher.as_ref()).await
+                        if let Err(failure) = run_session(
+                            &config,
+                            handler.as_ref(),
+                            retry_publisher.as_ref(),
+                            &consumer_id,
+                        )
+                        .await
                         {
                             error!(
                                 error = %failure,
@@ -192,8 +206,8 @@ impl ConsumerRuntime {
 }
 
 struct DeclaredTopology {
-    config_refresh_queue: String,
-    session_revoked_queue: String,
+    config_refresh_queue: Option<String>,
+    session_revoked_queue: Option<String>,
 }
 
 struct ConsumerSpec {
@@ -257,7 +271,7 @@ async fn declare_exchange(channel: &Channel, exchange: &Exchange) -> Result<(), 
 async fn declare_queue(channel: &Channel, queue: &Queue) -> Result<String, RabbitMqError> {
     let declared = channel
         .queue_declare(
-            queue.name.unwrap_or(""),
+            queue.name.as_deref().unwrap_or(""),
             QueueDeclareOptions {
                 passive: false,
                 durable: queue.durable,
@@ -273,7 +287,7 @@ async fn declare_queue(channel: &Channel, queue: &Queue) -> Result<String, Rabbi
 }
 
 async fn declare_binding(channel: &Channel, binding: &Binding) -> Result<(), RabbitMqError> {
-    let destination = binding.destination.ok_or_else(|| {
+    let destination = binding.destination.as_deref().ok_or_else(|| {
         RabbitMqError::Config(format!(
             "binding to {} has no destination queue name",
             binding.routing_key
@@ -292,7 +306,11 @@ async fn declare_binding(channel: &Channel, binding: &Binding) -> Result<(), Rab
     Ok(())
 }
 
-async fn declare_topology(channel: &Channel) -> Result<DeclaredTopology, RabbitMqError> {
+async fn declare_topology(
+    channel: &Channel,
+    consumer_id: &str,
+    handler: &dyn ConsumerHandler,
+) -> Result<DeclaredTopology, RabbitMqError> {
     let topology = RabbitMqTopologyConfiguration::new();
     let events = topology.events_exchange();
     let dead_letter = topology.dead_letter_exchange();
@@ -332,30 +350,22 @@ async fn declare_topology(channel: &Channel) -> Result<DeclaredTopology, RabbitM
     ] {
         declare_binding(channel, &binding).await?;
     }
-    let config_refresh = topology.config_refresh_queue();
-    let config_refresh_queue = declare_queue(channel, &config_refresh).await?;
-    channel
-        .queue_bind(
-            &config_refresh_queue,
-            events.name,
-            CONFIG_REFRESH_ROUTING_KEY,
-            QueueBindOptions::default(),
-            FieldTable::default(),
-        )
-        .await
-        .map_err(transport_error)?;
-    let session_revoked = topology.session_revoked_queue();
-    let session_revoked_queue = declare_queue(channel, &session_revoked).await?;
-    channel
-        .queue_bind(
-            &session_revoked_queue,
-            events.name,
-            SESSION_REVOKED_ROUTING_KEY,
-            QueueBindOptions::default(),
-            FieldTable::default(),
-        )
-        .await
-        .map_err(transport_error)?;
+    let config_refresh_queue = if handler.handles(ConsumerQueue::ConfigRefresh) {
+        let queue = topology.config_refresh_queue(consumer_id);
+        let name = declare_queue(channel, &queue).await?;
+        declare_binding(channel, &topology.config_refresh_binding(&queue, &events)).await?;
+        Some(name)
+    } else {
+        None
+    };
+    let session_revoked_queue = if handler.handles(ConsumerQueue::SessionRevoked) {
+        let queue = topology.session_revoked_queue(consumer_id);
+        let name = declare_queue(channel, &queue).await?;
+        declare_binding(channel, &topology.session_revoked_binding(&queue, &events)).await?;
+        Some(name)
+    } else {
+        None
+    };
     Ok(DeclaredTopology {
         config_refresh_queue,
         session_revoked_queue,
@@ -439,55 +449,68 @@ fn message_from_parts(
     )
 }
 
-fn consumer_specs(declared: DeclaredTopology) -> Vec<ConsumerSpec> {
-    vec![
-        ConsumerSpec {
+fn consumer_specs(declared: DeclaredTopology, handler: &dyn ConsumerHandler) -> Vec<ConsumerSpec> {
+    let mut specs = Vec::new();
+    if let Some(queue_name) = declared.config_refresh_queue
+        && handler.handles(ConsumerQueue::ConfigRefresh)
+    {
+        specs.push(ConsumerSpec {
             target: ConsumerTarget::Queue(ConsumerQueue::ConfigRefresh),
-            queue_name: declared.config_refresh_queue,
+            queue_name,
             consumer_tag: "brainid-config-refresh",
-        },
-        ConsumerSpec {
+        });
+        specs.push(ConsumerSpec {
             target: ConsumerTarget::ConfigRefreshDeadLetter,
             queue_name: CONFIG_REFRESH_DEAD_LETTER_QUEUE.to_string(),
             consumer_tag: "brainid-config-refresh-dead-letter",
-        },
-        ConsumerSpec {
+        });
+    }
+    if let Some(queue_name) = declared.session_revoked_queue
+        && handler.handles(ConsumerQueue::SessionRevoked)
+    {
+        specs.push(ConsumerSpec {
             target: ConsumerTarget::Queue(ConsumerQueue::SessionRevoked),
-            queue_name: declared.session_revoked_queue,
+            queue_name,
             consumer_tag: "brainid-session-revoked",
-        },
-        ConsumerSpec {
-            target: ConsumerTarget::Queue(ConsumerQueue::MailSend),
-            queue_name: MAIL_SEND_QUEUE.to_string(),
-            consumer_tag: "brainid-mail-send",
-        },
-        ConsumerSpec {
-            target: ConsumerTarget::Queue(ConsumerQueue::SmsSend),
-            queue_name: SMS_SEND_QUEUE.to_string(),
-            consumer_tag: "brainid-sms-send",
-        },
-        ConsumerSpec {
-            target: ConsumerTarget::Queue(ConsumerQueue::MailDeadLetter),
-            queue_name: MAIL_DEAD_LETTER_QUEUE.to_string(),
-            consumer_tag: "brainid-mail-dead-letter",
-        },
-        ConsumerSpec {
-            target: ConsumerTarget::Queue(ConsumerQueue::SmsDeadLetter),
-            queue_name: SMS_DEAD_LETTER_QUEUE.to_string(),
-            consumer_tag: "brainid-sms-dead-letter",
-        },
-        ConsumerSpec {
+        });
+        specs.push(ConsumerSpec {
             target: ConsumerTarget::Queue(ConsumerQueue::SessionRevokedDeadLetter),
             queue_name: SESSION_REVOKED_DEAD_LETTER_QUEUE.to_string(),
             consumer_tag: "brainid-session-revoked-dead-letter",
-        },
-    ]
+        });
+    }
+    if handler.handles(ConsumerQueue::MailSend) {
+        specs.push(ConsumerSpec {
+            target: ConsumerTarget::Queue(ConsumerQueue::MailSend),
+            queue_name: MAIL_SEND_QUEUE.to_string(),
+            consumer_tag: "brainid-mail-send",
+        });
+        specs.push(ConsumerSpec {
+            target: ConsumerTarget::Queue(ConsumerQueue::MailDeadLetter),
+            queue_name: MAIL_DEAD_LETTER_QUEUE.to_string(),
+            consumer_tag: "brainid-mail-dead-letter",
+        });
+    }
+    if handler.handles(ConsumerQueue::SmsSend) {
+        specs.push(ConsumerSpec {
+            target: ConsumerTarget::Queue(ConsumerQueue::SmsSend),
+            queue_name: SMS_SEND_QUEUE.to_string(),
+            consumer_tag: "brainid-sms-send",
+        });
+        specs.push(ConsumerSpec {
+            target: ConsumerTarget::Queue(ConsumerQueue::SmsDeadLetter),
+            queue_name: SMS_DEAD_LETTER_QUEUE.to_string(),
+            consumer_tag: "brainid-sms-dead-letter",
+        });
+    }
+    specs
 }
 
 async fn run_session(
     config: &RabbitMqConfig,
     handler: &dyn ConsumerHandler,
     retry_publisher: &dyn RetryPublisher,
+    consumer_id: &str,
 ) -> Result<(), RabbitMqError> {
     let connected = tokio::time::timeout(CONNECT_TIMEOUT, async {
         let connection =
@@ -505,13 +528,13 @@ async fn run_session(
             ));
         }
     };
-    let declared = declare_topology(&channel).await?;
+    let declared = declare_topology(&channel, consumer_id, handler).await?;
     channel
         .basic_qos(PREFETCH_COUNT, BasicQosOptions::default())
         .await
         .map_err(transport_error)?;
     let mut streams: SelectAll<_> = SelectAll::new();
-    for spec in consumer_specs(declared) {
+    for spec in consumer_specs(declared, handler) {
         let consumer = channel
             .basic_consume(
                 &spec.queue_name,
@@ -570,12 +593,14 @@ mod tests {
     use std::sync::Mutex;
 
     use super::{
-        ConsumerHandler, ConsumerQueue, DeliveryAction, argument_amqp_value, field_table,
-        handle_dead_letter_retry, handle_delivery,
+        ConsumerHandler, ConsumerQueue, ConsumerTarget, DeclaredTopology, DeliveryAction,
+        argument_amqp_value, consumer_specs, field_table, handle_dead_letter_retry,
+        handle_delivery,
     };
     use crate::constant::{
-        CONFIG_REFRESH_RETRY_QUEUE, MAIL_SEND_RETRY_QUEUE, SESSION_REVOKED_RETRY_QUEUE,
-        SMS_SEND_RETRY_QUEUE,
+        CONFIG_REFRESH_DEAD_LETTER_QUEUE, CONFIG_REFRESH_RETRY_QUEUE, MAIL_DEAD_LETTER_QUEUE,
+        MAIL_SEND_QUEUE, MAIL_SEND_RETRY_QUEUE, SESSION_REVOKED_DEAD_LETTER_QUEUE,
+        SESSION_REVOKED_RETRY_QUEUE, SMS_DEAD_LETTER_QUEUE, SMS_SEND_QUEUE, SMS_SEND_RETRY_QUEUE,
     };
     use crate::error::RabbitMqError;
     use crate::retry::RetryPublisher;
@@ -646,6 +671,83 @@ mod tests {
             )]
         );
         assert!(retry.calls.lock().unwrap().is_empty());
+    }
+
+    struct SelectiveHandler {
+        supported: Vec<ConsumerQueue>,
+    }
+
+    impl ConsumerHandler for SelectiveHandler {
+        fn handle(&self, _queue: ConsumerQueue, _payload: &str) -> Result<(), RabbitMqError> {
+            Ok(())
+        }
+
+        fn handles(&self, queue: ConsumerQueue) -> bool {
+            self.supported.contains(&queue)
+        }
+    }
+
+    #[test]
+    fn consumer_specs_subscribe_only_to_handled_queues() {
+        let declared = DeclaredTopology {
+            config_refresh_queue: Some("brainid.config.refresh.instance-a".to_string()),
+            session_revoked_queue: Some("brainid.session.revoked.instance-a".to_string()),
+        };
+        let handler = SelectiveHandler {
+            supported: vec![ConsumerQueue::ConfigRefresh, ConsumerQueue::MailSend],
+        };
+        let specs = consumer_specs(declared, &handler);
+        let names: Vec<&str> = specs.iter().map(|spec| spec.queue_name.as_str()).collect();
+        assert!(names.contains(&"brainid.config.refresh.instance-a"));
+        assert!(names.contains(&CONFIG_REFRESH_DEAD_LETTER_QUEUE));
+        assert!(names.contains(&MAIL_SEND_QUEUE));
+        assert!(names.contains(&MAIL_DEAD_LETTER_QUEUE));
+        assert!(!names.contains(&"brainid.session.revoked.instance-a"));
+        assert!(!names.contains(&SESSION_REVOKED_DEAD_LETTER_QUEUE));
+        assert!(!names.contains(&SMS_SEND_QUEUE));
+        assert!(!names.contains(&SMS_DEAD_LETTER_QUEUE));
+        assert_eq!(
+            specs
+                .iter()
+                .filter(|spec| matches!(
+                    spec.target,
+                    ConsumerTarget::Queue(ConsumerQueue::ConfigRefresh)
+                ))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn consumer_specs_use_the_declared_per_instance_broadcast_queues() {
+        let handler = RecordingHandler::default();
+        let specs = consumer_specs(
+            DeclaredTopology {
+                config_refresh_queue: Some("brainid.config.refresh.instance-a".to_string()),
+                session_revoked_queue: Some("brainid.session.revoked.instance-a".to_string()),
+            },
+            &handler,
+        );
+        let config = specs
+            .iter()
+            .find(|spec| {
+                matches!(
+                    spec.target,
+                    ConsumerTarget::Queue(ConsumerQueue::ConfigRefresh)
+                )
+            })
+            .expect("config refresh consumer");
+        assert_eq!(config.queue_name, "brainid.config.refresh.instance-a");
+        let session = specs
+            .iter()
+            .find(|spec| {
+                matches!(
+                    spec.target,
+                    ConsumerTarget::Queue(ConsumerQueue::SessionRevoked)
+                )
+            })
+            .expect("session revoked consumer");
+        assert_eq!(session.queue_name, "brainid.session.revoked.instance-a");
     }
 
     #[test]

@@ -182,13 +182,21 @@ impl FeiShuClient {
         let preferred_email = select_preferred_email(email.as_deref(), enterprise_email.as_deref());
         let active = status.map(|value| value.is_active());
         let avatar = avatar.and_then(|value| value.avatar());
-        let mobile = mobile.ok_or_else(parse_phone_error)?;
-        let phone = parse_phone(&mobile).map_err(|_| parse_phone_error())?;
+        let (phone, phone_area_code) = match mobile.filter(|value| !value.trim().is_empty()) {
+            Some(mobile) => {
+                let phone = parse_phone(&mobile).map_err(|_| parse_phone_error())?;
+                (
+                    Some(phone.national().to_string()),
+                    Some(phone.country().code().to_string()),
+                )
+            }
+            None => (None, None),
+        };
         Ok(User {
             user_id: user_id.unwrap_or_default(),
             avatar,
-            phone_area_code: Some(phone.country().code().to_string()),
-            phone: Some(phone.national().to_string()),
+            phone_area_code,
+            phone,
             email: preferred_email,
             org_email: enterprise_email,
             dept_id_list: department_ids,
@@ -380,7 +388,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_invalid_or_missing_mobile_number() {
+    fn rejects_invalid_non_blank_mobile_number() {
         let invalid = GetUserResponse {
             user_id: Some("u-1".to_string()),
             mobile: Some("12345".to_string()),
@@ -391,14 +399,23 @@ mod tests {
             error.description(),
             Messages::get0("error.identity_source.feishu.parse_phone_failed")
         );
-        let missing = GetUserResponse {
-            user_id: Some("u-1".to_string()),
-            ..Default::default()
-        };
-        assert_eq!(
-            client().build_user(missing).unwrap_err().description(),
-            error.description()
-        );
+    }
+
+    #[test]
+    fn keeps_user_when_mobile_number_is_missing_or_blank() {
+        for mobile in [None, Some(String::new()), Some("   ".to_string())] {
+            let missing = GetUserResponse {
+                user_id: Some("u-1".to_string()),
+                email: Some("ada@example.com".to_string()),
+                mobile,
+                ..Default::default()
+            };
+            let user = client().build_user(missing).unwrap();
+            assert_eq!(user.user_id, "u-1");
+            assert_eq!(user.email.as_deref(), Some("ada@example.com"));
+            assert_eq!(user.phone, None);
+            assert_eq!(user.phone_area_code, None);
+        }
     }
 
     #[test]

@@ -18,7 +18,9 @@ use brainid_support::repository::base::BaseEntity;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-use crate::processor::post_processor_base::{IdentitySourcePostProcessorBase, is_blank};
+use crate::processor::post_processor_base::{
+    IdentitySourcePostProcessorBase, is_blank, log_safe_user,
+};
 use crate::repository::{
     OrganizationMemberRepository, OrganizationRepository, UserDetailRepository,
     UserGroupMemberRepository, UserRepository,
@@ -409,8 +411,7 @@ impl DefaultIdentitySourceUserPostProcessor {
                             identity_source,
                         )
                         .await;
-                    let user_json = serde_json::to_string(&current_state.user)
-                        .map_err(|error| BrainIdException::new(error.to_string()))?;
+                    let user_json = log_safe_user(&current_state.user);
                     tracing::info!(
                         "{}",
                         Messages::get(
@@ -526,8 +527,7 @@ impl DefaultIdentitySourceUserPostProcessor {
                 .base
                 .third_party_user_to_user_entity(&third_party_state.user, identity_source)
                 .await?;
-            let user_json = serde_json::to_string(&user_entity)
-                .map_err(|error| BrainIdException::new(error.to_string()))?;
+            let user_json = log_safe_user(&user_entity);
             tracing::info!(
                 "{}",
                 Messages::get(

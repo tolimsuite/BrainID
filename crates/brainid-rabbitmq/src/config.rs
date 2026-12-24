@@ -8,8 +8,6 @@ pub const ENV_VIRTUALHOST: &str = "BRAINID_RABBITMQ_VIRTUALHOST";
 
 const DEFAULT_HOST: &str = "localhost";
 const DEFAULT_PORT: u16 = 5672;
-const DEFAULT_USERNAME: &str = "brainid";
-const DEFAULT_PASSWORD: &str = "brainid";
 const DEFAULT_VIRTUAL_HOST: &str = "/";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,8 +48,12 @@ impl RabbitMqConfig {
         let host = lookup(ENV_HOST)
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| DEFAULT_HOST.to_string());
-        let username = lookup(ENV_USERNAME).unwrap_or_else(|| DEFAULT_USERNAME.to_string());
-        let password = lookup(ENV_PASSWORD).unwrap_or_else(|| DEFAULT_PASSWORD.to_string());
+        let username = lookup(ENV_USERNAME)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| RabbitMqError::Config(format!("{ENV_USERNAME} must be configured")))?;
+        let password = lookup(ENV_PASSWORD)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| RabbitMqError::Config(format!("{ENV_PASSWORD} must be configured")))?;
         let virtual_host = lookup(ENV_VIRTUALHOST)
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| DEFAULT_VIRTUAL_HOST.to_string());
@@ -105,15 +107,52 @@ mod tests {
     }
 
     #[test]
-    fn any_rabbitmq_setting_enables_the_defaults() {
-        let config = RabbitMqConfig::from_lookup(lookup(vec![(ENV_HOST, "broker")]))
-            .unwrap()
-            .unwrap();
+    fn explicit_host_defaults_only_non_secret_connection_settings() {
+        let config = RabbitMqConfig::from_lookup(lookup(vec![
+            (ENV_HOST, "broker"),
+            (ENV_USERNAME, "app"),
+            (ENV_PASSWORD, "secret"),
+        ]))
+        .unwrap()
+        .unwrap();
         assert_eq!(config.host, "broker");
         assert_eq!(config.port, 5672);
-        assert_eq!(config.username, "brainid");
-        assert_eq!(config.password, "brainid");
+        assert_eq!(config.username, "app");
+        assert_eq!(config.password, "secret");
         assert_eq!(config.virtual_host, "/");
+    }
+
+    #[test]
+    fn configured_rabbitmq_requires_an_explicit_username_and_password() {
+        for entries in [
+            vec![(ENV_HOST, "broker")],
+            vec![(ENV_HOST, "broker"), (ENV_PASSWORD, "secret")],
+            vec![
+                (ENV_HOST, "broker"),
+                (ENV_USERNAME, ""),
+                (ENV_PASSWORD, "secret"),
+            ],
+        ] {
+            let error = RabbitMqConfig::from_lookup(lookup(entries)).unwrap_err();
+            assert!(
+                matches!(&error, RabbitMqError::Config(message) if message.contains(ENV_USERNAME)),
+                "{error}"
+            );
+        }
+        for entries in [
+            vec![(ENV_HOST, "broker"), (ENV_USERNAME, "app")],
+            vec![
+                (ENV_HOST, "broker"),
+                (ENV_USERNAME, "app"),
+                (ENV_PASSWORD, ""),
+            ],
+        ] {
+            let error = RabbitMqConfig::from_lookup(lookup(entries)).unwrap_err();
+            assert!(
+                matches!(&error, RabbitMqError::Config(message) if message.contains(ENV_PASSWORD)),
+                "{error}"
+            );
+        }
     }
 
     #[test]
@@ -136,9 +175,13 @@ mod tests {
 
     #[test]
     fn rejects_a_non_numeric_port() {
-        let error =
-            RabbitMqConfig::from_lookup(lookup(vec![(ENV_HOST, "broker"), (ENV_PORT, "abc")]))
-                .unwrap_err();
+        let error = RabbitMqConfig::from_lookup(lookup(vec![
+            (ENV_HOST, "broker"),
+            (ENV_PORT, "abc"),
+            (ENV_USERNAME, "app"),
+            (ENV_PASSWORD, "secret"),
+        ]))
+        .unwrap_err();
         assert!(matches!(error, RabbitMqError::Config(message) if message.contains("abc")));
     }
 

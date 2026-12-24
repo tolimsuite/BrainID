@@ -3,6 +3,7 @@ pub mod config;
 pub mod constant;
 pub mod consumer;
 pub mod error;
+pub mod legacy;
 pub mod listener;
 pub mod message;
 pub mod publisher;

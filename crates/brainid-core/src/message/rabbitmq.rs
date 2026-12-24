@@ -14,7 +14,7 @@ use brainid_rabbitmq::listener::{
     ConfigRefreshListenerRunner, ConfigRefreshMessageListener, OidcSessionRegistry,
     SessionRegistry as RabbitSessionRegistry, SessionRevokedMessageListener,
 };
-use brainid_rabbitmq::message::{ConfigRefreshMessage, SessionRevokedMessage};
+use brainid_rabbitmq::message::SessionRevokedMessage;
 use brainid_rabbitmq::publisher::{BrainIdRabbitMqPublisher, MessagePublisher};
 use brainid_rabbitmq::retry::DeadLetterRetryPublisher;
 use brainid_support::i18n::Messages;
@@ -239,10 +239,9 @@ impl ConsumerHandler for RabbitMqConsumerHandler {
                 Some(runner) => {
                     ConfigRefreshMessageListener::new(runner.as_ref()).on_message(payload)
                 }
-                None => {
-                    let _: ConfigRefreshMessage = serde_json::from_str(payload)?;
-                    Ok(())
-                }
+                None => Err(RabbitMqError::Config(
+                    "configuration refresh handler is not registered".to_string(),
+                )),
             },
             ConsumerQueue::SessionRevoked => {
                 let oidc = self
@@ -268,7 +267,9 @@ impl ConsumerHandler for RabbitMqConsumerHandler {
                     Some(delivery) => delivery
                         .deliver(event)
                         .map_err(|error| RabbitMqError::Transport(error.to_string())),
-                    None => Ok(()),
+                    None => Err(RabbitMqError::Config(
+                        "mail delivery handler is not registered".to_string(),
+                    )),
                 }
             }
             ConsumerQueue::SmsSend => {
@@ -284,7 +285,9 @@ impl ConsumerHandler for RabbitMqConsumerHandler {
                     Some(delivery) => delivery
                         .deliver(event)
                         .map_err(|error| RabbitMqError::Transport(error.to_string())),
-                    None => Ok(()),
+                    None => Err(RabbitMqError::Config(
+                        "sms delivery handler is not registered".to_string(),
+                    )),
                 }
             }
             ConsumerQueue::MailDeadLetter
@@ -293,6 +296,20 @@ impl ConsumerHandler for RabbitMqConsumerHandler {
                 "dead-letter queue {} is handled by the consumer runtime",
                 queue.name()
             ))),
+        }
+    }
+
+    fn handles(&self, queue: ConsumerQueue) -> bool {
+        match queue {
+            ConsumerQueue::ConfigRefresh => self.config_refresh.is_some(),
+            ConsumerQueue::SessionRevoked => {
+                self.oidc_session_registry.is_some() && self.session_registry.is_some()
+            }
+            ConsumerQueue::MailSend => self.mail_delivery.is_some(),
+            ConsumerQueue::SmsSend => self.sms_delivery.is_some(),
+            ConsumerQueue::MailDeadLetter
+            | ConsumerQueue::SmsDeadLetter
+            | ConsumerQueue::SessionRevokedDeadLetter => true,
         }
     }
 }
@@ -905,6 +922,7 @@ mod tests {
         let sessions = Arc::new(RecordingSessionRegistry::default());
         let handler = super::RabbitMqConsumerHandler::new()
             .with_session_revocation(oidc.clone(), sessions.clone());
+        assert!(handler.handles(ConsumerQueue::SessionRevoked));
         ConsumerHandler::handle(
             &handler,
             ConsumerQueue::SessionRevoked,
@@ -919,15 +937,35 @@ mod tests {
     }
 
     #[test]
-    fn consumer_handler_decodes_mail_and_sms_events_and_rejects_invalid_payloads() {
+    fn consumer_handler_reports_missing_handlers_instead_of_acknowledging_messages() {
         let handler = super::RabbitMqConsumerHandler::new();
+        assert!(!handler.handles(ConsumerQueue::ConfigRefresh));
+        assert!(!handler.handles(ConsumerQueue::SessionRevoked));
+        assert!(!handler.handles(ConsumerQueue::MailSend));
+        assert!(!handler.handles(ConsumerQueue::SmsSend));
+        assert!(
+            ConsumerHandler::handle(
+                &handler,
+                ConsumerQueue::ConfigRefresh,
+                r#"{"beanName":"geoLocation"}"#,
+            )
+            .is_err()
+        );
+        assert!(
+            ConsumerHandler::handle(
+                &handler,
+                ConsumerQueue::SessionRevoked,
+                r#"{"sid":"sid-hash"}"#,
+            )
+            .is_err()
+        );
         assert!(
             ConsumerHandler::handle(
                 &handler,
                 ConsumerQueue::MailSend,
                 r#"{"type":"login","receiver":"alice@example.com","parameter":{},"language":"zh"}"#,
             )
-            .is_ok()
+            .is_err()
         );
         assert!(
             ConsumerHandler::handle(
@@ -935,10 +973,20 @@ mod tests {
                 ConsumerQueue::SmsSend,
                 r#"{"type":"login","parameter":{"phone":"13800138000"}}"#,
             )
-            .is_ok()
+            .is_err()
         );
         assert!(ConsumerHandler::handle(&handler, ConsumerQueue::MailSend, "not-json",).is_err());
         assert!(ConsumerHandler::handle(&handler, ConsumerQueue::MailDeadLetter, "{}",).is_err());
+    }
+
+    #[test]
+    fn consumer_handler_advertises_only_configured_queues() {
+        let handler = super::RabbitMqConsumerHandler::new()
+            .with_config_refresh(Arc::new(RecordingRefreshRunner::default()));
+        assert!(handler.handles(ConsumerQueue::ConfigRefresh));
+        assert!(!handler.handles(ConsumerQueue::SessionRevoked));
+        assert!(!handler.handles(ConsumerQueue::MailSend));
+        assert!(!handler.handles(ConsumerQueue::SmsSend));
     }
 
     struct RecordingMailDelivery {
