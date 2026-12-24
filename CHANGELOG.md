@@ -2,6 +2,29 @@
 
 All notable changes to BrainID are documented here.
 
+## [0.1.11-ga] - 2026-12-24
+
+### New Features
+
+- Add light, dark and system themes across the authentication service, user center and admin console. The choice is remembered, and forms, dialogs, alerts and charts follow the active theme.
+
+### Improvements
+
+- Redesigned the authentication sign-in page with a rounded split layout. The left panel plays a brand video as a muted, automatic, seamless loop and keeps only the brand and the “One identity. Every access.” headline; the right panel preserves every sign-in and verification flow. Pill tabs, inputs and primary buttons now follow the BrainID warm orange theme and adapt to mobile screens, light/dark modes and reduced motion.
+- Unified the authentication service, user center and admin console around warm neutral surfaces and the BrainID orange accent with shared color, radius, shadow, spacing and restrained-motion tokens. Refreshed the user-center account page and the admin sidebar, header, cards, user menu, theme and language controls, with compact navigation for narrow screens.
+- Updated admin dashboard cards and charts to follow the active theme, improved their visual hierarchy, and made charts resize automatically with their containers instead of overflowing.
+- Polished controls across sign-in and password reset: aligned the brand with the utility group, removed the white brand capsule and standardized input icons, buttons and page styling.
+- Improved keyboard access and resilience: account menus open by click or Enter/Space, crash fallbacks keep the active theme, and corrupted stored theme preferences safely fall back to the system setting.
+
+### Bug Fixes
+
+- Fixed logout from the user center after the same user signed in again, which previously returned `invalid_token` when an older ID token's session ID no longer matched the current session. Logout still verifies the token's client, post-logout redirect URI and current subject, then ends the current session normally.
+- Fixed leftover blue two-tone icons in the forgot-password code and new-password fields and the identity-binding password field by using the neutral themed outline icon. Also fixed collapsed-sidebar icon alignment, scrollbar placement, organization-tree popup colors and theme consistency on error and reset-password pages.
+
+### Chores
+
+- Updated the frontend development rules and approved dependency list for the shared theme, motion, icons and state management, and switched the admin chart library to `@ant-design/plots`.
+
 ## [0.1.10-ga] - 2026-12-24
 
 ### Bug Fixes

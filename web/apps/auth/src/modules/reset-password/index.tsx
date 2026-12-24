@@ -4,6 +4,7 @@ import { message, Spin } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { AuthUtilities } from '../../components/auth-utilities';
 import { Brand } from '../../components/brand';
 import { SESSION_STATUS } from '../../constant';
 import { continueLogin, fetchSessionStatus } from '../../requests';
@@ -77,6 +78,7 @@ export const ResetPasswordPage = (): ReactElement => {
 
   return (
     <div className={styles.container}>
+      <AuthUtilities className={styles.utility} />
       <div className={styles.brand}>
         <Brand />
       </div>

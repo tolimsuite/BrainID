@@ -1,97 +1,122 @@
-import type { GenerateStyle, ProAliasToken } from '@ant-design/pro-components';
-import { useStyle as useProStyle } from '@ant-design/pro-components';
-import { ConfigProvider } from 'antd';
-import { useContext } from 'react';
+import { createStyles } from 'antd-style';
 
-const { ConfigContext } = ConfigProvider;
-
-interface AccountToken extends ProAliasToken {
-  antCls: string;
-  prefixCls: string;
-}
-
-const genAccountStyle: GenerateStyle<AccountToken> = (token) => {
-  const { prefixCls, antCls } = token;
-
-  return {
-    [`${prefixCls}`]: {
-      minHeight: '100vh',
-      backgroundColor: token.colorBgBase,
-      ['&-header']: {
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        height: '56px',
-        paddingInline: '24px',
-        backgroundColor: token.colorBgBase,
-        borderBottom: `1px solid ${token.colorSplit}`
-      },
-      ['&-main']: {
-        display: 'flex',
-        width: '100%',
-        height: '100%',
-        paddingTop: '16px',
-        paddingBottom: '16px',
-        backgroundColor: token.colorBgBase
-      },
-      ['&-left']: {
-        width: '224px',
-        [`${antCls}-menu-light${antCls}-menu-root${antCls}-menu-inline`]: {
-          borderInlineEnd: `1px solid ${token.colorSplit}`,
-          height: '100%'
-        },
-        [`${antCls}-menu-light:not(${antCls}-menu-horizontal) ${antCls}-menu-item-selected`]: {
-          backgroundColor: token.layout?.sider?.colorBgMenuItemSelected ?? token.colorPrimaryBg,
-          color: token.layout?.sider?.colorTextMenuSelected ?? token.colorPrimary
-        }
-      },
-      ['&-right']: {
-        flex: 1,
-        padding: '8px 40px',
-        [`${antCls}-list ${antCls}-list-item`]: {
-          paddingInlineStart: 0
-        },
-        ['&-title']: {
-          marginBottom: '12px',
-          color: token.colorTextHeading,
-          fontWeight: 500,
-          fontSize: '20px',
-          lineHeight: '28px'
-        }
-      },
-      ['&-body']: {
-        maxWidth: '640px',
-        marginInline: 'auto'
-      }
-    },
-    [`@media screen and (max-width: ${token.screenMD}px)`]: {
-      [`${prefixCls}`]: {
-        ['&-main']: {
-          flexDirection: 'column'
-        },
-        ['&-left']: {
-          width: '100%',
-          border: 'none'
-        },
-        ['&-right']: {
-          padding: '40px'
-        }
-      }
+export default createStyles(({ css }) => ({
+  page: css({
+    display: 'flex',
+    flexDirection: 'column',
+    minHeight: '100vh',
+    backgroundColor: 'var(--brainid-bg)'
+  }),
+  header: css({
+    position: 'sticky',
+    top: 0,
+    zIndex: 20,
+    borderBottom: '1px solid var(--brainid-border-subtle)',
+    background: 'var(--brainid-glass)',
+    backdropFilter: 'blur(16px)'
+  }),
+  headerInner: css({
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 16,
+    width: '100%',
+    maxWidth: 1120,
+    height: 64,
+    margin: '0 auto',
+    padding: '0 24px'
+  }),
+  headerActions: css({
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8
+  }),
+  shell: css({
+    width: '100%',
+    maxWidth: 1120,
+    margin: '0 auto',
+    padding: '40px 24px 64px',
+    '@media (max-width: 767px)': {
+      padding: '28px 16px 48px'
     }
-  };
-};
-
-export default function useStyle(prefixCls?: string) {
-  const { getPrefixCls } = useContext(ConfigContext || ConfigProvider.ConfigContext);
-  const antCls = `.${getPrefixCls()}`;
-
-  return useProStyle('AccountPage', (token) => {
-    const accountToken: AccountToken = {
-      ...token,
-      prefixCls: `.${prefixCls}`,
-      antCls
-    };
-
-    return [genAccountStyle(accountToken)];
-  });
-}
+  }),
+  heading: css({
+    marginBottom: 24
+  }),
+  title: css({
+    margin: 0,
+    color: 'var(--brainid-text)',
+    fontSize: 30,
+    fontWeight: 600,
+    letterSpacing: '-0.02em',
+    lineHeight: 1.25
+  }),
+  description: css({
+    margin: '8px 0 0',
+    color: 'var(--brainid-text-secondary)',
+    fontSize: 14,
+    lineHeight: 1.6
+  }),
+  main: css({
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: 24,
+    '@media (max-width: 1023px)': {
+      flexDirection: 'column',
+      alignItems: 'stretch'
+    }
+  }),
+  navPanel: css({
+    position: 'sticky',
+    top: 88,
+    flex: '0 0 224px',
+    padding: 8,
+    border: '1px solid var(--brainid-border-subtle)',
+    borderRadius: 20,
+    backgroundColor: 'var(--brainid-surface)',
+    boxShadow: 'var(--brainid-shadow-sm)',
+    '@media (max-width: 1023px)': {
+      position: 'static',
+      flexBasis: 'auto',
+      width: '100%',
+      padding: 4,
+      overflowX: 'auto',
+      overscrollBehaviorX: 'contain'
+    }
+  }),
+  navMenu: css({
+    width: '100%',
+    borderInlineEnd: 0,
+    backgroundColor: 'transparent'
+  }),
+  contentPanel: css({
+    flex: 1,
+    minWidth: 0,
+    padding: 32,
+    border: '1px solid var(--brainid-border-subtle)',
+    borderRadius: 24,
+    backgroundColor: 'var(--brainid-surface)',
+    boxShadow: 'var(--brainid-shadow-sm)',
+    '@media (max-width: 767px)': {
+      padding: 24,
+      borderRadius: 20
+    }
+  }),
+  contentHeader: css({
+    marginBottom: 24,
+    paddingBottom: 16,
+    borderBottom: '1px solid var(--brainid-border-subtle)'
+  }),
+  sectionTitle: css({
+    margin: 0,
+    color: 'var(--brainid-text)',
+    fontSize: 20,
+    fontWeight: 600,
+    letterSpacing: '-0.01em',
+    lineHeight: 1.35
+  }),
+  contentBody: css({
+    width: '100%',
+    maxWidth: 760
+  })
+}));

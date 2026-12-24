@@ -128,11 +128,19 @@ describe('AccountPage', () => {
     await screen.findByDisplayValue('alice');
     fireEvent.click(screen.getByRole('menuitem', { name: '账号绑定' }));
 
-    expect(
-      await screen.findByText('账号绑定', { selector: '.account-right-title' })
-    ).toBeDefined();
+    expect(await screen.findByRole('heading', { name: '账号绑定', level: 2 })).toBeDefined();
     expect(window.location.search).toBe('?type=bind');
     expect(mocks.fetchBoundIdpList).toHaveBeenCalled();
+  });
+
+  it('renders a borderless navigation menu inside the account card', async () => {
+    mocks.getCurrentUser.mockResolvedValue(user);
+    renderPage('/account');
+
+    await screen.findByDisplayValue('alice');
+    const menu = screen.getByRole('menu');
+    expect(menu.style.borderInlineEnd).toBe('0px');
+    expect(screen.getAllByRole('menuitem')).toHaveLength(3);
   });
 
   it('refreshes the current user after saving the basic settings', async () => {

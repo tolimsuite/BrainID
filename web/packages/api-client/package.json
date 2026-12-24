@@ -1,6 +1,6 @@
 {
   "name": "@brainid/api-client",
-  "version": "0.1.10-ga",
+  "version": "0.1.11-ga",
   "private": true,
   "type": "module",
   "sideEffects": false,

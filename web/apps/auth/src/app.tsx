@@ -1,21 +1,24 @@
 import { getAntdLocale } from '@brainid/site-i18n/antd';
 import { I18nProvider, useClientLocaleSync, useLocale, useTranslation } from '@brainid/site-i18n/react';
-import { ConfigProvider, Result } from 'antd';
+import { Result } from 'antd';
+import { SiteThemeProvider } from '@brainid/site-ui';
 import { Component } from 'react';
 import type { ReactNode } from 'react';
 
-import { LocaleSwitch } from '@/components/locale-switch';
 import { i18n } from '@/locales';
 import '@/styles/global.css';
 
 function GeneralErrorPage(): ReactNode {
   const t = useTranslation();
+  const locale = useLocale();
   return (
-    <Result
-      status="error"
-      title={t('error.generalTitle')}
-      subTitle={t('error.generalDescription')}
-    />
+    <SiteThemeProvider locale={getAntdLocale(locale)}>
+      <Result
+        status="error"
+        title={t('error.generalTitle')}
+        subTitle={t('error.generalDescription')}
+      />
+    </SiteThemeProvider>
   );
 }
 
@@ -36,10 +39,9 @@ function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   const locale = useLocale();
 
   return (
-    <ConfigProvider locale={getAntdLocale(locale)}>
+    <SiteThemeProvider locale={getAntdLocale(locale)}>
       {children}
-      <LocaleSwitch />
-    </ConfigProvider>
+    </SiteThemeProvider>
   );
 }
 

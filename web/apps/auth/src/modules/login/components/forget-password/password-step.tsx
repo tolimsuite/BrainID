@@ -1,4 +1,4 @@
-import { LockTwoTone } from '@ant-design/icons';
+import { LockOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { ProForm, ProFormField } from '@ant-design/pro-components';
 import { Input, Typography } from 'antd';
@@ -42,7 +42,7 @@ export const PasswordStep = ({
           <Input.Password
             size="large"
             autoComplete="off"
-            prefix={<LockTwoTone className="icon" />}
+            prefix={<LockOutlined className="icon" />}
             placeholder={t('pages.login.forget-password.password.new')}
           />
         </ProFormField>
@@ -63,7 +63,7 @@ export const PasswordStep = ({
           <Input.Password
             size="large"
             autoComplete="off"
-            prefix={<LockTwoTone className="icon" />}
+            prefix={<LockOutlined className="icon" />}
             placeholder={t('pages.login.forget-password.password.confirm')}
           />
         </ProFormField>

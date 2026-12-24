@@ -28,7 +28,10 @@ describe('LocaleSwitch', () => {
       </I18nProvider>
     );
 
-    expect(screen.getByRole('button', { name: '切换语言' }).textContent).toContain('EN');
+    const button = screen.getByRole('button', { name: '切换语言' });
+    expect(button.textContent).toContain('EN');
+    expect(button.classList.contains('ant-btn-text')).toBe(true);
+    expect(button.querySelector('.lucide-globe')).not.toBeNull();
   });
 
   it('switches to English and back to Chinese', async () => {

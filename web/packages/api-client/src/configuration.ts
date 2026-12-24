@@ -3,7 +3,7 @@
  * BrainID
  * BrainID identity and authorization API
  *
- * The version of the OpenAPI document: 0.1.10-ga
+ * The version of the OpenAPI document: 0.1.11-ga
  *
  *
  * This file is part of the checked-in BrainID API client.

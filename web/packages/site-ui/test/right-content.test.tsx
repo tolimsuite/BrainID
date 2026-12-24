@@ -2,6 +2,7 @@ import { createI18n } from '@brainid/site-i18n';
 import type { I18n } from '@brainid/site-i18n';
 import { I18nProvider } from '@brainid/site-i18n/react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AvatarDropdown } from '../src/components/right-content';
@@ -35,10 +36,25 @@ describe('AvatarDropdown', () => {
       </AvatarDropdown>
     );
 
-    fireEvent.mouseEnter(screen.getByText('avatar'));
+    fireEvent.click(screen.getByText('avatar'));
 
     expect(await screen.findByText('我的账户')).toBeDefined();
     expect(screen.getByText('退出登录')).toBeDefined();
+  });
+
+  it('opens the account menu with the keyboard', async () => {
+    const user = userEvent.setup();
+    renderWithI18n(
+      <AvatarDropdown currentUser={{ username: 'admin' }}>
+        <button type="button">账号菜单</button>
+      </AvatarDropdown>
+    );
+
+    const trigger = screen.getByRole('button', { name: '账号菜单' });
+    await user.tab();
+    expect(document.activeElement).toBe(trigger);
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('退出登录')).toBeDefined();
   });
 
   it('invokes the profile and logout handlers', async () => {
@@ -50,11 +66,11 @@ describe('AvatarDropdown', () => {
       </AvatarDropdown>
     );
 
-    fireEvent.mouseEnter(screen.getByText('avatar'));
+    fireEvent.click(screen.getByText('avatar'));
     fireEvent.click(await screen.findByText('退出登录'));
     expect(onLogout).toHaveBeenCalledTimes(1);
 
-    fireEvent.mouseEnter(screen.getByText('avatar'));
+    fireEvent.click(screen.getByText('avatar'));
     fireEvent.click(await screen.findByText('我的账户'));
     expect(onProfile).toHaveBeenCalledTimes(1);
   });

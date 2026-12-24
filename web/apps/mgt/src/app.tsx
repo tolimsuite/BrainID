@@ -1,11 +1,11 @@
 import { getAntdLocale } from '@brainid/site-i18n/antd';
 import { I18nProvider, useClientLocaleSync, useLocale } from '@brainid/site-i18n/react';
 import { AuthProvider } from '@brainid/site-authentication/react';
-import { App, ConfigProvider } from 'antd';
+import { SiteThemeProvider } from '@brainid/site-ui';
+import { App } from 'antd';
 import { Component } from 'react';
 import type { ReactNode } from 'react';
 
-import { LocaleSwitch } from '@/components/locale-switch';
 import { RouteGuard } from '@/components/route-guard';
 import { useApiErrorFeedback, useUnauthorizedRedirect } from '@/hooks';
 import { i18n } from '@/locales';
@@ -36,15 +36,14 @@ function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   const locale = useLocale();
 
   return (
-    <ConfigProvider locale={getAntdLocale(locale)}>
+    <SiteThemeProvider locale={getAntdLocale(locale)}>
       <App>
         <ApiErrorFeedback />
         <AuthProvider service={authService}>
           <RouteGuard>{children}</RouteGuard>
-          <LocaleSwitch />
         </AuthProvider>
       </App>
-    </ConfigProvider>
+    </SiteThemeProvider>
   );
 }
 

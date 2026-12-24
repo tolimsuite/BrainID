@@ -1,4 +1,4 @@
-import { LockTwoTone, UserOutlined } from '@ant-design/icons';
+import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { ProForm, ProFormField, ProFormText } from '@ant-design/pro-components';
 import { Input } from 'antd';
@@ -43,7 +43,7 @@ export const BindIdpForm = ({ submitting, onSubmit }: BindIdpFormProps): ReactEl
         <Input.Password
           size="large"
           autoComplete="off"
-          prefix={<LockTwoTone className="icon" />}
+          prefix={<LockOutlined className="icon" />}
           placeholder={t('pages.login.password.placeholder')}
         />
       </ProFormField>

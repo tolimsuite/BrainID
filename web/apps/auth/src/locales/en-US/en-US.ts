@@ -85,5 +85,8 @@ export default {
   'pages.login.mfa.otp.uri': 'otpauth URI',
   'pages.login.mfa.otp.setup_failed': 'Could not start OTP setup. Try again.',
   'pages.login.mfa.otp.loading': 'Generating enrollment details…',
-  'pages.login.mfa.reload': 'Reload'
+  'pages.login.mfa.reload': 'Reload',
+  'pages.login.hero.title': 'One identity.\nEvery access.',
+  'pages.login.welcome.title': 'Welcome back',
+  'pages.login.welcome.description': 'Sign in to continue to your work apps.'
 };

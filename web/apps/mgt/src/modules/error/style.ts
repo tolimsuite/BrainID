@@ -1,6 +1,15 @@
 import { createStyles } from 'antd-style';
 
 export default createStyles(({ token, css }) => ({
+  actions: css({
+    position: 'fixed',
+    top: 20,
+    right: 24,
+    zIndex: 20,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 4
+  }),
   container: css({
     display: 'flex',
     alignItems: 'center',

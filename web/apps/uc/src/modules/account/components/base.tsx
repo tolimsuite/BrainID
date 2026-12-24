@@ -72,7 +72,8 @@ const useStyles = createStyles(({ token, css }) => ({
   }),
   avatarName: css({
     verticalAlign: 'middle',
-    backgroundColor: `${token.colorPrimary} !important`
+    backgroundColor: `${token.colorPrimaryBg} !important`,
+    color: `${token.colorPrimaryText} !important`
   }),
   avatarMask: css({
     position: 'absolute',

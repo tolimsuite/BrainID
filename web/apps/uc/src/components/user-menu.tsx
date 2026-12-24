@@ -6,24 +6,32 @@ import { Avatar, message } from 'antd';
 import { createStyles } from 'antd-style';
 import type { ReactElement } from 'react';
 
-import { history } from '@@/core/history';
-
 const useStyles = createStyles(({ token, css }) => ({
   user: css({
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     maxWidth: 200,
-    padding: '2px 6px',
-    borderRadius: token.borderRadius,
+    padding: '4px 10px 4px 4px',
+    border: `1px solid ${token.colorBorderSecondary}`,
+    borderRadius: 'var(--brainid-radius-pill)',
+    backgroundColor: token.colorBgContainer,
+    color: token.colorText,
     cursor: 'pointer',
     '&:hover': {
       backgroundColor: token.colorBgTextHover
+    },
+    '@media (max-width: 600px)': {
+      gap: 0,
+      padding: 3,
+      borderColor: 'transparent',
+      backgroundColor: 'transparent'
     }
   }),
   avatar: css({
     flexShrink: 0,
-    backgroundColor: `${token.colorPrimary} !important`,
+    backgroundColor: `${token.colorPrimaryBg} !important`,
+    color: `${token.colorPrimaryText} !important`,
     fontSize: token.fontSizeSM
   }),
   name: css({
@@ -32,11 +40,17 @@ const useStyles = createStyles(({ token, css }) => ({
     fontSize: token.fontSize,
     lineHeight: '22px',
     whiteSpace: 'nowrap',
-    textOverflow: 'ellipsis'
+    textOverflow: 'ellipsis',
+    '@media (max-width: 600px)': {
+      display: 'none'
+    }
   }),
   arrow: css({
     color: token.colorTextTertiary,
-    fontSize: 10
+    fontSize: 10,
+    '@media (max-width: 600px)': {
+      display: 'none'
+    }
   })
 }));
 
@@ -59,16 +73,15 @@ export const UserMenu = (): ReactElement => {
   return (
     <AvatarDropdown
       currentUser={{ username: name, avatar: currentUser?.avatar }}
-      onProfile={() => history.push('/account')}
       onLogout={handleLogout}
     >
-      <span className={styles.user}>
+      <button type="button" className={styles.user} aria-label={name}>
         <Avatar size={24} className={styles.avatar} src={currentUser?.avatar || undefined}>
           {name.substring(0, 1)}
         </Avatar>
         <span className={styles.name}>{name}</span>
         <DownOutlined className={styles.arrow} />
-      </span>
+      </button>
     </AvatarDropdown>
   );
 };

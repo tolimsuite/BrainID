@@ -1,16 +1,21 @@
 import { I18nProvider } from '@brainid/site-i18n/react';
+import { useThemeStore } from '@brainid/site-ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { i18n } from '../src/locales';
-import { ForbiddenPage, NotFoundPage } from '../src/modules/error';
+import { ForbiddenPage, GeneralErrorPage, NotFoundPage } from '../src/modules/error';
 
 function renderPage(page: ReactElement) {
   return render(<I18nProvider i18n={i18n}>{page}</I18nProvider>);
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useThemeStore.setState({ mode: 'system' });
+  document.documentElement.removeAttribute('data-theme');
+});
 
 describe('error pages', () => {
   it('renders the forbidden page with a link back to login', () => {
@@ -27,5 +32,12 @@ describe('error pages', () => {
     renderPage(<NotFoundPage />);
 
     expect(screen.getByText('页面不存在')).toBeDefined();
+  });
+
+  it('keeps the selected theme on the general error fallback', () => {
+    useThemeStore.setState({ mode: 'dark' });
+    renderPage(<GeneralErrorPage />);
+
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 });

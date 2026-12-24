@@ -1,4 +1,6 @@
-import { useTranslation } from '@brainid/site-i18n/react';
+import { getAntdLocale } from '@brainid/site-i18n/antd';
+import { useLocale, useTranslation } from '@brainid/site-i18n/react';
+import { SiteThemeProvider } from '@brainid/site-ui';
 import type { ReactElement } from 'react';
 
 import { ErrorCard } from './components/error-card';
@@ -47,13 +49,16 @@ export const ForbiddenPage = (): ReactElement => {
 
 export const GeneralErrorPage = (): ReactElement => {
   const t = useTranslation();
+  const locale = useLocale();
 
   return (
-    <ErrorCard
-      status="error"
-      title={t('error.generalTitle')}
-      description={t('error.generalDescription')}
-    />
+    <SiteThemeProvider locale={getAntdLocale(locale)}>
+      <ErrorCard
+        status="error"
+        title={t('error.generalTitle')}
+        description={t('error.generalDescription')}
+      />
+    </SiteThemeProvider>
   );
 };
 

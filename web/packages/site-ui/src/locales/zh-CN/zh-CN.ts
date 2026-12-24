@@ -10,5 +10,9 @@ export default {
   'component.right_content.about.description':
     'BrainID 企业身份与访问管理平台，提供统一认证、单点登录、身份同步与访问控制能力。',
   'component.user_select.load_failed': '用户加载失败',
-  'component.user_select.retry': '重试'
+  'component.user_select.retry': '重试',
+  'component.theme.switch': '切换主题',
+  'component.theme.light': '浅色',
+  'component.theme.dark': '深色',
+  'component.theme.system': '跟随系统'
 };

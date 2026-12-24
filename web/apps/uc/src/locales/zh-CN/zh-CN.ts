@@ -14,6 +14,7 @@ export default {
   'app.send_successfully': '发送成功',
   'app.send_failed': '发送失败',
   'menu.account': '我的账户',
+  'page.account.description': '管理你的个人资料、登录安全与第三方账号绑定。',
   'error.title': '出错了',
   'error.description': '页面暂时无法访问，请稍后重试。',
   'error.retry': '重试',

@@ -7,15 +7,15 @@
     },
     "apps/auth": {
       "name": "@brainid/auth",
-      "version": "0.1.10-ga",
+      "version": "0.1.11-ga",
       "dependencies": {
         "@ant-design/icons": "^6.3.4",
         "@ant-design/pro-components": "^3.1.16-2",
-        "@brainid/api-client": "0.1.10-ga",
-        "@brainid/site-authentication": "0.1.10-ga",
-        "@brainid/site-i18n": "0.1.10-ga",
-        "@brainid/site-ui": "0.1.10-ga",
-        "@brainid/site-utils": "0.1.10-ga",
+        "@brainid/api-client": "0.1.11-ga",
+        "@brainid/site-authentication": "0.1.11-ga",
+        "@brainid/site-i18n": "0.1.11-ga",
+        "@brainid/site-ui": "0.1.11-ga",
+        "@brainid/site-utils": "0.1.11-ga",
         "antd": "^6.7.4",
         "antd-style": "^4.1.0",
         "google-libphonenumber": "^3.2.49",
@@ -36,16 +36,16 @@
     },
     "apps/mgt": {
       "name": "@brainid/mgt",
-      "version": "0.1.10-ga",
+      "version": "0.1.11-ga",
       "dependencies": {
-        "@ant-design/charts": "^2.6.5",
         "@ant-design/icons": "^6.3.4",
+        "@ant-design/plots": "^2.6.8",
         "@ant-design/pro-components": "^3.1.16-2",
-        "@brainid/api-client": "0.1.10-ga",
-        "@brainid/site-authentication": "0.1.10-ga",
-        "@brainid/site-i18n": "0.1.10-ga",
-        "@brainid/site-ui": "0.1.10-ga",
-        "@brainid/site-utils": "0.1.10-ga",
+        "@brainid/api-client": "0.1.11-ga",
+        "@brainid/site-authentication": "0.1.11-ga",
+        "@brainid/site-i18n": "0.1.11-ga",
+        "@brainid/site-ui": "0.1.11-ga",
+        "@brainid/site-utils": "0.1.11-ga",
         "antd": "^6.7.4",
         "antd-style": "^4.1.0",
         "dayjs": "^1.11.23",
@@ -68,15 +68,15 @@
     },
     "apps/uc": {
       "name": "@brainid/uc",
-      "version": "0.1.10-ga",
+      "version": "0.1.11-ga",
       "dependencies": {
         "@ant-design/icons": "^6.3.4",
         "@ant-design/pro-components": "^3.1.16-2",
-        "@brainid/api-client": "0.1.10-ga",
-        "@brainid/site-authentication": "0.1.10-ga",
-        "@brainid/site-i18n": "0.1.10-ga",
-        "@brainid/site-ui": "0.1.10-ga",
-        "@brainid/site-utils": "0.1.10-ga",
+        "@brainid/api-client": "0.1.11-ga",
+        "@brainid/site-authentication": "0.1.11-ga",
+        "@brainid/site-i18n": "0.1.11-ga",
+        "@brainid/site-ui": "0.1.11-ga",
+        "@brainid/site-utils": "0.1.11-ga",
         "antd": "^6.7.4",
         "antd-img-crop": "^4.30.0",
         "antd-style": "^4.1.0",
@@ -98,9 +98,9 @@
     },
     "e2e": {
       "name": "@brainid/e2e",
-      "version": "0.1.10-ga",
+      "version": "0.1.11-ga",
       "dependencies": {
-        "@brainid/api-client": "0.1.10-ga"
+        "@brainid/api-client": "0.1.11-ga"
       },
       "devDependencies": {
         "@playwright/test": "^1.66.1",
@@ -110,7 +110,7 @@
     },
     "packages/api-client": {
       "name": "@brainid/api-client",
-      "version": "0.1.10-ga",
+      "version": "0.1.11-ga",
       "dependencies": {
         "axios": "^1.22.0",
         "qs": "^6.17.1"
@@ -125,10 +125,10 @@
     },
     "packages/site-authentication": {
       "name": "@brainid/site-authentication",
-      "version": "0.1.10-ga",
+      "version": "0.1.11-ga",
       "dependencies": {
-        "@brainid/api-client": "0.1.10-ga",
-        "@brainid/site-utils": "0.1.10-ga",
+        "@brainid/api-client": "0.1.11-ga",
+        "@brainid/site-utils": "0.1.11-ga",
         "axios": "^1.22.0"
       },
       "devDependencies": {
@@ -147,7 +147,7 @@
     },
     "packages/site-i18n": {
       "name": "@brainid/site-i18n",
-      "version": "0.1.10-ga",
+      "version": "0.1.11-ga",
       "devDependencies": {
         "@testing-library/react": "^16.3.3",
         "@types/react": "^19.3.4",
@@ -169,18 +169,22 @@
     },
     "packages/site-ui": {
       "name": "@brainid/site-ui",
-      "version": "0.1.10-ga",
+      "version": "0.1.11-ga",
       "dependencies": {
-        "@brainid/site-i18n": "0.1.10-ga",
-        "@brainid/site-utils": "0.1.10-ga"
+        "@brainid/site-i18n": "0.1.11-ga",
+        "@brainid/site-utils": "0.1.11-ga",
+        "lucide-react": "^1.96.0",
+        "motion": "^15.0.3",
+        "zustand": "^5.1.1"
       },
       "devDependencies": {
         "@ahooksjs/use-url-state": "^3.5.1",
-        "@ant-design/charts": "^2.6.7",
         "@ant-design/icons": "^6.3.4",
         "@ant-design/maps": "^1.0.8",
         "@ant-design/pro-components": "^3.1.16-2",
+        "@testing-library/jest-dom": "^8.0.0",
         "@testing-library/react": "^16.3.3",
+        "@testing-library/user-event": "^14.6.15",
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
         "ahooks": "^3.11.0",
@@ -198,7 +202,6 @@
       },
       "peerDependencies": {
         "@ahooksjs/use-url-state": "^3.5.1",
-        "@ant-design/charts": "^2.6.7",
         "@ant-design/icons": "^6.3.4",
         "@ant-design/maps": "^1.0.8",
         "@ant-design/pro-components": "^3.1.16-2",
@@ -215,7 +218,7 @@
     },
     "packages/site-utils": {
       "name": "@brainid/site-utils",
-      "version": "0.1.10-ga",
+      "version": "0.1.11-ga",
       "devDependencies": {
         "jsdom": "^31.3.0",
         "typescript": "~7.1.2",
@@ -283,6 +286,12 @@
     }
   },
   "packages": {
+    "@adobe/css-tools": [
+      "@adobe/css-tools@4.5.0",
+      "https://registry.npmmirror.com/@adobe/css-tools/-/css-tools-4.5.0.tgz",
+      {},
+      "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="
+    ],
     "@ahooksjs/use-request": [
       "@ahooksjs/use-request@2.8.15",
       "https://registry.npmmirror.com/@ahooksjs/use-request/-/use-request-2.8.15.tgz",
@@ -331,25 +340,9 @@
       {},
       "sha512-0vr5GCwM7xlAl6NxG1lPbABO+SYioNJL3HVy2FA8wTlsIMoZvQwcwsxTw6eLQCiN9V2UQ8kBtfz8DW8utVVE5w=="
     ],
-    "@ant-design/charts": [
-      "@ant-design/charts@2.6.7",
-      "https://registry.npmmirror.com/@ant-design/charts/-/charts-2.6.7.tgz",
-      {
-        "dependencies": {
-          "@ant-design/graphs": "^2.1.1",
-          "@ant-design/plots": "^2.6.7",
-          "lodash": "^4.17.21"
-        },
-        "peerDependencies": {
-          "react": ">=16.8.4",
-          "react-dom": ">=16.8.4"
-        }
-      },
-      "sha512-XfmsnspUpfrMlRFGTwmHJ2TPKcosq5a5nSxAfIOpEXAvmJBT2N16oejGTZhUFTzba8W3XtBOziwRAXmDmLUqvA=="
-    ],
     "@ant-design/charts-util": [
-      "@ant-design/charts-util@0.0.1-alpha.7",
-      "https://registry.npmmirror.com/@ant-design/charts-util/-/charts-util-0.0.1-alpha.7.tgz",
+      "@ant-design/charts-util@0.0.3",
+      "https://registry.npmmirror.com/@ant-design/charts-util/-/charts-util-0.0.3.tgz",
       {
         "dependencies": {
           "lodash": "^4.17.21"
@@ -359,7 +352,7 @@
           "react-dom": ">=16.8.4"
         }
       },
-      "sha512-Yh0o6EdO6SvdSnStFZMbnUzjyymkVzV+TQ9ymVW9hlVgO/fUkUII3JYSdV+UVcFnYwUF0YiDKuSTLCZNAzg2bQ=="
+      "sha512-x1H7UT6t4dXAyGRoHqlOnEsEqBSTANFGTZEAMI0CWYhYUpp13n0o9grl9oPtoL6FEQMjUBTY+zGJKlHkz8smMw=="
     ],
     "@ant-design/colors": [
       "@ant-design/colors@8.0.1",
@@ -412,25 +405,6 @@
       "https://registry.npmmirror.com/@ant-design/fast-color/-/fast-color-3.0.1.tgz",
       {},
       "sha512-esKJegpW4nckh0o6kV3Tkb7NPIZYbPnnFxmQDUmL08ukXZAvV85TZBr70eGuke/CIArLaP6aw8lt9KILjnWuOw=="
-    ],
-    "@ant-design/graphs": [
-      "@ant-design/graphs@2.1.1",
-      "https://registry.npmmirror.com/@ant-design/graphs/-/graphs-2.1.1.tgz",
-      {
-        "dependencies": {
-          "@ant-design/charts-util": "0.0.1-alpha.7",
-          "@antv/g6": "^5.0.44",
-          "@antv/g6-extension-react": "^0.2.0",
-          "@antv/graphin": "^3.0.4",
-          "lodash": "^4.17.21",
-          "styled-components": "^6.1.15"
-        },
-        "peerDependencies": {
-          "react": ">=16.8.4",
-          "react-dom": ">=16.8.4"
-        }
-      },
-      "sha512-qT3Oo8BWeoAmZEy9gfR6uIk+rczbNJ3sWXKonoOD5koATWv7dY0kgvS1JnhdM1QW4FkfPPJTeQVSlRRUtvWDwA=="
     ],
     "@ant-design/icons": [
       "@ant-design/icons@6.3.4",
@@ -804,17 +778,6 @@
       {},
       "sha512-+562v9k4aI80m1+VuMHehNJWLOFjBnXn3tdOitzD0il5b7smkSBal4+a3oKiQTbrwMmN/TBUMDvbdoWDehgOww=="
     ],
-    "@antv/algorithm": [
-      "@antv/algorithm@0.1.26",
-      "https://registry.npmmirror.com/@antv/algorithm/-/algorithm-0.1.26.tgz",
-      {
-        "dependencies": {
-          "@antv/util": "^2.0.13",
-          "tslib": "^2.0.0"
-        }
-      },
-      "sha512-DVhcFSQ8YQnMNW34Mk8BSsfc61iC1sAnmcfYoXTAshYHuU50p/6b7x3QYaGctDNKWGvi1ub7mPcSY0bK+aN0qg=="
-    ],
     "@antv/async-hook": [
       "@antv/async-hook@2.2.9",
       "https://registry.npmmirror.com/@antv/async-hook/-/async-hook-2.2.9.tgz",
@@ -957,20 +920,6 @@
       },
       "sha512-Wcw3cqYdNsJQCegUKZhxnRh+r+EgBhChEZfWu54gfiKUpK6yVcSAAR5wqCXhGsoSyaGfUHIdpSBR9rMRpjGStA=="
     ],
-    "@antv/g-svg": [
-      "@antv/g-svg@2.1.4",
-      "https://registry.npmmirror.com/@antv/g-svg/-/g-svg-2.1.4.tgz",
-      {
-        "dependencies": {
-          "@antv/g-lite": "2.7.3",
-          "@antv/util": "^3.3.5",
-          "@babel/runtime": "^7.25.6",
-          "gl-matrix": "^3.4.3",
-          "tslib": "^2.5.3"
-        }
-      },
-      "sha512-sbHopwG2AWKJ4eYU73hcOzz9/ygxQKy82Tv6auoQ8i38FBS34kswtTN6zyaL7xO0k+iSIMlKcAjTvaNe3NUJcQ=="
-    ],
     "@antv/g2": [
       "@antv/g2@5.4.9",
       "https://registry.npmmirror.com/@antv/g2/-/g2-5.4.9.tgz",
@@ -1003,72 +952,6 @@
         }
       },
       "sha512-KJXCXO7as+h0hDqirGXf1omrNuYzQmY3VmBmp7lIvkepbQ7sz3pPwy895r1FWETGF3vTk5UeFcAF5yzzBHWgbw=="
-    ],
-    "@antv/g6": [
-      "@antv/g6@5.1.1",
-      "https://registry.npmmirror.com/@antv/g6/-/g6-5.1.1.tgz",
-      {
-        "dependencies": {
-          "@antv/algorithm": "^0.1.26",
-          "@antv/component": "^2.1.7",
-          "@antv/event-emitter": "^0.1.3",
-          "@antv/g": "^6.1.28",
-          "@antv/g-canvas": "^2.0.48",
-          "@antv/g-plugin-dragndrop": "^2.0.38",
-          "@antv/graphlib": "^2.0.4",
-          "@antv/hierarchy": "^0.7.1",
-          "@antv/layout": "^2.0.0",
-          "@antv/util": "^3.3.11",
-          "bubblesets-js": "^2.3.4"
-        }
-      },
-      "sha512-50bXxMUf4mChyOv4ePVeWZLwotih9VunKfp0a++Wofv/wCyY8fb9+CV2wouIBCOZnd5ydBRA4NNaX9yLJzqa2w=="
-    ],
-    "@antv/g6-extension-react": [
-      "@antv/g6-extension-react@0.2.7",
-      "https://registry.npmmirror.com/@antv/g6-extension-react/-/g6-extension-react-0.2.7.tgz",
-      {
-        "dependencies": {
-          "@antv/g": "^6.1.24",
-          "@antv/g-svg": "^2.0.38"
-        },
-        "peerDependencies": {
-          "@antv/g6": "^5.1.0",
-          "react": ">=16.8",
-          "react-dom": ">=16.8"
-        }
-      },
-      "sha512-X/zxGiL/kyJ+5xteX1+P2mI07oLw+zfvKcIHxfynL7IGCQCwQ6q91LkJaOlSDTuWhNRXwnwJ4Cf2Nt/9Dhq5Dg=="
-    ],
-    "@antv/graphin": [
-      "@antv/graphin@3.0.5",
-      "https://registry.npmmirror.com/@antv/graphin/-/graphin-3.0.5.tgz",
-      {
-        "dependencies": {
-          "@antv/g6": "^5.0.28"
-        },
-        "peerDependencies": {
-          "react": "^18.0.0 || ^19.1.0",
-          "react-dom": "^18.0.0 || ^19.1.0"
-        }
-      },
-      "sha512-V/j8R8Ty44wUqxVIYLdpPuIO8WWCTIVq1eBJg5YRunL5t5o5qAFpC/qkQxslbBMWyKdIH0oWBnvHA74riGi7cw=="
-    ],
-    "@antv/graphlib": [
-      "@antv/graphlib@2.0.4",
-      "https://registry.npmmirror.com/@antv/graphlib/-/graphlib-2.0.4.tgz",
-      {
-        "dependencies": {
-          "@antv/event-emitter": "^0.1.3"
-        }
-      },
-      "sha512-zc/5oQlsdk42Z0ib1mGklwzhJ5vczLFiPa1v7DgJkTbgJ2YxRh9xdarf86zI49sKVJmgbweRpJs7Nu5bIiwv4w=="
-    ],
-    "@antv/hierarchy": [
-      "@antv/hierarchy@0.7.1",
-      "https://registry.npmmirror.com/@antv/hierarchy/-/hierarchy-0.7.1.tgz",
-      {},
-      "sha512-7r22r+HxfcRZp79ZjGmsn97zgC1Iajrv0Mm9DIgx3lPfk+Kme2MG/+EKdZj1iEBsN0rJRzjWVPGL5YrBdVHchw=="
     ],
     "@antv/l7": [
       "@antv/l7@2.29.1",
@@ -1274,28 +1157,6 @@
         }
       },
       "sha512-aIl9K6I5MwMIU+Xxq/oOKXn0roAg5c73RjCXNmbTu8kxFEUUvCqU/35EDtfhWY7JKJeKnWRcl0fgDmTrD0t4iA=="
-    ],
-    "@antv/layout": [
-      "@antv/layout@2.1.1",
-      "https://registry.npmmirror.com/@antv/layout/-/layout-2.1.1.tgz",
-      {
-        "dependencies": {
-          "@antv/event-emitter": "^0.1.3",
-          "@antv/expr": "^1.0.2",
-          "@antv/graphlib": "^2.0.0",
-          "@antv/util": "^3.3.2",
-          "@antv/vendor": "^1.0.11",
-          "comlink": "^4.4.1",
-          "d3-force": "^3.0.0",
-          "d3-force-3d": "^3.0.5",
-          "d3-octree": "^1.0.2",
-          "d3-quadtree": "^3.0.1",
-          "dagre": "^0.8.5",
-          "ml-matrix": "^6.10.4",
-          "tslib": "^2.8.1"
-        }
-      },
-      "sha512-GS9qldLof6yER0G1GvfqXt+a47X7z+A90w6UVv+Do2LBEpAInGsvRjgszw03W+yJNvF2x060EoyWRoR96dvbnQ=="
     ],
     "@antv/scale": [
       "@antv/scale@0.5.2",
@@ -4846,6 +4707,28 @@
       },
       "sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q=="
     ],
+    "@testing-library/jest-dom": [
+      "@testing-library/jest-dom@8.0.0",
+      "https://registry.npmmirror.com/@testing-library/jest-dom/-/jest-dom-8.0.0.tgz",
+      {
+        "dependencies": {
+          "@adobe/css-tools": "^4.4.0",
+          "aria-query": "^5.0.0",
+          "css.escape": "^1.5.1",
+          "dom-accessibility-api": "^0.6.3",
+          "picocolors": "^1.1.1",
+          "redent": "^3.0.0"
+        },
+        "peerDependencies": {
+          "@testing-library/dom": ">=10 <11",
+          "vitest": ">=5 <6"
+        },
+        "optionalPeers": [
+          "vitest"
+        ]
+      },
+      "sha512-Nu45KEeFgP/ydCMipnisMblq6YHViqEFi3fKN0a40s+zdKDDD7vEPCEavS0i7i4RxmclcEIL8q2o42pu+WgNgg=="
+    ],
     "@testing-library/react": [
       "@testing-library/react@16.3.3",
       "https://registry.npmmirror.com/@testing-library/react/-/react-16.3.3.tgz",
@@ -4866,6 +4749,16 @@
         ]
       },
       "sha512-Uo193NgQbPMz6lrrhtRQQFcMC6Re/ELLFbbuVL30WDlZxlpZf9/lMHTAVxPRLw1q1iu9OJmR1c2BLiENRstdBg=="
+    ],
+    "@testing-library/user-event": [
+      "@testing-library/user-event@14.6.15",
+      "https://registry.npmmirror.com/@testing-library/user-event/-/user-event-14.6.15.tgz",
+      {
+        "peerDependencies": {
+          "@testing-library/dom": ">=7.21.4"
+        }
+      },
+      "sha512-f4UV7aw+F+5JjUPQ+sGeNmh6DH5N0Op2RpGkNfkJszC/sWLOIwCNaicdzR0xz5cb1GXbQwz/cWPm8XBmALkcHQ=="
     ],
     "@turf/bbox": [
       "@turf/bbox@6.5.0",
@@ -5692,7 +5585,7 @@
     ],
     "@umijs/ast": [
       "@umijs/ast@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/ast/-/ast-4.7.47.tgz",
       {
         "dependencies": {
           "@umijs/bundler-utils": "4.7.47"
@@ -5702,7 +5595,7 @@
     ],
     "@umijs/babel-preset-umi": [
       "@umijs/babel-preset-umi@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/babel-preset-umi/-/babel-preset-umi-4.7.47.tgz",
       {
         "dependencies": {
           "@babel/runtime": "7.23.6",
@@ -5716,7 +5609,7 @@
     ],
     "@umijs/bundler-esbuild": [
       "@umijs/bundler-esbuild@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/bundler-esbuild/-/bundler-esbuild-4.7.47.tgz",
       {
         "dependencies": {
           "@umijs/bundler-utils": "4.7.47",
@@ -5755,7 +5648,7 @@
     ],
     "@umijs/bundler-utils": [
       "@umijs/bundler-utils@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/bundler-utils/-/bundler-utils-4.7.47.tgz",
       {
         "dependencies": {
           "@umijs/utils": "4.7.47",
@@ -5769,7 +5662,7 @@
     ],
     "@umijs/bundler-utoopack": [
       "@umijs/bundler-utoopack@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/bundler-utoopack/-/bundler-utoopack-4.7.47.tgz",
       {
         "dependencies": {
           "@umijs/bundler-utils": "4.7.47",
@@ -5792,7 +5685,7 @@
     ],
     "@umijs/bundler-vite": [
       "@umijs/bundler-vite@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/bundler-vite/-/bundler-vite-4.7.47.tgz",
       {
         "dependencies": {
           "@svgr/core": "6.5.1",
@@ -5816,7 +5709,7 @@
     ],
     "@umijs/bundler-webpack": [
       "@umijs/bundler-webpack@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/bundler-webpack/-/bundler-webpack-4.7.47.tgz",
       {
         "dependencies": {
           "@svgr/core": "6.5.1",
@@ -5855,7 +5748,7 @@
     ],
     "@umijs/core": [
       "@umijs/core@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/core/-/core-4.7.47.tgz",
       {
         "dependencies": {
           "@umijs/bundler-utils": "4.7.47",
@@ -5883,7 +5776,7 @@
     ],
     "@umijs/lint": [
       "@umijs/lint@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/lint/-/lint-4.7.47.tgz",
       {
         "dependencies": {
           "@babel/core": "7.23.6",
@@ -6017,7 +5910,7 @@
     ],
     "@umijs/max": [
       "@umijs/max@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/max/-/max-4.7.47.tgz",
       {
         "dependencies": {
           "@umijs/lint": "4.7.47",
@@ -6035,7 +5928,7 @@
     ],
     "@umijs/mfsu": [
       "@umijs/mfsu@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/mfsu/-/mfsu-4.7.47.tgz",
       {
         "dependencies": {
           "@umijs/bundler-esbuild": "4.7.47",
@@ -6049,7 +5942,7 @@
     ],
     "@umijs/plugin-run": [
       "@umijs/plugin-run@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/plugin-run/-/plugin-run-4.7.47.tgz",
       {
         "dependencies": {
           "@umijs/utils": "4.7.47",
@@ -6060,7 +5953,7 @@
     ],
     "@umijs/plugins": [
       "@umijs/plugins@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/plugins/-/plugins-4.7.47.tgz",
       {
         "dependencies": {
           "@ahooksjs/use-request": "^2.0.0",
@@ -6101,7 +5994,7 @@
     ],
     "@umijs/preset-umi": [
       "@umijs/preset-umi@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/preset-umi/-/preset-umi-4.7.47.tgz",
       {
         "dependencies": {
           "@iconify/utils": "2.1.1",
@@ -6184,7 +6077,7 @@
     ],
     "@umijs/renderer-react": [
       "@umijs/renderer-react@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/renderer-react/-/renderer-react-4.7.47.tgz",
       {
         "dependencies": {
           "@babel/runtime": "7.23.6",
@@ -6209,7 +6102,7 @@
     ],
     "@umijs/server": [
       "@umijs/server@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/server/-/server-4.7.47.tgz",
       {
         "dependencies": {
           "@umijs/bundler-utils": "4.7.47",
@@ -6223,7 +6116,7 @@
     ],
     "@umijs/test": [
       "@umijs/test@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/test/-/test-4.7.47.tgz",
       {
         "dependencies": {
           "@babel/plugin-transform-modules-commonjs": "7.23.3",
@@ -6255,7 +6148,7 @@
     ],
     "@umijs/utils": [
       "@umijs/utils@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/utils/-/utils-4.7.47.tgz",
       {
         "dependencies": {
           "chokidar": "3.5.3",
@@ -6276,13 +6169,13 @@
     ],
     "@umijs/zod2ts": [
       "@umijs/zod2ts@4.7.47",
-      "",
+      "https://registry.npmmirror.com/@umijs/zod2ts/-/zod2ts-4.7.47.tgz",
       {},
       "sha512-wZsWuiWfqdpgK7vM1KCE4pyM9khUVgSlZlEXjrus8e267vdu5v0bZk5L6dNdwH7cTFk4tHEhMRmVizS+Vw0Azw=="
     ],
     "@utoo/pack": [
       "@utoo/pack@1.6.23",
-      "",
+      "https://registry.npmmirror.com/@utoo/pack/-/pack-1.6.23.tgz",
       {
         "dependencies": {
           "@babel/code-frame": "7.22.5",
@@ -6324,7 +6217,7 @@
     ],
     "@utoo/pack-darwin-arm64": [
       "@utoo/pack-darwin-arm64@1.6.23",
-      "",
+      "https://registry.npmmirror.com/@utoo/pack-darwin-arm64/-/pack-darwin-arm64-1.6.23.tgz",
       {
         "os": "darwin",
         "cpu": "arm64"
@@ -6333,7 +6226,7 @@
     ],
     "@utoo/pack-darwin-x64": [
       "@utoo/pack-darwin-x64@1.6.23",
-      "",
+      "https://registry.npmmirror.com/@utoo/pack-darwin-x64/-/pack-darwin-x64-1.6.23.tgz",
       {
         "os": "darwin",
         "cpu": "x64"
@@ -6342,7 +6235,7 @@
     ],
     "@utoo/pack-linux-arm64-gnu": [
       "@utoo/pack-linux-arm64-gnu@1.6.23",
-      "",
+      "https://registry.npmmirror.com/@utoo/pack-linux-arm64-gnu/-/pack-linux-arm64-gnu-1.6.23.tgz",
       {
         "os": "linux",
         "cpu": "arm64"
@@ -6351,7 +6244,7 @@
     ],
     "@utoo/pack-linux-arm64-musl": [
       "@utoo/pack-linux-arm64-musl@1.6.23",
-      "",
+      "https://registry.npmmirror.com/@utoo/pack-linux-arm64-musl/-/pack-linux-arm64-musl-1.6.23.tgz",
       {
         "os": "linux",
         "cpu": "arm64"
@@ -6360,7 +6253,7 @@
     ],
     "@utoo/pack-linux-x64-gnu": [
       "@utoo/pack-linux-x64-gnu@1.6.23",
-      "",
+      "https://registry.npmmirror.com/@utoo/pack-linux-x64-gnu/-/pack-linux-x64-gnu-1.6.23.tgz",
       {
         "os": "linux",
         "cpu": "x64"
@@ -6369,7 +6262,7 @@
     ],
     "@utoo/pack-linux-x64-musl": [
       "@utoo/pack-linux-x64-musl@1.6.23",
-      "",
+      "https://registry.npmmirror.com/@utoo/pack-linux-x64-musl/-/pack-linux-x64-musl-1.6.23.tgz",
       {
         "os": "linux",
         "cpu": "x64"
@@ -6378,7 +6271,7 @@
     ],
     "@utoo/pack-shared": [
       "@utoo/pack-shared@1.6.23",
-      "",
+      "https://registry.npmmirror.com/@utoo/pack-shared/-/pack-shared-1.6.23.tgz",
       {
         "dependencies": {
           "@babel/code-frame": "7.22.5",
@@ -6389,30 +6282,12 @@
     ],
     "@utoo/pack-win32-x64-msvc": [
       "@utoo/pack-win32-x64-msvc@1.6.23",
-      "",
+      "https://registry.npmmirror.com/@utoo/pack-win32-x64-msvc/-/pack-win32-x64-msvc-1.6.23.tgz",
       {
         "os": "win32",
         "cpu": "x64"
       },
       "sha512-CMEj2w4AH6yAeMm8eCfBz3gp47h1MMbICUE4NA5ITxF+WYRyWUb7Sqq90GdOkXeKzBojVwC5JUF7daRyQFqa5A=="
-    ],
-    "@vitejs/plugin-react": [
-      "@vitejs/plugin-react@5.2.0",
-      "https://registry.npmmirror.com/@vitejs/plugin-react/-/plugin-react-5.2.0.tgz",
-      {
-        "dependencies": {
-          "@babel/core": "^7.29.0",
-          "@babel/plugin-transform-react-jsx-self": "^7.27.1",
-          "@babel/plugin-transform-react-jsx-source": "^7.27.1",
-          "@rolldown/pluginutils": "1.0.0-rc.3",
-          "@types/babel__core": "^7.20.5",
-          "react-refresh": "^0.18.0"
-        },
-        "peerDependencies": {
-          "vite": "^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0"
-        }
-      },
-      "sha512-YmKkfhOAi3wsB1PhJq5Scj3GXMn3WvtQ/JC0xoopuHoXSdmtdStOpFrYaT1kie2YgFBcIe64ROzMYRjCrYOdYw=="
     ],
     "@vitest/mocker": [
       "@vitest/mocker@5.1.2",
@@ -6720,17 +6595,14 @@
       "sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ=="
     ],
     "ajv-keywords": [
-      "ajv-keywords@5.1.0",
-      "https://registry.npmmirror.com/ajv-keywords/-/ajv-keywords-5.1.0.tgz",
+      "ajv-keywords@3.5.2",
+      "https://registry.npmmirror.com/ajv-keywords/-/ajv-keywords-3.5.2.tgz",
       {
-        "dependencies": {
-          "fast-deep-equal": "^3.1.3"
-        },
         "peerDependencies": {
-          "ajv": "^8.8.2"
+          "ajv": "^6.9.1"
         }
       },
-      "sha512-YCS/JNFAUyr5vAuhk1DWm1CBxRHW9LbJ2ozWeemrIqpbsqKjHVxYPyi5GC0rjZIT5JxJ3virVTS8wk4i/Z+krw=="
+      "sha512-5p6WTN0DdTGVQk6VjcEju19IgaHudalcfabD7yhDGeA6bcQnmL+CpveLJq/3hvfwd1aof6L386Ougkx6RfyMIQ=="
     ],
     "ansi-html-community": [
       "ansi-html-community@0.0.8",
@@ -7504,12 +7376,6 @@
       },
       "sha512-V2o8YS2EhrKMO9AumnkK0ynynfFlsajpYupwq7S46H5mhcanwxDkNTw3K67wPIcKTH1ffkA4vhMOtAc7gRmPZw=="
     ],
-    "bubblesets-js": [
-      "bubblesets-js@2.3.4",
-      "https://registry.npmmirror.com/bubblesets-js/-/bubblesets-js-2.3.4.tgz",
-      {},
-      "sha512-DyMjHmpkS2+xcFNtyN00apJYL3ESdp9fTrkDr5+9Qg/GPqFmcWgGsK1akZnttE1XFxJ/VMy4DNNGMGYtmFp1Sg=="
-    ],
     "buffer": [
       "buffer@4.9.2",
       "https://registry.npmmirror.com/buffer/-/buffer-4.9.2.tgz",
@@ -7823,12 +7689,6 @@
         }
       },
       "sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg=="
-    ],
-    "comlink": [
-      "comlink@4.4.2",
-      "https://registry.npmmirror.com/comlink/-/comlink-4.4.2.tgz",
-      {},
-      "sha512-OxGdvBmJuNKSCMO4NTl1L47VRp6xn2wG4F/2hYzB6tiCb709otOxtEYCSvK80PtjODfXXZu8ds+Nw5kVCjqd2g=="
     ],
     "commander": [
       "commander@2.20.3",
@@ -8193,6 +8053,12 @@
       {},
       "sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ=="
     ],
+    "css.escape": [
+      "css.escape@1.5.1",
+      "https://registry.npmmirror.com/css.escape/-/css.escape-1.5.1.tgz",
+      {},
+      "sha512-YUifsXXuknHlUsmlgyY0PKzgPOr7/FjCePfHNt0jxm83wHZi44VDMQ7/fGNkjY3/jV1MC+1CmZbaHzugyeRtpg=="
+    ],
     "csscolorparser": [
       "csscolorparser@1.0.3",
       "https://registry.npmmirror.com/csscolorparser/-/csscolorparser-1.0.3.tgz",
@@ -8474,17 +8340,6 @@
       {},
       "sha512-1Il1aliroVSErrv5aulRBxAY+7+DnaoLIWGd1C6SsBTWDeobWiP/V69vwb8vT6abR1kKwaNe1196pmaQ1fK90A=="
     ],
-    "dagre": [
-      "dagre@0.8.5",
-      "https://registry.npmmirror.com/dagre/-/dagre-0.8.5.tgz",
-      {
-        "dependencies": {
-          "graphlib": "^2.1.8",
-          "lodash": "^4.17.15"
-        }
-      },
-      "sha512-/aTqmnRta7x7MCCpExk7HQL2O4owCT2h8NT//9I1OQ9vt29Pa0BzSAkR5lwFUcQ7491yVi/3CXU9jQ5o0Mn2Sw=="
-    ],
     "data-uri-to-buffer": [
       "data-uri-to-buffer@4.0.1",
       "https://registry.npmmirror.com/data-uri-to-buffer/-/data-uri-to-buffer-4.0.1.tgz",
@@ -8751,10 +8606,10 @@
       "sha512-yS+Q5i3hBf7GBkd4KG8a7eBNNWNGLTaEwwYWUijIYM7zrlYDM0BFXHjjPWlWZ1Rg7UaddZeIDmi9jF3HmqiQ2w=="
     ],
     "dom-accessibility-api": [
-      "dom-accessibility-api@0.5.16",
-      "https://registry.npmmirror.com/dom-accessibility-api/-/dom-accessibility-api-0.5.16.tgz",
+      "dom-accessibility-api@0.6.3",
+      "https://registry.npmmirror.com/dom-accessibility-api/-/dom-accessibility-api-0.6.3.tgz",
       {},
-      "sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg=="
+      "sha512-7ZgogeTnjuHbo+ct10G9Ffp0mif17idi0IyWNVA/wcwcm7NPOD/WEHVP3n7n3MhXqxoIYm8d6MuZohYWIZ4T3w=="
     ],
     "dom-align": [
       "dom-align@1.12.4",
@@ -9675,10 +9530,10 @@
       "sha512-R9h/VgWniW4ZRqx3Pd2/n3aGGbPmWilvHwzgrc6YQcFd2HzwPsIFLbrtfoU0hWorKUowd5Iqr5x3ZNv5H6bP+w=="
     ],
     "eventemitter3": [
-      "eventemitter3@4.0.7",
-      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-4.0.7.tgz",
+      "eventemitter3@5.0.4",
+      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-5.0.4.tgz",
       {},
-      "sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw=="
+      "sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw=="
     ],
     "events": [
       "events@3.3.0",
@@ -10071,6 +9926,27 @@
       {},
       "sha512-1X1NTtiJphryn/uLQz3whtY6jK3fTqoE3ohKs0tT+Ujr1W59oopxmoEh7Lu5p6vBaPbgoM0bzveAW4Qi5RyWDQ=="
     ],
+    "framer-motion": [
+      "framer-motion@15.0.3",
+      "https://registry.npmmirror.com/framer-motion/-/framer-motion-15.0.3.tgz",
+      {
+        "dependencies": {
+          "motion-dom": "15.0.3",
+          "motion-utils": "15.0.0"
+        },
+        "peerDependencies": {
+          "react": "^18.0.0 || ^19.0.0",
+          "react-dom": "^18.0.0 || ^19.0.0",
+          "remix": "^3.1.0"
+        },
+        "optionalPeers": [
+          "react",
+          "react-dom",
+          "remix"
+        ]
+      },
+      "sha512-JTZdDOaGU8bSoBSuZfgd6ChDjS69q3ikNblzl0BCzYAT54thl14AO3/l8vzJDZljazP1/Kf7AviquG89TkpJVA=="
+    ],
     "fresh": [
       "fresh@0.5.2",
       "https://registry.npmmirror.com/fresh/-/fresh-0.5.2.tgz",
@@ -10370,16 +10246,6 @@
       "https://registry.npmmirror.com/graphemer/-/graphemer-1.4.0.tgz",
       {},
       "sha512-EtKwoO6kxCL9WO5xipiHTZlSzBm7WLT627TqC/uVRd0HKmq8NXyebnNYxDoBi7wt8eTWrUrKXCOVaFq9x1kgag=="
-    ],
-    "graphlib": [
-      "graphlib@2.1.8",
-      "https://registry.npmmirror.com/graphlib/-/graphlib-2.1.8.tgz",
-      {
-        "dependencies": {
-          "lodash": "^4.17.15"
-        }
-      },
-      "sha512-jcLLfkpoVGmH7/InMC/1hIvOPSUh38oJtGhvrOFGzioE1DZ+0YW16RgmOJhHiuWTvGiJQ9Z1Ik43JvkRPRvE+A=="
     ],
     "grid-index": [
       "grid-index@1.1.0",
@@ -10885,12 +10751,6 @@
         }
       },
       "sha512-hmbYhX/9MUMF5uh7tOXyK/n0ZvWpad5caBA17GsC6vyuCqaWliRG5K1qS9inmUhEMaOBIW7/whAnSwveW/LtZw=="
-    ],
-    "is-any-array": [
-      "is-any-array@3.0.0",
-      "https://registry.npmmirror.com/is-any-array/-/is-any-array-3.0.0.tgz",
-      {},
-      "sha512-o4h+tylWykC4BD1vaejp6gDxoM13bwW8FGuNs4yIKpj8xbBJcRxJx8vZpq0dCr7ZDEfeKjmsi/euolKhX6f/ww=="
     ],
     "is-arguments": [
       "is-arguments@1.2.0",
@@ -11919,6 +11779,20 @@
       {},
       "sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ=="
     ],
+    "lucide-react": [
+      "lucide-react@1.96.0",
+      "https://registry.npmmirror.com/lucide-react/-/lucide-react-1.96.0.tgz",
+      {
+        "peerDependencies": {
+          "@types/react": "*",
+          "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+        },
+        "optionalPeers": [
+          "@types/react"
+        ]
+      },
+      "sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw=="
+    ],
     "lz-string": [
       "lz-string@1.5.0",
       "https://registry.npmmirror.com/lz-string/-/lz-string-1.5.0.tgz",
@@ -12245,54 +12119,47 @@
       {},
       "sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A=="
     ],
-    "ml-array-max": [
-      "ml-array-max@2.0.0",
-      "https://registry.npmmirror.com/ml-array-max/-/ml-array-max-2.0.0.tgz",
-      {
-        "dependencies": {
-          "is-any-array": "^3.0.0"
-        }
-      },
-      "sha512-QQZ4kENwpWmyNb98UXRDFXrmtIXuXtt1+bSbda/2KA85+F+rrJP8hZk6QOkCQXM2Th9mUDYdq/PNByPdT9ID4A=="
-    ],
-    "ml-array-min": [
-      "ml-array-min@2.0.0",
-      "https://registry.npmmirror.com/ml-array-min/-/ml-array-min-2.0.0.tgz",
-      {
-        "dependencies": {
-          "is-any-array": "^3.0.0"
-        }
-      },
-      "sha512-GRj6Ky6sW9vGL6yIjgsHmXZ9YgrdmcQ8nCxPqEGeKc6dkfYg1XDYxGFxADUjNuZyoCd5PUscWAS4N+cFaX6hFg=="
-    ],
-    "ml-array-rescale": [
-      "ml-array-rescale@2.0.0",
-      "https://registry.npmmirror.com/ml-array-rescale/-/ml-array-rescale-2.0.0.tgz",
-      {
-        "dependencies": {
-          "is-any-array": "^3.0.0",
-          "ml-array-max": "^2.0.0",
-          "ml-array-min": "^2.0.0"
-        }
-      },
-      "sha512-2GGtKfSno94/kIloWGvpp/U5Q5vLvLrza+SAaGsLeo6Xj4mEbA6Gqx+oTfZFkxnd1grT2X007HfJNs3T5BsiVg=="
-    ],
-    "ml-matrix": [
-      "ml-matrix@6.15.1",
-      "https://registry.npmmirror.com/ml-matrix/-/ml-matrix-6.15.1.tgz",
-      {
-        "dependencies": {
-          "is-any-array": "^3.0.0",
-          "ml-array-rescale": "^2.0.0"
-        }
-      },
-      "sha512-DUVxsB+hsXhha9FTp6kQiy6UopxW9F7IXsbWhYVTHRfKdb0UimLYUDYqLQ1WwGPERnp8T5Usbwb47xxkAzSfOg=="
-    ],
     "moment": [
       "moment@2.31.0",
       "https://registry.npmmirror.com/moment/-/moment-2.31.0.tgz",
       {},
       "sha512-0acOTfMiWOheYS4eoWb80yYMb/JLvVv9SHbs2PehaDzfUG0Bw855SKyk0IKTnPGa5+U2bmi3W68l1+sGLX/pvw=="
+    ],
+    "motion": [
+      "motion@15.0.3",
+      "https://registry.npmmirror.com/motion/-/motion-15.0.3.tgz",
+      {
+        "dependencies": {
+          "framer-motion": "15.0.3"
+        },
+        "peerDependencies": {
+          "react": "^18.0.0 || ^19.0.0",
+          "react-dom": "^18.0.0 || ^19.0.0",
+          "remix": "^3.1.0"
+        },
+        "optionalPeers": [
+          "react",
+          "react-dom",
+          "remix"
+        ]
+      },
+      "sha512-TNEN/ALprlMM/uhPSZyTnf3volbuE383YZ2U54Vs46KMahPt6nUu6uE5/d/S3IkGgkFiF4Eo/x4bbgjP/8JBgQ=="
+    ],
+    "motion-dom": [
+      "motion-dom@15.0.3",
+      "https://registry.npmmirror.com/motion-dom/-/motion-dom-15.0.3.tgz",
+      {
+        "dependencies": {
+          "motion-utils": "15.0.0"
+        }
+      },
+      "sha512-eqM+FHP/Xs49ZkeDbb6FTUeq/XETWiUgKESk5eMRhPYU2F0rg9plGEjMDw9q6+5GNSHjtl8VeOVJdCfHF5qsRQ=="
+    ],
+    "motion-utils": [
+      "motion-utils@15.0.0",
+      "https://registry.npmmirror.com/motion-utils/-/motion-utils-15.0.0.tgz",
+      {},
+      "sha512-n1UOgSR8ec3XouH9/QG9JCPYgnzzETEAYtbb1CzMHgm2n2hz+udAY30PzyecDOsSBd8Mh7ZdOq3VwyqQieAnFg=="
     ],
     "ms": [
       "ms@2.1.3",
@@ -16592,7 +16459,7 @@
     ],
     "umi": [
       "umi@4.7.47",
-      "",
+      "https://registry.npmmirror.com/umi/-/umi-4.7.47.tgz",
       {
         "dependencies": {
           "@babel/runtime": "7.23.6",
@@ -17301,6 +17168,25 @@
       },
       "sha512-oEGMDB6pOP2S6OwRR4PdVv610zrjnA3Bh+JnSG12fYJlBKjtNAoEb5fSUoCOOINlH96I2fU38/A2UpRKs67xYQ=="
     ],
+    "zustand": [
+      "zustand@5.1.1",
+      "https://registry.npmmirror.com/zustand/-/zustand-5.1.1.tgz",
+      {
+        "peerDependencies": {
+          "@types/react": ">=18.0.0",
+          "immer": ">=9.0.6",
+          "react": ">=18.0.0",
+          "use-sync-external-store": ">=1.2.0"
+        },
+        "optionalPeers": [
+          "@types/react",
+          "immer",
+          "react",
+          "use-sync-external-store"
+        ]
+      },
+      "sha512-gFaQOZA92bF7cdh3zdiL66Xu3tXPqiSTzCmQBUYqGwwOaEUX+khKyJfY4mSauIOuZ2fJ7f02roWTGBFwa5a0cg=="
+    ],
     "@ahooksjs/use-request/react": [
       "react@17.0.2",
       "https://registry.npmmirror.com/react/-/react-17.0.2.tgz",
@@ -17317,43 +17203,6 @@
       "https://registry.npmmirror.com/tslib/-/tslib-2.9.1.tgz",
       {},
       "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="
-    ],
-    "@ant-design/graphs/styled-components": [
-      "styled-components@6.7.0",
-      "https://registry.npmmirror.com/styled-components/-/styled-components-6.7.0.tgz",
-      {
-        "dependencies": {
-          "@emotion/is-prop-valid": "1.4.0",
-          "@types/stylis": "4.2.7",
-          "css-to-react-native": "3.2.0",
-          "csstype": "3.2.3",
-          "stylis": "4.3.6"
-        },
-        "peerDependencies": {
-          "react": ">= 16.8.0",
-          "react-dom": ">= 16.8.0",
-          "react-native": ">= 0.68.0"
-        },
-        "optionalPeers": [
-          "react-dom",
-          "react-native"
-        ]
-      },
-      "sha512-bXQPHHWVSyNtLfCd8GM4yg4i5Cq+y7pDuj5gs/hm5+3vQ3G4QieAQ9QybKl4p1THR3qqEiDa/w4kqVDjZ/sO5Q=="
-    ],
-    "@ant-design/plots/@ant-design/charts-util": [
-      "@ant-design/charts-util@0.0.3",
-      "https://registry.npmmirror.com/@ant-design/charts-util/-/charts-util-0.0.3.tgz",
-      {
-        "dependencies": {
-          "lodash": "^4.17.21"
-        },
-        "peerDependencies": {
-          "react": ">=16.8.4",
-          "react-dom": ">=16.8.4"
-        }
-      },
-      "sha512-x1H7UT6t4dXAyGRoHqlOnEsEqBSTANFGTZEAMI0CWYhYUpp13n0o9grl9oPtoL6FEQMjUBTY+zGJKlHkz8smMw=="
     ],
     "@ant-design/pro-card/@ant-design/cssinjs": [
       "@ant-design/cssinjs@1.24.0",
@@ -18268,12 +18117,6 @@
       },
       "sha512-3DdbGCa9tWAJGcCJ6rzR8EJFsv2CtyEbkVabZE14pfgUHfCicWCj0/QzQVLDYg8CPfQk9BH7fHCoTXHTy7MP/A=="
     ],
-    "@antv/algorithm/tslib": [
-      "tslib@2.9.1",
-      "https://registry.npmmirror.com/tslib/-/tslib-2.9.1.tgz",
-      {},
-      "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="
-    ],
     "@antv/component/@antv/scale": [
       "@antv/scale@0.4.16",
       "https://registry.npmmirror.com/@antv/scale/-/scale-0.4.16.tgz",
@@ -18358,12 +18201,6 @@
       },
       "sha512-FII08DFM4ABh2q5rPYdr0hMtKXRgeZazvXaFYCs7J7uTcWDHUhczab2qOCJLNDugoj8jFag1djb7wS9ehaRYBg=="
     ],
-    "@antv/g-device-api/eventemitter3": [
-      "eventemitter3@5.0.4",
-      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-5.0.4.tgz",
-      {},
-      "sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw=="
-    ],
     "@antv/g-device-api/tslib": [
       "tslib@2.9.1",
       "https://registry.npmmirror.com/tslib/-/tslib-2.9.1.tgz",
@@ -18381,12 +18218,6 @@
         }
       },
       "sha512-FII08DFM4ABh2q5rPYdr0hMtKXRgeZazvXaFYCs7J7uTcWDHUhczab2qOCJLNDugoj8jFag1djb7wS9ehaRYBg=="
-    ],
-    "@antv/g-lite/eventemitter3": [
-      "eventemitter3@5.0.4",
-      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-5.0.4.tgz",
-      {},
-      "sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw=="
     ],
     "@antv/g-lite/tslib": [
       "tslib@2.9.1",
@@ -18430,24 +18261,6 @@
       {},
       "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="
     ],
-    "@antv/g-svg/@antv/util": [
-      "@antv/util@3.3.11",
-      "https://registry.npmmirror.com/@antv/util/-/util-3.3.11.tgz",
-      {
-        "dependencies": {
-          "fast-deep-equal": "^3.1.3",
-          "gl-matrix": "^3.3.0",
-          "tslib": "^2.3.1"
-        }
-      },
-      "sha512-FII08DFM4ABh2q5rPYdr0hMtKXRgeZazvXaFYCs7J7uTcWDHUhczab2qOCJLNDugoj8jFag1djb7wS9ehaRYBg=="
-    ],
-    "@antv/g-svg/tslib": [
-      "tslib@2.9.1",
-      "https://registry.npmmirror.com/tslib/-/tslib-2.9.1.tgz",
-      {},
-      "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="
-    ],
     "@antv/g2/@antv/util": [
       "@antv/util@3.3.11",
       "https://registry.npmmirror.com/@antv/util/-/util-3.3.11.tgz",
@@ -18472,35 +18285,53 @@
       },
       "sha512-FII08DFM4ABh2q5rPYdr0hMtKXRgeZazvXaFYCs7J7uTcWDHUhczab2qOCJLNDugoj8jFag1djb7wS9ehaRYBg=="
     ],
-    "@antv/g6/@antv/util": [
-      "@antv/util@3.3.11",
-      "https://registry.npmmirror.com/@antv/util/-/util-3.3.11.tgz",
-      {
-        "dependencies": {
-          "fast-deep-equal": "^3.1.3",
-          "gl-matrix": "^3.3.0",
-          "tslib": "^2.3.1"
-        }
-      },
-      "sha512-FII08DFM4ABh2q5rPYdr0hMtKXRgeZazvXaFYCs7J7uTcWDHUhczab2qOCJLNDugoj8jFag1djb7wS9ehaRYBg=="
-    ],
-    "@antv/layout/@antv/util": [
-      "@antv/util@3.3.11",
-      "https://registry.npmmirror.com/@antv/util/-/util-3.3.11.tgz",
-      {
-        "dependencies": {
-          "fast-deep-equal": "^3.1.3",
-          "gl-matrix": "^3.3.0",
-          "tslib": "^2.3.1"
-        }
-      },
-      "sha512-FII08DFM4ABh2q5rPYdr0hMtKXRgeZazvXaFYCs7J7uTcWDHUhczab2qOCJLNDugoj8jFag1djb7wS9ehaRYBg=="
-    ],
-    "@antv/layout/tslib": [
-      "tslib@2.9.1",
-      "https://registry.npmmirror.com/tslib/-/tslib-2.9.1.tgz",
+    "@antv/l7-component/eventemitter3": [
+      "eventemitter3@4.0.7",
+      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-4.0.7.tgz",
       {},
-      "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="
+      "sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw=="
+    ],
+    "@antv/l7-core/eventemitter3": [
+      "eventemitter3@4.0.7",
+      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-4.0.7.tgz",
+      {},
+      "sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw=="
+    ],
+    "@antv/l7-layers/eventemitter3": [
+      "eventemitter3@4.0.7",
+      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-4.0.7.tgz",
+      {},
+      "sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw=="
+    ],
+    "@antv/l7-map/eventemitter3": [
+      "eventemitter3@4.0.7",
+      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-4.0.7.tgz",
+      {},
+      "sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw=="
+    ],
+    "@antv/l7-maps/eventemitter3": [
+      "eventemitter3@4.0.7",
+      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-4.0.7.tgz",
+      {},
+      "sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw=="
+    ],
+    "@antv/l7-scene/eventemitter3": [
+      "eventemitter3@4.0.7",
+      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-4.0.7.tgz",
+      {},
+      "sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw=="
+    ],
+    "@antv/l7-source/eventemitter3": [
+      "eventemitter3@4.0.7",
+      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-4.0.7.tgz",
+      {},
+      "sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw=="
+    ],
+    "@antv/l7-utils/eventemitter3": [
+      "eventemitter3@4.0.7",
+      "https://registry.npmmirror.com/eventemitter3/-/eventemitter3-4.0.7.tgz",
+      {},
+      "sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw=="
     ],
     "@antv/scale/@antv/util": [
       "@antv/util@3.3.11",
@@ -18924,6 +18755,12 @@
       },
       "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="
     ],
+    "@testing-library/dom/dom-accessibility-api": [
+      "dom-accessibility-api@0.5.16",
+      "https://registry.npmmirror.com/dom-accessibility-api/-/dom-accessibility-api-0.5.16.tgz",
+      {},
+      "sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg=="
+    ],
     "@types/react-router/@types/react": [
       "@types/react@19.3.3",
       "https://registry.npmmirror.com/@types/react/-/react-19.3.3.tgz",
@@ -19013,6 +18850,24 @@
         "bin": "dist/cjs/src/bin.js"
       },
       "sha512-OfFZdwtd3lZ+XZzYP/6gTACubwFcHdLRqS9UX3UwpU2dnGQYkPFISRwvM3w9IiB2w7bW5qGo/uAwE4SmXXSKvg=="
+    ],
+    "@umijs/bundler-vite/@vitejs/plugin-react": [
+      "@vitejs/plugin-react@5.2.0",
+      "https://registry.npmmirror.com/@vitejs/plugin-react/-/plugin-react-5.2.0.tgz",
+      {
+        "dependencies": {
+          "@babel/core": "^7.29.0",
+          "@babel/plugin-transform-react-jsx-self": "^7.27.1",
+          "@babel/plugin-transform-react-jsx-source": "^7.27.1",
+          "@rolldown/pluginutils": "1.0.0-rc.3",
+          "@types/babel__core": "^7.20.5",
+          "react-refresh": "^0.18.0"
+        },
+        "peerDependencies": {
+          "vite": "^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0"
+        }
+      },
+      "sha512-YmKkfhOAi3wsB1PhJq5Scj3GXMn3WvtQ/JC0xoopuHoXSdmtdStOpFrYaT1kie2YgFBcIe64ROzMYRjCrYOdYw=="
     ],
     "@umijs/bundler-vite/vite": [
       "vite@7.3.8",
@@ -19453,18 +19308,6 @@
       },
       "sha512-Xmwn266vad+6DAqEB2A6V/CcZVp62BbwVmcOJc2RPuwih1kw02TjQvWVWlcKGbBPd+8/0V5DEkOcizRGYsspYQ=="
     ],
-    "@vitejs/plugin-react/@rolldown/pluginutils": [
-      "@rolldown/pluginutils@1.0.0-rc.3",
-      "https://registry.npmmirror.com/@rolldown/pluginutils/-/pluginutils-1.0.0-rc.3.tgz",
-      {},
-      "sha512-eybk3TjzzzV97Dlj5c+XrBFW57eTNhzod66y9HrBlzJ6NsCrWCp/2kaPS3K9wJmurBC0Tdw4yPjXKZqlznim3Q=="
-    ],
-    "@vitejs/plugin-react/react-refresh": [
-      "react-refresh@0.18.0",
-      "https://registry.npmmirror.com/react-refresh/-/react-refresh-0.18.0.tgz",
-      {},
-      "sha512-QgT5//D3jfjJb6Gsjxv0Slpj23ip+HtOpnNgnb2S5zU3CB26G/IDPGoy4RJB42wzFE46DRsstbW6tKHoKbhAxw=="
-    ],
     "ahooks/tslib": [
       "tslib@2.9.1",
       "https://registry.npmmirror.com/tslib/-/tslib-2.9.1.tgz",
@@ -19472,19 +19315,6 @@
       "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="
     ],
     "ajv-formats/ajv": [
-      "ajv@8.20.0",
-      "https://registry.npmmirror.com/ajv/-/ajv-8.20.0.tgz",
-      {
-        "dependencies": {
-          "fast-deep-equal": "^3.1.3",
-          "fast-uri": "^3.0.1",
-          "json-schema-traverse": "^1.0.0",
-          "require-from-string": "^2.0.2"
-        }
-      },
-      "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="
-    ],
-    "ajv-keywords/ajv": [
       "ajv@8.20.0",
       "https://registry.npmmirror.com/ajv/-/ajv-8.20.0.tgz",
       {
@@ -20726,6 +20556,19 @@
       },
       "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="
     ],
+    "schema-utils/ajv-keywords": [
+      "ajv-keywords@5.1.0",
+      "https://registry.npmmirror.com/ajv-keywords/-/ajv-keywords-5.1.0.tgz",
+      {
+        "dependencies": {
+          "fast-deep-equal": "^3.1.3"
+        },
+        "peerDependencies": {
+          "ajv": "^8.8.2"
+        }
+      },
+      "sha512-YCS/JNFAUyr5vAuhk1DWm1CBxRHW9LbJ2ozWeemrIqpbsqKjHVxYPyi5GC0rjZIT5JxJ3virVTS8wk4i/Z+krw=="
+    ],
     "send/debug": [
       "debug@2.6.9",
       "https://registry.npmmirror.com/debug/-/debug-2.6.9.tgz",
@@ -20949,18 +20792,6 @@
       "https://registry.npmmirror.com/yargs-parser/-/yargs-parser-21.1.1.tgz",
       {},
       "sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw=="
-    ],
-    "@ant-design/graphs/styled-components/csstype": [
-      "csstype@3.2.3",
-      "https://registry.npmmirror.com/csstype/-/csstype-3.2.3.tgz",
-      {},
-      "sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ=="
-    ],
-    "@ant-design/graphs/styled-components/stylis": [
-      "stylis@4.3.6",
-      "https://registry.npmmirror.com/stylis/-/stylis-4.3.6.tgz",
-      {},
-      "sha512-yQ3rwFWRfwNUY7H5vpU0wfdkNSnvnJinhF9830Swlaxl03zsOjCfmX0ugac+3LtK0lYSgwL/KXc8oYL3mG4YFQ=="
     ],
     "@ant-design/pro-card/@ant-design/icons/@ant-design/colors": [
       "@ant-design/colors@7.2.1",
@@ -27842,12 +27673,6 @@
       {},
       "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="
     ],
-    "@antv/g6/@antv/util/tslib": [
-      "tslib@2.9.1",
-      "https://registry.npmmirror.com/tslib/-/tslib-2.9.1.tgz",
-      {},
-      "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="
-    ],
     "@antv/scale/@antv/util/tslib": [
       "tslib@2.9.1",
       "https://registry.npmmirror.com/tslib/-/tslib-2.9.1.tgz",
@@ -28207,6 +28032,18 @@
       },
       "sha512-b/6Wnp44YaDWEjgsUduPeOq2X/1/ZvhRpSOwKI5+QpCtLKGpCydMXuQDcmiqFOVosTOoI+g7vXwZrmpz9bU9Lw=="
     ],
+    "@umijs/bundler-vite/@vitejs/plugin-react/@rolldown/pluginutils": [
+      "@rolldown/pluginutils@1.0.0-rc.3",
+      "https://registry.npmmirror.com/@rolldown/pluginutils/-/pluginutils-1.0.0-rc.3.tgz",
+      {},
+      "sha512-eybk3TjzzzV97Dlj5c+XrBFW57eTNhzod66y9HrBlzJ6NsCrWCp/2kaPS3K9wJmurBC0Tdw4yPjXKZqlznim3Q=="
+    ],
+    "@umijs/bundler-vite/@vitejs/plugin-react/react-refresh": [
+      "react-refresh@0.18.0",
+      "https://registry.npmmirror.com/react-refresh/-/react-refresh-0.18.0.tgz",
+      {},
+      "sha512-QgT5//D3jfjJb6Gsjxv0Slpj23ip+HtOpnNgnb2S5zU3CB26G/IDPGoy4RJB42wzFE46DRsstbW6tKHoKbhAxw=="
+    ],
     "@umijs/bundler-webpack/lightningcss/detect-libc": [
       "detect-libc@1.0.3",
       "https://registry.npmmirror.com/detect-libc/-/detect-libc-1.0.3.tgz",
@@ -28472,16 +28309,6 @@
       },
       "sha512-UOShsPwz7NrMUqhR6t0hWjFduvOzbtv7toDH1/hIrfRNIDBnnBWd0CwJTGvTpngVlmwGCdP9/Zl/tVrDqcuYzQ=="
     ],
-    "@umijs/react-refresh-webpack-plugin/schema-utils/ajv-keywords": [
-      "ajv-keywords@3.5.2",
-      "https://registry.npmmirror.com/ajv-keywords/-/ajv-keywords-3.5.2.tgz",
-      {
-        "peerDependencies": {
-          "ajv": "^6.9.1"
-        }
-      },
-      "sha512-5p6WTN0DdTGVQk6VjcEju19IgaHudalcfabD7yhDGeA6bcQnmL+CpveLJq/3hvfwd1aof6L386Ougkx6RfyMIQ=="
-    ],
     "@umijs/server/react-dom/scheduler": [
       "scheduler@0.23.2",
       "https://registry.npmmirror.com/scheduler/-/scheduler-0.23.2.tgz",
@@ -28503,12 +28330,6 @@
       "sha512-t7hw9pI+WvuwNJXwk5zVHpyhIqzg2qTlklJOf0mVxGSbe3Fp2VieZcduNYjaLDoy6p9uGpQEGWG87WpMKlNq8g=="
     ],
     "ajv-formats/ajv/json-schema-traverse": [
-      "json-schema-traverse@1.0.0",
-      "https://registry.npmmirror.com/json-schema-traverse/-/json-schema-traverse-1.0.0.tgz",
-      {},
-      "sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug=="
-    ],
-    "ajv-keywords/ajv/json-schema-traverse": [
       "json-schema-traverse@1.0.0",
       "https://registry.npmmirror.com/json-schema-traverse/-/json-schema-traverse-1.0.0.tgz",
       {},
@@ -28718,16 +28539,6 @@
         }
       },
       "sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ=="
-    ],
-    "fork-ts-checker-webpack-plugin/schema-utils/ajv-keywords": [
-      "ajv-keywords@3.5.2",
-      "https://registry.npmmirror.com/ajv-keywords/-/ajv-keywords-3.5.2.tgz",
-      {
-        "peerDependencies": {
-          "ajv": "^6.9.1"
-        }
-      },
-      "sha512-5p6WTN0DdTGVQk6VjcEju19IgaHudalcfabD7yhDGeA6bcQnmL+CpveLJq/3hvfwd1aof6L386Ougkx6RfyMIQ=="
     ],
     "hosted-git-info/lru-cache/yallist": [
       "yallist@4.0.0",

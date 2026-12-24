@@ -1,8 +1,10 @@
 import { CloseCircleFilled } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { ThemeToggle } from '@brainid/site-ui';
 import { Button, Result, Typography } from 'antd';
 import type { ReactElement } from 'react';
 
+import { LocaleSwitch } from '../../../components/locale-switch';
 import useStyles from '../style';
 
 export interface ErrorCardProps {
@@ -18,6 +20,10 @@ export const ErrorCard = ({ status, title, description, code }: ErrorCardProps):
 
   return (
     <main className={styles.container}>
+      <div className={styles.actions}>
+        <ThemeToggle />
+        <LocaleSwitch inline compact />
+      </div>
       <section className={styles.card}>
         <Result
           icon={

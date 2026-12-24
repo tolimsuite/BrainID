@@ -2371,11 +2371,7 @@ fn logout_parameters(method: &Method, query: Option<&str>, body: &Bytes) -> Requ
 }
 
 fn logout_core(state: &OidcState, request: LogoutRequest) -> Result<LogoutSuccess, OidcError> {
-    let provider = LogoutProvider::new(
-        state.clients.clone(),
-        state.authorizations.clone(),
-        state.session_registry.clone(),
-    );
+    let provider = LogoutProvider::new(state.clients.clone(), state.authorizations.clone());
     let authentication = provider.authenticate(&request)?;
     let redirect = if authentication.should_redirect() {
         authentication
@@ -2890,10 +2886,14 @@ mod tests {
     const VERIFIER: &str = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUV";
 
     fn session_cookie() -> String {
+        session_cookie_for("session-1")
+    }
+
+    fn session_cookie_for(session_id: &str) -> String {
         format!(
             "{}={}",
             web::SESSION_COOKIE_NAME,
-            web::session_cookie_value("session-1")
+            web::session_cookie_value(session_id)
         )
     }
 
@@ -3496,6 +3496,55 @@ mod tests {
         let response = send(&fixture.app, request).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         assert_eq!(body_json(response).await["error"], "invalid_request");
+    }
+
+    #[tokio::test]
+    async fn logout_accepts_a_previous_session_hint_after_relogin() {
+        let fixture = fixture_with(
+            test_client(false, true, false),
+            true,
+            vec![
+                SessionInformation::new("alice", "session-1", Utc::now()),
+                SessionInformation::new("alice", "session-2", Utc::now() + Duration::seconds(1)),
+            ],
+        )
+        .await;
+        let tokens = obtain_tokens(&fixture, "openid").await;
+        let id_token = tokens["id_token"].as_str().unwrap();
+        fixture.sessions.authenticate("session-2");
+        let uri = format!(
+            "/connect/logout?id_token_hint={}&post_logout_redirect_uri={}",
+            urlencoding::encode(id_token),
+            urlencoding::encode("https://client.example.com/logged-out")
+        );
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&uri)
+                .header("cookie", session_cookie_for("session-2"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(
+            response.headers().get(header::LOCATION).unwrap(),
+            "https://client.example.com/logged-out"
+        );
+        assert_eq!(
+            fixture.sessions.removed.lock().unwrap().as_slice(),
+            &["session-2".to_string()]
+        );
+        assert_eq!(
+            fixture
+                .dispatched
+                .dispatched_sessions
+                .lock()
+                .unwrap()
+                .as_slice(),
+            &["session-2".to_string()]
+        );
     }
 
     #[tokio::test]

@@ -14,6 +14,7 @@ export default {
   'app.send_successfully': 'Sent successfully',
   'app.send_failed': 'Failed to send',
   'menu.account': 'My account',
+  'page.account.description': 'Manage your profile, sign-in security and linked accounts.',
   'error.title': 'Something went wrong',
   'error.description': 'The page is temporarily unavailable. Please try again later.',
   'error.retry': 'Retry',

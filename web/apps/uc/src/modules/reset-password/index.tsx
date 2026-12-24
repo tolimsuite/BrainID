@@ -1,10 +1,12 @@
 import { useTranslation } from '@brainid/site-i18n/react';
+import { ThemeToggle } from '@brainid/site-ui';
 import { ProForm, ProFormText } from '@ant-design/pro-components';
 import { message, Spin } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { Brand } from '../../components/brand';
+import { LocaleSwitch } from '../../components/locale-switch';
 import { SESSION_STATUS } from '../../constant';
 import { fetchSessionStatus } from '../../requests';
 import { resetPassword } from './service';
@@ -79,6 +81,10 @@ export const ResetPasswordPage = (): ReactElement => {
     <div className={styles.container}>
       <div className={styles.brand}>
         <Brand />
+      </div>
+      <div className={styles.actions}>
+        <ThemeToggle />
+        <LocaleSwitch inline compact />
       </div>
       <div className={styles.card}>
         {!ready ? (

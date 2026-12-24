@@ -123,6 +123,30 @@ describe('UserListPage', () => {
     });
   });
 
+  it('keeps organization menu colors on the active theme', async () => {
+    mocks.getRootOrganization.mockResolvedValue({ id: 'root', name: 'BrainID', isLeaf: false });
+    mocks.getChildOrganization.mockResolvedValue([
+      { id: 'org-1', name: '研发中心', isLeaf: false },
+      { id: 'org-2', name: '产品部', isLeaf: true }
+    ]);
+    mocks.getUserList.mockResolvedValue(usersPage);
+    renderPage();
+
+    await screen.findByText('产品部');
+    fireEvent.click(document.querySelectorAll('.account-organization-dropdown-more')[2]);
+    await waitFor(() => {
+      expect(document.querySelector('.account-organization-dropdown')).not.toBeNull();
+    });
+
+    const menu = document.querySelector<HTMLElement>('.account-organization-dropdown')!;
+    const action = menu.querySelector<HTMLElement>('.account-organization-item-action')!;
+    expect(action).not.toBeNull();
+    expect(getComputedStyle(menu).color).not.toBe('rgb(41, 51, 80)');
+    expect(getComputedStyle(menu).borderColor).not.toBe('rgb(234, 235, 238)');
+    expect(getComputedStyle(menu).boxShadow).not.toContain('rgb(243, 245, 248)');
+    expect(getComputedStyle(action).color).not.toBe('rgb(41, 51, 80)');
+  });
+
   it('disables a user after confirmation', async () => {
     mocks.getRootOrganization.mockResolvedValue({ id: 'root', name: 'BrainID', isLeaf: false });
     mocks.getChildOrganization.mockResolvedValue([]);
