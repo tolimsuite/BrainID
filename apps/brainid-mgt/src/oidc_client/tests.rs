@@ -591,6 +591,33 @@ fn client_settings_validate_secret_and_public_base_urls() {
 }
 
 #[test]
+fn remapped_public_port_uses_internal_auth_base_for_server_calls() {
+    let settings = OidcClientSettings::new(
+        "http://127.0.0.1:2090",
+        "http://mgt.localhost:2090",
+        "secret",
+    )
+    .with_internal_auth_base_url("http://127.0.0.1:1990/");
+    assert_eq!(
+        settings.authorization_endpoint(),
+        "http://127.0.0.1:2090/oauth2/authorize"
+    );
+    assert_eq!(
+        settings.logout_endpoint(),
+        "http://127.0.0.1:2090/connect/logout"
+    );
+    assert_eq!(
+        settings.redirect_uri(),
+        "http://mgt.localhost:2090/login/oauth2/code/mgt"
+    );
+    assert_eq!(
+        settings.token_endpoint(),
+        "http://127.0.0.1:1990/oauth2/token"
+    );
+    assert_eq!(settings.jwks_uri(), "http://127.0.0.1:1990/oauth2/jwks");
+}
+
+#[test]
 fn authorization_redirect_uses_the_mgt_client_and_pkce_challenge() {
     let settings = OidcClientSettings::new(
         "https://auth.example.com/",

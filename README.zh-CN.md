@@ -217,6 +217,7 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 | `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | 必填 | auth 服务登记的客户端密钥 |
 | `BRAINID_AUTH_UC_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | 必填 | 客户端使用的同一密钥 |
 | `BRAINID_SERVER_*PUBLICBASEURL` | 由域名推导 | OIDC issuer、回调和链接使用的公开 base URL |
+| `BRAINID_SERVER_AUTHINTERNALBASEURL` | 默认使用 auth 公开 URL（容器内为 `http://127.0.0.1:1990`） | 服务端 OIDC token 与 JWKS 调用使用的内部 auth base URL；宿主机端口映射到其他端口，或内外网域名分离时需要设置 |
 | `BRAINID_HTTP_ONLY` | `true` | 提供纯 HTTP；设为 `false` 并配置 `deploy/certs/` 以启用内置 TLS |
 | `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | 推导 HTTPS URL 与重定向时使用的主机端口 |
 | `BRAINID_SESSION_COOKIE_DOMAIN` | 空 | 四个应用共享的父域 |

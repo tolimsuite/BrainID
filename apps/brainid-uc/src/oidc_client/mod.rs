@@ -62,6 +62,7 @@ const AUTHORIZATION_SCOPES: [&str; 4] = [
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OidcClientSettings {
     pub auth_base_url: String,
+    pub auth_internal_base_url: String,
     pub uc_base_url: String,
     pub client_secret: String,
 }
@@ -82,15 +83,29 @@ impl OidcClientSettings {
         uc_base_url: impl Into<String>,
         client_secret: impl Into<String>,
     ) -> Self {
+        let auth_base_url = auth_base_url
+            .into()
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
         Self {
-            auth_base_url: auth_base_url
-                .into()
-                .trim()
-                .trim_end_matches('/')
-                .to_string(),
+            auth_internal_base_url: auth_base_url.clone(),
+            auth_base_url,
             uc_base_url: uc_base_url.into().trim().trim_end_matches('/').to_string(),
             client_secret: client_secret.into(),
         }
+    }
+
+    pub fn with_internal_auth_base_url(
+        mut self,
+        auth_internal_base_url: impl Into<String>,
+    ) -> Self {
+        self.auth_internal_base_url = auth_internal_base_url
+            .into()
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
+        self
     }
 
     pub fn from_env() -> Self {
@@ -100,6 +115,15 @@ impl OidcClientSettings {
         } else {
             server
                 .auth_public_base_url
+                .trim()
+                .trim_end_matches('/')
+                .to_string()
+        };
+        let auth_internal_base_url = if server.auth_internal_base_url.trim().is_empty() {
+            auth_base_url.clone()
+        } else {
+            server
+                .auth_internal_base_url
                 .trim()
                 .trim_end_matches('/')
                 .to_string()
@@ -124,6 +148,7 @@ impl OidcClientSettings {
             .unwrap_or_default();
         Self {
             auth_base_url,
+            auth_internal_base_url,
             uc_base_url,
             client_secret,
         }
@@ -134,11 +159,11 @@ impl OidcClientSettings {
     }
 
     pub fn token_endpoint(&self) -> String {
-        format!("{}/oauth2/token", self.auth_base_url)
+        format!("{}/oauth2/token", self.auth_internal_base_url)
     }
 
     pub fn jwks_uri(&self) -> String {
-        format!("{}/oauth2/jwks", self.auth_base_url)
+        format!("{}/oauth2/jwks", self.auth_internal_base_url)
     }
 
     pub fn logout_endpoint(&self) -> String {

@@ -13,6 +13,7 @@ use crate::setting::security_setting_constants::{
 use crate::setting::{SettingRepository, parse_i64_setting, value_or_default};
 
 const AUTH_BASE_URL_PROPERTY: &str = "brainid.server.auth-public-base-url";
+const AUTH_INTERNAL_BASE_URL_PROPERTY: &str = "brainid.server.auth-internal-base-url";
 const MGT_BASE_URL_PROPERTY: &str = "brainid.server.mgt-public-base-url";
 const UC_BASE_URL_PROPERTY: &str = "brainid.server.uc-public-base-url";
 const OPEN_API_BASE_URL_PROPERTY: &str = "brainid.server.openapi-public-base-url";
@@ -21,6 +22,7 @@ const OPEN_API_ALT_BASE_URL_PROPERTY: &str = "brainid.server.open-api-public-bas
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ServerProperties {
     pub auth_public_base_url: String,
+    pub auth_internal_base_url: String,
     pub mgt_public_base_url: String,
     pub uc_public_base_url: String,
     pub open_api_public_base_url: String,
@@ -42,6 +44,14 @@ impl ServerProperties {
                     AUTH_BASE_URL_PROPERTY,
                     "BRAINID_SERVER_AUTHPUBLICBASEURL",
                     "BRAINID_SERVER_AUTH_PUBLIC_BASE_URL",
+                ],
+            ),
+            auth_internal_base_url: lookup_first(
+                &lookup,
+                &[
+                    AUTH_INTERNAL_BASE_URL_PROPERTY,
+                    "BRAINID_SERVER_AUTHINTERNALBASEURL",
+                    "BRAINID_SERVER_AUTH_INTERNAL_BASE_URL",
                 ],
             ),
             mgt_public_base_url: lookup_first(
@@ -299,6 +309,7 @@ mod tests {
     fn reads_public_base_urls_from_property_names_and_relaxed_environment_names() {
         let properties = [
             (AUTH_BASE_URL_PROPERTY, "https://sso.example.com"),
+            (AUTH_INTERNAL_BASE_URL_PROPERTY, "http://127.0.0.1:1990"),
             (MGT_BASE_URL_PROPERTY, "https://console.example.com"),
             (UC_BASE_URL_PROPERTY, "https://id.example.com"),
             (OPEN_API_BASE_URL_PROPERTY, "https://openapi.example.com"),
@@ -314,6 +325,10 @@ mod tests {
             "https://sso.example.com"
         );
         assert_eq!(
+            from_properties.auth_internal_base_url,
+            "http://127.0.0.1:1990"
+        );
+        assert_eq!(
             from_properties.mgt_public_base_url,
             "https://console.example.com"
         );
@@ -325,6 +340,10 @@ mod tests {
 
         let environment = [
             ("BRAINID_SERVER_AUTHPUBLICBASEURL", "https://sso.env"),
+            (
+                "BRAINID_SERVER_AUTHINTERNALBASEURL",
+                "http://127.0.0.1:1990",
+            ),
             ("BRAINID_SERVER_MGTPUBLICBASEURL", "https://console.env"),
             ("BRAINID_SERVER_UCPUBLICBASEURL", "https://id.env"),
             ("BRAINID_SERVER_OPENAPIPUBLICBASEURL", "https://openapi.env"),
@@ -336,6 +355,10 @@ mod tests {
                 .map(|(_, value)| (*value).to_string())
         });
         assert_eq!(from_environment.auth_public_base_url, "https://sso.env");
+        assert_eq!(
+            from_environment.auth_internal_base_url,
+            "http://127.0.0.1:1990"
+        );
         assert_eq!(from_environment.mgt_public_base_url, "https://console.env");
         assert_eq!(from_environment.uc_public_base_url, "https://id.env");
         assert_eq!(

@@ -373,6 +373,7 @@ mod tests {
     fn first_party_origins_trim_trailing_slashes_and_deduplicate() {
         let server = ServerProperties {
             auth_public_base_url: "https://sso.example.com/".to_string(),
+            auth_internal_base_url: "http://127.0.0.1:1990".to_string(),
             mgt_public_base_url: "https://sso.example.com".to_string(),
             uc_public_base_url: " ".to_string(),
             open_api_public_base_url: "https://openapi.example.com/".to_string(),

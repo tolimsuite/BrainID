@@ -11,6 +11,7 @@ pub struct AppSamlSaveConfigParam {
     pub acs_url: Option<String>,
     pub name_id_format: Option<SamlNameIdFormat>,
     pub name_id_value_type: Option<SamlNameIdValueType>,
+    #[serde(deserialize_with = "brainid_application_core::numeric::deserialize_optional_i32")]
     pub assertion_time_to_live: Option<i32>,
     pub sign_assertion: Option<bool>,
     pub slo_url: Option<String>,
@@ -166,6 +167,13 @@ pub struct AppSamlProtocolEndpoint {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn accepts_numeric_string_time_to_live_values_from_the_form() {
+        let param: AppSamlSaveConfigParam =
+            serde_json::from_value(serde_json::json!({"assertionTimeToLive": "300"})).unwrap();
+        assert_eq!(param.assertion_time_to_live, Some(300));
+    }
+
     use super::*;
 
     fn valid_param() -> AppSamlSaveConfigParam {

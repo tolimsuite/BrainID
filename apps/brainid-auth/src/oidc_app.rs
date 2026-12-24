@@ -42,6 +42,7 @@ pub struct AppOidcShared {
     pub public_base_url: String,
     pub auth_login_url: String,
     pub configs: Arc<dyn AppOidcConfigStore>,
+    pub app_access: Arc<dyn AppAccessChecker>,
     pub clients: Arc<dyn RegisteredClientRepository>,
     pub value_store: Arc<dyn KeyValueStore>,
     pub consents: Arc<dyn AuthorizationConsentService>,
@@ -62,6 +63,46 @@ pub trait AppOidcConfigStore: Send + Sync {
         &self,
         app_code: &str,
     ) -> Result<Option<OidcClientConfig>, BrainIdException>;
+}
+
+#[async_trait]
+pub trait AppAccessChecker: Send + Sync {
+    async fn can_access(&self, app_code: &str, user_id: &str) -> Result<bool, BrainIdException>;
+}
+
+pub struct PgAppAccessChecker {
+    pool: PgPool,
+}
+
+impl PgAppAccessChecker {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+#[async_trait]
+impl AppAccessChecker for PgAppAccessChecker {
+    async fn can_access(&self, app_code: &str, user_id: &str) -> Result<bool, BrainIdException> {
+        let row = sqlx::query(
+            "SELECT a.authorization_type, EXISTS (SELECT 1 FROM brainid_app_access_policy p WHERE p.app_id = a.id_ AND p.is_enabled = TRUE AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) AND ((p.subject_type = 'USER' AND p.subject_id = $2) OR (p.subject_type = 'USER_GROUP' AND EXISTS (SELECT 1 FROM brainid_user_group_member m INNER JOIN brainid_user_group g ON g.id_ = m.group_id AND (g.is_deleted IS NULL OR g.is_deleted = FALSE) WHERE m.user_id = $2 AND m.group_id = p.subject_id AND (m.is_deleted IS NULL OR m.is_deleted = FALSE))) OR (p.subject_type = 'ORGANIZATION' AND EXISTS (SELECT 1 FROM brainid_organization_member m INNER JOIN brainid_organization o ON o.id_ = m.org_id AND (o.is_deleted IS NULL OR o.is_deleted = FALSE) WHERE m.user_id = $2 AND m.org_id = p.subject_id AND (m.is_deleted IS NULL OR m.is_deleted = FALSE))))) AS has_policy FROM brainid_app a WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) AND (a.is_enabled IS NULL OR a.is_enabled = TRUE) LIMIT 1",
+        )
+        .bind(app_code)
+        .bind(user_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(db_error)?;
+        let Some(row) = row else {
+            return Ok(false);
+        };
+        let authorization_type: Option<String> =
+            row.try_get("authorization_type").map_err(db_error)?;
+        let has_policy: bool = row.try_get("has_policy").map_err(db_error)?;
+        Ok(match authorization_type.as_deref() {
+            Some("all_access") => true,
+            Some("authorization") => has_policy,
+            _ => false,
+        })
+    }
 }
 
 pub struct PgAppOidcConfigStore {
@@ -342,19 +383,18 @@ async fn check_app_access(
     headers: &HeaderMap,
 ) -> Option<Response> {
     let session_id = crate::oidc_http::session_id_from_headers(headers)?;
-    match shared.sessions.authentication(&session_id).await {
-        Ok(Some(authentication)) => {
-            if authentication
-                .applications
-                .iter()
-                .any(|code| code == app_code)
-            {
-                None
-            } else {
-                Some(app_access_denied_response())
-            }
-        }
-        Ok(None) => None,
+    let authentication = match shared.sessions.authentication(&session_id).await {
+        Ok(Some(authentication)) => authentication,
+        Ok(None) => return None,
+        Err(_) => return Some(crate::oidc_http::internal_error_response()),
+    };
+    match shared
+        .app_access
+        .can_access(app_code, &authentication.user_id)
+        .await
+    {
+        Ok(true) => None,
+        Ok(false) => Some(app_access_denied_response()),
         Err(_) => Some(crate::oidc_http::internal_error_response()),
     }
 }
@@ -779,6 +819,26 @@ mod tests {
         }
     }
 
+    struct TestAppAccess {
+        allowed: Arc<Mutex<Vec<String>>>,
+    }
+
+    #[async_trait]
+    impl AppAccessChecker for TestAppAccess {
+        async fn can_access(
+            &self,
+            app_code: &str,
+            _user_id: &str,
+        ) -> Result<bool, BrainIdException> {
+            Ok(self
+                .allowed
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|code| code == app_code))
+        }
+    }
+
     fn shared_for(configs: Vec<OidcClientConfig>) -> AppOidcState {
         let applications: Vec<String> = configs
             .iter()
@@ -793,6 +853,9 @@ mod tests {
             auth_login_url: "https://auth.example.com/login".into(),
             configs: Arc::new(MemoryConfigStore {
                 configs: Mutex::new(map),
+            }),
+            app_access: Arc::new(TestAppAccess {
+                allowed: Arc::new(Mutex::new(applications.clone())),
             }),
             clients: Arc::new(InMemoryRegisteredClientRepository::new()),
             value_store: Arc::new(MemoryKeyValueStore::new()),
@@ -1272,6 +1335,9 @@ mod tests {
             removed: Mutex::new(Vec::new()),
             applications: Vec::new(),
         });
+        limited.app_access = Arc::new(TestAppAccess {
+            allowed: Arc::new(Mutex::new(Vec::new())),
+        });
         let app = routes().with_state(Arc::new(limited));
         let uri = format!(
             "{AUTH_BASE}/oauth2/auth?response_type=code&client_id=app-client&redirect_uri={}&scope=openid&state=state-value",
@@ -1310,6 +1376,47 @@ mod tests {
                 .header("content-type", "application/x-www-form-urlencoded")
                 .header("authorization", basic("app-client", "secret"))
                 .body(Body::from("scope=openid"))
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn app_scoped_authorize_rechecks_live_access_and_honors_revocation() {
+        let shared = shared_for(vec![app_config("app-1", "app-one", "app-client")]);
+        let mut state = (*shared).clone();
+        let allowed = Arc::new(Mutex::new(vec!["app-one".to_string()]));
+        state.app_access = Arc::new(TestAppAccess {
+            allowed: allowed.clone(),
+        });
+        state.sessions = Arc::new(TestSessions {
+            saved: Mutex::new(HashMap::new()),
+            removed: Mutex::new(Vec::new()),
+            applications: Vec::new(),
+        });
+        let app = routes().with_state(Arc::new(state));
+        let uri = format!(
+            "{AUTH_BASE}/oauth2/auth?response_type=code&client_id=app-client&redirect_uri={}&scope=openid&state=state-value",
+            urlencoding::encode("https://app.example.com/callback"),
+        );
+        let response = send(
+            &app,
+            HttpRequest::builder()
+                .uri(&uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        allowed.lock().unwrap().clear();
+        let response = send(
+            &app,
+            HttpRequest::builder()
+                .uri(&uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
                 .unwrap(),
         )
         .await;

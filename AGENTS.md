@@ -44,6 +44,11 @@ These instructions apply to the entire repository.
 - The auth service public URL comes from `brainid.server.auth-public-base-url`
   (`BRAINID_SERVER_AUTHPUBLICBASEURL` in deployments). OIDC issuer, discovery, and callback URLs
   resolve through `ContextService::oidc_public_base_url()` in `crates/brainid-core/src/context`.
+- Server-to-server OIDC token and JWKS requests use
+  `brainid.server.auth-internal-base-url` (`BRAINID_SERVER_AUTHINTERNALBASEURL`), falling back to
+  the auth public URL when unset; the container defaults it to `http://127.0.0.1:1990` so a
+  remapped host port does not break MGT/UC login. Browser-facing authorization, logout, and
+  redirect URLs keep using the public auth URL.
 - Applications keep their own Redis session data (auth uses `brainid:auth:session`, the console
   `brainid:mgt:session`, and UC `brainid:session`), but all four share one parent-domain
   envelope cookie (`__Secure-Session-Cookie-44wiygwj`, one slot per application). Set

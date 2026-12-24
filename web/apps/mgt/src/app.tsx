@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 
 import { LocaleSwitch } from '@/components/locale-switch';
 import { RouteGuard } from '@/components/route-guard';
-import { useUnauthorizedRedirect } from '@/hooks';
+import { useApiErrorFeedback, useUnauthorizedRedirect } from '@/hooks';
 import { i18n } from '@/locales';
 import { GeneralErrorPage } from '@/modules/error';
 import { authService } from '@/requests';
@@ -25,6 +25,11 @@ class ErrorBoundary extends Component<Readonly<{ children: ReactNode }>, { faile
   }
 }
 
+function ApiErrorFeedback(): null {
+  useApiErrorFeedback();
+  return null;
+}
+
 function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   useClientLocaleSync();
   useUnauthorizedRedirect();
@@ -33,6 +38,7 @@ function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <ConfigProvider locale={getAntdLocale(locale)}>
       <App>
+        <ApiErrorFeedback />
         <AuthProvider service={authService}>
           <RouteGuard>{children}</RouteGuard>
           <LocaleSwitch />
