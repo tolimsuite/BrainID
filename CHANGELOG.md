@@ -2,6 +2,17 @@
 
 All notable changes to BrainID are documented here.
 
+## [Unreleased]
+
+### New Features
+
+- Add dynamic user groups: combine filters on user attributes, account status, time, organization departments (including subdepartments) and linked third-party identities, with all/any condition groups, rule preview, immediate refresh, enable/disable and a read-only member list. Membership recalculates automatically after rule, user or department changes, takes effect in authentication and app access policies, and Open API user writes trigger a refresh.
+- Add the dynamic user group admin experience for creation, rule editing and preview, enable/disable and refresh, with bilingual copy; update the management API, audit events, OpenAPI contract and API client accordingly.
+
+### Chores
+
+- Add group type, filter rule, enabled state and last refresh time to user groups (1.6.0 database migration).
+
 ## [0.1.11-ga] - 2026-12-24
 
 ### New Features
