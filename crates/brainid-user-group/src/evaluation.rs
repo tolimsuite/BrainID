@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeDelta, Utc};
 use serde_json::Value;
 
@@ -26,6 +28,8 @@ pub struct UserCandidate {
     pub expire_date: Option<NaiveDate>,
     pub avatar: Option<String>,
     pub organizations: Vec<CandidateOrganization>,
+    pub user_group_ids: HashSet<String>,
+    pub expand: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -128,6 +132,8 @@ fn evaluate_condition(
             now,
         ),
         RuleField::Organization => evaluate_organization(operator, &candidate.organizations, value),
+        RuleField::UserGroup => evaluate_user_group(operator, &candidate.user_group_ids, value),
+        RuleField::CustomField => evaluate_custom_field(condition, candidate),
     }
 }
 
@@ -260,6 +266,64 @@ fn within_days(actual: DateTime<Utc>, days: i64, now: DateTime<Utc>) -> bool {
     actual >= window_start && actual <= now
 }
 
+fn evaluate_user_group(
+    operator: RuleOperator,
+    user_group_ids: &HashSet<String>,
+    value: Option<&Value>,
+) -> bool {
+    let Some(items) = value.and_then(Value::as_array) else {
+        return false;
+    };
+    let targets: Vec<&str> = items
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .collect();
+    if targets.is_empty() {
+        return false;
+    }
+    let belongs = targets
+        .iter()
+        .any(|group_id| user_group_ids.contains(*group_id));
+    match operator {
+        RuleOperator::In => belongs,
+        RuleOperator::NotIn => !belongs,
+        _ => false,
+    }
+}
+
+fn evaluate_custom_field(condition: &RuleCondition, candidate: &UserCandidate) -> bool {
+    let Some(key) = condition
+        .key
+        .as_deref()
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+    else {
+        return false;
+    };
+    let actual = custom_field_value(candidate.expand.as_deref(), key);
+    evaluate_text(
+        condition.operator,
+        actual.as_deref(),
+        condition.value.as_ref(),
+    )
+}
+
+fn custom_field_value(expand: Option<&str>, key: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(expand?).ok()?;
+    let mut current = &value;
+    for segment in key.trim().split('.') {
+        current = current.as_object()?.get(segment)?;
+    }
+    match current {
+        Value::String(text) => Some(text.clone()),
+        Value::Number(number) => Some(number.to_string()),
+        Value::Bool(flag) => Some(flag.to_string()),
+        _ => None,
+    }
+}
+
 fn evaluate_organization(
     operator: RuleOperator,
     organizations: &[CandidateOrganization],
@@ -319,6 +383,7 @@ mod tests {
             conditions: vec![RuleNode::Condition(RuleCondition {
                 field,
                 operator,
+                key: None,
                 value: Some(value),
             })],
         }
@@ -330,6 +395,7 @@ mod tests {
             conditions: vec![RuleNode::Condition(RuleCondition {
                 field,
                 operator,
+                key: None,
                 value: None,
             })],
         }
@@ -1034,6 +1100,7 @@ mod tests {
                 RuleNode::Condition(RuleCondition {
                     field: RuleField::Email,
                     operator: RuleOperator::Eq,
+                    key: None,
                     value: Some(json!("nobody@example.com")),
                 }),
                 RuleNode::Group(GroupRule {
@@ -1042,11 +1109,13 @@ mod tests {
                         RuleNode::Condition(RuleCondition {
                             field: RuleField::Username,
                             operator: RuleOperator::Eq,
+                            key: None,
                             value: Some(json!("alice")),
                         }),
                         RuleNode::Condition(RuleCondition {
                             field: RuleField::EmailVerified,
                             operator: RuleOperator::Eq,
+                            key: None,
                             value: Some(json!(true)),
                         }),
                     ],
@@ -1113,5 +1182,157 @@ mod tests {
             Some("/Root/A,/Root/B")
         );
         assert_eq!(UserCandidate::default().org_display_path(), None);
+    }
+
+    fn custom(operator: RuleOperator, key: &str, value: Option<Value>) -> GroupRule {
+        GroupRule {
+            r#match: RuleMatch::All,
+            conditions: vec![RuleNode::Condition(RuleCondition {
+                field: RuleField::CustomField,
+                operator,
+                key: Some(key.to_string()),
+                value,
+            })],
+        }
+    }
+
+    #[test]
+    fn user_group_operators_use_current_memberships() {
+        let candidate = UserCandidate {
+            user_group_ids: HashSet::from(["group-a".to_string(), "group-b".to_string()]),
+            ..Default::default()
+        };
+        assert!(matches(
+            &single(RuleField::UserGroup, RuleOperator::In, json!(["group-a"])),
+            &candidate
+        ));
+        assert!(matches(
+            &single(
+                RuleField::UserGroup,
+                RuleOperator::In,
+                json!(["group-c", "group-b"])
+            ),
+            &candidate
+        ));
+        assert!(!matches(
+            &single(RuleField::UserGroup, RuleOperator::In, json!(["group-c"])),
+            &candidate
+        ));
+        assert!(matches(
+            &single(
+                RuleField::UserGroup,
+                RuleOperator::NotIn,
+                json!(["group-c"])
+            ),
+            &candidate
+        ));
+        assert!(!matches(
+            &single(
+                RuleField::UserGroup,
+                RuleOperator::NotIn,
+                json!(["group-b"])
+            ),
+            &candidate
+        ));
+        let none = UserCandidate::default();
+        assert!(!matches(
+            &single(RuleField::UserGroup, RuleOperator::In, json!(["group-a"])),
+            &none
+        ));
+        assert!(matches(
+            &single(
+                RuleField::UserGroup,
+                RuleOperator::NotIn,
+                json!(["group-a"])
+            ),
+            &none
+        ));
+    }
+
+    #[test]
+    fn custom_field_reads_dotted_paths_from_expand_json() {
+        let candidate = UserCandidate {
+            expand: Some(
+                r#"{"department":{"code":"MKT"},"level":3,"vip":true,"score":1.5,"tags":["a"],"blank":null,"name":"Alice"}"#.to_string(),
+            ),
+            ..Default::default()
+        };
+        assert!(matches(
+            &custom(RuleOperator::Eq, "department.code", Some(json!("mkt"))),
+            &candidate
+        ));
+        assert!(matches(
+            &custom(RuleOperator::Contains, "department.code", Some(json!("KT"))),
+            &candidate
+        ));
+        assert!(matches(
+            &custom(RuleOperator::Eq, "level", Some(json!("3"))),
+            &candidate
+        ));
+        assert!(matches(
+            &custom(RuleOperator::Eq, "vip", Some(json!("true"))),
+            &candidate
+        ));
+        assert!(matches(
+            &custom(RuleOperator::Eq, "score", Some(json!("1.5"))),
+            &candidate
+        ));
+        assert!(matches(
+            &custom(RuleOperator::StartsWith, "name", Some(json!("ali"))),
+            &candidate
+        ));
+        assert!(matches(
+            &custom(RuleOperator::IsNotEmpty, "department.code", None),
+            &candidate
+        ));
+        for key in [
+            "missing",
+            "tags",
+            "blank",
+            "department",
+            "department.missing",
+            "department.code.deeper",
+        ] {
+            assert!(matches(
+                &custom(RuleOperator::IsEmpty, key, None),
+                &candidate
+            ));
+            assert!(!matches(
+                &custom(RuleOperator::IsNotEmpty, key, None),
+                &candidate
+            ));
+        }
+        assert!(matches(
+            &custom(RuleOperator::Ne, "department.code", Some(json!("sales"))),
+            &candidate
+        ));
+        assert!(!matches(
+            &custom(RuleOperator::Ne, "department.code", Some(json!("mkt"))),
+            &candidate
+        ));
+        assert!(matches(
+            &custom(RuleOperator::Ne, "missing", Some(json!("x"))),
+            &candidate
+        ));
+        let invalid_json = UserCandidate {
+            expand: Some("not json".to_string()),
+            ..Default::default()
+        };
+        assert!(matches(
+            &custom(RuleOperator::IsEmpty, "department.code", None),
+            &invalid_json
+        ));
+        assert!(matches(
+            &custom(RuleOperator::IsEmpty, "department.code", None),
+            &UserCandidate::default()
+        ));
+        let array_root = UserCandidate {
+            expand: Some("[1,2]".to_string()),
+            ..Default::default()
+        };
+        assert!(matches(
+            &custom(RuleOperator::IsEmpty, "0", None),
+            &array_root
+        ));
     }
 }
