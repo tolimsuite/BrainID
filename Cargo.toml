@@ -120,7 +120,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 regex = "1"
 url = "2"
 urlencoding = "2"
-roxmltree = "0.20"
+roxmltree = "0.21"
 quick-xml = "0.37"
 async-trait = "0.1"
 futures = "0.3"
