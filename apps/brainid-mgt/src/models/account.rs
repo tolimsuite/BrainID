@@ -119,6 +119,8 @@ pub struct UserGroupListResult {
     pub enabled: bool,
     pub last_refresh_time: Option<NaiveDateTime>,
     pub member_count: i64,
+    pub refresh_status: String,
+    pub refresh_error: Option<String>,
 }
 
 pub type UserGroupResult = UserGroupListResult;
@@ -327,10 +329,7 @@ pub struct UserGroupRulePreviewParam {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UserGroupRefreshResult {
-    pub total: i64,
-    pub added: i64,
-    pub removed: i64,
-    pub last_refresh_time: Option<NaiveDateTime>,
+    pub refresh_status: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -338,6 +337,24 @@ pub struct UserGroupRefreshResult {
 pub struct UserGroupRulePreviewResult {
     pub total: i64,
     pub users: Vec<UserGroupMemberListResult>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UserGroupRuleHistoryResult {
+    pub id: Option<String>,
+    pub group_id: Option<String>,
+    pub version: i32,
+    pub filter_rule: Option<serde_json::Value>,
+    pub create_by: Option<String>,
+    pub create_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UserGroupExceptionAddParam {
+    pub exception_type: Option<String>,
+    pub user_ids: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

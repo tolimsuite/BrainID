@@ -8189,6 +8189,181 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1/user_group/exception/add/{id}" : {
+      "post" : {
+        "operationId" : "mgtUserGroupAddException",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserGroupExceptionAddParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Add dynamic user group exceptions",
+        "tags" : [
+          "User group"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/user_group/exception/remove/{id}" : {
+      "delete" : {
+        "operationId" : "mgtUserGroupRemoveException",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Exception type",
+            "in" : "query",
+            "name" : "exceptionType",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "include",
+                "exclude"
+              ]
+            }
+          },
+          {
+            "description" : "User ID list",
+            "in" : "query",
+            "name" : "userIds",
+            "required" : true,
+            "schema" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string"
+              }
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Remove dynamic user group exceptions",
+        "tags" : [
+          "User group"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/user_group/exception_list/{id}" : {
+      "get" : {
+        "operationId" : "mgtUserGroupGetExceptionList",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Exception type",
+            "in" : "query",
+            "name" : "exceptionType",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "include",
+                "exclude"
+              ]
+            }
+          },
+          {
+            "description" : "Current page, defaults to the first page",
+            "in" : "query",
+            "name" : "current",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page",
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Page size, defaults to ten",
+            "in" : "query",
+            "name" : "pageSize",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Page size, defaults to ten",
+              "maximum" : 200,
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "User name",
+            "in" : "query",
+            "name" : "fullName",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultPageUserGroupMemberListResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get dynamic user group exception list",
+        "tags" : [
+          "User group"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1/user_group/get/{id}" : {
       "get" : {
         "operationId" : "mgtUserGroupGetUserGroup",
@@ -8491,6 +8666,62 @@
           }
         },
         "summary" : "Update dynamic user group filter rule",
+        "tags" : [
+          "User group"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/user_group/rule_history/{id}" : {
+      "get" : {
+        "operationId" : "mgtUserGroupGetRuleHistory",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Current page, defaults to the first page",
+            "in" : "query",
+            "name" : "current",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page",
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Page size, defaults to ten",
+            "in" : "query",
+            "name" : "pageSize",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Page size, defaults to ten",
+              "maximum" : 200,
+              "minimum" : 1
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultPageUserGroupRuleHistoryResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get dynamic user group rule history",
         "tags" : [
           "User group"
         ]
@@ -10646,6 +10877,31 @@
           }
         }
       },
+      "ApiRestResultPageUserGroupRuleHistoryResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/PageUserGroupRuleHistoryResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
       "ApiRestResultUserResult" : {
         "type" : "object",
         "description" : "API REST",
@@ -11012,6 +11268,11 @@
             "type" : "string",
             "description" : "ID"
           },
+          "logoutNotificationUrl" : {
+            "type" : "string",
+            "description" : "Logout notification URL (HTTPS, localhost HTTP allowed)",
+            "maxLength" : 500
+          },
           "name" : {
             "type" : "string",
             "description" : "App name"
@@ -11284,6 +11545,11 @@
           "id" : {
             "type" : "string",
             "description" : "App ID"
+          },
+          "logoutNotificationUrl" : {
+            "type" : "string",
+            "description" : "Logout notification URL (HTTPS, localhost HTTP allowed)",
+            "maxLength" : 500
           },
           "name" : {
             "type" : "string",
@@ -15332,6 +15598,29 @@
           "name"
         ]
       },
+      "UserGroupExceptionAddParam" : {
+        "type" : "object",
+        "description" : "Add dynamic user group exceptions request",
+        "properties" : {
+          "exceptionType" : {
+            "type" : "string",
+            "enum" : [
+              "include",
+              "exclude"
+            ]
+          },
+          "userIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [
+          "exceptionType",
+          "userIds"
+        ]
+      },
       "UserGroupListResult" : {
         "type" : "object",
         "description" : "Query user group list",
@@ -15375,6 +15664,20 @@
           },
           "remark" : {
             "type" : "string"
+          },
+          "refreshError" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "refreshStatus" : {
+            "type" : "string",
+            "enum" : [
+              "idle",
+              "pending",
+              "running",
+              "success",
+              "failed"
+            ]
           }
         }
       },
@@ -15414,24 +15717,17 @@
       },
       "UserGroupRefreshResult" : {
         "type" : "object",
-        "description" : "Dynamic user group refresh result",
+        "description" : "Dynamic user group asynchronous refresh acceptance result",
         "properties" : {
-          "added" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "lastRefreshTime" : {
+          "refreshStatus" : {
             "type" : "string",
-            "format" : "date-time",
-            "nullable" : true
-          },
-          "removed" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "total" : {
-            "type" : "integer",
-            "format" : "int64"
+            "enum" : [
+              "idle",
+              "pending",
+              "running",
+              "success",
+              "failed"
+            ]
           }
         }
       },
@@ -15478,6 +15774,64 @@
           },
           "remark" : {
             "type" : "string"
+          },
+          "refreshError" : {
+            "type" : "string",
+            "nullable" : true
+          },
+          "refreshStatus" : {
+            "type" : "string",
+            "enum" : [
+              "idle",
+              "pending",
+              "running",
+              "success",
+              "failed"
+            ]
+          }
+        }
+      },
+      "UserGroupRuleHistoryResult" : {
+        "type" : "object",
+        "description" : "Dynamic user group rule history entry",
+        "properties" : {
+          "createBy" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "filterRule" : {
+            "type" : "object",
+            "description" : "Dynamic user group filter rule",
+            "nullable" : true
+          },
+          "groupId" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageUserGroupRuleHistoryResult" : {
+        "type" : "object",
+        "description" : "Response body",
+        "properties" : {
+          "list" : {
+            "type" : "array",
+            "description" : "Data items",
+            "items" : {
+              "$ref" : "#/components/schemas/UserGroupRuleHistoryResult"
+            }
+          },
+          "pagination" : {
+            "$ref" : "#/components/schemas/Pagination"
           }
         }
       },

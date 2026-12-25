@@ -197,6 +197,19 @@ pub static SPECS: &[AuditSpec] = &[
         "/user_group/disable/{id}",
         EventType::UpdateUserDynamicGroup,
     ),
+    body_spec(
+        "POST",
+        "/user_group/exception/add/{id}",
+        EventType::UpdateUserDynamicGroup,
+    ),
+    spec(
+        "DELETE",
+        "/user_group/exception/remove/{id}",
+        EventType::UpdateUserDynamicGroup,
+        None,
+        &["exceptionType", "userIds"],
+        &["userIds"],
+    ),
     body_spec("POST", "/app/create", EventType::AddApp),
     body_spec("PUT", "/app/update", EventType::UpdateApp),
     body_spec("PUT", "/app/save/config", EventType::UpdateApp),
@@ -516,6 +529,10 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
     ),
     ("/user_group/update", &["code", "id", "name", "remark"]),
     ("/user_group/update_rule", &["filterRule", "id"]),
+    (
+        "/user_group/exception/add/{id}",
+        &["exceptionType", "userIds"],
+    ),
     (
         "/app/create",
         &["groupIds", "icon", "name", "remark", "template"],
@@ -1918,13 +1935,29 @@ mod tests {
 
     #[test]
     fn every_legacy_audit_route_has_a_spec() {
-        assert_eq!(SPECS.len(), 83);
+        assert_eq!(SPECS.len(), 85);
         assert_eq!(
             find_spec("POST", "/apis/brainid.tolim.cn/v1/user/create").map(|spec| spec.event_type),
             Some(EventType::CreateUser)
         );
         assert!(find_spec("GET", "/apis/brainid.tolim.cn/v1/user/create").is_none());
         assert!(find_spec("POST", "/apis/brainid.tolim.cn/v1/user/list").is_none());
+        assert_eq!(
+            find_spec(
+                "POST",
+                "/apis/brainid.tolim.cn/v1/user_group/exception/add/{id}"
+            )
+            .map(|spec| spec.event_type),
+            Some(EventType::UpdateUserDynamicGroup)
+        );
+        assert_eq!(
+            find_spec(
+                "DELETE",
+                "/apis/brainid.tolim.cn/v1/user_group/exception/remove/{id}"
+            )
+            .map(|spec| spec.event_type),
+            Some(EventType::UpdateUserDynamicGroup)
+        );
     }
 
     #[test]

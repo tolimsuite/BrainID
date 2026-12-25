@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axum::extract::{Extension, Path, Query, RawQuery, State};
 use axum::response::Response;
@@ -20,8 +20,9 @@ use crate::admin_guard::AdminIdentity;
 use crate::handlers::db;
 use crate::handlers::{ApiError, ApiResult};
 use crate::models::account::{
-    ResetPasswordParam, UserCreateParam, UserGroupCreateParam, UserGroupMemberListResult,
-    UserGroupRefreshResult, UserGroupRulePreviewParam, UserGroupRulePreviewResult,
+    ResetPasswordParam, UserCreateParam, UserGroupCreateParam, UserGroupExceptionAddParam,
+    UserGroupListResult, UserGroupMemberListResult, UserGroupRefreshResult,
+    UserGroupRuleHistoryResult, UserGroupRulePreviewParam, UserGroupRulePreviewResult,
     UserGroupRuleUpdateParam, UserGroupUpdateParam, UserLoginAuditListResult, UserMergeParam,
     UserUpdateParam,
 };
@@ -103,6 +104,19 @@ async fn load_user_group(
     row.as_ref().map(db::user_group_from_row).transpose()
 }
 
+fn user_group_result_from_row(
+    row: &sqlx::postgres::PgRow,
+) -> Result<UserGroupListResult, sqlx::Error> {
+    let entity = db::user_group_from_row(row)?;
+    let refresh_status: String = row.try_get("refresh_status")?;
+    let refresh_error: Option<String> = row.try_get("refresh_error")?;
+    Ok(svc::user_group_list_result(
+        &entity,
+        &refresh_status,
+        refresh_error.as_deref(),
+    ))
+}
+
 fn dynamic_group_error(error: DynamicGroupError) -> ApiError {
     match error {
         DynamicGroupError::InvalidRule(detail) => {
@@ -136,6 +150,61 @@ fn parse_user_group_rule(
         brainid_user_group::parse_rule(&filter_rule.to_string()).map_err(dynamic_group_error)?;
     brainid_user_group::validate_rule(&rule).map_err(dynamic_group_error)?;
     Ok(rule)
+}
+
+const EXCEPTION_TYPE_INCLUDE: &str = "include";
+const EXCEPTION_TYPE_EXCLUDE: &str = "exclude";
+
+fn validate_exception_type(value: Option<&str>) -> ApiResult<String> {
+    match value.map(str::trim) {
+        Some(value) if value == EXCEPTION_TYPE_INCLUDE || value == EXCEPTION_TYPE_EXCLUDE => {
+            Ok(value.to_string())
+        }
+        _ => Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.user_group.exception_type.invalid"),
+        ]))),
+    }
+}
+
+fn normalize_exception_user_ids(user_ids: &[String]) -> Vec<String> {
+    let mut normalized = Vec::new();
+    let mut seen = HashSet::new();
+    for value in user_ids {
+        let value = value.trim();
+        if !value.is_empty() && seen.insert(value.to_string()) {
+            normalized.push(value.to_string());
+        }
+    }
+    normalized
+}
+
+async fn ensure_exception_users_exist(pool: &PgPool, user_ids: &[String]) -> ApiResult<()> {
+    let existing: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM brainid_user WHERE id_ = ANY($1) AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(user_ids)
+    .fetch_one(pool)
+    .await?;
+    if existing != i64::try_from(user_ids.len()).unwrap_or(i64::MAX) {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.user_group.exception_users.not_found"),
+        ])));
+    }
+    Ok(())
+}
+
+async fn ensure_dynamic_user_group(pool: &PgPool, id: &str) -> ApiResult<()> {
+    let Some(group) = load_user_group(pool, id).await? else {
+        return Err(dynamic_group_error(DynamicGroupError::NotFound(
+            id.to_string(),
+        )));
+    };
+    if group.group_type != GROUP_TYPE_DYNAMIC {
+        return Err(dynamic_group_error(DynamicGroupError::NotDynamic(
+            id.to_string(),
+        )));
+    }
+    Ok(())
 }
 
 fn preview_user_result(user: &brainid_user_group::PreviewUser) -> UserGroupMemberListResult {
@@ -829,7 +898,7 @@ async fn user_groups(
     let rows = list_builder.build().fetch_all(&state.pool).await?;
     let mut items = Vec::new();
     for row in &rows {
-        items.push(svc::user_group_list_result(&db::user_group_from_row(row)?));
+        items.push(user_group_result_from_row(row)?);
     }
     let mut count_builder = QueryBuilder::<Postgres>::new(
         "SELECT COUNT(*) FROM brainid_user_group WHERE (is_deleted IS NULL OR is_deleted = FALSE)",
@@ -889,20 +958,25 @@ async fn user_group_create(
             Messages::get0("validation.mgt.user_group.group_type.invalid"),
         ])));
     }
-    let filter_rule = if group_type == GROUP_TYPE_DYNAMIC {
+    let dynamic_rule = if group_type == GROUP_TYPE_DYNAMIC {
         let Some(filter_rule) = param.filter_rule.as_ref() else {
             return Err(ApiError(crate::services::setting::constraint_violation(&[
                 Messages::get0("validation.mgt.user_group.filter_rule.required"),
             ])));
         };
-        parse_user_group_rule(filter_rule)?;
-        Some(filter_rule.to_string())
+        let rule = parse_user_group_rule(filter_rule)?;
+        Some((rule, filter_rule.to_string()))
     } else {
         None
     };
     let actor = actor(&identity);
     let id = uuid::Uuid::new_v4().to_string();
     let mut tx = state.pool.begin().await?;
+    if let Some((rule, _)) = &dynamic_rule {
+        brainid_user_group::validate_rule_references(&mut tx, Some(&id), rule)
+            .await
+            .map_err(dynamic_group_error)?;
+    }
     sqlx::query(
         "INSERT INTO brainid_user_group (id_, name_, code_, remark_, group_type, filter_rule, is_enabled, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7, $7, FALSE, (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai'), (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai'))",
     )
@@ -911,12 +985,21 @@ async fn user_group_create(
     .bind(param.code.clone())
     .bind(param.remark.clone())
     .bind(group_type)
-    .bind(&filter_rule)
+    .bind(dynamic_rule.as_ref().map(|(_, filter_rule)| filter_rule.as_str()))
     .bind(&actor)
     .execute(&mut *tx)
     .await?;
-    if group_type == GROUP_TYPE_DYNAMIC {
-        brainid_user_group::refresh_group_in_transaction(&mut tx, &id)
+    if let Some((_, filter_rule)) = &dynamic_rule {
+        sqlx::query(
+            "INSERT INTO brainid_user_group_rule_history (id_, group_id, version_, filter_rule, create_by, create_time) VALUES ($1, $2, 1, $3, $4, CURRENT_TIMESTAMP)",
+        )
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(&id)
+        .bind(filter_rule)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+        brainid_user_group::request_group_refresh_in_transaction(&mut tx, &id)
             .await
             .map_err(dynamic_group_error)?;
     }
@@ -960,7 +1043,7 @@ async fn user_group_get(
     .fetch_optional(&state.pool)
     .await?;
     let result = match row {
-        Some(row) => Some(svc::user_group_list_result(&db::user_group_from_row(&row)?)),
+        Some(row) => Some(user_group_result_from_row(&row)?),
         None => None,
     };
     Ok(ok_response(result))
@@ -993,6 +1076,14 @@ async fn user_group_delete(
             )));
         }
         sqlx::query("DELETE FROM brainid_user_group_member WHERE group_id = $1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM brainid_user_group_exception WHERE group_id = $1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM brainid_user_group_rule_history WHERE group_id = $1")
             .bind(&id)
             .execute(&mut *tx)
             .await?;
@@ -1172,7 +1263,7 @@ async fn user_group_update_rule(
     };
     let mut tx = state.pool.begin().await?;
     let group = sqlx::query(
-        "SELECT group_type, is_enabled, last_refresh_time FROM brainid_user_group WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) FOR UPDATE",
+        "SELECT group_type, is_enabled FROM brainid_user_group WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) FOR UPDATE",
     )
     .bind(&id)
     .fetch_optional(&mut *tx)
@@ -1187,13 +1278,15 @@ async fn user_group_update_rule(
         )));
     }
     let enabled: bool = group.try_get("is_enabled")?;
-    let last_refresh_time: Option<chrono::NaiveDateTime> = group.try_get("last_refresh_time")?;
     let Some(filter_rule) = param.filter_rule.as_ref() else {
         return Err(ApiError(crate::services::setting::constraint_violation(&[
             Messages::get0("validation.mgt.user_group.filter_rule.required"),
         ])));
     };
-    parse_user_group_rule(filter_rule)?;
+    let rule = parse_user_group_rule(filter_rule)?;
+    brainid_user_group::validate_rule_references(&mut tx, Some(&id), &rule)
+        .await
+        .map_err(dynamic_group_error)?;
     let actor = actor(&identity);
     sqlx::query(
         "UPDATE brainid_user_group SET filter_rule = $1, update_by = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $3",
@@ -1203,25 +1296,35 @@ async fn user_group_update_rule(
     .bind(&id)
     .execute(&mut *tx)
     .await?;
-    if !enabled {
-        tx.commit().await?;
-        return Ok(ok_response(UserGroupRefreshResult {
-            total: 0,
-            added: 0,
-            removed: 0,
-            last_refresh_time,
-        }));
-    }
-    let result = brainid_user_group::refresh_group_in_transaction(&mut tx, &id)
-        .await
-        .map_err(dynamic_group_error)?;
+    let next_version: i32 = sqlx::query_scalar(
+        "SELECT COALESCE(MAX(version_), 0) + 1 FROM brainid_user_group_rule_history WHERE group_id = $1",
+    )
+    .bind(&id)
+    .fetch_one(&mut *tx)
+    .await?;
+    sqlx::query(
+        "INSERT INTO brainid_user_group_rule_history (id_, group_id, version_, filter_rule, create_by, create_time) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)",
+    )
+    .bind(uuid::Uuid::new_v4().to_string())
+    .bind(&id)
+    .bind(next_version)
+    .bind(filter_rule.to_string())
+    .bind(&actor)
+    .execute(&mut *tx)
+    .await?;
+    let refresh_status = if enabled {
+        brainid_user_group::request_group_refresh_in_transaction(&mut tx, &id)
+            .await
+            .map_err(dynamic_group_error)?;
+        sqlx::query_scalar("SELECT refresh_status FROM brainid_user_group WHERE id_ = $1")
+            .bind(&id)
+            .fetch_one(&mut *tx)
+            .await?
+    } else {
+        brainid_user_group::REFRESH_STATUS_IDLE.to_string()
+    };
     tx.commit().await?;
-    Ok(ok_response(UserGroupRefreshResult {
-        total: result.total,
-        added: result.added,
-        removed: result.removed,
-        last_refresh_time: Some(result.last_refresh_time),
-    }))
+    Ok(ok_response(UserGroupRefreshResult { refresh_status }))
 }
 
 async fn user_group_preview_rule(
@@ -1248,15 +1351,26 @@ async fn user_group_refresh(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> ApiResult<Response> {
-    let result = brainid_user_group::refresh_group(&state.pool, &id)
+    let Some(group) = load_user_group(&state.pool, &id).await? else {
+        return Err(dynamic_group_error(DynamicGroupError::NotFound(id.clone())));
+    };
+    if group.group_type != GROUP_TYPE_DYNAMIC {
+        return Err(dynamic_group_error(DynamicGroupError::NotDynamic(
+            id.clone(),
+        )));
+    }
+    if !group.enabled {
+        return Err(dynamic_group_error(DynamicGroupError::Disabled(id.clone())));
+    }
+    brainid_user_group::request_group_refresh(&state.pool, &id)
         .await
         .map_err(dynamic_group_error)?;
-    Ok(ok_response(UserGroupRefreshResult {
-        total: result.total,
-        added: result.added,
-        removed: result.removed,
-        last_refresh_time: Some(result.last_refresh_time),
-    }))
+    let refresh_status: String =
+        sqlx::query_scalar("SELECT refresh_status FROM brainid_user_group WHERE id_ = $1")
+            .bind(&id)
+            .fetch_one(&state.pool)
+            .await?;
+    Ok(ok_response(UserGroupRefreshResult { refresh_status }))
 }
 
 async fn user_group_enable(
@@ -1288,7 +1402,7 @@ async fn user_group_enable(
     .bind(&actor)
     .execute(&mut *tx)
     .await?;
-    brainid_user_group::refresh_group_in_transaction(&mut tx, &id)
+    brainid_user_group::request_group_refresh_in_transaction(&mut tx, &id)
         .await
         .map_err(dynamic_group_error)?;
     tx.commit().await?;
@@ -1309,7 +1423,7 @@ async fn user_group_disable(
     let actor = actor(&identity);
     let mut tx = state.pool.begin().await?;
     sqlx::query(
-        "UPDATE brainid_user_group SET is_enabled = FALSE, update_by = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1",
+        "UPDATE brainid_user_group SET is_enabled = FALSE, refresh_status = 'idle', refresh_error = NULL, refresh_started_time = NULL, update_by = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1",
     )
     .bind(&id)
     .bind(&actor)
@@ -1319,6 +1433,200 @@ async fn user_group_disable(
         .bind(&id)
         .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
+    Ok(ok_response(true))
+}
+
+async fn user_group_rule_history(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let page = parse_page(&query);
+    validate_page(&page)?;
+    ensure_dynamic_user_group(&state.pool, &id).await?;
+    let rows = sqlx::query(
+        "SELECT id_, group_id, version_, filter_rule, create_by, create_time FROM brainid_user_group_rule_history WHERE group_id = $1 ORDER BY version_ DESC LIMIT $2 OFFSET $3",
+    )
+    .bind(&id)
+    .bind(i64::from(page.page_size))
+    .bind(i64::from(page.current_index()) * i64::from(page.page_size))
+    .fetch_all(&state.pool)
+    .await?;
+    let mut items = Vec::new();
+    for row in &rows {
+        let filter_rule: Option<String> = row.try_get("filter_rule")?;
+        let filter_rule = filter_rule
+            .map(|raw| serde_json::from_str::<serde_json::Value>(&raw))
+            .transpose()
+            .map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
+        items.push(UserGroupRuleHistoryResult {
+            id: row.try_get("id_")?,
+            group_id: row.try_get("group_id")?,
+            version: row.try_get("version_")?,
+            filter_rule,
+            create_by: row.try_get("create_by")?,
+            create_time: row.try_get("create_time")?,
+        });
+    }
+    let total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM brainid_user_group_rule_history WHERE group_id = $1",
+    )
+    .bind(&id)
+    .fetch_one(&state.pool)
+    .await?;
+    let total_pages = if page.page_size <= 0 {
+        0
+    } else {
+        i32::try_from((total + i64::from(page.page_size) - 1) / i64::from(page.page_size))
+            .unwrap_or(i32::MAX)
+    };
+    Ok(page_response(Page::new(
+        items,
+        Pagination::new(total, total_pages, page.current),
+    )))
+}
+
+async fn user_group_exception_list(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let page = parse_page(&query);
+    validate_page(&page)?;
+    let exception_type = validate_exception_type(query.get("exceptionType").map(String::as_str))?;
+    ensure_dynamic_user_group(&state.pool, &id).await?;
+    let pattern = query
+        .get("fullName")
+        .filter(|value| !value.trim().is_empty())
+        .map(|value| format!("%{value}%"));
+    let mut list_builder = QueryBuilder::<Postgres>::new(
+        "SELECT u.id_, u.username_, u.password_, u.email_, u.phone_, u.phone_area_code, u.full_name, u.nick_name, u.avatar_, u.data_origin, u.identity_source_id, u.email_verified, u.phone_verified, u.external_id, u.expire_date, u.lock_expired_time, u.need_change_password, u.status_, u.auth_total, u.last_auth_ip, u.last_auth_time, u.expand_, u.last_update_password_time, u.create_by, u.update_by, u.remark_, u.user_type, u.create_time, u.update_time, STRING_AGG(o.display_path, ',') AS org_display_path FROM brainid_user u JOIN brainid_user_group_exception e ON e.user_id = u.id_ AND e.group_id = ",
+    );
+    list_builder.push_bind(id.clone());
+    list_builder.push(" AND e.exception_type = ");
+    list_builder.push_bind(exception_type.clone());
+    list_builder.push(" AND (e.is_deleted IS NULL OR e.is_deleted = FALSE) LEFT JOIN brainid_organization_member om ON om.user_id = u.id_ AND (om.is_deleted IS NULL OR om.is_deleted = FALSE) LEFT JOIN brainid_organization o ON o.id_ = om.org_id AND (o.is_deleted IS NULL OR o.is_deleted = FALSE) WHERE (u.is_deleted IS NULL OR u.is_deleted = FALSE)");
+    if let Some(pattern) = &pattern {
+        list_builder
+            .push(" AND u.full_name LIKE ")
+            .push_bind(pattern.clone());
+    }
+    list_builder.push(" GROUP BY u.id_ ORDER BY u.id_ LIMIT ");
+    list_builder.push_bind(i64::from(page.page_size));
+    list_builder.push(" OFFSET ");
+    list_builder.push_bind(i64::from(page.current_index()) * i64::from(page.page_size));
+    let rows = list_builder.build().fetch_all(&state.pool).await?;
+    let mut items = Vec::new();
+    for row in &rows {
+        let entity = db::user_from_row(row)?;
+        let org_display_path: Option<String> = row.try_get("org_display_path")?;
+        items.push(svc::group_member_result(&UserRow {
+            entity,
+            org_display_path,
+        }));
+    }
+    let mut count_builder = QueryBuilder::<Postgres>::new(
+        "SELECT COUNT(DISTINCT u.id_) FROM brainid_user u JOIN brainid_user_group_exception e ON e.user_id = u.id_ AND e.group_id = ",
+    );
+    count_builder.push_bind(id.clone());
+    count_builder.push(" AND e.exception_type = ");
+    count_builder.push_bind(exception_type.clone());
+    count_builder.push(" AND (e.is_deleted IS NULL OR e.is_deleted = FALSE) WHERE (u.is_deleted IS NULL OR u.is_deleted = FALSE)");
+    if let Some(pattern) = &pattern {
+        count_builder
+            .push(" AND u.full_name LIKE ")
+            .push_bind(pattern.clone());
+    }
+    let total: i64 = count_builder
+        .build_query_scalar()
+        .fetch_one(&state.pool)
+        .await?;
+    let total_pages = if page.page_size <= 0 {
+        0
+    } else {
+        i32::try_from((total + i64::from(page.page_size) - 1) / i64::from(page.page_size))
+            .unwrap_or(i32::MAX)
+    };
+    Ok(page_response(Page::new(
+        items,
+        Pagination::new(total, total_pages, page.current),
+    )))
+}
+
+async fn user_group_exception_add(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Path(id): Path<String>,
+    Json(param): Json<UserGroupExceptionAddParam>,
+) -> ApiResult<Response> {
+    let exception_type = validate_exception_type(param.exception_type.as_deref())?;
+    let user_ids = param
+        .user_ids
+        .as_deref()
+        .map(normalize_exception_user_ids)
+        .unwrap_or_default();
+    if user_ids.is_empty() {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.user_group.exception_users.required"),
+        ])));
+    }
+    ensure_dynamic_user_group(&state.pool, &id).await?;
+    ensure_exception_users_exist(&state.pool, &user_ids).await?;
+    let actor = actor(&identity);
+    let mut tx = state.pool.begin().await?;
+    let mut changed = false;
+    for user_id in &user_ids {
+        let result = sqlx::query(
+            "INSERT INTO brainid_user_group_exception (id_, group_id, user_id, exception_type, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $5, CURRENT_TIMESTAMP, FALSE) ON CONFLICT DO NOTHING",
+        )
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(&id)
+        .bind(user_id.as_str())
+        .bind(&exception_type)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
+        changed |= result.rows_affected() > 0;
+    }
+    if changed {
+        brainid_user_group::request_group_refresh_in_transaction(&mut tx, &id)
+            .await
+            .map_err(dynamic_group_error)?;
+    }
+    tx.commit().await?;
+    Ok(ok_response(true))
+}
+
+async fn user_group_exception_remove(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    RawQuery(raw): RawQuery,
+) -> ApiResult<Response> {
+    let exception_type = raw.as_deref().and_then(|raw| {
+        url::form_urlencoded::parse(raw.as_bytes())
+            .find_map(|(name, value)| (name == "exceptionType").then(|| value.into_owned()))
+    });
+    let exception_type = validate_exception_type(exception_type.as_deref())?;
+    let user_ids = parse_ids(raw, "userIds");
+    ensure_dynamic_user_group(&state.pool, &id).await?;
+    if user_ids.is_empty() {
+        return Ok(ok_response(true));
+    }
+    let mut tx = state.pool.begin().await?;
+    let result = sqlx::query(
+        "DELETE FROM brainid_user_group_exception WHERE group_id = $1 AND exception_type = $2 AND user_id = ANY($3) AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(&id)
+    .bind(&exception_type)
+    .bind(&user_ids)
+    .execute(&mut *tx)
+    .await?;
+    if result.rows_affected() > 0 {
+        brainid_user_group::request_group_refresh_in_transaction(&mut tx, &id)
+            .await
+            .map_err(dynamic_group_error)?;
+    }
     tx.commit().await?;
     Ok(ok_response(true))
 }
@@ -2089,4 +2397,56 @@ pub fn router() -> Router<AppState> {
             &format!("{API_PREFIX}/user_group/disable/{{id}}"),
             put(user_group_disable),
         )
+        .route(
+            &format!("{API_PREFIX}/user_group/rule_history/{{id}}"),
+            get(user_group_rule_history),
+        )
+        .route(
+            &format!("{API_PREFIX}/user_group/exception_list/{{id}}"),
+            get(user_group_exception_list),
+        )
+        .route(
+            &format!("{API_PREFIX}/user_group/exception/add/{{id}}"),
+            post(user_group_exception_add),
+        )
+        .route(
+            &format!("{API_PREFIX}/user_group/exception/remove/{{id}}"),
+            delete(user_group_exception_remove),
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use brainid_support::i18n::Messages;
+
+    use super::{normalize_exception_user_ids, validate_exception_type};
+
+    #[test]
+    fn exception_type_accepts_only_include_and_exclude() {
+        assert_eq!(validate_exception_type(Some("include")).unwrap(), "include");
+        assert_eq!(
+            validate_exception_type(Some(" exclude ")).unwrap(),
+            "exclude"
+        );
+        for invalid in [None, Some(""), Some("other")] {
+            let error = validate_exception_type(invalid).unwrap_err();
+            assert_eq!(
+                error.0.description(),
+                Messages::get0("validation.mgt.user_group.exception_type.invalid")
+            );
+        }
+    }
+
+    #[test]
+    fn exception_user_ids_are_trimmed_and_deduplicated() {
+        let normalized = normalize_exception_user_ids(&[
+            " u1 ".to_string(),
+            "u1".to_string(),
+            String::new(),
+            "   ".to_string(),
+            "u2".to_string(),
+        ]);
+        assert_eq!(normalized, vec!["u1".to_string(), "u2".to_string()]);
+        assert!(normalize_exception_user_ids(&[String::new(), "   ".to_string()]).is_empty());
+    }
 }
