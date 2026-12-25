@@ -1,6 +1,7 @@
 import userDetailLocales from '../../modules/account/user-detail/locales/en-US';
 import userGroupDetailLocales from '../../modules/account/user-group-detail/locales/en-US';
 import userGroupListLocales from '../../modules/account/user-group-list/locales/en-US';
+import userGroupRuleLocales from '../../modules/account/user-group-rule/locales/en-US';
 import identitySourceDetailLocales from '../../modules/account/identity-source-detail/locales/en-US';
 import identitySourceListLocales from '../../modules/account/identity-source-list/locales/en-US';
 import identityProviderLocales from '../../modules/authn/identity-provider/locales/en-US';
@@ -25,6 +26,7 @@ export default {
   ...userListLocales,
   ...userDetailLocales,
   ...userGroupListLocales,
+  ...userGroupRuleLocales,
   ...userGroupDetailLocales,
   ...identitySourceListLocales,
   ...identitySourceDetailLocales,

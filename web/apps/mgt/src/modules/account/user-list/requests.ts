@@ -1,6 +1,8 @@
 import { apiClient } from '@brainid/api-client';
 import type {
   ApiRestResultBoolean,
+  ApiRestResultUserGroupRefreshResult,
+  ApiRestResultUserGroupRulePreviewResult,
   OrganizationChildResult,
   PageUserGroupListResult,
   PageUserGroupMemberListResult,
@@ -20,6 +22,7 @@ import type {
 import { randomPassword } from '@brainid/site-utils';
 import type { Sort } from '@brainid/api-client';
 import { searchUsers } from '@/utils/user-search';
+import type { RuleGroup } from '../user-group-rule';
 
 export type ParamCheckType = 'EMAIL' | 'PHONE' | 'NAME' | 'CODE' | 'USERNAME';
 
@@ -287,6 +290,7 @@ export interface UserGroupQuery {
   pageSize?: number;
   name?: string;
   code?: string;
+  groupType?: string;
 }
 
 export interface UserGroupMemberQuery {
@@ -310,7 +314,8 @@ export async function getUserGroupList(
     current: query.current,
     pageSize: query.pageSize,
     name: query.name,
-    code: query.code
+    code: query.code,
+    groupType: query.groupType
   });
   return data.success && data.result ? data.result : { list: [] };
 }
@@ -340,6 +345,47 @@ export async function updateUserGroup(
 
 export async function removeUserGroup(id: string): Promise<ApiRestResultBoolean> {
   const { data } = await apiClient.userGroup.mgtUserGroupDeleteUserGroup({ id });
+  return data;
+}
+
+export async function updateUserGroupRule(
+  id: string,
+  filterRule: RuleGroup
+): Promise<ApiRestResultUserGroupRefreshResult> {
+  const { data } = await apiClient.userGroup.mgtUserGroupUpdateRule({
+    userGroupRuleUpdateParam: {
+      id,
+      filterRule: filterRule as unknown as Record<string, unknown>
+    }
+  });
+  return data;
+}
+
+export async function previewUserGroupRule(
+  filterRule: RuleGroup
+): Promise<ApiRestResultUserGroupRulePreviewResult> {
+  const { data } = await apiClient.userGroup.mgtUserGroupPreviewRule({
+    userGroupRulePreviewParam: {
+      filterRule: filterRule as unknown as Record<string, unknown>
+    }
+  });
+  return data;
+}
+
+export async function refreshUserGroup(
+  id: string
+): Promise<ApiRestResultUserGroupRefreshResult> {
+  const { data } = await apiClient.userGroup.mgtUserGroupRefresh({ id });
+  return data;
+}
+
+export async function enableUserGroup(id: string): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.userGroup.mgtUserGroupEnable({ id });
+  return data;
+}
+
+export async function disableUserGroup(id: string): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.userGroup.mgtUserGroupDisable({ id });
   return data;
 }
 

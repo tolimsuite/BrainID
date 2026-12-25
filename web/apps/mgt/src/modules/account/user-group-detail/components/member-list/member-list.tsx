@@ -4,7 +4,7 @@ import { UserAvatar } from '@brainid/site-ui';
 import type { UserGroupMemberListResult } from '@brainid/api-client';
 import { ProTable } from '@ant-design/pro-components';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { App, Button, Space, Table } from 'antd';
+import { Alert, App, Button, Space, Table } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -13,15 +13,17 @@ import { addMemberToUserGroup, getUserGroupMemberList, removeUserGroupMember } f
 
 export interface MemberListProps {
   id: string;
+  readOnly?: boolean;
+  refreshKey?: number;
 }
 
-export const MemberList = ({ id }: MemberListProps): ReactElement => {
+export const MemberList = ({ id, readOnly = false, refreshKey }: MemberListProps): ReactElement => {
   const t = useTranslation();
   const actionRef = useRef<ActionType>(undefined);
   const { message, modal } = App.useApp();
   const [addMemberVisible, setAddMemberVisible] = useState(false);
 
-  const columns: ProColumns<UserGroupMemberListResult>[] = [
+  const memberColumns: ProColumns<UserGroupMemberListResult>[] = [
     {
       title: t('pages.account.user_group_detail.add_member.columns.full_name'),
       dataIndex: 'fullName',
@@ -60,48 +62,61 @@ export const MemberList = ({ id }: MemberListProps): ReactElement => {
       width: 300,
       search: false,
       ellipsis: true
-    },
-    {
-      title: t('pages.account.user_group_detail.member_list.columns.option'),
-      width: 75,
-      align: 'center',
-      key: 'option',
-      fixed: 'right',
-      valueType: 'option',
-      render: (_, row) => [
-        <a
-          key="remove"
-          style={{ color: 'red' }}
-          onClick={() => {
-            const confirmed = modal.error({
-              title: t('pages.account.user_group_detail.member_list.columns.option.remove_title'),
-              content: t(
-                'pages.account.user_group_detail.member_list.columns.option.remove_content'
-              ),
-              okText: t('app.confirm'),
-              centered: true,
-              okType: 'primary',
-              okCancel: true,
-              cancelText: t('app.cancel'),
-              onOk: async () => {
-                const { success } = await removeUserGroupMember(id, [row.id ?? '']);
-                if (success) {
-                  confirmed.destroy();
-                  message.success(t('app.operation_success'));
-                  actionRef.current?.reload();
-                }
-              }
-            });
-          }}
-         href="#" onClickCapture={(event) => event.preventDefault()}>
-          {t('pages.account.user_group_detail.member_list.columns.option.remove')}
-        </a>
-      ]
     }
   ];
 
+  const removeColumn: ProColumns<UserGroupMemberListResult> = {
+    title: t('pages.account.user_group_detail.member_list.columns.option'),
+    width: 75,
+    align: 'center',
+    key: 'option',
+    fixed: 'right',
+    valueType: 'option',
+    render: (_, row) => [
+      <a
+        key="remove"
+        style={{ color: 'red' }}
+        onClick={() => {
+          const confirmed = modal.error({
+            title: t('pages.account.user_group_detail.member_list.columns.option.remove_title'),
+            content: t(
+              'pages.account.user_group_detail.member_list.columns.option.remove_content'
+            ),
+            okText: t('app.confirm'),
+            centered: true,
+            okType: 'primary',
+            okCancel: true,
+            cancelText: t('app.cancel'),
+            onOk: async () => {
+              const { success } = await removeUserGroupMember(id, [row.id ?? '']);
+              if (success) {
+                confirmed.destroy();
+                message.success(t('app.operation_success'));
+                actionRef.current?.reload();
+              }
+            }
+          });
+        }}
+        href="#"
+        onClickCapture={(event) => event.preventDefault()}
+      >
+        {t('pages.account.user_group_detail.member_list.columns.option.remove')}
+      </a>
+    ]
+  };
+
+  const columns = readOnly ? memberColumns : [...memberColumns, removeColumn];
+
   return (
     <>
+      {readOnly && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={t('pages.account.user_group_detail.member_list.dynamic_hint')}
+        />
+      )}
       <ProTable<UserGroupMemberListResult>
         actionRef={actionRef}
         columns={columns}
@@ -118,7 +133,7 @@ export const MemberList = ({ id }: MemberListProps): ReactElement => {
             total: result.pagination?.total ?? 0
           };
         }}
-        params={{ id }}
+        params={{ id, refreshKey }}
         rowKey="id"
         scroll={{ x: 700 }}
         pagination={{
@@ -126,76 +141,95 @@ export const MemberList = ({ id }: MemberListProps): ReactElement => {
           showQuickJumper: true
         }}
         dateFormatter="string"
-        rowSelection={{
-          selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
-        }}
-        tableAlertOptionRender={({ selectedRowKeys }) => (
-          <Space size={16}>
-            <a
-              key="remove"
-              style={{ color: 'red' }}
-              onClick={() => {
-                const confirmed = modal.error({
-                  title: t(
-                    'pages.account.user_group_detail.member_list.columns.option.remove_title'
-                  ),
-                  content: t(
-                    'pages.account.user_group_detail.member_list.columns.option.remove_content'
-                  ),
-                  okText: t('app.confirm'),
-                  centered: true,
-                  okType: 'primary',
-                  okCancel: true,
-                  cancelText: t('app.cancel'),
-                  onOk: async () => {
-                    const { success } = await removeUserGroupMember(id, selectedRowKeys.map(String));
-                    if (success) {
-                      confirmed.destroy();
-                      message.success(t('app.operation_success'));
-                      actionRef.current?.reload();
-                    }
-                  }
-                });
-              }}
-             href="#" onClickCapture={(event) => event.preventDefault()}>
-              {t(
-                'pages.account.user_group_detail.member_list.table_alert_option_render.remove'
-              )}
-            </a>
-          </Space>
-        )}
-        toolbar={{
-          actions: [
-            <Button
-              key="add"
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => {
-                setAddMemberVisible(true);
-              }}
-            >
-              {t('pages.account.user_group_detail.member_list.toolbar.button')}
-            </Button>
-          ]
-        }}
+        rowSelection={
+          readOnly
+            ? undefined
+            : {
+                selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
+              }
+        }
+        tableAlertOptionRender={
+          readOnly
+            ? undefined
+            : ({ selectedRowKeys }) => (
+                <Space size={16}>
+                  <a
+                    key="remove"
+                    style={{ color: 'red' }}
+                    onClick={() => {
+                      const confirmed = modal.error({
+                        title: t(
+                          'pages.account.user_group_detail.member_list.columns.option.remove_title'
+                        ),
+                        content: t(
+                          'pages.account.user_group_detail.member_list.columns.option.remove_content'
+                        ),
+                        okText: t('app.confirm'),
+                        centered: true,
+                        okType: 'primary',
+                        okCancel: true,
+                        cancelText: t('app.cancel'),
+                        onOk: async () => {
+                          const { success } = await removeUserGroupMember(
+                            id,
+                            selectedRowKeys.map(String)
+                          );
+                          if (success) {
+                            confirmed.destroy();
+                            message.success(t('app.operation_success'));
+                            actionRef.current?.reload();
+                          }
+                        }
+                      });
+                    }}
+                    href="#"
+                    onClickCapture={(event) => event.preventDefault()}
+                  >
+                    {t(
+                      'pages.account.user_group_detail.member_list.table_alert_option_render.remove'
+                    )}
+                  </a>
+                </Space>
+              )
+        }
+        toolbar={
+          readOnly
+            ? undefined
+            : {
+                actions: [
+                  <Button
+                    key="add"
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setAddMemberVisible(true);
+                    }}
+                  >
+                    {t('pages.account.user_group_detail.member_list.toolbar.button')}
+                  </Button>
+                ]
+              }
+        }
       />
-      <AddMember
-        groupId={id}
-        onFinish={async (userIds) => {
-          const { success } = await addMemberToUserGroup(id, userIds.map(String));
-          if (success) {
-            message.success(t('app.operation_success'));
+      {!readOnly && (
+        <AddMember
+          groupId={id}
+          onFinish={async (userIds) => {
+            const { success } = await addMemberToUserGroup(id, userIds.map(String));
+            if (success) {
+              message.success(t('app.operation_success'));
+              setAddMemberVisible(false);
+              actionRef.current?.reload();
+              return true;
+            }
+            return false;
+          }}
+          visible={addMemberVisible}
+          onCancel={() => {
             setAddMemberVisible(false);
-            actionRef.current?.reload();
-            return true;
-          }
-          return false;
-        }}
-        visible={addMemberVisible}
-        onCancel={() => {
-          setAddMemberVisible(false);
-        }}
-      />
+          }}
+        />
+      )}
     </>
   );
 };

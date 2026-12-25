@@ -1,6 +1,7 @@
 import userDetailLocales from '../../modules/account/user-detail/locales/zh-CN';
 import userGroupDetailLocales from '../../modules/account/user-group-detail/locales/zh-CN';
 import userGroupListLocales from '../../modules/account/user-group-list/locales/zh-CN';
+import userGroupRuleLocales from '../../modules/account/user-group-rule/locales/zh-CN';
 import identitySourceDetailLocales from '../../modules/account/identity-source-detail/locales/zh-CN';
 import identitySourceListLocales from '../../modules/account/identity-source-list/locales/zh-CN';
 import identityProviderLocales from '../../modules/authn/identity-provider/locales/zh-CN';
@@ -25,6 +26,7 @@ export default {
   ...userListLocales,
   ...userDetailLocales,
   ...userGroupListLocales,
+  ...userGroupRuleLocales,
   ...userGroupDetailLocales,
   ...identitySourceListLocales,
   ...identitySourceDetailLocales,

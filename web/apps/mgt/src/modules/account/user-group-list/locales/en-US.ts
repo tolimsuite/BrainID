@@ -21,5 +21,7 @@ export default {
   'pages.account.user_group_list.form.code.rule.1.message':
     'Only letters, digits, underscores (_) and hyphens (-) are allowed',
   'pages.account.user_group_list.form.remark': 'Remark',
-  'pages.account.user_group_list.form.remark.placeholder': 'Please enter the remark'
+  'pages.account.user_group_list.form.remark.placeholder': 'Please enter the remark',
+  'pages.account.user_group_list.form.title_dynamic': 'Create Dynamic User Group',
+  'pages.account.user_group_list.form.filter_rule.required': 'Configure at least one condition',
 };
