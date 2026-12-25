@@ -266,7 +266,7 @@ pub fn user_group_from_row(
     })
 }
 
-pub const USER_GROUP_COLUMNS: &str = "id_, name_, code_, remark_, create_by, create_time, update_by, update_time, group_type, filter_rule, is_enabled, last_refresh_time, (SELECT COUNT(*) FROM brainid_user_group_member m WHERE m.group_id = brainid_user_group.id_ AND (m.is_deleted IS NULL OR m.is_deleted = FALSE)) AS member_count_";
+pub const USER_GROUP_COLUMNS: &str = "id_, name_, code_, remark_, create_by, create_time, update_by, update_time, group_type, filter_rule, is_enabled, last_refresh_time, refresh_status, refresh_error, (SELECT COUNT(*) FROM brainid_user_group_member m WHERE m.group_id = brainid_user_group.id_ AND (m.is_deleted IS NULL OR m.is_deleted = FALSE)) AS member_count_";
 
 pub const USER_COLUMNS: &str = "id_, username_, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, identity_source_id, email_verified, phone_verified, external_id, expire_date, lock_expired_time, need_change_password, status_, auth_total, last_auth_ip, last_auth_time, expand_, last_update_password_time, create_by, update_by, remark_, user_type, create_time, update_time";
 

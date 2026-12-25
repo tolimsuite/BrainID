@@ -114,7 +114,16 @@ pub fn batch_user_result(user: &UserEntity) -> UserResult {
     user_result(user, None)
 }
 
-pub fn user_group_list_result(entity: &UserGroupEntity) -> UserGroupListResult {
+pub fn user_group_list_result(
+    entity: &UserGroupEntity,
+    refresh_status: &str,
+    refresh_error: Option<&str>,
+) -> UserGroupListResult {
+    let refresh_status = if entity.enabled {
+        refresh_status
+    } else {
+        "idle"
+    };
     UserGroupListResult {
         id: entity.base.id.clone(),
         name: entity.name.clone(),
@@ -126,6 +135,12 @@ pub fn user_group_list_result(entity: &UserGroupEntity) -> UserGroupListResult {
         enabled: entity.enabled,
         last_refresh_time: entity.last_refresh_time,
         member_count: entity.member_count,
+        refresh_status: refresh_status.to_string(),
+        refresh_error: if refresh_status == "failed" {
+            refresh_error.map(str::to_string)
+        } else {
+            None
+        },
     }
 }
 
@@ -932,5 +947,33 @@ mod tests {
             .position(|e| e.base.id.as_deref() == Some("root"))
             .unwrap();
         assert_eq!(moved[root_index].leaf, Some(false));
+    }
+
+    #[test]
+    fn user_group_list_result_reports_refresh_failure_only_when_enabled() {
+        let dynamic = UserGroupEntity {
+            group_type: "dynamic".to_string(),
+            enabled: true,
+            ..Default::default()
+        };
+        let failed = user_group_list_result(&dynamic, "failed", Some("boom"));
+        assert_eq!(failed.refresh_status, "failed");
+        assert_eq!(failed.refresh_error.as_deref(), Some("boom"));
+
+        let pending = user_group_list_result(&dynamic, "pending", Some("stale"));
+        assert_eq!(pending.refresh_status, "pending");
+        assert_eq!(pending.refresh_error, None);
+    }
+
+    #[test]
+    fn user_group_list_result_reports_idle_for_disabled_groups() {
+        let disabled = UserGroupEntity {
+            group_type: "dynamic".to_string(),
+            enabled: false,
+            ..Default::default()
+        };
+        let result = user_group_list_result(&disabled, "failed", Some("boom"));
+        assert_eq!(result.refresh_status, "idle");
+        assert_eq!(result.refresh_error, None);
     }
 }

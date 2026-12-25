@@ -101,7 +101,7 @@ impl<'a> PgDynamicGroupRefresher<'a> {
 #[async_trait]
 impl DynamicGroupRefresher for PgDynamicGroupRefresher<'_> {
     async fn refresh_all(&self) -> Result<(), DynamicGroupError> {
-        brainid_user_group::refresh_all_dynamic_groups(self.pool).await
+        brainid_user_group::request_refresh_all(self.pool).await
     }
 }
 

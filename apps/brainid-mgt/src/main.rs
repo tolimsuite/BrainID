@@ -150,7 +150,7 @@ async fn dynamic_group_refresh_middleware(
     if !method.is_safe()
         && response.status().is_success()
         && affects_dynamic_group_members(&path)
-        && let Err(error) = brainid_user_group::refresh_all_dynamic_groups(&state.pool).await
+        && let Err(error) = brainid_user_group::request_refresh_all(&state.pool).await
     {
         tracing::error!(
             %error,
@@ -163,13 +163,34 @@ async fn dynamic_group_refresh_middleware(
 }
 
 fn spawn_dynamic_group_refresh(pool: sqlx::PgPool) {
+    let worker_pool = pool.clone();
+    tokio::spawn(async move {
+        loop {
+            match brainid_user_group::process_pending_refresh(&worker_pool).await {
+                Ok(true) => continue,
+                Ok(false) => {
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                }
+                Err(error) => {
+                    tracing::error!(
+                        %error,
+                        "{}",
+                        brainid_support::i18n::Messages::get0(
+                            "log.mgt.dynamic_group.process_pending_failed"
+                        )
+                    );
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                }
+            }
+        }
+    });
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(std::time::Duration::from_secs(60));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         interval.tick().await;
         loop {
             interval.tick().await;
-            if let Err(error) = brainid_user_group::refresh_all_dynamic_groups(&pool).await {
+            if let Err(error) = brainid_user_group::request_refresh_all(&pool).await {
                 tracing::error!(
                     %error,
                     "{}",
