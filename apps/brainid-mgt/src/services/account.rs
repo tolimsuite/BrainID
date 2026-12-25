@@ -121,6 +121,11 @@ pub fn user_group_list_result(entity: &UserGroupEntity) -> UserGroupListResult {
         code: entity.code.clone(),
         remark: entity.base.remark.clone(),
         create_time: entity.base.create_time,
+        group_type: entity.group_type.clone(),
+        filter_rule: entity.filter_rule.clone(),
+        enabled: entity.enabled,
+        last_refresh_time: entity.last_refresh_time,
+        member_count: entity.member_count,
     }
 }
 

@@ -118,13 +118,18 @@ impl UserEntity {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UserGroupEntity {
     #[serde(flatten)]
     pub base: BaseEntity,
     pub name: Option<String>,
     pub code: Option<String>,
+    pub group_type: String,
+    pub filter_rule: Option<serde_json::Value>,
+    pub enabled: bool,
+    pub last_refresh_time: Option<NaiveDateTime>,
+    pub member_count: i64,
 }
 
 impl UserGroupEntity {
