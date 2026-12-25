@@ -14,7 +14,7 @@ use crate::time::utc_to_shanghai_naive;
 const SYSTEM_ACTOR: &str = "SYSTEM";
 const PREVIEW_LIMIT: usize = 20;
 
-const USER_CANDIDATE_SQL: &str = "SELECT id_, username_, full_name, nick_name, email_, phone_, data_origin, identity_source_id, status_, email_verified, phone_verified, auth_total, create_time, last_auth_time, expire_date, avatar_ FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY id_";
+const USER_CANDIDATE_SQL: &str = "SELECT id_, username_, full_name, nick_name, email_, phone_, data_origin, identity_source_id, status_, email_verified, phone_verified, auth_total, create_time, last_auth_time, expire_date, avatar_, expand_ FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY id_";
 
 const ORGANIZATION_MEMBERSHIP_SQL: &str = "SELECT om.user_id, o.id_ AS org_id, o.path_ AS org_path, o.display_path AS org_display_path FROM brainid_organization_member om JOIN brainid_organization o ON o.id_ = om.org_id WHERE (om.is_deleted IS NULL OR om.is_deleted = FALSE) AND (o.is_deleted IS NULL OR o.is_deleted = FALSE) ORDER BY om.user_id, o.display_path NULLS LAST, o.id_";
 
@@ -108,11 +108,40 @@ pub async fn refresh_group_in_transaction(
     let now = Utc::now();
     let last_refresh_time = utc_to_shanghai_naive(now);
     let candidates = load_candidates(&mut *conn).await?;
-    let matched: HashSet<String> = candidates
+    let mut matched: HashSet<String> = candidates
         .iter()
         .filter(|candidate| evaluate_rule(&rule, candidate, now))
         .map(|candidate| candidate.id.clone())
         .collect();
+    let exception_rows = sqlx::query(
+        "SELECT user_id, exception_type FROM brainid_user_group_exception WHERE group_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(group_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let candidate_ids: HashSet<&str> = candidates
+        .iter()
+        .map(|candidate| candidate.id.as_str())
+        .collect();
+    let mut included: Vec<String> = Vec::new();
+    let mut excluded: HashSet<String> = HashSet::new();
+    for row in &exception_rows {
+        let user_id: String = row.try_get("user_id")?;
+        let exception_type: String = row.try_get("exception_type")?;
+        match exception_type.as_str() {
+            "include" => {
+                if candidate_ids.contains(user_id.as_str()) {
+                    included.push(user_id);
+                }
+            }
+            "exclude" => {
+                excluded.insert(user_id);
+            }
+            _ => {}
+        }
+    }
+    matched.extend(included);
+    matched.retain(|user_id| !excluded.contains(user_id));
     let active_rows = sqlx::query(
         "SELECT user_id FROM brainid_user_group_member WHERE group_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
     )
@@ -218,6 +247,8 @@ async fn load_candidates(connection: &mut PgConnection) -> Result<Vec<UserCandid
             expire_date: row.try_get("expire_date")?,
             avatar: row.try_get("avatar_")?,
             organizations: Vec::new(),
+            user_group_ids: HashSet::new(),
+            expand: row.try_get("expand_")?,
         };
         index.insert(candidate.id.clone(), candidates.len());
         candidates.push(candidate);
@@ -245,6 +276,18 @@ async fn load_candidates(connection: &mut PgConnection) -> Result<Vec<UserCandid
     for user_id in bound_users {
         if let Some(position) = index.get(user_id.as_str()) {
             candidates[*position].has_identity_binding = true;
+        }
+    }
+    let group_memberships = sqlx::query(
+        "SELECT m.user_id, m.group_id FROM brainid_user_group_member m JOIN brainid_user_group g ON g.id_ = m.group_id AND (g.is_deleted IS NULL OR g.is_deleted = FALSE) WHERE (m.is_deleted IS NULL OR m.is_deleted = FALSE)",
+    )
+    .fetch_all(&mut *connection)
+    .await?;
+    for row in &group_memberships {
+        let user_id: String = row.try_get("user_id")?;
+        if let Some(position) = index.get(user_id.as_str()) {
+            let group_id: String = row.try_get("group_id")?;
+            candidates[*position].user_group_ids.insert(group_id);
         }
     }
     Ok(candidates)

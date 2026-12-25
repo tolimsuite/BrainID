@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.7.0-user-group-v2-and-logout-notifications">
+        <sql>ALTER TABLE ${brainid_table_prefix}user_group ADD COLUMN refresh_status VARCHAR(16) NOT NULL DEFAULT 'idle'</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}user_group ADD COLUMN refresh_error TEXT</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}user_group ADD COLUMN refresh_generation BIGINT NOT NULL DEFAULT 0</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}user_group ADD COLUMN refresh_started_time TIMESTAMP</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}user_group_rule_history (id_ VARCHAR(64) NOT NULL PRIMARY KEY, group_id VARCHAR(64) NOT NULL, version_ INTEGER NOT NULL, filter_rule TEXT NOT NULL, create_by VARCHAR(64) NOT NULL, create_time TIMESTAMP NOT NULL)</sql>
+        <sql>CREATE UNIQUE INDEX uk_user_group_rule_history_version ON ${brainid_table_prefix}user_group_rule_history (group_id, version_)</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}user_group_exception (id_ VARCHAR(64) NOT NULL PRIMARY KEY, group_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL, exception_type VARCHAR(16) NOT NULL, create_by VARCHAR(64) NOT NULL, create_time TIMESTAMP NOT NULL, update_by VARCHAR(64) NOT NULL, update_time TIMESTAMP NOT NULL, is_deleted BOOLEAN DEFAULT FALSE)</sql>
+        <sql>CREATE UNIQUE INDEX uk_user_group_exception ON ${brainid_table_prefix}user_group_exception (group_id, user_id, exception_type, is_deleted)</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}app ADD COLUMN logout_notification_url VARCHAR(500)</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}session_application (id_ VARCHAR(64) NOT NULL PRIMARY KEY, session_hash VARCHAR(128) NOT NULL, app_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL, protocol VARCHAR(32), create_time TIMESTAMP NOT NULL, update_time TIMESTAMP NOT NULL)</sql>
+        <sql>CREATE UNIQUE INDEX uk_session_application ON ${brainid_table_prefix}session_application (session_hash, app_id)</sql>
+        <sql>CREATE INDEX idx_session_application_app_id ON ${brainid_table_prefix}session_application (app_id)</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}logout_notification (id_ VARCHAR(64) NOT NULL PRIMARY KEY, jti VARCHAR(64) NOT NULL UNIQUE, app_id VARCHAR(64) NOT NULL, session_hash VARCHAR(128) NOT NULL, user_id VARCHAR(64) NOT NULL, status VARCHAR(16) NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, next_attempt_time TIMESTAMP NOT NULL, last_attempt_time TIMESTAMP, delivered_time TIMESTAMP, last_error TEXT, create_time TIMESTAMP NOT NULL, update_time TIMESTAMP NOT NULL)</sql>
+        <sql>CREATE UNIQUE INDEX uk_logout_notification_session_app ON ${brainid_table_prefix}logout_notification (session_hash, app_id)</sql>
+        <sql>CREATE INDEX idx_logout_notification_due ON ${brainid_table_prefix}logout_notification (status, next_attempt_time)</sql>
+    </changeSet>
+</databaseChangeLog>

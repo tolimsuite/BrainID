@@ -1,9 +1,12 @@
 use brainid_user_group::{
     DynamicGroupError, GROUP_TYPE_DYNAMIC, GROUP_TYPE_STATIC, GroupRule, preview_rule,
-    refresh_all_dynamic_groups, refresh_group, refresh_group_in_transaction,
+    process_pending_refresh, refresh_all_dynamic_groups, refresh_group,
+    refresh_group_in_transaction, request_group_refresh, request_group_refresh_in_transaction,
+    request_refresh_all, validate_rule_references,
 };
-use sqlx::PgPool;
+use serde_json::json;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{PgPool, Row};
 
 const SUBTREE_RULE: &str = r#"{"match":"all","conditions":[{"field":"organization","operator":"in_subtree","value":["org-root"]}]}"#;
 
@@ -525,6 +528,494 @@ async fn refresh_group_in_transaction_follows_the_callers_transaction_boundary()
         active_members(&pool, "group-main").await,
         vec!["u-alice", "u-bob"]
     );
+
+    drop_schema(&admin, &schema).await;
+}
+
+fn user_group_rule(ids: &[&str]) -> GroupRule {
+    let value = json!({
+        "match": "all",
+        "conditions": [{"field": "userGroup", "operator": "in", "value": ids}],
+    });
+    let parsed = brainid_user_group::parse_rule(&value.to_string()).expect("valid rule JSON");
+    brainid_user_group::validate_rule(&parsed).expect("valid rule");
+    parsed
+}
+
+fn shanghai_now() -> chrono::NaiveDateTime {
+    chrono::Utc::now().naive_utc() + chrono::Duration::hours(8)
+}
+
+type RefreshStateSnapshot = (String, Option<String>, i64, Option<chrono::NaiveDateTime>);
+
+async fn refresh_state(pool: &PgPool, group_id: &str) -> RefreshStateSnapshot {
+    let row = sqlx::query(
+        "SELECT refresh_status, refresh_error, refresh_generation, refresh_started_time FROM brainid_user_group WHERE id_ = $1",
+    )
+    .bind(group_id)
+    .fetch_one(pool)
+    .await
+    .expect("read refresh state");
+    (
+        row.get("refresh_status"),
+        row.get("refresh_error"),
+        row.get("refresh_generation"),
+        row.get("refresh_started_time"),
+    )
+}
+
+#[tokio::test]
+async fn refresh_group_applies_manual_include_and_exclude_exceptions() {
+    let Some((admin, pool, schema)) = test_environment().await else {
+        return;
+    };
+    seed_base_users(&pool).await;
+    seed_group(
+        &pool,
+        "group-ex",
+        GROUP_TYPE_DYNAMIC,
+        Some(SUBTREE_RULE),
+        true,
+    )
+    .await;
+    let first = refresh_group(&pool, "group-ex")
+        .await
+        .expect("refresh succeeds");
+    assert_eq!((first.total, first.added, first.removed), (2, 2, 0));
+    sqlx::query(
+        "INSERT INTO brainid_user_group_exception (id_, group_id, user_id, exception_type, create_by, create_time, update_by, update_time, is_deleted) VALUES ('ex-include-erin', 'group-ex', 'u-erin', 'include', 'test', CURRENT_TIMESTAMP, 'test', CURRENT_TIMESTAMP, FALSE), ('ex-exclude-alice', 'group-ex', 'u-alice', 'exclude', 'test', CURRENT_TIMESTAMP, 'test', CURRENT_TIMESTAMP, FALSE), ('ex-include-dave', 'group-ex', 'u-dave', 'include', 'test', CURRENT_TIMESTAMP, 'test', CURRENT_TIMESTAMP, FALSE)",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed exceptions");
+    let second = refresh_group(&pool, "group-ex")
+        .await
+        .expect("refresh succeeds");
+    assert_eq!((second.total, second.added, second.removed), (2, 1, 1));
+    assert_eq!(
+        active_members(&pool, "group-ex").await,
+        vec!["u-bob", "u-erin"]
+    );
+
+    sqlx::query(
+        "UPDATE brainid_user_group_exception SET is_deleted = TRUE WHERE id_ = 'ex-exclude-alice'",
+    )
+    .execute(&pool)
+    .await
+    .expect("retire exclusion");
+    let third = refresh_group(&pool, "group-ex")
+        .await
+        .expect("refresh succeeds");
+    assert_eq!((third.total, third.added, third.removed), (3, 1, 0));
+    assert_eq!(
+        active_members(&pool, "group-ex").await,
+        vec!["u-alice", "u-bob", "u-erin"]
+    );
+
+    drop_schema(&admin, &schema).await;
+}
+
+#[tokio::test]
+async fn nested_user_groups_and_custom_fields_evaluate_from_loaded_candidates() {
+    let Some((admin, pool, schema)) = test_environment().await else {
+        return;
+    };
+    seed_base_users(&pool).await;
+    seed_group(&pool, "group-static", GROUP_TYPE_STATIC, None, true).await;
+    sqlx::query(
+        "INSERT INTO brainid_user_group_member (id_, group_id, user_id, create_by, update_by, is_deleted, create_time, update_time) VALUES ('sm-alice', 'group-static', 'u-alice', 'test', 'test', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed static group member");
+    let in_static = rule(
+        r#"{"match":"all","conditions":[{"field":"userGroup","operator":"in","value":["group-static"]}]}"#,
+    );
+    let preview = preview_rule(&pool, &in_static)
+        .await
+        .expect("preview succeeds");
+    assert_eq!(preview.total, 1);
+    assert_eq!(preview.users[0].id, "u-alice");
+    let not_in_static = rule(
+        r#"{"match":"all","conditions":[{"field":"userGroup","operator":"not_in","value":["group-static"]}]}"#,
+    );
+    let preview = preview_rule(&pool, &not_in_static)
+        .await
+        .expect("preview succeeds");
+    assert_eq!(preview.total, 3);
+    assert_eq!(
+        preview
+            .users
+            .iter()
+            .map(|user| user.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["u-bob", "u-carol", "u-erin"]
+    );
+
+    seed_group(
+        &pool,
+        "group-main",
+        GROUP_TYPE_DYNAMIC,
+        Some(SUBTREE_RULE),
+        true,
+    )
+    .await;
+    refresh_group(&pool, "group-main")
+        .await
+        .expect("refresh succeeds");
+    let nested = rule(
+        r#"{"match":"all","conditions":[{"field":"userGroup","operator":"in","value":["group-main"]}]}"#,
+    );
+    let preview = preview_rule(&pool, &nested)
+        .await
+        .expect("preview succeeds");
+    assert_eq!(preview.total, 2);
+    assert_eq!(
+        preview
+            .users
+            .iter()
+            .map(|user| user.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["u-alice", "u-bob"]
+    );
+
+    sqlx::query("UPDATE brainid_user SET expand_ = $1 WHERE id_ = 'u-alice'")
+        .bind(r#"{"department":{"code":"MKT"},"level":3,"vip":true,"tags":["a"]}"#)
+        .execute(&pool)
+        .await
+        .expect("seed expand json");
+    let by_code = rule(
+        r#"{"match":"all","conditions":[{"field":"customField","operator":"eq","key":"department.code","value":"mkt"}]}"#,
+    );
+    let preview = preview_rule(&pool, &by_code)
+        .await
+        .expect("preview succeeds");
+    assert_eq!(preview.total, 1);
+    assert_eq!(preview.users[0].id, "u-alice");
+    let by_number = rule(
+        r#"{"match":"all","conditions":[{"field":"customField","operator":"eq","key":"level","value":"3"}]}"#,
+    );
+    let preview = preview_rule(&pool, &by_number)
+        .await
+        .expect("preview succeeds");
+    assert_eq!(preview.total, 1);
+    assert_eq!(preview.users[0].id, "u-alice");
+    let empty_code = rule(
+        r#"{"match":"all","conditions":[{"field":"customField","operator":"is_empty","key":"department.code"}]}"#,
+    );
+    let preview = preview_rule(&pool, &empty_code)
+        .await
+        .expect("preview succeeds");
+    assert_eq!(preview.total, 3);
+
+    drop_schema(&admin, &schema).await;
+}
+
+#[tokio::test]
+async fn validate_rule_references_checks_existence_and_dependency_cycles() {
+    let Some((admin, pool, schema)) = test_environment().await else {
+        return;
+    };
+    seed_group(&pool, "group-static", GROUP_TYPE_STATIC, None, true).await;
+    seed_group(
+        &pool,
+        "group-a",
+        GROUP_TYPE_DYNAMIC,
+        Some(r#"{"match":"all","conditions":[{"field":"userGroup","operator":"in","value":["group-static"]}]}"#),
+        true,
+    )
+    .await;
+    seed_group(
+        &pool,
+        "group-b",
+        GROUP_TYPE_DYNAMIC,
+        Some(r#"{"match":"all","conditions":[{"field":"userGroup","operator":"in","value":["group-a"]}]}"#),
+        true,
+    )
+    .await;
+    let mut conn = pool.acquire().await.expect("acquire connection");
+
+    let rule_c = user_group_rule(&["group-a", "group-b"]);
+    validate_rule_references(&mut conn, Some("group-c"), &rule_c)
+        .await
+        .expect("acyclic references are valid");
+    let missing = user_group_rule(&["group-missing"]);
+    let error = validate_rule_references(&mut conn, Some("group-c"), &missing)
+        .await
+        .expect_err("missing group is rejected");
+    assert!(matches!(error, DynamicGroupError::InvalidRule(_)));
+    assert!(error.to_string().contains("group-missing"));
+
+    let self_reference = user_group_rule(&["group-b"]);
+    let error = validate_rule_references(&mut conn, Some("group-b"), &self_reference)
+        .await
+        .expect_err("self reference is rejected");
+    assert!(error.to_string().contains("cycle"));
+    let back_to_b = user_group_rule(&["group-b"]);
+    let error = validate_rule_references(&mut conn, Some("group-a"), &back_to_b)
+        .await
+        .expect_err("dependency cycle is rejected");
+    assert!(error.to_string().contains("cycle"));
+    validate_rule_references(
+        &mut conn,
+        Some("group-a"),
+        &user_group_rule(&["group-static"]),
+    )
+    .await
+    .expect("replacement without a cycle is valid");
+
+    let nested_json = r#"{"match":"all","conditions":[{"match":"any","conditions":[{"field":"userGroup","operator":"not_in","value":["group-missing"]}]}]}"#;
+    let error = validate_rule_references(&mut conn, Some("group-c"), &rule(nested_json))
+        .await
+        .expect_err("nested reference is checked");
+    assert!(error.to_string().contains("group-missing"));
+    validate_rule_references(&mut conn, None, &user_group_rule(&["group-a"]))
+        .await
+        .expect("preview-style validation without a group id is valid");
+
+    drop(conn);
+    drop_schema(&admin, &schema).await;
+}
+
+#[tokio::test]
+async fn pending_refresh_state_machine_processes_requests_and_records_failures() {
+    let Some((admin, pool, schema)) = test_environment().await else {
+        return;
+    };
+    seed_base_users(&pool).await;
+    seed_group(
+        &pool,
+        "group-main",
+        GROUP_TYPE_DYNAMIC,
+        Some(SUBTREE_RULE),
+        true,
+    )
+    .await;
+    seed_group(&pool, "group-static", GROUP_TYPE_STATIC, None, true).await;
+    seed_group(
+        &pool,
+        "group-off",
+        GROUP_TYPE_DYNAMIC,
+        Some(SUBTREE_RULE),
+        false,
+    )
+    .await;
+    seed_group(
+        &pool,
+        "group-bad",
+        GROUP_TYPE_DYNAMIC,
+        Some(r#"{"match":"all","conditions":[]}"#),
+        true,
+    )
+    .await;
+    assert_eq!(
+        refresh_state(&pool, "group-main").await,
+        ("idle".to_string(), None, 0, None)
+    );
+
+    request_group_refresh(&pool, "group-main")
+        .await
+        .expect("request succeeds");
+    let (status, error, generation, started) = refresh_state(&pool, "group-main").await;
+    assert_eq!(status, "pending");
+    assert!(error.is_none());
+    assert_eq!(generation, 1);
+    assert!(started.is_none());
+    request_group_refresh(&pool, "group-static").await.unwrap();
+    request_group_refresh(&pool, "group-off").await.unwrap();
+    request_group_refresh(&pool, "missing-group").await.unwrap();
+    assert_eq!(refresh_state(&pool, "group-static").await.2, 0);
+    assert_eq!(refresh_state(&pool, "group-off").await.2, 0);
+
+    sqlx::query(
+        "UPDATE brainid_user_group SET refresh_status = 'running', refresh_started_time = $1 WHERE id_ = 'group-main'",
+    )
+    .bind(shanghai_now())
+    .execute(&pool)
+    .await
+    .expect("mark running");
+    request_group_refresh(&pool, "group-main").await.unwrap();
+    let (status, _, generation, _) = refresh_state(&pool, "group-main").await;
+    assert_eq!(status, "running");
+    assert_eq!(generation, 2);
+    assert!(
+        !process_pending_refresh(&pool).await.expect("poll succeeds"),
+        "a fresh running group is not claimed"
+    );
+    sqlx::query("UPDATE brainid_user_group SET refresh_started_time = $1 WHERE id_ = 'group-main'")
+        .bind(shanghai_now() - chrono::Duration::minutes(20))
+        .execute(&pool)
+        .await
+        .expect("age running row");
+    assert!(process_pending_refresh(&pool).await.expect("poll succeeds"));
+    let (status, error, generation, started) = refresh_state(&pool, "group-main").await;
+    assert_eq!(status, "success");
+    assert!(error.is_none());
+    assert_eq!(generation, 2);
+    assert!(started.is_none());
+    assert_eq!(
+        active_members(&pool, "group-main").await,
+        vec!["u-alice", "u-bob"]
+    );
+    assert!(!process_pending_refresh(&pool).await.expect("poll succeeds"));
+
+    request_group_refresh(&pool, "group-bad").await.unwrap();
+    assert!(process_pending_refresh(&pool).await.expect("poll succeeds"));
+    let (status, error, generation, started) = refresh_state(&pool, "group-bad").await;
+    assert_eq!(status, "failed");
+    assert!(
+        error
+            .expect("failure message")
+            .contains("must not be empty")
+    );
+    assert_eq!(generation, 1);
+    assert!(started.is_none());
+
+    let generation_before = refresh_state(&pool, "group-main").await.2;
+    let mut tx = pool.begin().await.expect("begin");
+    request_group_refresh_in_transaction(&mut tx, "group-main")
+        .await
+        .expect("request in transaction");
+    tx.rollback().await.expect("rollback");
+    assert_eq!(
+        refresh_state(&pool, "group-main").await.2,
+        generation_before
+    );
+
+    request_refresh_all(&pool).await.expect("request all");
+    assert_eq!(refresh_state(&pool, "group-main").await.0, "pending");
+    assert_eq!(refresh_state(&pool, "group-bad").await.0, "pending");
+    assert_eq!(refresh_state(&pool, "group-off").await.2, 0);
+    assert_eq!(refresh_state(&pool, "group-static").await.2, 0);
+    let mut processed = 0;
+    while process_pending_refresh(&pool).await.expect("poll succeeds") {
+        processed += 1;
+    }
+    assert_eq!(processed, 2);
+    assert_eq!(refresh_state(&pool, "group-main").await.0, "success");
+    assert_eq!(refresh_state(&pool, "group-bad").await.0, "failed");
+
+    drop_schema(&admin, &schema).await;
+}
+
+#[tokio::test]
+async fn refreshing_a_nested_group_marks_its_dependents_pending() {
+    let Some((admin, pool, schema)) = test_environment().await else {
+        return;
+    };
+    seed_base_users(&pool).await;
+    seed_group(
+        &pool,
+        "group-b",
+        GROUP_TYPE_DYNAMIC,
+        Some(SUBTREE_RULE),
+        true,
+    )
+    .await;
+    seed_group(
+        &pool,
+        "group-a",
+        GROUP_TYPE_DYNAMIC,
+        Some(r#"{"match":"all","conditions":[{"field":"userGroup","operator":"in","value":["group-b"]}]}"#),
+        true,
+    )
+    .await;
+    seed_group(
+        &pool,
+        "group-unrelated",
+        GROUP_TYPE_DYNAMIC,
+        Some(r#"{"match":"all","conditions":[{"field":"username","operator":"is_not_empty"}]}"#),
+        true,
+    )
+    .await;
+
+    request_group_refresh(&pool, "group-b").await.unwrap();
+    assert!(process_pending_refresh(&pool).await.expect("poll succeeds"));
+    assert_eq!(refresh_state(&pool, "group-b").await.0, "success");
+    assert_eq!(
+        active_members(&pool, "group-b").await,
+        vec!["u-alice", "u-bob"]
+    );
+    let (status_a, _, generation_a, _) = refresh_state(&pool, "group-a").await;
+    assert_eq!(status_a, "pending");
+    assert_eq!(generation_a, 1);
+    assert_eq!(refresh_state(&pool, "group-unrelated").await.0, "idle");
+
+    assert!(process_pending_refresh(&pool).await.expect("poll succeeds"));
+    assert_eq!(refresh_state(&pool, "group-a").await.0, "success");
+    assert_eq!(
+        active_members(&pool, "group-a").await,
+        vec!["u-alice", "u-bob"]
+    );
+    assert!(!process_pending_refresh(&pool).await.expect("poll succeeds"));
+    assert_eq!(refresh_state(&pool, "group-unrelated").await.0, "idle");
+
+    sqlx::query("UPDATE brainid_organization_member SET is_deleted = TRUE WHERE id_ = 'om-2'")
+        .execute(&pool)
+        .await
+        .expect("remove bob from the root organization");
+    request_group_refresh(&pool, "group-b").await.unwrap();
+    assert!(process_pending_refresh(&pool).await.expect("poll succeeds"));
+    assert_eq!(active_members(&pool, "group-b").await, vec!["u-alice"]);
+    assert_eq!(refresh_state(&pool, "group-a").await.0, "pending");
+    assert!(process_pending_refresh(&pool).await.expect("poll succeeds"));
+    assert_eq!(refresh_state(&pool, "group-a").await.0, "success");
+    assert_eq!(active_members(&pool, "group-a").await, vec!["u-alice"]);
+    assert!(!process_pending_refresh(&pool).await.expect("poll succeeds"));
+
+    request_group_refresh(&pool, "group-unrelated")
+        .await
+        .unwrap();
+    assert!(process_pending_refresh(&pool).await.expect("poll succeeds"));
+    assert_eq!(refresh_state(&pool, "group-unrelated").await.0, "success");
+    assert_eq!(refresh_state(&pool, "group-a").await.0, "success");
+    assert_eq!(refresh_state(&pool, "group-b").await.0, "success");
+    assert!(!process_pending_refresh(&pool).await.expect("poll succeeds"));
+
+    drop_schema(&admin, &schema).await;
+}
+
+#[tokio::test]
+async fn validate_rule_references_serializes_concurrent_cycle_checks_with_advisory_lock() {
+    let Some((admin, pool, schema)) = test_environment().await else {
+        return;
+    };
+    let plain = r#"{"match":"all","conditions":[{"field":"username","operator":"is_not_empty"}]}"#;
+    seed_group(&pool, "group-a", GROUP_TYPE_DYNAMIC, Some(plain), true).await;
+    seed_group(&pool, "group-b", GROUP_TYPE_DYNAMIC, Some(plain), true).await;
+    let a_to_b = r#"{"match":"all","conditions":[{"field":"userGroup","operator":"in","value":["group-b"]}]}"#;
+    let b_to_a = r#"{"match":"all","conditions":[{"field":"userGroup","operator":"in","value":["group-a"]}]}"#;
+    let rule_a_to_b = rule(a_to_b);
+    let rule_b_to_a = rule(b_to_a);
+
+    let mut tx_a = pool.begin().await.expect("begin tx a");
+    validate_rule_references(&mut tx_a, Some("group-a"), &rule_a_to_b)
+        .await
+        .expect("first validation succeeds");
+    sqlx::query("UPDATE brainid_user_group SET filter_rule = $1 WHERE id_ = 'group-a'")
+        .bind(a_to_b)
+        .execute(&mut *tx_a)
+        .await
+        .expect("save group-a rule inside tx a");
+
+    let pool_b = pool.clone();
+    let task = tokio::spawn(async move {
+        let mut tx_b = pool_b.begin().await.expect("begin tx b");
+        let outcome = validate_rule_references(&mut tx_b, Some("group-b"), &rule_b_to_a).await;
+        (outcome, tx_b)
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(
+        !task.is_finished(),
+        "second validation must block on the advisory lock while tx a is open"
+    );
+    tx_a.commit().await.expect("commit tx a");
+    let (outcome, tx_b) = task.await.expect("concurrent validation task");
+    assert!(
+        matches!(outcome, Err(DynamicGroupError::InvalidRule(_))),
+        "second validation must see group-a's new edge and reject the cycle: {outcome:?}"
+    );
+    tx_b.rollback().await.expect("rollback tx b");
 
     drop_schema(&admin, &schema).await;
 }

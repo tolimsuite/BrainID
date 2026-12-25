@@ -7,6 +7,7 @@ use crate::time::parse_rule_time;
 pub const MAX_CONDITIONS: usize = 50;
 pub const MAX_NESTING_DEPTH: usize = 5;
 pub const MAX_WITHIN_DAYS: i64 = 36_500;
+pub const MAX_CUSTOM_FIELD_KEY_CHARS: usize = 200;
 
 pub const ACCOUNT_STATUSES: [&str; 5] = [
     "enabled",
@@ -43,6 +44,8 @@ pub struct RuleCondition {
     pub field: RuleField,
     pub operator: RuleOperator,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<Value>,
 }
 
@@ -65,6 +68,8 @@ pub enum RuleField {
     LastAuthTime,
     ExpireDate,
     Organization,
+    UserGroup,
+    CustomField,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -141,6 +146,7 @@ fn validate_group(
 }
 
 fn validate_condition(condition: &RuleCondition, path: &str) -> Result<(), DynamicGroupError> {
+    validate_condition_key(condition, path)?;
     if !supports(condition.field, condition.operator) {
         return Err(invalid(format!(
             "{path}: operator `{}` is not supported for field `{}`",
@@ -155,7 +161,8 @@ fn validate_condition(condition: &RuleCondition, path: &str) -> Result<(), Dynam
         | RuleField::Email
         | RuleField::Phone
         | RuleField::DataOrigin
-        | RuleField::IdentitySourceId => validate_text_value(condition, path),
+        | RuleField::IdentitySourceId
+        | RuleField::CustomField => validate_text_value(condition, path),
         RuleField::Status => validate_status_value(condition, path),
         RuleField::EmailVerified | RuleField::PhoneVerified | RuleField::IdentityBound => {
             validate_bool_value(condition, path)
@@ -165,6 +172,7 @@ fn validate_condition(condition: &RuleCondition, path: &str) -> Result<(), Dynam
             validate_time_value(condition, path)
         }
         RuleField::Organization => validate_organization_value(condition, path),
+        RuleField::UserGroup => validate_user_group_value(condition, path),
     }
 }
 
@@ -180,7 +188,8 @@ fn supports(field: RuleField, operator: RuleOperator) -> bool {
         | RuleField::Email
         | RuleField::Phone
         | RuleField::DataOrigin
-        | RuleField::IdentitySourceId => matches!(
+        | RuleField::IdentitySourceId
+        | RuleField::CustomField => matches!(
             operator,
             Eq | Ne | Contains | NotContains | StartsWith | EndsWith | IsEmpty | IsNotEmpty
         ),
@@ -194,6 +203,7 @@ fn supports(field: RuleField, operator: RuleOperator) -> bool {
             After | Before | WithinDays | NotWithinDays | IsEmpty | IsNotEmpty
         ),
         RuleField::Organization => matches!(operator, In | NotIn | InSubtree | NotInSubtree),
+        RuleField::UserGroup => matches!(operator, In | NotIn),
     }
 }
 
@@ -328,6 +338,58 @@ fn validate_organization_value(
     Ok(())
 }
 
+fn validate_condition_key(condition: &RuleCondition, path: &str) -> Result<(), DynamicGroupError> {
+    match (condition.field, condition.key.as_deref()) {
+        (RuleField::CustomField, Some(key)) => {
+            let key = key.trim();
+            if key.is_empty() {
+                return Err(invalid(format!(
+                    "{path}: customField requires a non-empty key"
+                )));
+            }
+            if key.chars().count() > MAX_CUSTOM_FIELD_KEY_CHARS {
+                return Err(invalid(format!(
+                    "{path}: customField key must not exceed {MAX_CUSTOM_FIELD_KEY_CHARS} characters"
+                )));
+            }
+            Ok(())
+        }
+        (RuleField::CustomField, None) => Err(invalid(format!(
+            "{path}: customField requires a non-empty key"
+        ))),
+        (_, Some(_)) => Err(invalid(format!(
+            "{path}: key is only allowed for field `customField`"
+        ))),
+        (_, None) => Ok(()),
+    }
+}
+
+fn validate_user_group_value(
+    condition: &RuleCondition,
+    path: &str,
+) -> Result<(), DynamicGroupError> {
+    let value = present_value(condition, path)?;
+    let Some(items) = value.as_array() else {
+        return Err(invalid(format!(
+            "{path}: value for field `userGroup` must be an array of user group ids"
+        )));
+    };
+    if items.is_empty() {
+        return Err(invalid(format!(
+            "{path}: value for field `userGroup` must not be empty"
+        )));
+    }
+    for item in items {
+        let Some(id) = item.as_str() else {
+            return Err(invalid(format!("{path}: user group id must be a string")));
+        };
+        if id.trim().is_empty() {
+            return Err(invalid(format!("{path}: user group id must not be blank")));
+        }
+    }
+    Ok(())
+}
+
 fn present_value<'a>(
     condition: &'a RuleCondition,
     path: &str,
@@ -379,6 +441,7 @@ mod tests {
         RuleNode::Condition(RuleCondition {
             field,
             operator,
+            key: None,
             value,
         })
     }
@@ -440,6 +503,8 @@ mod tests {
             "lastAuthTime",
             "expireDate",
             "organization",
+            "userGroup",
+            "customField",
         ] {
             let field: RuleField = serde_json::from_value(json!(name)).expect("known field");
             assert_eq!(serde_json::to_value(field).unwrap(), json!(name));
@@ -865,5 +930,104 @@ mod tests {
             ],
         );
         validate_rule(&other).expect("remaining operators are valid");
+    }
+
+    #[test]
+    fn validates_user_group_reference_arrays_and_operators() {
+        let with = |operator: RuleOperator, value: Value| {
+            group(
+                RuleMatch::All,
+                vec![condition(RuleField::UserGroup, operator, Some(value))],
+            )
+        };
+        validate_rule(&with(RuleOperator::In, json!(["group-1"]))).expect("in with ids is valid");
+        validate_rule(&with(RuleOperator::NotIn, json!(["group-1", "group-2"])))
+            .expect("not_in with ids is valid");
+        for value in [
+            json!("group-1"),
+            json!([]),
+            json!(["group-1", 2]),
+            json!(["  "]),
+        ] {
+            assert!(validate_rule(&with(RuleOperator::In, value)).is_err());
+        }
+        assert!(validate_rule(&with(RuleOperator::Eq, json!(["group-1"]))).is_err());
+    }
+
+    #[test]
+    fn requires_a_bounded_key_only_for_custom_fields() {
+        let custom = |key: Option<&str>, operator: RuleOperator, value: Option<Value>| {
+            RuleNode::Condition(RuleCondition {
+                field: RuleField::CustomField,
+                operator,
+                key: key.map(str::to_string),
+                value,
+            })
+        };
+        validate_rule(&group(
+            RuleMatch::All,
+            vec![custom(
+                Some("department.code"),
+                RuleOperator::Eq,
+                Some(json!("mkt")),
+            )],
+        ))
+        .expect("customField with a key is valid");
+        let allowed = "a".repeat(MAX_CUSTOM_FIELD_KEY_CHARS);
+        validate_rule(&group(
+            RuleMatch::All,
+            vec![custom(Some(&allowed), RuleOperator::IsEmpty, None)],
+        ))
+        .expect("a key at the limit is valid");
+        for key in [None, Some(""), Some("   ")] {
+            let rule = group(
+                RuleMatch::All,
+                vec![custom(key, RuleOperator::Eq, Some(json!("x")))],
+            );
+            assert!(validate_rule(&rule).is_err());
+        }
+        let too_long = "a".repeat(MAX_CUSTOM_FIELD_KEY_CHARS + 1);
+        let rule = group(
+            RuleMatch::All,
+            vec![custom(Some(&too_long), RuleOperator::Eq, Some(json!("x")))],
+        );
+        assert!(error(&rule).contains("must not exceed 200 characters"));
+        let keyed_username = group(
+            RuleMatch::All,
+            vec![RuleNode::Condition(RuleCondition {
+                field: RuleField::Username,
+                operator: RuleOperator::Eq,
+                key: Some("department.code".to_string()),
+                value: Some(json!("alice")),
+            })],
+        );
+        assert!(error(&keyed_username).contains("key is only allowed"));
+        let numeric_custom = group(
+            RuleMatch::All,
+            vec![custom(Some("level"), RuleOperator::Gt, Some(json!(3)))],
+        );
+        assert!(error(&numeric_custom).contains("not supported"));
+    }
+
+    #[test]
+    fn round_trips_a_custom_field_condition_with_its_key() {
+        let raw = r#"{"match":"all","conditions":[{"field":"customField","operator":"eq","key":"department.code","value":"MKT"}]}"#;
+        let rule = parse_rule(raw).expect("custom field rule parses");
+        validate_rule(&rule).expect("custom field rule is valid");
+        let expected: Value = serde_json::from_str(raw).expect("valid json");
+        assert_eq!(
+            serde_json::to_value(&rule).expect("rule serializes"),
+            expected
+        );
+        let plain = group(
+            RuleMatch::All,
+            vec![condition(
+                RuleField::Username,
+                RuleOperator::Eq,
+                Some(json!("alice")),
+            )],
+        );
+        let serialized = serde_json::to_value(&plain).expect("rule serializes");
+        assert!(serialized["conditions"][0].get("key").is_none());
     }
 }
