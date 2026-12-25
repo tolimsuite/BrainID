@@ -1,6 +1,13 @@
 import { apiClient } from '@brainid/api-client';
 import type { OrgTreeNode } from '@brainid/site-ui';
 
+import { getUserGroupList } from '../user-list/requests';
+
+export interface RuleUserGroupOption {
+  id: string;
+  name: string;
+}
+
 export async function fetchRuleOrganizationRoot(): Promise<OrgTreeNode | undefined> {
   const { data } = await apiClient.organization.mgtOrganizationGetRootOrganization();
   if (!data.success || !data.result) {
@@ -25,4 +32,25 @@ export async function fetchRuleOrganizationChildren(id: string): Promise<OrgTree
     name: organization.name ?? '',
     isLeaf: organization.isLeaf
   }));
+}
+
+export async function fetchRuleUserGroupOptions(): Promise<RuleUserGroupOption[]> {
+  const options: RuleUserGroupOption[] = [];
+  const pageSize = 200;
+  let current = 1;
+  for (;;) {
+    const page = await getUserGroupList({ current, pageSize });
+    const list = page.list ?? [];
+    for (const group of list) {
+      if (group.id) {
+        options.push({ id: group.id, name: group.name ?? group.code ?? group.id });
+      }
+    }
+    const total = page.pagination?.total;
+    if (list.length < pageSize || (total !== undefined && options.length >= total)) {
+      break;
+    }
+    current += 1;
+  }
+  return options;
 }

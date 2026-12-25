@@ -6,14 +6,20 @@ import type { UserGroupResult } from '@brainid/api-client';
 import { ProDescriptions } from '@ant-design/pro-components';
 import type { ProDescriptionsColumn } from '@ant-design/pro-components';
 import { App, Button, Skeleton, Tag } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import AccessStrategy from './components/access-strategy';
+import ExceptionList from './components/exception-list';
 import MemberList from './components/member-list';
 import RuleConfig from './components/rule-config';
 import { UserGroupDetailTabs } from './constant';
-import { readApiErrorMessage } from '../user-group-rule';
+import {
+  REFRESH_POLL_INTERVAL_MS,
+  RefreshStatusTag,
+  isRefreshPending,
+  readApiErrorMessage
+} from '../user-group-rule';
 import {
   disableUserGroup,
   enableUserGroup,
@@ -42,6 +48,7 @@ export const UserGroupDetail = (): ReactElement => {
   const [memberVersion, setMemberVersion] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const previousRefreshStatus = useRef<string | undefined>(undefined);
 
   const goUserGroupList = (): void => {
     history.push('/account/user-group');
@@ -94,9 +101,14 @@ export const UserGroupDetail = (): ReactElement => {
 
   const isDynamic = detail?.groupType === 'dynamic';
   const enabled = detail?.enabled !== false;
+  const refreshPending = isRefreshPending(detail?.refreshStatus);
 
   useEffect(() => {
-    if (!detail || detail.groupType === 'dynamic' || tabActiveKey !== UserGroupDetailTabs.rule) {
+    if (
+      !detail ||
+      detail.groupType === 'dynamic' ||
+      (tabActiveKey !== UserGroupDetailTabs.rule && tabActiveKey !== UserGroupDetailTabs.exception)
+    ) {
       return;
     }
     setTabActiveKey(UserGroupDetailTabs.member);
@@ -107,20 +119,46 @@ export const UserGroupDetail = (): ReactElement => {
     );
   }, [detail, tabActiveKey, id]);
 
+  useEffect(() => {
+    if (!id || !refreshPending) {
+      return;
+    }
+    let active = true;
+    const timer = window.setInterval(() => {
+      void getUserGroup(id)
+        .then((result) => {
+          if (active && result) {
+            setDetail(result);
+          }
+        })
+        .catch(() => undefined);
+    }, REFRESH_POLL_INTERVAL_MS);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [id, refreshPending]);
+
+  useEffect(() => {
+    const previous = previousRefreshStatus.current;
+    previousRefreshStatus.current = detail?.refreshStatus;
+    if (!previous || !isRefreshPending(previous) || isRefreshPending(detail?.refreshStatus)) {
+      return;
+    }
+    setMemberVersion((version) => version + 1);
+  }, [detail?.refreshStatus]);
+
   const handleRefresh = async (): Promise<void> => {
     setRefreshing(true);
     try {
       const response = await refreshUserGroup(id);
-      if (response.success && response.result) {
-        message.success(
-          t('pages.account.user_group_detail.extra.refresh_success', {
-            total: response.result.total ?? 0,
-            added: response.result.added ?? 0,
-            removed: response.result.removed ?? 0
-          })
-        );
+      if (response.success) {
+        message.success(t('pages.account.user_group_detail.extra.refresh_success'));
+        const nextStatus = response.result?.refreshStatus;
+        if (nextStatus) {
+          setDetail((current) => (current ? { ...current, refreshStatus: nextStatus } : current));
+        }
         reloadDetail();
-        setMemberVersion((version) => version + 1);
       } else {
         message.error(response.message ?? t('app.operation_failed'));
       }
@@ -224,11 +262,17 @@ export const UserGroupDetail = (): ReactElement => {
       )
     },
     {
-      key: 'lastRefreshTime',
-      title: t('pages.account.user_group.last_refresh_time'),
-      dataIndex: 'lastRefreshTime',
-      valueType: 'dateTime',
-      editable: false
+      key: 'refreshStatus',
+      title: t('pages.account.user_group.refresh_status'),
+      dataIndex: 'refreshStatus',
+      editable: false,
+      render: (_, record) => (
+        <RefreshStatusTag
+          status={record.refreshStatus}
+          lastRefreshTime={record.lastRefreshTime}
+          error={record.refreshError}
+        />
+      )
     },
     {
       key: 'createTime',
@@ -280,6 +324,10 @@ export const UserGroupDetail = (): ReactElement => {
           {
             key: UserGroupDetailTabs.rule,
             tab: t('pages.account.user_group_detail.tab_list.rule')
+          },
+          {
+            key: UserGroupDetailTabs.exception,
+            tab: t('pages.account.user_group_detail.tab_list.exception')
           }
         ]
       : []),
@@ -305,9 +353,12 @@ export const UserGroupDetail = (): ReactElement => {
               <Button
                 key="refresh"
                 loading={refreshing}
+                disabled={refreshPending}
                 onClick={() => void handleRefresh()}
               >
-                {t('pages.account.user_group_detail.extra.refresh')}
+                {refreshPending
+                  ? t('pages.account.user_group.refresh_status.computing')
+                  : t('pages.account.user_group_detail.extra.refresh')}
               </Button>,
               <Button
                 key="toggle"
@@ -367,9 +418,11 @@ export const UserGroupDetail = (): ReactElement => {
           detail={detail}
           onSaved={() => {
             reloadDetail();
-            setMemberVersion((version) => version + 1);
           }}
         />
+      )}
+      {UserGroupDetailTabs.exception === tabActiveKey && isDynamic && (
+        <ExceptionList userGroupId={id} onChanged={reloadDetail} />
       )}
       {UserGroupDetailTabs.app_access === tabActiveKey && <AccessStrategy userGroupId={id} />}
     </PageContainer>

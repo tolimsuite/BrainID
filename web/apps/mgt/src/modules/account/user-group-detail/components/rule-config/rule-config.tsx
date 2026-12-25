@@ -1,5 +1,5 @@
 import { useTranslation } from '@brainid/site-i18n/react';
-import type { UserGroupRefreshResult, UserGroupResult } from '@brainid/api-client';
+import type { UserGroupResult } from '@brainid/api-client';
 import { Alert, App, Button, Card, Space } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
@@ -14,6 +14,7 @@ import {
 } from '../../../user-group-rule';
 import type { RuleGroup } from '../../../user-group-rule';
 import { updateUserGroupRule } from '../../../user-list/requests';
+import RuleHistory from '../rule-history';
 
 export interface RuleConfigProps {
   detail: UserGroupResult;
@@ -27,12 +28,13 @@ export const RuleConfig = ({ detail, onSaved }: RuleConfigProps): ReactElement =
   const [draft, setDraft] = useState<RuleGroup>(() => toRule(detail.filterRule));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
-  const [result, setResult] = useState<UserGroupRefreshResult>();
+  const [saved, setSaved] = useState(false);
+  const [historyVersion, setHistoryVersion] = useState(0);
   const dirty = !areRulesEqual(draft, savedRule);
 
   useEffect(() => {
     setDraft(toRule(detail.filterRule));
-    setResult(undefined);
+    setSaved(false);
     setError(undefined);
   }, [detail.id]);
 
@@ -44,16 +46,11 @@ export const RuleConfig = ({ detail, onSaved }: RuleConfigProps): ReactElement =
     setError(undefined);
     try {
       const response = await updateUserGroupRule(detail.id ?? '', draft);
-      if (response.success && response.result) {
-        setResult(response.result);
-        message.success(
-          t('pages.account.user_group_detail.rule.saved', {
-            total: response.result.total ?? 0,
-            added: response.result.added ?? 0,
-            removed: response.result.removed ?? 0
-          })
-        );
+      if (response.success) {
+        setSaved(true);
+        message.success(t('pages.account.user_group_detail.rule.saved'));
         onSaved();
+        setHistoryVersion((version) => version + 1);
       } else {
         setError(response.message ?? t('pages.account.user_group_detail.rule.save_failed'));
       }
@@ -83,15 +80,11 @@ export const RuleConfig = ({ detail, onSaved }: RuleConfigProps): ReactElement =
           <RuleEditor value={draft} onChange={setDraft} />
           <RulePreview rule={draft} />
           {error && <Alert type="error" showIcon title={error} />}
-          {result && (
+          {saved && (
             <Alert
               type="success"
               showIcon
-              title={t('pages.account.user_group_detail.rule.saved', {
-                total: result.total ?? 0,
-                added: result.added ?? 0,
-                removed: result.removed ?? 0
-              })}
+              title={t('pages.account.user_group_detail.rule.saved')}
             />
           )}
           <Button
@@ -104,6 +97,7 @@ export const RuleConfig = ({ detail, onSaved }: RuleConfigProps): ReactElement =
           </Button>
         </Space>
       </Card>
+      <RuleHistory key={historyVersion} id={detail.id ?? ''} />
     </Space>
   );
 };

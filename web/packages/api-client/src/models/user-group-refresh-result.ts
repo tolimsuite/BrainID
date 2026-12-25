@@ -13,24 +13,14 @@
 
 
 
+import type { UserGroupRefreshStatus } from './user-group-refresh-status';
+
 /**
  * Dynamic user group refresh result
  */
 export interface UserGroupRefreshResult {
     /**
-     * Number of members added
+     * Refresh status after accepting the refresh request
      */
-    'added'?: number;
-    /**
-     * Last refresh time
-     */
-    'lastRefreshTime'?: string | null;
-    /**
-     * Number of members removed
-     */
-    'removed'?: number;
-    /**
-     * Number of members matched
-     */
-    'total'?: number;
+    'refreshStatus'?: UserGroupRefreshStatus;
 }

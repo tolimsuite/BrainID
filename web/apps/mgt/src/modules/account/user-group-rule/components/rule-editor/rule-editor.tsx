@@ -24,7 +24,9 @@ import {
 } from '../../rule';
 import type { RuleCondition, RuleGroup, RuleNode } from '../../rule';
 import { fetchRuleOrganizationChildren, fetchRuleOrganizationRoot } from '../../service';
+import type { RuleUserGroupOption } from '../../service';
 import useStyles from './style';
+import { useUserGroupOptions } from './use-user-group-options';
 
 export interface RuleEditorProps {
   value?: RuleGroup;
@@ -36,6 +38,7 @@ interface RuleGroupEditorProps {
   onChange: (value: RuleGroup) => void;
   depth: number;
   totalConditions: number;
+  userGroupOptions: RuleUserGroupOption[];
   onRemove?: () => void;
 }
 
@@ -45,11 +48,13 @@ function replaceCondition(conditions: RuleNode[], index: number, next: RuleNode)
 
 function ConditionValueEditor({
   condition,
-  onChange
+  onChange,
+  userGroupOptions
 }: {
   condition: RuleCondition;
   onChange: (value: RuleCondition) => void;
-}): ReactElement {
+  userGroupOptions: RuleUserGroupOption[];
+}): ReactElement | null {
   const t = useTranslation();
   const { styles } = useStyles();
   const kind = valueKind(condition.field, condition.operator);
@@ -135,6 +140,22 @@ function ConditionValueEditor({
       />
     );
   }
+  if (kind === 'userGroup') {
+    const selected = Array.isArray(condition.value) ? condition.value.map(String) : [];
+    return (
+      <Select
+        className={styles.valueControl}
+        mode="multiple"
+        value={selected}
+        options={userGroupOptions.map((group) => ({ value: group.id, label: group.name }))}
+        onChange={(values: string[]) => updateValue(values)}
+        placeholder={t('pages.account.user_group_rule.editor.value.user_group.placeholder')}
+      />
+    );
+  }
+  if (kind !== 'organization') {
+    return null;
+  }
   const selected = Array.isArray(condition.value) ? condition.value.map(String) : [];
   return (
     <OrgTreeSelect
@@ -153,11 +174,13 @@ function ConditionValueEditor({
 function ConditionRow({
   condition,
   onChange,
-  onRemove
+  onRemove,
+  userGroupOptions
 }: {
   condition: RuleCondition;
   onChange: (value: RuleCondition) => void;
   onRemove?: () => void;
+  userGroupOptions: RuleUserGroupOption[];
 }): ReactElement {
   const t = useTranslation();
   const { styles } = useStyles();
@@ -183,7 +206,20 @@ function ConditionRow({
         onChange={(operator: string) => onChange(changeConditionOperator(condition, operator))}
         placeholder={t('pages.account.user_group_rule.editor.operator.placeholder')}
       />
-      <ConditionValueEditor condition={condition} onChange={onChange} />
+      {condition.field === 'customField' && (
+        <Input
+          className={styles.keyInput}
+          value={condition.key ?? ''}
+          maxLength={200}
+          onChange={(event) => onChange({ ...condition, key: event.target.value })}
+          placeholder={t('pages.account.user_group_rule.editor.key.placeholder')}
+        />
+      )}
+      <ConditionValueEditor
+        condition={condition}
+        onChange={onChange}
+        userGroupOptions={userGroupOptions}
+      />
       {onRemove && (
         <Button
           type="text"
@@ -202,6 +238,7 @@ function RuleGroupEditor({
   onChange,
   depth,
   totalConditions,
+  userGroupOptions,
   onRemove
 }: RuleGroupEditorProps): ReactElement {
   const t = useTranslation();
@@ -262,6 +299,7 @@ function RuleGroupEditor({
               group={node}
               depth={depth + 1}
               totalConditions={totalConditions}
+              userGroupOptions={userGroupOptions}
               onChange={(next) =>
                 onChange({ ...group, conditions: replaceCondition(group.conditions, index, next) })
               }
@@ -281,6 +319,7 @@ function RuleGroupEditor({
           <ConditionRow
             key={index}
             condition={node}
+            userGroupOptions={userGroupOptions}
             onChange={(next) =>
               onChange({ ...group, conditions: replaceCondition(group.conditions, index, next) })
             }
@@ -302,6 +341,7 @@ function RuleGroupEditor({
 
 export const RuleEditor = ({ value, onChange }: RuleEditorProps): ReactElement => {
   const group = value ?? createRule();
+  const userGroupOptions = useUserGroupOptions();
   return (
     <RuleGroupEditor
       group={group}
@@ -310,6 +350,7 @@ export const RuleEditor = ({ value, onChange }: RuleEditorProps): ReactElement =
       }}
       depth={0}
       totalConditions={countRuleConditions(group)}
+      userGroupOptions={userGroupOptions}
     />
   );
 };

@@ -44,6 +44,12 @@ import type { ApiRestResultUserGroupRulePreviewResult } from '../models';
 import type { UserGroupRulePreviewParam } from '../models';
 // @ts-ignore
 import type { UserGroupRuleUpdateParam } from '../models';
+// @ts-ignore
+import type { ApiRestResultPageUserGroupRuleHistoryResult } from '../models';
+// @ts-ignore
+import type { UserGroupExceptionAddParam } from '../models';
+// @ts-ignore
+import type { UserGroupExceptionType } from '../models';
 /**
  * UserGroupApi - axios parameter creator
  */
@@ -570,6 +576,189 @@ export const UserGroupApiAxiosParamCreator = function (configuration?: Configura
             };
         },
 
+        /**
+         *
+         * @summary Get user group rule history
+         * @param {string} id
+         * @param {number} [current] Current page, defaults to the first page
+         * @param {number} [pageSize] Page size, defaults to ten
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupGetRuleHistory: async (id: string, current?: number, pageSize?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtUserGroupGetRuleHistory', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user_group/rule_history/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (current !== undefined) {
+                localVarQueryParameter['current'] = current;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Get user group exception list
+         * @param {string} id
+         * @param {UserGroupExceptionType} exceptionType
+         * @param {number} [current] Current page, defaults to the first page
+         * @param {number} [pageSize] Page size, defaults to ten
+         * @param {string} [fullName] User name
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupGetExceptionList: async (id: string, exceptionType: UserGroupExceptionType, current?: number, pageSize?: number, fullName?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtUserGroupGetExceptionList', 'id', id)
+            // verify required parameter 'exceptionType' is not null or undefined
+            assertParamExists('mgtUserGroupGetExceptionList', 'exceptionType', exceptionType)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user_group/exception_list/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarQueryParameter['exceptionType'] = exceptionType;
+
+            if (current !== undefined) {
+                localVarQueryParameter['current'] = current;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
+
+            if (fullName !== undefined) {
+                localVarQueryParameter['fullName'] = fullName;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Add user group exceptions
+         * @param {string} id
+         * @param {UserGroupExceptionAddParam} userGroupExceptionAddParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupAddException: async (id: string, userGroupExceptionAddParam: UserGroupExceptionAddParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtUserGroupAddException', 'id', id)
+            // verify required parameter 'userGroupExceptionAddParam' is not null or undefined
+            assertParamExists('mgtUserGroupAddException', 'userGroupExceptionAddParam', userGroupExceptionAddParam)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user_group/exception/add/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(userGroupExceptionAddParam, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Remove user group exceptions
+         * @param {string} id
+         * @param {UserGroupExceptionType} exceptionType
+         * @param {Array<string>} userIds User ID list
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupRemoveException: async (id: string, exceptionType: UserGroupExceptionType, userIds: Array<string>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtUserGroupRemoveException', 'id', id)
+            // verify required parameter 'exceptionType' is not null or undefined
+            assertParamExists('mgtUserGroupRemoveException', 'exceptionType', exceptionType)
+            // verify required parameter 'userIds' is not null or undefined
+            assertParamExists('mgtUserGroupRemoveException', 'userIds', userIds)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user_group/exception/remove/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarQueryParameter['exceptionType'] = exceptionType;
+
+            if (userIds) {
+                localVarQueryParameter['userIds'] = userIds;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -766,6 +955,67 @@ export const UserGroupApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
 
+        /**
+         *
+         * @summary Get user group rule history
+         * @param {string} id
+         * @param {number} [current] Current page, defaults to the first page
+         * @param {number} [pageSize] Page size, defaults to ten
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtUserGroupGetRuleHistory(id: string, current?: number, pageSize?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageUserGroupRuleHistoryResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupGetRuleHistory(id, current, pageSize, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupGetRuleHistory']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Get user group exception list
+         * @param {string} id
+         * @param {UserGroupExceptionType} exceptionType
+         * @param {number} [current] Current page, defaults to the first page
+         * @param {number} [pageSize] Page size, defaults to ten
+         * @param {string} [fullName] User name
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtUserGroupGetExceptionList(id: string, exceptionType: UserGroupExceptionType, current?: number, pageSize?: number, fullName?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageUserGroupMemberListResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupGetExceptionList(id, exceptionType, current, pageSize, fullName, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupGetExceptionList']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Add user group exceptions
+         * @param {string} id
+         * @param {UserGroupExceptionAddParam} userGroupExceptionAddParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtUserGroupAddException(id: string, userGroupExceptionAddParam: UserGroupExceptionAddParam, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupAddException(id, userGroupExceptionAddParam, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupAddException']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Remove user group exceptions
+         * @param {string} id
+         * @param {UserGroupExceptionType} exceptionType
+         * @param {Array<string>} userIds User ID list
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtUserGroupRemoveException(id: string, exceptionType: UserGroupExceptionType, userIds: Array<string>, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupRemoveException(id, exceptionType, userIds, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupRemoveException']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
     }
 };
 
@@ -910,6 +1160,46 @@ export const UserGroupApiFactory = function (configuration?: Configuration, base
             return localVarFp.mgtUserGroupUpdateRule(requestParameters.userGroupRuleUpdateParam, options).then((request) => request(axios, basePath));
         },
 
+        /**
+         *
+         * @summary Get user group rule history
+         * @param {UserGroupApiMgtUserGroupGetRuleHistoryRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupGetRuleHistory(requestParameters: UserGroupApiMgtUserGroupGetRuleHistoryRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageUserGroupRuleHistoryResult> {
+            return localVarFp.mgtUserGroupGetRuleHistory(requestParameters.id, requestParameters.current, requestParameters.pageSize, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Get user group exception list
+         * @param {UserGroupApiMgtUserGroupGetExceptionListRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupGetExceptionList(requestParameters: UserGroupApiMgtUserGroupGetExceptionListRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageUserGroupMemberListResult> {
+            return localVarFp.mgtUserGroupGetExceptionList(requestParameters.id, requestParameters.exceptionType, requestParameters.current, requestParameters.pageSize, requestParameters.fullName, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Add user group exceptions
+         * @param {UserGroupApiMgtUserGroupAddExceptionRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupAddException(requestParameters: UserGroupApiMgtUserGroupAddExceptionRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.mgtUserGroupAddException(requestParameters.id, requestParameters.userGroupExceptionAddParam, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Remove user group exceptions
+         * @param {UserGroupApiMgtUserGroupRemoveExceptionRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupRemoveException(requestParameters: UserGroupApiMgtUserGroupRemoveExceptionRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.mgtUserGroupRemoveException(requestParameters.id, requestParameters.exceptionType, requestParameters.userIds, options).then((request) => request(axios, basePath));
+        },
     };
 };
 
@@ -1072,6 +1362,69 @@ export interface UserGroupApiMgtUserGroupUpdateRuleRequest {
     readonly userGroupRuleUpdateParam: UserGroupRuleUpdateParam
 }
 
+/**
+ * Request parameters for mgtUserGroupGetRuleHistory operation in UserGroupApi.
+ */
+export interface UserGroupApiMgtUserGroupGetRuleHistoryRequest {
+    readonly id: string
+
+    /**
+     * Current page, defaults to the first page
+     */
+    readonly current?: number
+
+    /**
+     * Page size, defaults to ten
+     */
+    readonly pageSize?: number
+}
+
+/**
+ * Request parameters for mgtUserGroupGetExceptionList operation in UserGroupApi.
+ */
+export interface UserGroupApiMgtUserGroupGetExceptionListRequest {
+    readonly id: string
+
+    readonly exceptionType: UserGroupExceptionType
+
+    /**
+     * Current page, defaults to the first page
+     */
+    readonly current?: number
+
+    /**
+     * Page size, defaults to ten
+     */
+    readonly pageSize?: number
+
+    /**
+     * User name
+     */
+    readonly fullName?: string
+}
+
+/**
+ * Request parameters for mgtUserGroupAddException operation in UserGroupApi.
+ */
+export interface UserGroupApiMgtUserGroupAddExceptionRequest {
+    readonly id: string
+
+    readonly userGroupExceptionAddParam: UserGroupExceptionAddParam
+}
+
+/**
+ * Request parameters for mgtUserGroupRemoveException operation in UserGroupApi.
+ */
+export interface UserGroupApiMgtUserGroupRemoveExceptionRequest {
+    readonly id: string
+
+    readonly exceptionType: UserGroupExceptionType
+
+    /**
+     * User ID list
+     */
+    readonly userIds: Array<string>
+}
 
 /**
  * UserGroupApi - object-oriented interface
@@ -1219,4 +1572,47 @@ export class UserGroupApi extends BaseAPI {
         return UserGroupApiFp(this.configuration).mgtUserGroupUpdateRule(requestParameters.userGroupRuleUpdateParam, options).then((request) => request(this.axios, this.basePath));
     }
 
+    /**
+     *
+     * @summary Get user group rule history
+     * @param {UserGroupApiMgtUserGroupGetRuleHistoryRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtUserGroupGetRuleHistory(requestParameters: UserGroupApiMgtUserGroupGetRuleHistoryRequest, options?: RawAxiosRequestConfig) {
+        return UserGroupApiFp(this.configuration).mgtUserGroupGetRuleHistory(requestParameters.id, requestParameters.current, requestParameters.pageSize, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Get user group exception list
+     * @param {UserGroupApiMgtUserGroupGetExceptionListRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtUserGroupGetExceptionList(requestParameters: UserGroupApiMgtUserGroupGetExceptionListRequest, options?: RawAxiosRequestConfig) {
+        return UserGroupApiFp(this.configuration).mgtUserGroupGetExceptionList(requestParameters.id, requestParameters.exceptionType, requestParameters.current, requestParameters.pageSize, requestParameters.fullName, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Add user group exceptions
+     * @param {UserGroupApiMgtUserGroupAddExceptionRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtUserGroupAddException(requestParameters: UserGroupApiMgtUserGroupAddExceptionRequest, options?: RawAxiosRequestConfig) {
+        return UserGroupApiFp(this.configuration).mgtUserGroupAddException(requestParameters.id, requestParameters.userGroupExceptionAddParam, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Remove user group exceptions
+     * @param {UserGroupApiMgtUserGroupRemoveExceptionRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtUserGroupRemoveException(requestParameters: UserGroupApiMgtUserGroupRemoveExceptionRequest, options?: RawAxiosRequestConfig) {
+        return UserGroupApiFp(this.configuration).mgtUserGroupRemoveException(requestParameters.id, requestParameters.exceptionType, requestParameters.userIds, options).then((request) => request(this.axios, this.basePath));
+    }
 }

@@ -6,6 +6,7 @@ export interface RuleCondition {
   field: string;
   operator: string;
   value?: unknown;
+  key?: string;
 }
 
 export interface RuleGroup {
@@ -26,7 +27,8 @@ export type RuleFieldType =
   | 'number'
   | 'date'
   | 'datetime'
-  | 'organization';
+  | 'organization'
+  | 'userGroup';
 
 export type RuleValueKind =
   | 'text'
@@ -37,6 +39,7 @@ export type RuleValueKind =
   | 'date'
   | 'datetime'
   | 'organization'
+  | 'userGroup'
   | 'none';
 
 interface RuleFieldDefinition {
@@ -85,7 +88,9 @@ const RULE_FIELD_DEFINITIONS: Record<string, RuleFieldDefinition> = {
   createTime: { type: 'datetime', operators: DATE_OPERATORS },
   lastAuthTime: { type: 'datetime', operators: DATE_OPERATORS },
   expireDate: { type: 'date', operators: DATE_OPERATORS },
-  organization: { type: 'organization', operators: ORGANIZATION_OPERATORS }
+  organization: { type: 'organization', operators: ORGANIZATION_OPERATORS },
+  userGroup: { type: 'userGroup', operators: ['in', 'not_in'] },
+  customField: { type: 'text', operators: TEXT_OPERATORS }
 };
 
 export const RULE_FIELD_KEYS = Object.keys(RULE_FIELD_DEFINITIONS);
@@ -114,6 +119,9 @@ export function operatorLabelKey(field: string, operator: string): string {
   if (type === 'organization') {
     return `pages.account.user_group_rule.operator.organization.${operator}`;
   }
+  if (type === 'userGroup') {
+    return `pages.account.user_group_rule.operator.userGroup.${operator}`;
+  }
   return `pages.account.user_group_rule.operator.${operator}`;
 }
 
@@ -133,6 +141,8 @@ export function valueKind(field: string, operator: string): RuleValueKind {
       return 'number';
     case 'organization':
       return 'organization';
+    case 'userGroup':
+      return 'userGroup';
     case 'date':
     case 'datetime':
       return operator === 'within_days' || operator === 'not_within_days' ? 'days' : type;
@@ -149,6 +159,8 @@ function initialValue(field: string, operator: string): unknown {
       return '';
     case 'organization':
       return [];
+    case 'userGroup':
+      return [];
     default:
       return undefined;
   }
@@ -156,7 +168,11 @@ function initialValue(field: string, operator: string): unknown {
 
 export function createCondition(field = 'status'): RuleCondition {
   const operator = operatorsForField(field)[0] ?? 'eq';
-  return { field, operator, value: initialValue(field, operator) };
+  const condition: RuleCondition = { field, operator, value: initialValue(field, operator) };
+  if (field === 'customField') {
+    condition.key = '';
+  }
+  return condition;
 }
 
 export function createRule(): RuleGroup {
@@ -178,7 +194,15 @@ export function changeConditionOperator(
   condition: RuleCondition,
   operator: string
 ): RuleCondition {
-  return { field: condition.field, operator, value: initialValue(condition.field, operator) };
+  const next: RuleCondition = {
+    field: condition.field,
+    operator,
+    value: initialValue(condition.field, operator)
+  };
+  if (condition.field === 'customField') {
+    next.key = condition.key ?? '';
+  }
+  return next;
 }
 
 export function countRuleConditions(node: RuleNode): number {
@@ -227,19 +251,29 @@ export function collectOrganizationIds(node: RuleNode): string[] {
   return Array.from(new Set(node.conditions.flatMap(collectOrganizationIds)));
 }
 
+export function collectUserGroupIds(node: RuleNode): string[] {
+  if (!isRuleGroup(node)) {
+    return node.field === 'userGroup' && Array.isArray(node.value)
+      ? node.value.map(String)
+      : [];
+  }
+  return Array.from(new Set(node.conditions.flatMap(collectUserGroupIds)));
+}
+
 export type RuleTranslator = (key: string, params?: MessageParams) => string;
 
 function summarizeNode(
   node: RuleNode,
   t: RuleTranslator,
   organizationNames: Record<string, string>,
+  userGroupNames: Record<string, string>,
   isRoot: boolean
 ): string {
   if (!isRuleGroup(node)) {
-    return summarizeCondition(node, t, organizationNames);
+    return summarizeCondition(node, t, organizationNames, userGroupNames);
   }
   const parts = node.conditions.map((child) =>
-    summarizeNode(child, t, organizationNames, false)
+    summarizeNode(child, t, organizationNames, userGroupNames, false)
   );
   if (parts.length === 0) {
     return t('pages.account.user_group_rule.summary.empty');
@@ -262,10 +296,14 @@ function summarizeNode(
 function summarizeCondition(
   condition: RuleCondition,
   t: RuleTranslator,
-  organizationNames: Record<string, string>
+  organizationNames: Record<string, string>,
+  userGroupNames: Record<string, string>
 ): string {
-  const field = t(`pages.account.user_group_rule.field.${condition.field}`);
-  const value = formatConditionValue(condition, t, organizationNames);
+  const field =
+    condition.field === 'customField'
+      ? t('pages.account.user_group_rule.summary.custom_field', { key: condition.key ?? '' })
+      : t(`pages.account.user_group_rule.field.${condition.field}`);
+  const value = formatConditionValue(condition, t, organizationNames, userGroupNames);
   const type = fieldType(condition.field);
   if (type === 'status') {
     return t(`pages.account.user_group_rule.summary.status.${condition.operator}`, {
@@ -279,6 +317,12 @@ function summarizeCondition(
       value
     });
   }
+  if (type === 'userGroup') {
+    return t(`pages.account.user_group_rule.summary.user_group.${condition.operator}`, {
+      field,
+      value
+    });
+  }
   if (type === 'boolean') {
     return t('pages.account.user_group_rule.summary.boolean', { field, value });
   }
@@ -288,7 +332,8 @@ function summarizeCondition(
 function formatConditionValue(
   condition: RuleCondition,
   t: RuleTranslator,
-  organizationNames: Record<string, string>
+  organizationNames: Record<string, string>,
+  userGroupNames: Record<string, string>
 ): string {
   const kind = valueKind(condition.field, condition.operator);
   const value = condition.value;
@@ -307,6 +352,12 @@ function formatConditionValue(
       .map((entry) => organizationNames[entry] ?? entry)
       .join(t('pages.account.user_group_rule.summary.separator'));
   }
+  if (kind === 'userGroup') {
+    const values = Array.isArray(value) ? value.map(String) : [];
+    return values
+      .map((entry) => userGroupNames[entry] ?? entry)
+      .join(t('pages.account.user_group_rule.summary.separator'));
+  }
   if (kind === 'boolean') {
     return value === true
       ? t('pages.account.user_group_rule.summary.boolean.true')
@@ -318,7 +369,8 @@ function formatConditionValue(
 export function summarizeRule(
   rule: RuleGroup,
   t: RuleTranslator,
-  organizationNames: Record<string, string> = {}
+  organizationNames: Record<string, string> = {},
+  userGroupNames: Record<string, string> = {}
 ): string {
-  return summarizeNode(rule, t, organizationNames, true);
+  return summarizeNode(rule, t, organizationNames, userGroupNames, true);
 }
