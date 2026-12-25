@@ -109,7 +109,7 @@ hex = "0.4"
 jsonwebtoken = "10"
 rsa = "0.9"
 rsa-der = "0.4"
-pkcs8 = { version = "0.10", features = ["alloc"] }
+pkcs8 = { version = "0.11", features = ["alloc"] }
 sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "chrono", "uuid", "json", "macros"] }
 redis = { version = "1", features = ["tokio-comp", "connection-manager"] }
 lapin = "2"
