@@ -31,6 +31,7 @@ members = [
     "crates/brainid-protocol/brainid-protocol-saml",
     "crates/brainid-protocol/brainid-protocol-all",
     "crates/brainid-synchronizer",
+    "crates/brainid-user-group",
     "apps/brainid-auth",
     "apps/brainid-uc",
     "apps/brainid-mgt",
@@ -83,6 +84,7 @@ brainid-protocol-oidc = { path = "crates/brainid-protocol/brainid-protocol-oidc"
 brainid-protocol-saml = { path = "crates/brainid-protocol/brainid-protocol-saml" }
 brainid-protocol-all = { path = "crates/brainid-protocol/brainid-protocol-all" }
 brainid-synchronizer = { path = "crates/brainid-synchronizer" }
+brainid-user-group = { path = "crates/brainid-user-group" }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "matched-path", "query", "tokio"] }
 axum-extra = { version = "0.10", default-features = false, features = ["cookie"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync", "fs"] }
