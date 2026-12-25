@@ -4,8 +4,10 @@ use brainid_communal::entity::account::row::UserRow;
 use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
 use brainid_communal::enums::app::OpenApiScope;
 use brainid_communal::enums::{CheckValidityType, MessageNoticeChannel, UserStatus};
+use brainid_support::i18n::Messages;
 use brainid_support::repository::page::PageModel;
 use brainid_support::util::phone::{get_phone_area_code, get_phone_number, is_phone_validate};
+use brainid_user_group::DynamicGroupError;
 use chrono::Local;
 use uuid::Uuid;
 
@@ -81,11 +83,34 @@ pub trait UserStore: Send + Sync {
     async fn soft_delete_user_with_relations(&self, id: &str) -> Result<(), sqlx::Error>;
 }
 
+#[async_trait]
+pub trait DynamicGroupRefresher: Send + Sync {
+    async fn refresh_all(&self) -> Result<(), DynamicGroupError>;
+}
+
+pub struct PgDynamicGroupRefresher<'a> {
+    pool: &'a sqlx::PgPool,
+}
+
+impl<'a> PgDynamicGroupRefresher<'a> {
+    pub fn new(pool: &'a sqlx::PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+#[async_trait]
+impl DynamicGroupRefresher for PgDynamicGroupRefresher<'_> {
+    async fn refresh_all(&self) -> Result<(), DynamicGroupError> {
+        brainid_user_group::refresh_all_dynamic_groups(self.pool).await
+    }
+}
+
 pub struct UserService<'a> {
     pub store: &'a dyn UserStore,
     pub access: &'a dyn AccessContext,
     pub password_encoder: &'a dyn PasswordEncoder,
     pub password_policy: &'a dyn PasswordPolicy,
+    pub dynamic_groups: &'a dyn DynamicGroupRefresher,
 }
 
 impl UserService<'_> {
@@ -118,6 +143,7 @@ impl UserService<'_> {
         self.ensure_user_is_not_administrator(&user)?;
         self.ensure_user_is_allowed(&user).await?;
         self.store.update_status(id, status).await?;
+        self.refresh_dynamic_groups().await;
         Ok(())
     }
 
@@ -172,6 +198,7 @@ impl UserService<'_> {
         self.store
             .create_user_with_detail_and_membership(&user, &detail, &organization_id)
             .await?;
+        self.refresh_dynamic_groups().await;
         Ok(())
     }
 
@@ -267,6 +294,7 @@ impl UserService<'_> {
         self.store
             .update_user_with_detail(&user, &detail, insert_detail)
             .await?;
+        self.refresh_dynamic_groups().await;
         Ok(())
     }
 
@@ -278,7 +306,18 @@ impl UserService<'_> {
         self.ensure_user_is_not_administrator(&user)?;
         self.ensure_user_is_allowed(&user).await?;
         self.store.soft_delete_user_with_relations(id).await?;
+        self.refresh_dynamic_groups().await;
         Ok(())
+    }
+
+    async fn refresh_dynamic_groups(&self) {
+        if let Err(error) = self.dynamic_groups.refresh_all().await {
+            tracing::warn!(
+                error = %error,
+                "{}",
+                Messages::get0("log.open_api.dynamic_group_refresh_failed")
+            );
+        }
     }
 
     pub async fn get_user_id_by_params(
@@ -469,6 +508,40 @@ mod tests {
     impl PasswordPolicy for DenyPolicy {
         async fn validate(&self, _user: &UserEntity, _password: &str) -> ServiceResult<()> {
             Err(ServiceError::PasswordPolicy)
+        }
+    }
+
+    struct NoopDynamicGroupRefresher;
+
+    #[async_trait]
+    impl DynamicGroupRefresher for NoopDynamicGroupRefresher {
+        async fn refresh_all(&self) -> Result<(), DynamicGroupError> {
+            Ok(())
+        }
+    }
+
+    #[derive(Default)]
+    struct RecordingDynamicGroupRefresher {
+        calls: Mutex<u32>,
+        fail: bool,
+    }
+
+    impl RecordingDynamicGroupRefresher {
+        fn calls(&self) -> u32 {
+            *self.calls.lock().unwrap()
+        }
+    }
+
+    #[async_trait]
+    impl DynamicGroupRefresher for RecordingDynamicGroupRefresher {
+        async fn refresh_all(&self) -> Result<(), DynamicGroupError> {
+            *self.calls.lock().unwrap() += 1;
+            if self.fail {
+                return Err(DynamicGroupError::InvalidRule(
+                    "invalid dynamic group rule".to_string(),
+                ));
+            }
+            Ok(())
         }
     }
 
@@ -828,11 +901,22 @@ mod tests {
         encoder: &'a FixedEncoder,
         policy: &'a AllowPolicy,
     ) -> UserService<'a> {
+        service_with_refresher(store, access, encoder, policy, &NoopDynamicGroupRefresher)
+    }
+
+    fn service_with_refresher<'a>(
+        store: &'a FakeStore,
+        access: &'a StaticAccessContext,
+        encoder: &'a FixedEncoder,
+        policy: &'a AllowPolicy,
+        dynamic_groups: &'a dyn DynamicGroupRefresher,
+    ) -> UserService<'a> {
         UserService {
             store,
             access,
             password_encoder: encoder,
             password_policy: policy,
+            dynamic_groups,
         }
     }
 
@@ -1080,6 +1164,7 @@ mod tests {
             access: &access,
             password_encoder: &encoder,
             password_policy: &policy,
+            dynamic_groups: &NoopDynamicGroupRefresher,
         };
         let error = service
             .create_user(&create_param("org-1", Some("alice@example.com")))
@@ -1367,5 +1452,131 @@ mod tests {
             requested_notice_channels(&param),
             vec![MessageNoticeChannel::Mail, MessageNoticeChannel::Sms]
         );
+    }
+
+    #[tokio::test]
+    async fn successful_create_user_refreshes_dynamic_groups() {
+        let store = FakeStore::default();
+        store
+            .state
+            .lock()
+            .unwrap()
+            .organizations
+            .push("org-1".to_string());
+        let access = read_access();
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let refresher = RecordingDynamicGroupRefresher::default();
+        let service = service_with_refresher(&store, &access, &encoder, &policy, &refresher);
+        service
+            .create_user(&create_param("org-1", Some("alice@example.com")))
+            .await
+            .unwrap();
+        assert_eq!(refresher.calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn successful_update_user_refreshes_dynamic_groups() {
+        let store = FakeStore::default();
+        store
+            .state
+            .lock()
+            .unwrap()
+            .users
+            .push(user("user-1", UserType::user()));
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let refresher = RecordingDynamicGroupRefresher::default();
+        let service = service_with_refresher(&store, &access, &encoder, &policy, &refresher);
+        let param = UserUpdateParam {
+            id: Some("user-1".to_string()),
+            full_name: Some("New Name".to_string()),
+            ..UserUpdateParam::default()
+        };
+        service.update_user(&param).await.unwrap();
+        assert_eq!(refresher.calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn successful_delete_user_refreshes_dynamic_groups() {
+        let store = FakeStore::default();
+        store
+            .state
+            .lock()
+            .unwrap()
+            .users
+            .push(user("user-1", UserType::user()));
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let refresher = RecordingDynamicGroupRefresher::default();
+        let service = service_with_refresher(&store, &access, &encoder, &policy, &refresher);
+        service.delete_user("user-1").await.unwrap();
+        assert_eq!(refresher.calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn successful_user_status_change_refreshes_dynamic_groups() {
+        let store = FakeStore::default();
+        store
+            .state
+            .lock()
+            .unwrap()
+            .users
+            .push(user("user-1", UserType::user()));
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let refresher = RecordingDynamicGroupRefresher::default();
+        let service = service_with_refresher(&store, &access, &encoder, &policy, &refresher);
+        service
+            .change_user_status("user-1", UserStatus::Disabled)
+            .await
+            .unwrap();
+        assert_eq!(refresher.calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn failed_user_write_does_not_refresh_dynamic_groups() {
+        let store = FakeStore::default();
+        let access = read_access();
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let refresher = RecordingDynamicGroupRefresher::default();
+        let service = service_with_refresher(&store, &access, &encoder, &policy, &refresher);
+        let error = service
+            .create_user(&create_param("org-1", None))
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::NoMobileOrEmail
+        ));
+        assert_eq!(refresher.calls(), 0);
+    }
+
+    #[tokio::test]
+    async fn dynamic_group_refresh_failure_does_not_fail_a_successful_user_write() {
+        let store = FakeStore::default();
+        store
+            .state
+            .lock()
+            .unwrap()
+            .organizations
+            .push("org-1".to_string());
+        let access = read_access();
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let refresher = RecordingDynamicGroupRefresher {
+            fail: true,
+            ..RecordingDynamicGroupRefresher::default()
+        };
+        let service = service_with_refresher(&store, &access, &encoder, &policy, &refresher);
+        service
+            .create_user(&create_param("org-1", Some("alice@example.com")))
+            .await
+            .unwrap();
+        assert_eq!(refresher.calls(), 1);
     }
 }

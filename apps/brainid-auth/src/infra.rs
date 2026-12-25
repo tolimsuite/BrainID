@@ -427,7 +427,7 @@ pub async fn load_policy_snapshot(
         });
     }
     let group_rows = sqlx::query(
-        "SELECT group_id FROM brainid_user_group_member WHERE user_id = $1 AND COALESCE(is_deleted, false) = false",
+        "SELECT m.group_id FROM brainid_user_group_member m INNER JOIN brainid_user_group g ON g.id_ = m.group_id WHERE m.user_id = $1 AND COALESCE(m.is_deleted, false) = false AND COALESCE(g.is_deleted, false) = false AND g.is_enabled = TRUE",
     )
     .bind(user_id)
     .fetch_all(pool)

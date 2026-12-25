@@ -37,7 +37,7 @@ use crate::repository::user::SqlxUserStore;
 use crate::response::OpenApiResponse;
 use crate::service::app_account::AppAccountService;
 use crate::service::organization::OrganizationService;
-use crate::service::user::UserService;
+use crate::service::user::{PgDynamicGroupRefresher, UserService};
 use crate::status::OpenApiStatus;
 
 pub fn api_path(path: &str) -> String {
@@ -568,11 +568,13 @@ async fn get_user_list(
     let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
+    let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
+        dynamic_groups: &dynamic_groups,
     };
     ok(service.get_user_list(&page, query).await)
 }
@@ -586,11 +588,13 @@ async fn get_user(
     let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
+    let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
+        dynamic_groups: &dynamic_groups,
     };
     ok_option(service.get_user(&id).await)
 }
@@ -617,11 +621,13 @@ async fn get_user_id_by_params(
     let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
+    let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
+        dynamic_groups: &dynamic_groups,
     };
     ok(service
         .get_user_id_by_params(
@@ -649,11 +655,13 @@ async fn create_user(
     let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
+    let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
+        dynamic_groups: &dynamic_groups,
     };
     ok_empty(service.create_user(&param).await)
 }
@@ -674,11 +682,13 @@ async fn update_user(
     let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
+    let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
+        dynamic_groups: &dynamic_groups,
     };
     ok_empty(service.update_user(&param).await)
 }
@@ -692,11 +702,13 @@ async fn delete_user(
     let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
+    let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
+        dynamic_groups: &dynamic_groups,
     };
     ok_empty(service.delete_user(&id).await)
 }
@@ -711,11 +723,13 @@ async fn change_user_status_handler(
     let context = SqlxAccessContext::new(state.pool.clone(), authenticated.0);
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
+    let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
+        dynamic_groups: &dynamic_groups,
     };
     ok_empty(service.change_user_status(&id, status).await)
 }

@@ -272,7 +272,7 @@ impl UserStore for PostgresUserStore {
 
     async fn user_group_ids(&self, user_id: &str) -> Result<Vec<String>, ApiError> {
         let rows: Vec<(String,)> = sqlx::query_as(
-            "SELECT group_id FROM brainid_user_group_member WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+            "SELECT m.group_id FROM brainid_user_group_member m INNER JOIN brainid_user_group g ON g.id_ = m.group_id WHERE m.user_id = $1 AND (m.is_deleted IS NULL OR m.is_deleted = FALSE) AND (g.is_deleted IS NULL OR g.is_deleted = FALSE) AND g.is_enabled = TRUE",
         )
         .bind(user_id)
         .fetch_all(&self.pool)
