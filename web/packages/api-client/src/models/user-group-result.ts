@@ -19,7 +19,12 @@
 export interface UserGroupResult {
     'code'?: string;
     'createTime'?: string;
+    'enabled'?: boolean;
+    'filterRule'?: Record<string, unknown> | null;
+    'groupType'?: 'static' | 'dynamic';
     'id'?: string;
+    'lastRefreshTime'?: string | null;
+    'memberCount'?: number;
     'name'?: string;
     'remark'?: string;
 }

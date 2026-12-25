@@ -21,6 +21,8 @@ export interface UserGroupCreateParam {
      * User group code
      */
     'code': string;
+    'filterRule'?: Record<string, unknown> | null;
+    'groupType'?: 'static' | 'dynamic';
     /**
      * User group name
      */

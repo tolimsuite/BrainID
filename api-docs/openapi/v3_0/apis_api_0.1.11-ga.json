@@ -8127,6 +8127,68 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1/user_group/disable/{id}" : {
+      "put" : {
+        "operationId" : "mgtUserGroupDisable",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Disable dynamic user group",
+        "tags" : [
+          "User group"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/user_group/enable/{id}" : {
+      "put" : {
+        "operationId" : "mgtUserGroupEnable",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Enable dynamic user group",
+        "tags" : [
+          "User group"
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1/user_group/get/{id}" : {
       "get" : {
         "operationId" : "mgtUserGroupGetUserGroup",
@@ -8234,6 +8296,19 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "description" : "User group type",
+            "in" : "query",
+            "name" : "groupType",
+            "required" : false,
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "static",
+                "dynamic"
+              ]
+            }
           }
         ],
         "responses" : {
@@ -8249,6 +8324,68 @@
           }
         },
         "summary" : "Get user group list",
+        "tags" : [
+          "User group"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/user_group/preview_rule" : {
+      "post" : {
+        "operationId" : "mgtUserGroupPreviewRule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserGroupRulePreviewParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultUserGroupRulePreviewResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Preview dynamic user group filter rule",
+        "tags" : [
+          "User group"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/user_group/refresh/{id}" : {
+      "post" : {
+        "operationId" : "mgtUserGroupRefresh",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultUserGroupRefreshResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Refresh dynamic user group",
         "tags" : [
           "User group"
         ]
@@ -8323,6 +8460,37 @@
           }
         },
         "summary" : "Update user group",
+        "tags" : [
+          "User group"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/user_group/update_rule" : {
+      "put" : {
+        "operationId" : "mgtUserGroupUpdateRule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserGroupRuleUpdateParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultUserGroupRefreshResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Update dynamic user group filter rule",
         "tags" : [
           "User group"
         ]
@@ -10417,6 +10585,56 @@
           },
           "result" : {
             "$ref" : "#/components/schemas/UserGroupResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "ApiRestResultUserGroupRefreshResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/UserGroupRefreshResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "ApiRestResultUserGroupRulePreviewResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/UserGroupRulePreviewResult"
           },
           "status" : {
             "type" : "string",
@@ -15086,6 +15304,19 @@
             "description" : "User group code",
             "minLength" : 1
           },
+          "filterRule" : {
+            "type" : "object",
+            "description" : "Dynamic user group filter rule; required when groupType is dynamic",
+            "nullable" : true
+          },
+          "groupType" : {
+            "type" : "string",
+            "description" : "User group type; defaults to static",
+            "enum" : [
+              "static",
+              "dynamic"
+            ]
+          },
           "name" : {
             "type" : "string",
             "description" : "User group name",
@@ -15112,8 +15343,32 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "filterRule" : {
+            "type" : "object",
+            "description" : "Dynamic user group filter rule",
+            "nullable" : true
+          },
+          "groupType" : {
+            "type" : "string",
+            "enum" : [
+              "static",
+              "dynamic"
+            ]
+          },
           "id" : {
             "type" : "string"
+          },
+          "lastRefreshTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "memberCount" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "name" : {
             "type" : "string"
@@ -15157,6 +15412,29 @@
           }
         }
       },
+      "UserGroupRefreshResult" : {
+        "type" : "object",
+        "description" : "Dynamic user group refresh result",
+        "properties" : {
+          "added" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastRefreshTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "removed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "UserGroupResult" : {
         "type" : "object",
         "description" : "User group response by ID",
@@ -15168,8 +15446,32 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "filterRule" : {
+            "type" : "object",
+            "description" : "Dynamic user group filter rule",
+            "nullable" : true
+          },
+          "groupType" : {
+            "type" : "string",
+            "enum" : [
+              "static",
+              "dynamic"
+            ]
+          },
           "id" : {
             "type" : "string"
+          },
+          "lastRefreshTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "memberCount" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "name" : {
             "type" : "string"
@@ -15178,6 +15480,55 @@
             "type" : "string"
           }
         }
+      },
+      "UserGroupRulePreviewParam" : {
+        "type" : "object",
+        "description" : "Preview dynamic user group filter rule request",
+        "properties" : {
+          "filterRule" : {
+            "type" : "object",
+            "description" : "Dynamic user group filter rule",
+            "additionalProperties" : true
+          }
+        },
+        "required" : [
+          "filterRule"
+        ]
+      },
+      "UserGroupRulePreviewResult" : {
+        "type" : "object",
+        "description" : "Dynamic user group filter rule preview result",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "users" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UserGroupMemberListResult"
+            }
+          }
+        }
+      },
+      "UserGroupRuleUpdateParam" : {
+        "type" : "object",
+        "description" : "Update dynamic user group filter rule request",
+        "properties" : {
+          "filterRule" : {
+            "type" : "object",
+            "description" : "Dynamic user group filter rule",
+            "additionalProperties" : true
+          },
+          "id" : {
+            "type" : "string",
+            "description" : "User group ID"
+          }
+        },
+        "required" : [
+          "filterRule",
+          "id"
+        ]
       },
       "UserGroupUpdateParam" : {
         "type" : "object",
