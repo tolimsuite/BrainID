@@ -36,6 +36,14 @@ import type { Sort } from '../models';
 import type { UserGroupCreateParam } from '../models';
 // @ts-ignore
 import type { UserGroupUpdateParam } from '../models';
+// @ts-ignore
+import type { ApiRestResultUserGroupRefreshResult } from '../models';
+// @ts-ignore
+import type { ApiRestResultUserGroupRulePreviewResult } from '../models';
+// @ts-ignore
+import type { UserGroupRulePreviewParam } from '../models';
+// @ts-ignore
+import type { UserGroupRuleUpdateParam } from '../models';
 /**
  * UserGroupApi - axios parameter creator
  */
@@ -194,10 +202,11 @@ export const UserGroupApiAxiosParamCreator = function (configuration?: Configura
          * @param {Array<Filter>} [filters] Filter
          * @param {string} [name] User group name
          * @param {string} [code] User group code
+         * @param {string} [groupType] User group type
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        mgtUserGroupGetUserGroupList: async (current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, name?: string, code?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        mgtUserGroupGetUserGroupList: async (current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, name?: string, code?: string, groupType?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/user_group/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -232,6 +241,10 @@ export const UserGroupApiAxiosParamCreator = function (configuration?: Configura
 
             if (code !== undefined) {
                 localVarQueryParameter['code'] = code;
+            }
+
+            if (groupType !== undefined) {
+                localVarQueryParameter['groupType'] = groupType;
             }
 
             localVarHeaderParameter['Accept'] = 'application/json';
@@ -380,6 +393,183 @@ export const UserGroupApiAxiosParamCreator = function (configuration?: Configura
                 options: localVarRequestOptions,
             };
         },
+        /**
+         *
+         * @summary Disable dynamic user group
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupDisable: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtUserGroupDisable', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user_group/disable/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+
+        /**
+         *
+         * @summary Enable dynamic user group
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupEnable: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtUserGroupEnable', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user_group/enable/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+
+        /**
+         *
+         * @summary Refresh dynamic user group
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupRefresh: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtUserGroupRefresh', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user_group/refresh/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+
+        /**
+         *
+         * @summary Preview dynamic user group filter rule
+         * @param {UserGroupRulePreviewParam} userGroupRulePreviewParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupPreviewRule: async (userGroupRulePreviewParam: UserGroupRulePreviewParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userGroupRulePreviewParam' is not null or undefined
+            assertParamExists('mgtUserGroupPreviewRule', 'userGroupRulePreviewParam', userGroupRulePreviewParam)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user_group/preview_rule`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(userGroupRulePreviewParam, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+
+        /**
+         *
+         * @summary Update dynamic user group filter rule
+         * @param {UserGroupRuleUpdateParam} userGroupRuleUpdateParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupUpdateRule: async (userGroupRuleUpdateParam: UserGroupRuleUpdateParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userGroupRuleUpdateParam' is not null or undefined
+            assertParamExists('mgtUserGroupUpdateRule', 'userGroupRuleUpdateParam', userGroupRuleUpdateParam)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/user_group/update_rule`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(userGroupRuleUpdateParam, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+
     }
 };
 
@@ -451,11 +641,12 @@ export const UserGroupApiFp = function(configuration?: Configuration) {
          * @param {Array<Filter>} [filters] Filter
          * @param {string} [name] User group name
          * @param {string} [code] User group code
+         * @param {string} [groupType] User group type
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async mgtUserGroupGetUserGroupList(current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, name?: string, code?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageUserGroupListResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupGetUserGroupList(current, pageSize, sorts, filters, name, code, options);
+        async mgtUserGroupGetUserGroupList(current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, name?: string, code?: string, groupType?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageUserGroupListResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupGetUserGroupList(current, pageSize, sorts, filters, name, code, groupType, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupGetUserGroupList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -505,6 +696,76 @@ export const UserGroupApiFp = function(configuration?: Configuration) {
             const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupUpdateUserGroup']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
+        /**
+         *
+         * @summary Disable dynamic user group
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtUserGroupDisable(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupDisable(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupDisable']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+
+        /**
+         *
+         * @summary Enable dynamic user group
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtUserGroupEnable(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupEnable(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupEnable']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+
+        /**
+         *
+         * @summary Refresh dynamic user group
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtUserGroupRefresh(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultUserGroupRefreshResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupRefresh(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupRefresh']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+
+        /**
+         *
+         * @summary Preview dynamic user group filter rule
+         * @param {UserGroupRulePreviewParam} userGroupRulePreviewParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtUserGroupPreviewRule(userGroupRulePreviewParam: UserGroupRulePreviewParam, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultUserGroupRulePreviewResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupPreviewRule(userGroupRulePreviewParam, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupPreviewRule']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+
+        /**
+         *
+         * @summary Update dynamic user group filter rule
+         * @param {UserGroupRuleUpdateParam} userGroupRuleUpdateParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtUserGroupUpdateRule(userGroupRuleUpdateParam: UserGroupRuleUpdateParam, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultUserGroupRefreshResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtUserGroupUpdateRule(userGroupRuleUpdateParam, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['UserGroupApi.mgtUserGroupUpdateRule']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+
     }
 };
 
@@ -562,7 +823,7 @@ export const UserGroupApiFactory = function (configuration?: Configuration, base
          * @throws {RequiredError}
          */
         mgtUserGroupGetUserGroupList(requestParameters: UserGroupApiMgtUserGroupGetUserGroupListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageUserGroupListResult> {
-            return localVarFp.mgtUserGroupGetUserGroupList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.name, requestParameters.code, options).then((request) => request(axios, basePath));
+            return localVarFp.mgtUserGroupGetUserGroupList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.name, requestParameters.code, requestParameters.groupType, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -594,6 +855,61 @@ export const UserGroupApiFactory = function (configuration?: Configuration, base
         mgtUserGroupUpdateUserGroup(requestParameters: UserGroupApiMgtUserGroupUpdateUserGroupRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
             return localVarFp.mgtUserGroupUpdateUserGroup(requestParameters.userGroupUpdateParam, options).then((request) => request(axios, basePath));
         },
+        /**
+         *
+         * @summary Disable dynamic user group
+         * @param {UserGroupApiMgtUserGroupDisableRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupDisable(requestParameters: UserGroupApiMgtUserGroupDisableRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.mgtUserGroupDisable(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+
+        /**
+         *
+         * @summary Enable dynamic user group
+         * @param {UserGroupApiMgtUserGroupEnableRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupEnable(requestParameters: UserGroupApiMgtUserGroupEnableRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.mgtUserGroupEnable(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+
+        /**
+         *
+         * @summary Refresh dynamic user group
+         * @param {UserGroupApiMgtUserGroupRefreshRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupRefresh(requestParameters: UserGroupApiMgtUserGroupRefreshRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultUserGroupRefreshResult> {
+            return localVarFp.mgtUserGroupRefresh(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+
+        /**
+         *
+         * @summary Preview dynamic user group filter rule
+         * @param {UserGroupApiMgtUserGroupPreviewRuleRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupPreviewRule(requestParameters: UserGroupApiMgtUserGroupPreviewRuleRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultUserGroupRulePreviewResult> {
+            return localVarFp.mgtUserGroupPreviewRule(requestParameters.userGroupRulePreviewParam, options).then((request) => request(axios, basePath));
+        },
+
+        /**
+         *
+         * @summary Update dynamic user group filter rule
+         * @param {UserGroupApiMgtUserGroupUpdateRuleRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtUserGroupUpdateRule(requestParameters: UserGroupApiMgtUserGroupUpdateRuleRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultUserGroupRefreshResult> {
+            return localVarFp.mgtUserGroupUpdateRule(requestParameters.userGroupRuleUpdateParam, options).then((request) => request(axios, basePath));
+        },
+
     };
 };
 
@@ -663,6 +979,11 @@ export interface UserGroupApiMgtUserGroupGetUserGroupListRequest {
      * User group code
      */
     readonly code?: string
+
+    /**
+     * User group type
+     */
+    readonly groupType?: string
 }
 
 /**
@@ -715,6 +1036,42 @@ export interface UserGroupApiMgtUserGroupRemoveMemberRequest {
 export interface UserGroupApiMgtUserGroupUpdateUserGroupRequest {
     readonly userGroupUpdateParam: UserGroupUpdateParam
 }
+
+/**
+ * Request parameters for mgtUserGroupDisable operation in UserGroupApi.
+ */
+export interface UserGroupApiMgtUserGroupDisableRequest {
+    readonly id: string
+}
+
+/**
+ * Request parameters for mgtUserGroupEnable operation in UserGroupApi.
+ */
+export interface UserGroupApiMgtUserGroupEnableRequest {
+    readonly id: string
+}
+
+/**
+ * Request parameters for mgtUserGroupRefresh operation in UserGroupApi.
+ */
+export interface UserGroupApiMgtUserGroupRefreshRequest {
+    readonly id: string
+}
+
+/**
+ * Request parameters for mgtUserGroupPreviewRule operation in UserGroupApi.
+ */
+export interface UserGroupApiMgtUserGroupPreviewRuleRequest {
+    readonly userGroupRulePreviewParam: UserGroupRulePreviewParam
+}
+
+/**
+ * Request parameters for mgtUserGroupUpdateRule operation in UserGroupApi.
+ */
+export interface UserGroupApiMgtUserGroupUpdateRuleRequest {
+    readonly userGroupRuleUpdateParam: UserGroupRuleUpdateParam
+}
+
 
 /**
  * UserGroupApi - object-oriented interface
@@ -772,7 +1129,7 @@ export class UserGroupApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public mgtUserGroupGetUserGroupList(requestParameters: UserGroupApiMgtUserGroupGetUserGroupListRequest = {}, options?: RawAxiosRequestConfig) {
-        return UserGroupApiFp(this.configuration).mgtUserGroupGetUserGroupList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.name, requestParameters.code, options).then((request) => request(this.axios, this.basePath));
+        return UserGroupApiFp(this.configuration).mgtUserGroupGetUserGroupList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.name, requestParameters.code, requestParameters.groupType, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
@@ -807,4 +1164,59 @@ export class UserGroupApi extends BaseAPI {
     public mgtUserGroupUpdateUserGroup(requestParameters: UserGroupApiMgtUserGroupUpdateUserGroupRequest, options?: RawAxiosRequestConfig) {
         return UserGroupApiFp(this.configuration).mgtUserGroupUpdateUserGroup(requestParameters.userGroupUpdateParam, options).then((request) => request(this.axios, this.basePath));
     }
+    /**
+     *
+     * @summary Disable dynamic user group
+     * @param {UserGroupApiMgtUserGroupDisableRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtUserGroupDisable(requestParameters: UserGroupApiMgtUserGroupDisableRequest, options?: RawAxiosRequestConfig) {
+        return UserGroupApiFp(this.configuration).mgtUserGroupDisable(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Enable dynamic user group
+     * @param {UserGroupApiMgtUserGroupEnableRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtUserGroupEnable(requestParameters: UserGroupApiMgtUserGroupEnableRequest, options?: RawAxiosRequestConfig) {
+        return UserGroupApiFp(this.configuration).mgtUserGroupEnable(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Refresh dynamic user group
+     * @param {UserGroupApiMgtUserGroupRefreshRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtUserGroupRefresh(requestParameters: UserGroupApiMgtUserGroupRefreshRequest, options?: RawAxiosRequestConfig) {
+        return UserGroupApiFp(this.configuration).mgtUserGroupRefresh(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Preview dynamic user group filter rule
+     * @param {UserGroupApiMgtUserGroupPreviewRuleRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtUserGroupPreviewRule(requestParameters: UserGroupApiMgtUserGroupPreviewRuleRequest, options?: RawAxiosRequestConfig) {
+        return UserGroupApiFp(this.configuration).mgtUserGroupPreviewRule(requestParameters.userGroupRulePreviewParam, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Update dynamic user group filter rule
+     * @param {UserGroupApiMgtUserGroupUpdateRuleRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtUserGroupUpdateRule(requestParameters: UserGroupApiMgtUserGroupUpdateRuleRequest, options?: RawAxiosRequestConfig) {
+        return UserGroupApiFp(this.configuration).mgtUserGroupUpdateRule(requestParameters.userGroupRuleUpdateParam, options).then((request) => request(this.axios, this.basePath));
+    }
+
 }
