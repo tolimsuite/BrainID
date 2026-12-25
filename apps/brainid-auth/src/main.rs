@@ -334,6 +334,11 @@ async fn expired_session_middleware(
                 return exception_response(&exception);
             }
             notify_auth_session_destroyed(&state, &session_id).await;
+            brainid_auth::logout_notification::enqueue_logout_notifications_for_session(
+                &state.pool,
+                &session_id,
+            )
+            .await;
             session_expired_response()
         }
         Ok(_) => next.run(request).await,
@@ -619,6 +624,11 @@ async fn logout(
     }
     if let Some(session_id) = session_id.as_deref() {
         notify_auth_session_destroyed(&state, session_id).await;
+        brainid_auth::logout_notification::enqueue_logout_notifications_for_session(
+            &state.pool,
+            session_id,
+        )
+        .await;
     }
     if let (Some(identity), Some(session_id)) = (identity.as_ref(), session_id.as_deref()) {
         let client_ip = client_ip.map(|Extension(LoginClientIp(ip))| ip);
@@ -1026,6 +1036,12 @@ async fn finalize_login(state: &AppState, request: LoginCompletionRequest) -> Re
         Ok(session_id) => session_id,
         Err(exception) => return exception_response(&exception),
     };
+    brainid_auth::logout_notification::migrate_session_applications_for_session_rotation(
+        &state.pool,
+        &request.session_id,
+        &session_id,
+    )
+    .await;
     if let Err(exception) = set_session_authentication(
         state,
         &session_id,
@@ -1398,10 +1414,17 @@ async fn mfa_verify(
     {
         Ok(completion) => {
             let store = RedisSessionStore::new(state.redis.clone());
-            let session_id = match store.rotate_session_id(&session_id).await {
+            let previous_session_id = session_id;
+            let session_id = match store.rotate_session_id(&previous_session_id).await {
                 Ok(session_id) => session_id,
                 Err(exception) => return exception_response(&exception),
             };
+            brainid_auth::logout_notification::migrate_session_applications_for_session_rotation(
+                &state.pool,
+                &previous_session_id,
+                &session_id,
+            )
+            .await;
             if let Err(exception) =
                 store_session_authentication(&state, &session_id, &completion).await
             {
@@ -1474,6 +1497,7 @@ fn build_password_reset_service(state: &AppState) -> PasswordResetService {
                 .rabbitmq
                 .as_ref()
                 .map(|factory| factory.session_revoked_notifier()),
+            state.pool.clone(),
         )),
     )
 }
@@ -1744,6 +1768,12 @@ async fn remember_me_middleware(
                 Ok(session_id) => session_id,
                 Err(exception) => return exception_response(&exception),
             };
+            brainid_auth::logout_notification::migrate_session_applications_for_session_rotation(
+                &state.pool,
+                existing.as_deref().unwrap_or_default(),
+                &session_id,
+            )
+            .await;
             let user_id = user.base.id.clone().unwrap_or_default();
             let need_change_password = user.need_change_password.unwrap_or(false);
             let user_type = user.user_type.clone().unwrap_or_else(UserType::user);
@@ -2049,6 +2079,7 @@ async fn build_state() -> AppState {
         device_authorizations: Some(device_authorizations.clone()),
         back_channel_logout: Some(back_channel.clone()),
         session_revoked: session_revoked.clone(),
+        pool: Some(pool.clone()),
     });
     let oidc = OidcState {
         auth_login_url,
@@ -2070,6 +2101,7 @@ async fn build_state() -> AppState {
         app_scoped: false,
         id_token_time_to_live: None,
         app_config: None,
+        pool: Some(pool.clone()),
     };
     AppState {
         audit,
@@ -2135,6 +2167,12 @@ async fn main() {
     brainid_core::web::init(web::WebOptions::for_app("auth"));
     let state = build_state().await;
     let audit = state.audit.clone();
+    let _logout_notification_worker =
+        brainid_auth::logout_notification::spawn_logout_notification_worker(
+            state.pool.clone(),
+            state.oidc.issuer.clone(),
+            state.oidc.jwk_source.clone(),
+        );
     let _scheduled_tasks = brainid_auth::scheduled_tasks::spawn_core_maintenance_tasks(
         state.pool.clone(),
         state.redis.clone(),

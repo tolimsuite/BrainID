@@ -74,6 +74,7 @@ pub fn app_get_result(
         group_ids: Some(group_ids),
         open_api_scopes: Some(entity.open_api_scopes.iter().cloned().collect()),
         open_api_organization_ids: Some(entity.open_api_organization_ids.iter().cloned().collect()),
+        logout_notification_url: None,
     }
 }
 
@@ -141,6 +142,35 @@ pub fn merge_app_update(
         merged.open_api_organization_ids = org_ids.iter().cloned().collect();
     }
     Ok(merged)
+}
+
+const LOGOUT_NOTIFICATION_URL_MAX_LENGTH: usize = 500;
+
+pub fn normalize_logout_notification_url(raw: &str) -> Result<Option<String>, BrainIdException> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+    if value.chars().count() > LOGOUT_NOTIFICATION_URL_MAX_LENGTH {
+        return Err(logout_notification_url_violation(
+            "validation.mgt.app.logout_notification_url.too_long",
+        ));
+    }
+    let parsed = url::Url::parse(value).map_err(|_| {
+        logout_notification_url_violation("validation.mgt.app.logout_notification_url.invalid")
+    })?;
+    let loopback = matches!(parsed.host_str(), Some("localhost" | "127.0.0.1"));
+    let allowed = parsed.scheme() == "https" || (parsed.scheme() == "http" && loopback);
+    if !allowed {
+        return Err(logout_notification_url_violation(
+            "validation.mgt.app.logout_notification_url.invalid",
+        ));
+    }
+    Ok(Some(value.to_string()))
+}
+
+fn logout_notification_url_violation(key: &str) -> BrainIdException {
+    crate::services::setting::constraint_violation(&[Messages::get0(key)])
 }
 
 pub fn app_group_association_diff(
@@ -370,5 +400,75 @@ mod tests {
             Some(AuthorizationType::Authorization)
         );
         assert_eq!(merged.base.remark.as_deref(), Some("remark"));
+    }
+
+    #[test]
+    fn logout_notification_url_accepts_https_and_loopback_http() {
+        assert_eq!(
+            normalize_logout_notification_url(" https://example.com/logout ").unwrap(),
+            Some("https://example.com/logout".to_string())
+        );
+        assert_eq!(
+            normalize_logout_notification_url("http://localhost:3000/logout").unwrap(),
+            Some("http://localhost:3000/logout".to_string())
+        );
+        assert_eq!(
+            normalize_logout_notification_url("http://127.0.0.1/logout").unwrap(),
+            Some("http://127.0.0.1/logout".to_string())
+        );
+        assert_eq!(normalize_logout_notification_url("  ").unwrap(), None);
+    }
+
+    #[test]
+    fn logout_notification_url_rejects_insecure_remote_and_invalid_values() {
+        for value in [
+            "http://example.com/logout",
+            "http://localhost.example.com/logout",
+            "ftp://example.com/logout",
+            "javascript:alert(1)",
+            "not a url",
+        ] {
+            let error = normalize_logout_notification_url(value).unwrap_err();
+            assert_eq!(error.http_status(), 400);
+            assert_eq!(
+                error.description(),
+                &Messages::get0("validation.mgt.app.logout_notification_url.invalid")
+            );
+        }
+    }
+
+    #[test]
+    fn logout_notification_url_rejects_values_longer_than_500_characters() {
+        let prefix = "https://example.com/";
+        let at_limit = format!("{prefix}{}", "a".repeat(500 - prefix.len()));
+        assert_eq!(at_limit.chars().count(), 500);
+        assert!(normalize_logout_notification_url(&at_limit).is_ok());
+        let over_limit = format!("{at_limit}a");
+        let error = normalize_logout_notification_url(&over_limit).unwrap_err();
+        assert_eq!(
+            error.description(),
+            &Messages::get0("validation.mgt.app.logout_notification_url.too_long")
+        );
+    }
+
+    #[test]
+    fn app_update_param_deserializes_logout_notification_url_in_camel_case() {
+        let param: AppUpdateParam = serde_json::from_value(serde_json::json!({
+            "id": "app-1",
+            "logoutNotificationUrl": "https://example.com/logout"
+        }))
+        .unwrap();
+        assert_eq!(
+            param.logout_notification_url.as_deref(),
+            Some("https://example.com/logout")
+        );
+    }
+
+    #[test]
+    fn app_get_result_serializes_logout_notification_url_in_camel_case() {
+        let mut result = app_get_result(&AppEntity::default(), Vec::new(), None, None);
+        result.logout_notification_url = Some("https://example.com/logout".to_string());
+        let value = serde_json::to_value(&result).unwrap();
+        assert_eq!(value["logoutNotificationUrl"], "https://example.com/logout");
     }
 }

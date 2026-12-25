@@ -10,6 +10,7 @@ pub mod form_hosting;
 pub mod jwt_hosting;
 pub mod lock_middleware;
 pub mod lock_specs;
+pub mod logout_notification;
 pub mod oidc_client;
 pub mod password;
 pub mod protocol;

@@ -51,6 +51,10 @@ export interface AppGetResult {
      */
     'id'?: string;
     /**
+     * Logout notification URL (HTTPS, localhost HTTP allowed)
+     */
+    'logoutNotificationUrl'?: string;
+    /**
      * App name
      */
     'name'?: string;

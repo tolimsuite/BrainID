@@ -252,6 +252,16 @@ async fn form_dispatch_inner(
                     &audit_failure_actor
                 },
             );
+            if success {
+                crate::logout_notification::register_session_application(
+                    state,
+                    &session_user.session_id,
+                    &config.app_id,
+                    &session_user.user.id,
+                    "form",
+                )
+                .await;
+            }
             Ok(form_endpoint_response_to_http(response))
         }
         Err(error) => Err(ApiError::Internal(Box::new(error))),

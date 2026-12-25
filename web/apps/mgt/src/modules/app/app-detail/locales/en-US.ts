@@ -25,6 +25,9 @@ export default {
   'pages.app.config.detail.config.client_secret': 'Client Secret',
   'pages.app.config.detail.config.create_time': 'Create Time',
   'pages.app.config.detail.config.remark': 'Remark',
+  'pages.app.config.detail.config.logout_notification_url': 'Logout notification URL',
+  'pages.app.config.detail.config.logout_notification_url.extra':
+    'When the central session ends, BrainID POSTs a signed logout event to this URL. HTTPS is required (HTTP is allowed for localhost); leave empty to disable notifications.',
   'pages.app.config.detail.config.open_api_scopes': 'Open API Permissions',
   'pages.app.config.detail.config.open_api_scopes.extra':
     'Open API capabilities available to this application access token. All Open API access is denied when no permission is selected.',

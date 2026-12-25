@@ -16,6 +16,7 @@ export interface GetApp {
   groupIds?: string[];
   openApiScopes?: string[];
   openApiOrganizationIds?: string[];
+  logoutNotificationUrl?: string;
   code?: string;
   createTime?: string;
 }

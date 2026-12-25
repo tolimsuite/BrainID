@@ -442,6 +442,14 @@ async fn jwt_sso_inner(
                 target.as_deref(),
                 &uuid::Uuid::new_v4().to_string(),
             );
+            crate::logout_notification::register_session_application(
+                state,
+                &session_id,
+                &config.app_id,
+                &user.id,
+                "jwt",
+            )
+            .await;
             Ok(html_response(html))
         }
     }
@@ -523,6 +531,12 @@ async fn jwt_slo_inner(
                 && let Some(session_user) = session_user.as_ref()
             {
                 let mut redis = state.redis.clone();
+                crate::logout_notification::terminate_central_session(
+                    state,
+                    &session_user.session_id,
+                    &session_user.username,
+                )
+                .await;
                 delete_session(&mut redis, &session_user.session_id, &session_user.username)
                     .await?;
             }
