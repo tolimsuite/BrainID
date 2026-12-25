@@ -33,6 +33,9 @@ const useStyle = createStyles(({ token }) => ({
   operatorSelect: {
     width: 160
   },
+  keyInput: {
+    width: 160
+  },
   valueControl: {
     flex: 1,
     minWidth: 200

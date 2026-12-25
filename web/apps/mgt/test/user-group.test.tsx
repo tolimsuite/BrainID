@@ -10,6 +10,12 @@ import UserGroupList from '../src/modules/account/user-group-list';
 import enUS from '../src/locales/en-US/en-US';
 import zhCN from '../src/locales/zh-CN/zh-CN';
 
+const searchUsersMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@/utils/user-search', () => ({
+  searchUsers: searchUsersMock
+}));
+
 const mocks = vi.hoisted(() => ({
   getUserGroupList: vi.fn(),
   getUserGroup: vi.fn(),
@@ -21,7 +27,11 @@ const mocks = vi.hoisted(() => ({
   enableUserGroup: vi.fn(),
   disableUserGroup: vi.fn(),
   getOrganization: vi.fn(),
-  createUserGroup: vi.fn()
+  createUserGroup: vi.fn(),
+  getUserGroupRuleHistory: vi.fn(),
+  getUserGroupExceptionList: vi.fn(),
+  addUserGroupExceptions: vi.fn(),
+  removeUserGroupExceptions: vi.fn()
 }));
 
 vi.mock('../src/modules/account/user-list/requests', () => ({
@@ -41,7 +51,11 @@ vi.mock('../src/modules/account/user-list/requests', () => ({
   refreshUserGroup: mocks.refreshUserGroup,
   enableUserGroup: mocks.enableUserGroup,
   disableUserGroup: mocks.disableUserGroup,
-  getOrganization: mocks.getOrganization
+  getOrganization: mocks.getOrganization,
+  getUserGroupRuleHistory: mocks.getUserGroupRuleHistory,
+  getUserGroupExceptionList: mocks.getUserGroupExceptionList,
+  addUserGroupExceptions: mocks.addUserGroupExceptions,
+  removeUserGroupExceptions: mocks.removeUserGroupExceptions
 }));
 
 function createTestI18n() {
@@ -70,6 +84,7 @@ const dynamicDetail = {
   enabled: true,
   memberCount: 1,
   lastRefreshTime: '2026-11-01 09:00:00',
+  refreshStatus: 'success' as const,
   filterRule: {
     match: 'all',
     conditions: [{ field: 'username', operator: 'eq', value: 'alice' }]
@@ -124,7 +139,15 @@ beforeEach(() => {
   mocks.getOrganization.mockResolvedValue(undefined);
   mocks.refreshUserGroup.mockResolvedValue({
     success: true,
-    result: { total: 1, added: 0, removed: 0, lastRefreshTime: '2026-11-02 09:00:00' }
+    result: { refreshStatus: 'pending' }
+  });
+  mocks.getUserGroupRuleHistory.mockResolvedValue({
+    list: [],
+    pagination: { current: 1, total: 0 }
+  });
+  mocks.getUserGroupExceptionList.mockResolvedValue({
+    list: [],
+    pagination: { current: 1, total: 0 }
   });
 });
 
@@ -168,6 +191,82 @@ describe('UserGroupListPage', () => {
     expect(screen.getAllByText('动态').length).toBeGreaterThan(0);
     expect(screen.getAllByText('12').length).toBeGreaterThan(0);
     expect(screen.getAllByText('停用').length).toBeGreaterThan(0);
+  });
+
+  it('shows computing and failed refresh statuses', async () => {
+    mocks.getUserGroupList.mockResolvedValue({
+      list: [
+        {
+          id: 'group-pending',
+          name: '待计算组',
+          code: 'pending_group',
+          groupType: 'dynamic',
+          memberCount: 0,
+          enabled: true,
+          refreshStatus: 'pending'
+        },
+        {
+          id: 'group-failed',
+          name: '失败组',
+          code: 'failed_group',
+          groupType: 'dynamic',
+          memberCount: 0,
+          enabled: true,
+          refreshStatus: 'failed',
+          refreshError: '引用规则冲突'
+        }
+      ],
+      pagination: { current: 1, total: 2 }
+    });
+
+    renderWithProviders(<UserGroupList />);
+
+    expect(await screen.findByText('待计算组')).toBeDefined();
+    expect(screen.getAllByText('计算中…').length).toBeGreaterThan(0);
+    expect(screen.getByText('刷新失败')).toBeDefined();
+    expect(screen.getByText('引用规则冲突')).toBeDefined();
+  });
+
+  it('polls the list while a group refresh is pending', async () => {
+    mocks.getUserGroupList
+      .mockResolvedValueOnce({
+        list: [
+          {
+            id: 'group-1',
+            name: '计算中的组',
+            code: 'computing',
+            groupType: 'dynamic',
+            memberCount: 0,
+            enabled: true,
+            refreshStatus: 'pending'
+          }
+        ],
+        pagination: { current: 1, total: 1 }
+      })
+      .mockResolvedValue({
+        list: [
+          {
+            id: 'group-1',
+            name: '计算中的组',
+            code: 'computing',
+            groupType: 'dynamic',
+            memberCount: 2,
+            enabled: true,
+            refreshStatus: 'success',
+            lastRefreshTime: '2026-11-02 09:00:00'
+          }
+        ],
+        pagination: { current: 1, total: 1 }
+      });
+
+    renderWithProviders(<UserGroupList />);
+
+    expect(await screen.findByText('计算中的组')).toBeDefined();
+    expect(mocks.getUserGroupList).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mocks.getUserGroupList.mock.calls.length).toBeGreaterThan(1), {
+      timeout: 2500
+    });
+    expect(await screen.findByText('2026-11-02 09:00:00')).toBeDefined();
   });
 
   it('filters user groups by type', async () => {
@@ -282,7 +381,7 @@ describe('UserGroupDetailPage', () => {
     });
     mocks.updateUserGroupRule.mockResolvedValue({
       success: true,
-      result: { total: 21, added: 2, removed: 1, lastRefreshTime: '2026-11-02 09:00:00' }
+      result: { refreshStatus: 'pending' }
     });
     window.history.replaceState({}, '', '/account/user-group/detail?id=group-1&type=member');
     renderWithProviders(<UserGroupDetail />);
@@ -313,7 +412,7 @@ describe('UserGroupDetailPage', () => {
       })
     );
     expect(
-      (await screen.findAllByText(/规则已保存：命中 21 人，新增 2 人，移除 1 人/)).length
+      (await screen.findAllByText('规则已保存，正在重新计算成员…')).length
     ).toBeGreaterThan(0);
   });
 
@@ -329,7 +428,7 @@ describe('UserGroupDetailPage', () => {
       });
       return {
         success: true,
-        result: { total: 1, added: 0, removed: 0, lastRefreshTime: '2026-11-02 09:00:00' }
+        result: { refreshStatus: 'pending' }
       };
     });
     window.history.replaceState({}, '', '/account/user-group/detail?id=group-1&type=member');
@@ -370,5 +469,189 @@ describe('UserGroupDetailPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存规则' }));
 
     expect(await screen.findByText('规则无效')).toBeDefined();
+  });
+
+  it('polls the detail while refreshing and finishes the refresh status', async () => {
+    mocks.getUserGroup
+      .mockResolvedValueOnce(dynamicDetail)
+      .mockResolvedValueOnce({ ...dynamicDetail, refreshStatus: 'pending' })
+      .mockResolvedValue({
+        ...dynamicDetail,
+        refreshStatus: 'success',
+        lastRefreshTime: '2026-11-02 09:00:00'
+      });
+    window.history.replaceState({}, '', '/account/user-group/detail?id=group-1&type=member');
+    renderWithProviders(<UserGroupDetail />);
+
+    await screen.findByText('段誉');
+    fireEvent.click(screen.getByRole('button', { name: '立即刷新' }));
+    await waitFor(() => expect(mocks.refreshUserGroup).toHaveBeenCalledWith('group-1'));
+    expect((await screen.findAllByText('计算中…')).length).toBeGreaterThan(0);
+
+    await waitFor(() => expect(mocks.getUserGroup.mock.calls.length).toBeGreaterThan(2), {
+      timeout: 2500
+    });
+    await waitFor(() => expect(screen.queryByText('计算中…')).toBeNull());
+    expect(await screen.findByText('2026-11-02 09:00:00')).toBeDefined();
+  });
+
+  it('shows versioned rule history and opens the rule JSON view', async () => {
+    mocks.getUserGroup.mockResolvedValue(dynamicDetail);
+    mocks.getUserGroupRuleHistory.mockResolvedValue({
+      list: [
+        {
+          id: 'history-2',
+          groupId: 'group-1',
+          version: 2,
+          filterRule: {
+            match: 'all',
+            conditions: [{ field: 'status', operator: 'in', value: ['enabled'] }]
+          },
+          createBy: 'admin',
+          createTime: '2026-11-02 10:00:00'
+        },
+        {
+          id: 'history-1',
+          groupId: 'group-1',
+          version: 1,
+          filterRule: dynamicDetail.filterRule,
+          createBy: 'root',
+          createTime: '2026-11-01 09:00:00'
+        }
+      ],
+      pagination: { current: 1, total: 2 }
+    });
+    window.history.replaceState({}, '', '/account/user-group/detail?id=group-1&type=member');
+    renderWithProviders(<UserGroupDetail />);
+
+    await screen.findByText('段誉');
+    fireEvent.click(screen.getByRole('tab', { name: '规则配置' }));
+
+    expect(await screen.findByText('规则历史')).toBeDefined();
+    expect(await screen.findByText('v2')).toBeDefined();
+    expect(screen.getByText('admin')).toBeDefined();
+    expect(await screen.findByText('账号状态 是 启用')).toBeDefined();
+    expect(mocks.getUserGroupRuleHistory).toHaveBeenCalledWith('group-1', {
+      current: 1,
+      pageSize: 10
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: '查看 JSON' })[0]);
+    expect(await screen.findByText(/"field": "status"/)).toBeDefined();
+  });
+
+  it('shows include and exclude exception lists for dynamic groups', async () => {
+    mocks.getUserGroup.mockResolvedValue(dynamicDetail);
+    mocks.getUserGroupExceptionList.mockImplementation(
+      async (_id: string, query: { exceptionType: string }) => ({
+        list:
+          query.exceptionType === 'include'
+            ? [{ id: 'user-1', username: 'Brenda', fullName: '段誉' }]
+            : [{ id: 'user-2', username: 'Wang', fullName: '王语嫣' }],
+        pagination: { current: 1, total: 1 }
+      })
+    );
+    window.history.replaceState({}, '', '/account/user-group/detail?id=group-1&type=member');
+    renderWithProviders(<UserGroupDetail />);
+
+    await screen.findByText('段誉');
+    fireEvent.click(screen.getByRole('tab', { name: '例外名单' }));
+
+    expect(await screen.findByText('手动加入')).toBeDefined();
+    expect(await screen.findByText('手动排除')).toBeDefined();
+    await waitFor(() =>
+      expect(mocks.getUserGroupExceptionList).toHaveBeenCalledWith(
+        'group-1',
+        expect.objectContaining({ exceptionType: 'include' })
+      )
+    );
+    await waitFor(() =>
+      expect(mocks.getUserGroupExceptionList).toHaveBeenCalledWith(
+        'group-1',
+        expect.objectContaining({ exceptionType: 'exclude' })
+      )
+    );
+    expect(await screen.findByText('王语嫣')).toBeDefined();
+    expect(screen.getAllByRole('button', { name: /添加用户/ }).length).toBe(2);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /添加用户/ })[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('手动加入用户')).toBeDefined();
+    expect(within(dialog).getByText('搜索并选择用户')).toBeDefined();
+  });
+
+  it('adds exception users through the user picker and reloads the detail', async () => {
+    mocks.getUserGroup.mockResolvedValue(dynamicDetail);
+    mocks.addUserGroupExceptions.mockResolvedValue({ success: true });
+    searchUsersMock.mockResolvedValue([
+      { id: 'user-9', username: 'newbie', fullName: '新来用户' }
+    ]);
+    window.history.replaceState({}, '', '/account/user-group/detail?id=group-1&type=exception');
+    renderWithProviders(<UserGroupDetail />);
+
+    expect(await screen.findByText('手动加入')).toBeDefined();
+    fireEvent.click(screen.getAllByRole('button', { name: /添加用户/ })[0]);
+    const dialog = await screen.findByRole('dialog');
+    const combobox = within(dialog).getByRole('combobox');
+    fireEvent.mouseDown(combobox);
+    fireEvent.focus(combobox);
+
+    expect(await screen.findByText('新来用户')).toBeDefined();
+    fireEvent.click(screen.getByText('新来用户'));
+    fireEvent.click(within(dialog).getByRole('button', { name: /OK|确\s*定/ }));
+
+    await waitFor(() =>
+      expect(mocks.addUserGroupExceptions).toHaveBeenCalledWith('group-1', 'include', ['user-9'])
+    );
+  });
+
+  it('removes an exception member and reloads the detail', async () => {
+    mocks.getUserGroup.mockResolvedValue(dynamicDetail);
+    mocks.getUserGroupExceptionList.mockImplementation(
+      async (_id: string, query: { exceptionType: string }) => ({
+        list:
+          query.exceptionType === 'include'
+            ? [{ id: 'user-1', username: 'Brenda', fullName: '段誉' }]
+            : [{ id: 'user-2', username: 'Wang', fullName: '王语嫣' }],
+        pagination: { current: 1, total: 1 }
+      })
+    );
+    mocks.removeUserGroupExceptions.mockResolvedValue({ success: true });
+    window.history.replaceState({}, '', '/account/user-group/detail?id=group-1&type=exception');
+    renderWithProviders(<UserGroupDetail />);
+
+    expect(await screen.findByText('手动加入')).toBeDefined();
+    await screen.findByText('王语嫣');
+    const initialCalls = mocks.getUserGroup.mock.calls.length;
+    fireEvent.click(screen.getAllByText('移除')[0]);
+
+    expect((await screen.findAllByText('确定移除该用户吗？')).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: /确\s*认/ }).at(-1)!);
+    await waitFor(() =>
+      expect(mocks.removeUserGroupExceptions).toHaveBeenCalledWith('group-1', 'include', ['user-1'])
+    );
+    await waitFor(() => expect(mocks.getUserGroup.mock.calls.length).toBeGreaterThan(initialCalls));
+  });
+
+  it('supports customField keys and userGroup values in the rule editor', async () => {
+    mocks.getUserGroup.mockResolvedValue({
+      ...dynamicDetail,
+      filterRule: {
+        match: 'all',
+        conditions: [
+          { field: 'customField', operator: 'eq', value: 'abc', key: 'department.code' },
+          { field: 'userGroup', operator: 'in', value: ['group-1'] }
+        ]
+      }
+    });
+    window.history.replaceState({}, '', '/account/user-group/detail?id=group-1&type=member');
+    renderWithProviders(<UserGroupDetail />);
+
+    await screen.findByText('段誉');
+    fireEvent.click(screen.getByRole('tab', { name: '规则配置' }));
+
+    expect(await screen.findByText(/自定义字段 department\.code 等于 abc/)).toBeDefined();
+    expect(await screen.findByDisplayValue('department.code')).toBeDefined();
+    expect(await screen.findByText(/属于用户组 研发一组/)).toBeDefined();
   });
 });

@@ -10,6 +10,7 @@ import {
   changeConditionField,
   changeConditionOperator,
   collectOrganizationIds,
+  collectUserGroupIds,
   countRuleConditions,
   createCondition,
   fieldType,
@@ -213,6 +214,59 @@ describe('rule helpers', () => {
         translator()
       )
     ).toBe('是否已绑定第三方身份 为 是');
+  });
+
+  it('supports userGroup conditions and summarizes resolved group names', () => {
+    const rule: RuleGroup = {
+      match: 'all',
+      conditions: [
+        { field: 'userGroup', operator: 'in', value: ['group-1', 'group-2'] },
+        { field: 'userGroup', operator: 'not_in', value: ['group-3'] }
+      ]
+    };
+    expect(fieldType('userGroup')).toBe('userGroup');
+    expect(operatorsForField('userGroup')).toEqual(['in', 'not_in']);
+    expect(valueKind('userGroup', 'in')).toBe('userGroup');
+    expect(createCondition('userGroup')).toEqual({
+      field: 'userGroup',
+      operator: 'in',
+      value: []
+    });
+    expect(collectUserGroupIds(rule)).toEqual(['group-1', 'group-2', 'group-3']);
+    expect(
+      summarizeRule(rule, translator(), {}, {
+        'group-1': '研发组',
+        'group-2': '测试组',
+        'group-3': '外部组'
+      })
+    ).toBe('属于用户组 研发组、测试组 且 不属于用户组 外部组');
+  });
+
+  it('supports customField with a key that survives operator changes', () => {
+    expect(fieldType('customField')).toBe('text');
+    expect(operatorsForField('customField')).toContain('contains');
+    expect(createCondition('customField')).toEqual({
+      field: 'customField',
+      operator: 'eq',
+      value: '',
+      key: ''
+    });
+
+    const condition = {
+      field: 'customField',
+      operator: 'eq',
+      value: 'abc',
+      key: 'department.code'
+    };
+    expect(changeConditionOperator(condition, 'contains')).toEqual({
+      field: 'customField',
+      operator: 'contains',
+      value: '',
+      key: 'department.code'
+    });
+    expect(summarizeRule({ match: 'all', conditions: [condition] }, translator())).toBe(
+      '自定义字段 department.code 等于 abc'
+    );
   });
 });
 

@@ -13,6 +13,8 @@
 
 
 
+import type { UserGroupRefreshStatus } from './user-group-refresh-status';
+
 /**
  * Query user group list
  */
@@ -26,5 +28,7 @@ export interface UserGroupListResult {
     'lastRefreshTime'?: string | null;
     'memberCount'?: number;
     'name'?: string;
+    'refreshError'?: string | null;
+    'refreshStatus'?: UserGroupRefreshStatus;
     'remark'?: string;
 }

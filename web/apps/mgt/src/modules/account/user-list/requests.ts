@@ -4,9 +4,11 @@ import type {
   ApiRestResultUserGroupRefreshResult,
   ApiRestResultUserGroupRulePreviewResult,
   OrganizationChildResult,
+  PageUserGroupRuleHistoryResult,
   PageUserGroupListResult,
   PageUserGroupMemberListResult,
   UserGroupCreateParam,
+  UserGroupExceptionType,
   UserGroupResult,
   UserGroupUpdateParam,
   OrganizationCreateParam,
@@ -386,6 +388,67 @@ export async function enableUserGroup(id: string): Promise<ApiRestResultBoolean>
 
 export async function disableUserGroup(id: string): Promise<ApiRestResultBoolean> {
   const { data } = await apiClient.userGroup.mgtUserGroupDisable({ id });
+  return data;
+}
+
+export interface UserGroupRuleHistoryQuery {
+  current?: number;
+  pageSize?: number;
+}
+
+export interface UserGroupExceptionQuery extends UserGroupRuleHistoryQuery {
+  exceptionType: UserGroupExceptionType;
+  fullName?: string;
+}
+
+export async function getUserGroupRuleHistory(
+  id: string,
+  query: UserGroupRuleHistoryQuery = {}
+): Promise<PageUserGroupRuleHistoryResult> {
+  const { data } = await apiClient.userGroup.mgtUserGroupGetRuleHistory({
+    id,
+    current: query.current,
+    pageSize: query.pageSize
+  });
+  return data.success && data.result ? data.result : { list: [] };
+}
+
+export async function getUserGroupExceptionList(
+  id: string,
+  query: UserGroupExceptionQuery
+): Promise<PageUserGroupMemberListResult> {
+  const { data } = await apiClient.userGroup.mgtUserGroupGetExceptionList({
+    id,
+    exceptionType: query.exceptionType,
+    current: query.current,
+    pageSize: query.pageSize,
+    fullName: query.fullName
+  });
+  return data.success && data.result ? data.result : { list: [] };
+}
+
+export async function addUserGroupExceptions(
+  id: string,
+  exceptionType: UserGroupExceptionType,
+  userIds: string[]
+): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.userGroup.mgtUserGroupAddException({
+    id,
+    userGroupExceptionAddParam: { exceptionType, userIds }
+  });
+  return data;
+}
+
+export async function removeUserGroupExceptions(
+  id: string,
+  exceptionType: UserGroupExceptionType,
+  userIds: string[]
+): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.userGroup.mgtUserGroupRemoveException({
+    id,
+    exceptionType,
+    userIds
+  });
   return data;
 }
 

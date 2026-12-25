@@ -6,12 +6,17 @@ import type { UserGroupListResult } from '@brainid/api-client';
 import { ProTable } from '@ant-design/pro-components';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { App, Button, Space, Table, Tag } from 'antd';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import AddUserGroup from './components/add-user-group';
 import type { UserGroupType } from './components/add-user-group/data';
-import { readApiErrorMessage } from '../user-group-rule';
+import {
+  REFRESH_POLL_INTERVAL_MS,
+  RefreshStatusTag,
+  isRefreshPending,
+  readApiErrorMessage
+} from '../user-group-rule';
 import { createUserGroup, getUserGroupList, removeUserGroup } from '../user-list/requests';
 
 const onDetailClick = (id: string): void => {
@@ -25,11 +30,24 @@ export const UserGroupList = (): ReactElement => {
   const [addUserGroupVisible, setAddUserGroupVisible] = useState(false);
   const [addUserGroupType, setAddUserGroupType] = useState<UserGroupType>('static');
   const [loading, setLoading] = useState(false);
+  const [hasPendingRefresh, setHasPendingRefresh] = useState(false);
 
   const openCreate = (groupType: UserGroupType): void => {
     setAddUserGroupType(groupType);
     setAddUserGroupVisible(true);
   };
+
+  useEffect(() => {
+    if (!hasPendingRefresh) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      void actionRef.current?.reload();
+    }, REFRESH_POLL_INTERVAL_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [hasPendingRefresh]);
 
   const columns: ProColumns<UserGroupListResult>[] = [
     {
@@ -86,11 +104,17 @@ export const UserGroupList = (): ReactElement => {
       }
     },
     {
-      title: t('pages.account.user_group.last_refresh_time'),
-      dataIndex: 'lastRefreshTime',
-      valueType: 'dateTime',
+      title: t('pages.account.user_group.refresh_status'),
+      dataIndex: 'refreshStatus',
       width: 170,
-      search: false
+      search: false,
+      render: (_, record) => (
+        <RefreshStatusTag
+          status={record.refreshStatus}
+          lastRefreshTime={record.lastRefreshTime}
+          error={record.refreshError}
+        />
+      )
     },
     {
       title: t('pages.account.user_group_list.column.remark'),
@@ -216,6 +240,9 @@ export const UserGroupList = (): ReactElement => {
             code: params.code,
             groupType: params.groupType as string | undefined
           });
+          setHasPendingRefresh(
+            (result.list ?? []).some((group) => isRefreshPending(group.refreshStatus))
+          );
           return {
             data: result.list ?? [],
             success: true,
