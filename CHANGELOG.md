@@ -8,10 +8,13 @@ All notable changes to BrainID are documented here.
 
 - Add dynamic user groups: combine filters on user attributes, account status, time, organization departments (including subdepartments) and linked third-party identities, with all/any condition groups, rule preview, immediate refresh, enable/disable and a read-only member list. Membership recalculates automatically after rule, user or department changes, takes effect in authentication and app access policies, and Open API user writes trigger a refresh.
 - Add the dynamic user group admin experience for creation, rule editing and preview, enable/disable and refresh, with bilingual copy; update the management API, audit events, OpenAPI contract and API client accordingly.
+- Extend dynamic user groups with asynchronous recalculation and a calculating state, rule change history, manual include/exclude exceptions, nested user-group conditions and custom extension field filters. Recalculation now runs on a background queue; the admin shows its status and refreshes automatically, so saving a rule no longer waits for a full calculation.
+- Add a unified cross-application logout notification: any application template can configure a logout notification URL. When BrainID ends the central session, one session-application registry and one signed logout event reach every participating application, covering sign-out from the auth page, OIDC, SAML, CAS and JWT logout endpoints, and admin session termination, with timeout, retry and idempotent delivery.
 
 ### Chores
 
 - Add group type, filter rule, enabled state and last refresh time to user groups (1.6.0 database migration).
+- Add tables and columns for refresh state, rule history, manual exceptions, session-application registration and logout notification delivery (1.7.0 database migration).
 
 ## [0.1.11-ga] - 2026-12-24
 
