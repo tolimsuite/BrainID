@@ -20,5 +20,7 @@ export default {
   'pages.account.user_group_list.form.code.rule.1.message':
     '只允许包含英文字母、数字、下划线 _、横线 -',
   'pages.account.user_group_list.form.remark': '备注',
-  'pages.account.user_group_list.form.remark.placeholder': '请输入备注信息'
+  'pages.account.user_group_list.form.remark.placeholder': '请输入备注信息',
+  'pages.account.user_group_list.form.title_dynamic': '新建动态用户组',
+  'pages.account.user_group_list.form.filter_rule.required': '请配置至少一个筛选条件',
 };

@@ -36,5 +36,20 @@ export default {
   'pages.account.user_group_detail.member_list.columns.option.remove_content':
     '移除后，用户将不再拥有该用户组的权限。',
   'pages.account.user_group_detail.member_list.table_alert_option_render.remove': '批量移除',
-  'pages.account.user_group_detail.member_list.toolbar.button': '添加成员'
+  'pages.account.user_group_detail.member_list.toolbar.button': '添加成员',
+  'pages.account.user_group_detail.extra.refresh': '立即刷新',
+  'pages.account.user_group_detail.extra.refresh_success': '已刷新：命中 {total} 人，新增 {added} 人，移除 {removed} 人',
+  'pages.account.user_group_detail.extra.enable': '启用',
+  'pages.account.user_group_detail.extra.enable_confirm_title': '确定启用该动态用户组吗？',
+  'pages.account.user_group_detail.extra.enable_confirm_content': '启用后将按当前规则重新计算成员。',
+  'pages.account.user_group_detail.extra.disable': '停用',
+  'pages.account.user_group_detail.extra.disable_confirm_title': '确定停用该动态用户组吗？',
+  'pages.account.user_group_detail.extra.disable_confirm_content': '停用后将清空当前成员，且该组不再参与权限判断。',
+  'pages.account.user_group_detail.member_list.dynamic_hint': '动态用户组的成员由规则自动生成，不能手动添加或移除。',
+  'pages.account.user_group_detail.rule.summary_title': '规则摘要',
+  'pages.account.user_group_detail.rule.edit_title': '编辑规则',
+  'pages.account.user_group_detail.rule.save': '保存规则',
+  'pages.account.user_group_detail.rule.saved': '规则已保存：命中 {total} 人，新增 {added} 人，移除 {removed} 人',
+  'pages.account.user_group_detail.rule.save_failed': '保存规则失败',
+  'pages.account.user_group_detail.rule.disabled_hint': '该动态用户组已停用，成员已清空；启用后将按规则重新计算。'
 };

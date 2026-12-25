@@ -5,11 +5,13 @@ import { PageContainer } from '@brainid/site-ui';
 import type { UserGroupListResult } from '@brainid/api-client';
 import { ProTable } from '@ant-design/pro-components';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { App, Button, Space, Table } from 'antd';
+import { App, Button, Space, Table, Tag } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import AddUserGroup from './components/add-user-group';
+import type { UserGroupType } from './components/add-user-group/data';
+import { readApiErrorMessage } from '../user-group-rule';
 import { createUserGroup, getUserGroupList, removeUserGroup } from '../user-list/requests';
 
 const onDetailClick = (id: string): void => {
@@ -21,7 +23,13 @@ export const UserGroupList = (): ReactElement => {
   const { message, modal } = App.useApp();
   const actionRef = useRef<ActionType>(undefined);
   const [addUserGroupVisible, setAddUserGroupVisible] = useState(false);
+  const [addUserGroupType, setAddUserGroupType] = useState<UserGroupType>('static');
   const [loading, setLoading] = useState(false);
+
+  const openCreate = (groupType: UserGroupType): void => {
+    setAddUserGroupType(groupType);
+    setAddUserGroupVisible(true);
+  };
 
   const columns: ProColumns<UserGroupListResult>[] = [
     {
@@ -35,6 +43,54 @@ export const UserGroupList = (): ReactElement => {
       dataIndex: 'code',
       search: false,
       ellipsis: true
+    },
+    {
+      title: t('pages.account.user_group.group_type'),
+      dataIndex: 'groupType',
+      width: 100,
+      valueEnum: {
+        static: { text: t('pages.account.user_group.group_type.static') },
+        dynamic: { text: t('pages.account.user_group.group_type.dynamic') }
+      },
+      render: (_, record) => (
+        <Tag color={record.groupType === 'dynamic' ? 'blue' : 'default'}>
+          {record.groupType === 'dynamic'
+            ? t('pages.account.user_group.group_type.dynamic')
+            : t('pages.account.user_group.group_type.static')}
+        </Tag>
+      )
+    },
+    {
+      title: t('pages.account.user_group.member_count'),
+      dataIndex: 'memberCount',
+      width: 90,
+      align: 'center',
+      search: false,
+      render: (_, record) => record.memberCount ?? 0
+    },
+    {
+      title: t('pages.account.user_group.enabled'),
+      dataIndex: 'enabled',
+      width: 110,
+      align: 'center',
+      search: false,
+      render: (_, record) => {
+        const enabled = record.enabled !== false;
+        return (
+          <Tag color={enabled ? 'success' : 'default'}>
+            {enabled
+              ? t('pages.account.user_group.enabled.true')
+              : t('pages.account.user_group.enabled.false')}
+          </Tag>
+        );
+      }
+    },
+    {
+      title: t('pages.account.user_group.last_refresh_time'),
+      dataIndex: 'lastRefreshTime',
+      valueType: 'dateTime',
+      width: 170,
+      search: false
     },
     {
       title: t('pages.account.user_group_list.column.remark'),
@@ -64,7 +120,9 @@ export const UserGroupList = (): ReactElement => {
             onClick={() => {
               onDetailClick(record.id ?? '');
             }}
-           href="#" onClickCapture={(event) => event.preventDefault()}>
+            href="#"
+            onClickCapture={(event) => event.preventDefault()}
+          >
             {t('app.detail')}
           </a>
           <a
@@ -95,7 +153,9 @@ export const UserGroupList = (): ReactElement => {
                 }
               });
             }}
-           href="#" onClickCapture={(event) => event.preventDefault()}>
+            href="#"
+            onClickCapture={(event) => event.preventDefault()}
+          >
             {t('app.delete')}
           </a>
         </Space>
@@ -119,11 +179,19 @@ export const UserGroupList = (): ReactElement => {
             key="create"
             type="primary"
             onClick={() => {
-              setAddUserGroupVisible(true);
+              openCreate('static');
             }}
           >
             <PlusOutlined />
             {t('pages.account.user_group_list.create_button')}
+          </Button>,
+          <Button
+            key="create-dynamic"
+            onClick={() => {
+              openCreate('dynamic');
+            }}
+          >
+            {t('pages.account.user_group.create_dynamic_button')}
           </Button>
         ]}
         loading={loading}
@@ -145,7 +213,8 @@ export const UserGroupList = (): ReactElement => {
             current: params.current,
             pageSize: params.pageSize,
             name: params.name,
-            code: params.code
+            code: params.code,
+            groupType: params.groupType as string | undefined
           });
           return {
             data: result.list ?? [],
@@ -159,21 +228,29 @@ export const UserGroupList = (): ReactElement => {
       />
       <AddUserGroup
         visible={addUserGroupVisible}
+        initialGroupType={addUserGroupType}
         onFinish={async (values) => {
           try {
-            const { success } = await createUserGroup({
+            const result = await createUserGroup({
               name: values.name as string,
               code: values.code as string,
-              remark: values.remark
+              remark: values.remark,
+              groupType: values.groupType ?? 'static',
+              filterRule:
+                values.groupType === 'dynamic'
+                  ? (values.filterRule as unknown as Record<string, unknown>)
+                  : undefined
             });
             actionRef.current?.reload();
-            if (success) {
+            if (result.success) {
               message.success(t('app.operation_success'));
               setAddUserGroupVisible(false);
               return true;
             }
+            message.error(result.message ?? t('app.operation_failed'));
             return false;
-          } catch {
+          } catch (reason) {
+            message.error(readApiErrorMessage(reason) ?? t('app.operation_failed'));
             return false;
           }
         }}

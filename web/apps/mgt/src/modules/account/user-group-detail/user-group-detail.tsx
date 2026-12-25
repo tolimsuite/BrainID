@@ -5,14 +5,23 @@ import { PageContainer } from '@brainid/site-ui';
 import type { UserGroupResult } from '@brainid/api-client';
 import { ProDescriptions } from '@ant-design/pro-components';
 import type { ProDescriptionsColumn } from '@ant-design/pro-components';
-import { App, Button, Skeleton } from 'antd';
+import { App, Button, Skeleton, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import AccessStrategy from './components/access-strategy';
 import MemberList from './components/member-list';
+import RuleConfig from './components/rule-config';
 import { UserGroupDetailTabs } from './constant';
-import { getUserGroup, removeUserGroup, updateUserGroup } from '../user-list/requests';
+import { readApiErrorMessage } from '../user-group-rule';
+import {
+  disableUserGroup,
+  enableUserGroup,
+  getUserGroup,
+  refreshUserGroup,
+  removeUserGroup,
+  updateUserGroup
+} from '../user-list/requests';
 import useStyles from './style';
 import { getPageQuery } from '@/utils';
 
@@ -29,9 +38,17 @@ export const UserGroupDetail = (): ReactElement => {
   const [tabActiveKey, setTabActiveKey] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [id, setId] = useState('');
+  const [detailVersion, setDetailVersion] = useState(0);
+  const [memberVersion, setMemberVersion] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [toggling, setToggling] = useState(false);
 
   const goUserGroupList = (): void => {
     history.push('/account/user-group');
+  };
+
+  const reloadDetail = (): void => {
+    setDetailVersion((version) => version + 1);
   };
 
   useEffect(() => {
@@ -73,7 +90,84 @@ export const UserGroupDetail = (): ReactElement => {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, detailVersion]);
+
+  const isDynamic = detail?.groupType === 'dynamic';
+  const enabled = detail?.enabled !== false;
+
+  useEffect(() => {
+    if (!detail || detail.groupType === 'dynamic' || tabActiveKey !== UserGroupDetailTabs.rule) {
+      return;
+    }
+    setTabActiveKey(UserGroupDetailTabs.member);
+    window.history.replaceState(
+      null,
+      '',
+      buildDetailSearch(UserGroupDetailTabs.member, detail.id ?? id)
+    );
+  }, [detail, tabActiveKey, id]);
+
+  const handleRefresh = async (): Promise<void> => {
+    setRefreshing(true);
+    try {
+      const response = await refreshUserGroup(id);
+      if (response.success && response.result) {
+        message.success(
+          t('pages.account.user_group_detail.extra.refresh_success', {
+            total: response.result.total ?? 0,
+            added: response.result.added ?? 0,
+            removed: response.result.removed ?? 0
+          })
+        );
+        reloadDetail();
+        setMemberVersion((version) => version + 1);
+      } else {
+        message.error(response.message ?? t('app.operation_failed'));
+      }
+    } catch (reason) {
+      message.error(readApiErrorMessage(reason) ?? t('app.operation_failed'));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleToggleEnabled = (): void => {
+    const nextEnabled = !enabled;
+    modal.confirm({
+      centered: true,
+      title: t(
+        nextEnabled
+          ? 'pages.account.user_group_detail.extra.enable_confirm_title'
+          : 'pages.account.user_group_detail.extra.disable_confirm_title'
+      ),
+      content: t(
+        nextEnabled
+          ? 'pages.account.user_group_detail.extra.enable_confirm_content'
+          : 'pages.account.user_group_detail.extra.disable_confirm_content'
+      ),
+      okText: t('app.confirm'),
+      cancelText: t('app.cancel'),
+      onOk: async () => {
+        setToggling(true);
+        try {
+          const response = nextEnabled
+            ? await enableUserGroup(id)
+            : await disableUserGroup(id);
+          if (response.success) {
+            message.success(t('app.operation_success'));
+            reloadDetail();
+            setMemberVersion((version) => version + 1);
+          } else {
+            message.error(response.message ?? t('app.operation_failed'));
+          }
+        } catch (reason) {
+          message.error(readApiErrorMessage(reason) ?? t('app.operation_failed'));
+        } finally {
+          setToggling(false);
+        }
+      }
+    });
+  };
 
   const descriptionColumns: ProDescriptionsColumn<UserGroupResult>[] = [
     {
@@ -95,6 +189,45 @@ export const UserGroupDetail = (): ReactElement => {
       title: t('pages.account.user_group_detail.descriptions.code'),
       dataIndex: 'code',
       copyable: true,
+      editable: false
+    },
+    {
+      key: 'groupType',
+      title: t('pages.account.user_group.group_type'),
+      dataIndex: 'groupType',
+      editable: false,
+      render: (_, record) => (
+        <Tag color={record.groupType === 'dynamic' ? 'blue' : 'default'}>
+          {record.groupType === 'dynamic'
+            ? t('pages.account.user_group.group_type.dynamic')
+            : t('pages.account.user_group.group_type.static')}
+        </Tag>
+      )
+    },
+    {
+      key: 'memberCount',
+      title: t('pages.account.user_group.member_count'),
+      dataIndex: 'memberCount',
+      editable: false
+    },
+    {
+      key: 'enabled',
+      title: t('pages.account.user_group.enabled'),
+      dataIndex: 'enabled',
+      editable: false,
+      render: (_, record) => (
+        <Tag color={record.enabled !== false ? 'success' : 'default'}>
+          {record.enabled !== false
+            ? t('pages.account.user_group.enabled.true')
+            : t('pages.account.user_group.enabled.false')}
+        </Tag>
+      )
+    },
+    {
+      key: 'lastRefreshTime',
+      title: t('pages.account.user_group.last_refresh_time'),
+      dataIndex: 'lastRefreshTime',
+      valueType: 'dateTime',
       editable: false
     },
     {
@@ -137,6 +270,25 @@ export const UserGroupDetail = (): ReactElement => {
     />
   );
 
+  const tabList = [
+    {
+      key: UserGroupDetailTabs.member,
+      tab: t('pages.account.user_group_detail.tab_list.member')
+    },
+    ...(isDynamic
+      ? [
+          {
+            key: UserGroupDetailTabs.rule,
+            tab: t('pages.account.user_group_detail.tab_list.rule')
+          }
+        ]
+      : []),
+    {
+      key: UserGroupDetailTabs.app_access,
+      tab: t('pages.account.user_group_detail.tab_list.app_access')
+    }
+  ];
+
   return (
     <PageContainer
       onBack={() => {
@@ -146,17 +298,29 @@ export const UserGroupDetail = (): ReactElement => {
         loading ? <Skeleton.Input style={{ width: 50 }} active size="small" /> : detail?.name
       }
       content={<>{description}</>}
-      tabList={[
-        {
-          key: UserGroupDetailTabs.member,
-          tab: t('pages.account.user_group_detail.tab_list.member')
-        },
-        {
-          key: UserGroupDetailTabs.app_access,
-          tab: t('pages.account.user_group_detail.tab_list.app_access')
-        }
-      ]}
+      tabList={tabList}
       extra={[
+        ...(isDynamic
+          ? [
+              <Button
+                key="refresh"
+                loading={refreshing}
+                onClick={() => void handleRefresh()}
+              >
+                {t('pages.account.user_group_detail.extra.refresh')}
+              </Button>,
+              <Button
+                key="toggle"
+                loading={toggling}
+                type={enabled ? 'default' : 'primary'}
+                onClick={handleToggleEnabled}
+              >
+                {enabled
+                  ? t('pages.account.user_group_detail.extra.disable')
+                  : t('pages.account.user_group_detail.extra.enable')}
+              </Button>
+            ]
+          : []),
         <Button
           key="delete"
           type="primary"
@@ -195,7 +359,18 @@ export const UserGroupDetail = (): ReactElement => {
         window.history.replaceState(null, '', buildDetailSearch(key, id));
       }}
     >
-      {UserGroupDetailTabs.member === tabActiveKey && <MemberList id={id} />}
+      {UserGroupDetailTabs.member === tabActiveKey && (
+        <MemberList id={id} readOnly={isDynamic} refreshKey={memberVersion} />
+      )}
+      {UserGroupDetailTabs.rule === tabActiveKey && isDynamic && detail && (
+        <RuleConfig
+          detail={detail}
+          onSaved={() => {
+            reloadDetail();
+            setMemberVersion((version) => version + 1);
+          }}
+        />
+      )}
       {UserGroupDetailTabs.app_access === tabActiveKey && <AccessStrategy userGroupId={id} />}
     </PageContainer>
   );
