@@ -120,6 +120,68 @@ async fn csrf_middleware(
     .await
 }
 
+fn affects_dynamic_group_members(path: &str) -> bool {
+    let Some(suffix) = path.strip_prefix(web::API_PREFIX) else {
+        return false;
+    };
+    if suffix == "/user_group/preview_rule" {
+        return false;
+    }
+    [
+        "/user",
+        "/organization",
+        "/user_group",
+        "/identity_source",
+        "/setting/administrator",
+        "/synchronizer/event_receive",
+    ]
+    .iter()
+    .any(|prefix| suffix == *prefix || suffix.starts_with(&format!("{prefix}/")))
+}
+
+async fn dynamic_group_refresh_middleware(
+    State(state): State<AppState>,
+    request: Request,
+    next: middleware::Next,
+) -> axum::response::Response {
+    let path = request.uri().path().to_string();
+    let method = request.method().clone();
+    let response = next.run(request).await;
+    if !method.is_safe()
+        && response.status().is_success()
+        && affects_dynamic_group_members(&path)
+        && let Err(error) = brainid_user_group::refresh_all_dynamic_groups(&state.pool).await
+    {
+        tracing::error!(
+            %error,
+            path = %path,
+            "{}",
+            brainid_support::i18n::Messages::get0("log.mgt.dynamic_group.refresh_failed")
+        );
+    }
+    response
+}
+
+fn spawn_dynamic_group_refresh(pool: sqlx::PgPool) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(std::time::Duration::from_secs(60));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        interval.tick().await;
+        loop {
+            interval.tick().await;
+            if let Err(error) = brainid_user_group::refresh_all_dynamic_groups(&pool).await {
+                tracing::error!(
+                    %error,
+                    "{}",
+                    brainid_support::i18n::Messages::get0(
+                        "log.mgt.dynamic_group.periodic_refresh_failed"
+                    )
+                );
+            }
+        }
+    });
+}
+
 #[tokio::main]
 async fn main() {
     if let Err(error) = brainid_support::config::init() {
@@ -185,6 +247,7 @@ async fn main() {
                 None
             }
         };
+    spawn_dynamic_group_refresh(state.pool.clone());
     let protected = api_router()
         .layer(middleware::from_fn_with_state(
             state.clone(),
@@ -227,6 +290,10 @@ async fn main() {
         .merge(protected)
         .merge(brainid_mgt::handlers::identity_source::public_router())
         .fallback(api_fallback)
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            dynamic_group_refresh_middleware,
+        ))
         .layer(middleware::from_fn(csrf_middleware))
         .layer(middleware::from_fn(web::context_middleware))
         .layer(middleware::from_fn_with_state(
@@ -273,5 +340,32 @@ async fn shutdown_signal() {
     tokio::select! {
         _ = ctrl_c => {}
         _ = terminate => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::affects_dynamic_group_members;
+
+    #[test]
+    fn dynamic_group_refresh_covers_member_affecting_paths() {
+        for path in [
+            "/apis/brainid.tolim.cn/v1/user/update",
+            "/apis/brainid.tolim.cn/v1/user/enable/u-1",
+            "/apis/brainid.tolim.cn/v1/organization/move",
+            "/apis/brainid.tolim.cn/v1/user_group/update_rule",
+            "/apis/brainid.tolim.cn/v1/identity_source/sync/execute/is-1",
+            "/apis/brainid.tolim.cn/v1/setting/administrator/update",
+            "/apis/brainid.tolim.cn/v1/synchronizer/event_receive/feishu",
+        ] {
+            assert!(affects_dynamic_group_members(path), "{path}");
+        }
+        assert!(!affects_dynamic_group_members(
+            "/apis/brainid.tolim.cn/v1/app/update"
+        ));
+        assert!(!affects_dynamic_group_members(
+            "/apis/brainid.tolim.cn/v1/user_group/preview_rule"
+        ));
+        assert!(!affects_dynamic_group_members("/actuator/health"));
     }
 }

@@ -242,6 +242,11 @@ pub fn user_group_from_row(
     row: &PgRow,
 ) -> Result<brainid_communal::entity::account::UserGroupEntity, sqlx::Error> {
     use brainid_communal::entity::account::UserGroupEntity;
+    let filter_rule: Option<String> = row.try_get("filter_rule")?;
+    let filter_rule = filter_rule
+        .map(|raw| serde_json::from_str(&raw))
+        .transpose()
+        .map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
     Ok(UserGroupEntity {
         base: brainid_support::repository::base::BaseEntity {
             id: row.try_get("id_")?,
@@ -253,8 +258,15 @@ pub fn user_group_from_row(
         },
         name: row.try_get("name_")?,
         code: row.try_get("code_")?,
+        group_type: row.try_get("group_type")?,
+        filter_rule,
+        enabled: row.try_get("is_enabled")?,
+        last_refresh_time: row.try_get("last_refresh_time")?,
+        member_count: row.try_get("member_count_")?,
     })
 }
+
+pub const USER_GROUP_COLUMNS: &str = "id_, name_, code_, remark_, create_by, create_time, update_by, update_time, group_type, filter_rule, is_enabled, last_refresh_time, (SELECT COUNT(*) FROM brainid_user_group_member m WHERE m.group_id = brainid_user_group.id_ AND (m.is_deleted IS NULL OR m.is_deleted = FALSE)) AS member_count_";
 
 pub const USER_COLUMNS: &str = "id_, username_, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, identity_source_id, email_verified, phone_verified, external_id, expire_date, lock_expired_time, need_change_password, status_, auth_total, last_auth_ip, last_auth_time, expand_, last_update_password_time, create_by, update_by, remark_, user_type, create_time, update_time";
 

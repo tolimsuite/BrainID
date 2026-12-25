@@ -114,6 +114,11 @@ pub struct UserGroupListResult {
     pub remark: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub create_time: Option<NaiveDateTime>,
+    pub group_type: String,
+    pub filter_rule: Option<serde_json::Value>,
+    pub enabled: bool,
+    pub last_refresh_time: Option<NaiveDateTime>,
+    pub member_count: i64,
 }
 
 pub type UserGroupResult = UserGroupListResult;
@@ -291,6 +296,8 @@ pub struct UserGroupCreateParam {
     pub name: Option<String>,
     pub code: Option<String>,
     pub remark: Option<String>,
+    pub group_type: Option<String>,
+    pub filter_rule: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -303,6 +310,35 @@ pub struct UserGroupUpdateParam {
 }
 
 pub type UserGroupListQuery = UserGroupCreateParam;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UserGroupRuleUpdateParam {
+    pub id: Option<String>,
+    pub filter_rule: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UserGroupRulePreviewParam {
+    pub filter_rule: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UserGroupRefreshResult {
+    pub total: i64,
+    pub added: i64,
+    pub removed: i64,
+    pub last_refresh_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UserGroupRulePreviewResult {
+    pub total: i64,
+    pub users: Vec<UserGroupMemberListResult>,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]

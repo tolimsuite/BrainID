@@ -18,6 +18,7 @@ use brainid_support::exception::{BrainIdException, CONSTRAINT_VIOLATION_EXCEPTIO
 use brainid_support::i18n::Messages;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::trace;
+use brainid_user_group::GROUP_TYPE_DYNAMIC;
 use serde_json::{Map, Value};
 use sqlx::PgPool;
 
@@ -175,6 +176,26 @@ pub static SPECS: &[AuditSpec] = &[
         None,
         &["userIds"],
         &["userIds"],
+    ),
+    body_spec(
+        "PUT",
+        "/user_group/update_rule",
+        EventType::UpdateUserDynamicGroupFilterRule,
+    ),
+    path_spec(
+        "POST",
+        "/user_group/refresh/{id}",
+        EventType::UpdateUserDynamicGroup,
+    ),
+    path_spec(
+        "PUT",
+        "/user_group/enable/{id}",
+        EventType::UpdateUserDynamicGroup,
+    ),
+    path_spec(
+        "PUT",
+        "/user_group/disable/{id}",
+        EventType::UpdateUserDynamicGroup,
     ),
     body_spec("POST", "/app/create", EventType::AddApp),
     body_spec("PUT", "/app/update", EventType::UpdateApp),
@@ -489,8 +510,12 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
         "/user/reset_password",
         &["id", "password", "passwordResetConfig"],
     ),
-    ("/user_group/create", &["code", "name", "remark"]),
+    (
+        "/user_group/create",
+        &["code", "filterRule", "groupType", "name", "remark"],
+    ),
     ("/user_group/update", &["code", "id", "name", "remark"]),
+    ("/user_group/update_rule", &["filterRule", "id"]),
     (
         "/app/create",
         &["groupIds", "icon", "name", "remark", "template"],
@@ -722,6 +747,44 @@ fn fill_nested_body_fields(path: &str, object: &mut Map<String, Value>) {
     }
 }
 
+async fn dynamic_group_event_type(
+    pool: &PgPool,
+    spec: &AuditSpec,
+    path: &HashMap<String, String>,
+    body: Option<&Value>,
+) -> Option<EventType> {
+    match spec.event_type {
+        EventType::CreateUserGroup => (value_string(body, "groupType").as_deref().map(str::trim)
+            == Some(GROUP_TYPE_DYNAMIC))
+        .then_some(EventType::CreateUserDynamicGroup),
+        EventType::UpdateUserGroup => {
+            let id = value_string(body, "id")?;
+            user_group_is_dynamic(pool, &id)
+                .await
+                .then_some(EventType::UpdateUserDynamicGroup)
+        }
+        EventType::DeleteUserGroup => {
+            let id = path.get("id")?;
+            user_group_is_dynamic(pool, id)
+                .await
+                .then_some(EventType::DeleteUserDynamicGroup)
+        }
+        _ => None,
+    }
+}
+
+async fn user_group_is_dynamic(pool: &PgPool, id: &str) -> bool {
+    sqlx::query_scalar::<_, String>(
+        "SELECT group_type FROM brainid_user_group WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten()
+    .is_some_and(|group_type| group_type == GROUP_TYPE_DYNAMIC)
+}
+
 pub async fn audit_middleware(
     State(state): State<AppState>,
     request: Request,
@@ -735,7 +798,7 @@ pub async fn audit_middleware(
     let Some(spec) = matched.as_deref().and_then(|path| find_spec(&method, path)) else {
         return next.run(request).await;
     };
-    let spec = *spec;
+    let mut spec = *spec;
 
     let remote_address = request
         .extensions()
@@ -749,6 +812,11 @@ pub async fn audit_middleware(
     let body_json: Option<Value> = serde_json::from_slice(&body_bytes).ok();
     let path_params = extract_path_params(spec.path, parts.uri.path());
     let query = parse_query(parts.uri.query());
+    if let Some(event_type) =
+        dynamic_group_event_type(&state.pool, &spec, &path_params, body_json.as_ref()).await
+    {
+        spec.event_type = event_type;
+    }
     let identity = parts.extensions.get::<AdminIdentity>().cloned();
     let user_agent = parts
         .headers
@@ -914,6 +982,13 @@ async fn failure_content_suffix(
     let common_failed = || Messages::get0("error.mgt.common.operation_failed");
     match spec.event_type {
         EventType::DeleteUserGroup => {
+            if message_is("error.mgt.user_group.delete_failed_not_found")
+                || message_is("error.mgt.user_group.delete_contains_users")
+            {
+                return Some(description.to_string());
+            }
+        }
+        EventType::DeleteUserDynamicGroup => {
             if message_is("error.mgt.user_group.delete_failed_not_found")
                 || message_is("error.mgt.user_group.delete_contains_users")
             {
@@ -1353,7 +1428,7 @@ async fn resolve_targets(
             targets.push(target(group_id, group_name, TargetType::UserGroup));
             targets
         }
-        EventType::CreateUserGroup => {
+        EventType::CreateUserGroup | EventType::CreateUserDynamicGroup => {
             let Some(name) = value_string(body, "name") else {
                 return Vec::new();
             };
@@ -1368,8 +1443,10 @@ async fn resolve_targets(
             id.map(|id| vec![target(id, name, TargetType::UserGroup)])
                 .unwrap_or_default()
         }
-        EventType::UpdateUserGroup => {
-            let Some(id) = value_string(body, "id") else {
+        EventType::UpdateUserGroup
+        | EventType::UpdateUserDynamicGroup
+        | EventType::UpdateUserDynamicGroupFilterRule => {
+            let Some(id) = value_string(body, "id").or_else(path_id) else {
                 return Vec::new();
             };
             let name = value_string(body, "name")
@@ -1382,7 +1459,7 @@ async fn resolve_targets(
                 .unwrap_or_default();
             vec![target(id, name, TargetType::UserGroup)]
         }
-        EventType::DeleteUserGroup => {
+        EventType::DeleteUserGroup | EventType::DeleteUserDynamicGroup => {
             let Some(id) = path_id() else {
                 return Vec::new();
             };
@@ -1841,7 +1918,7 @@ mod tests {
 
     #[test]
     fn every_legacy_audit_route_has_a_spec() {
-        assert_eq!(SPECS.len(), 79);
+        assert_eq!(SPECS.len(), 83);
         assert_eq!(
             find_spec("POST", "/apis/brainid.tolim.cn/v1/user/create").map(|spec| spec.event_type),
             Some(EventType::CreateUser)
