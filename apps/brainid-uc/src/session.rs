@@ -566,12 +566,23 @@ pub async fn session_remove_handler(
         &owned_ids,
     )
     .map_err(|error| ApiError::from(error).into_response())?;
-    for session_id in selected {
-        delete_session(&mut redis, &session_id, &auth.user.username)
-            .await
-            .map_err(|error| error.into_response())?;
-    }
+    revoke_owned_sessions(&state, &auth.user.username, &selected)
+        .await
+        .map_err(|error| error.into_response())?;
     Ok(web::json_response(&ApiRestResult::<()>::ok_empty()))
+}
+
+async fn revoke_owned_sessions(
+    state: &AppState,
+    username: &str,
+    session_ids: &[String],
+) -> Result<(), ApiError> {
+    let mut redis = state.redis.clone();
+    for session_id in session_ids {
+        crate::logout_notification::terminate_central_session(state, session_id, username).await;
+        delete_session(&mut redis, session_id, username).await?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -582,6 +593,11 @@ pub struct SessionRemoveQuery {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+
+    use crate::oidc_client::OidcClientStore;
+
     use super::*;
 
     fn security_context() -> Value {
@@ -800,5 +816,297 @@ mod tests {
     #[test]
     fn decodes_plain_session_index_member() {
         assert_eq!(decode_principal_index_member("session-1"), "session-1");
+    }
+
+    #[derive(Default)]
+    struct FakeRedis {
+        hashes: HashMap<String, HashMap<String, String>>,
+        sets: HashMap<String, Vec<String>>,
+        log: Vec<Vec<String>>,
+    }
+
+    impl FakeRedis {
+        fn execute(&mut self, args: &[String]) -> Vec<u8> {
+            self.log.push(args.to_vec());
+            let command = args
+                .first()
+                .map(|value| value.to_ascii_uppercase())
+                .unwrap_or_default();
+            match command.as_str() {
+                "SMEMBERS" => {
+                    let members = self.sets.get(&args[1]).cloned().unwrap_or_default();
+                    array_bulk(&members)
+                }
+                "TYPE" => {
+                    let kind = if self.hashes.contains_key(&args[1]) {
+                        "hash"
+                    } else if self.sets.contains_key(&args[1]) {
+                        "set"
+                    } else {
+                        "none"
+                    };
+                    format!("+{kind}\r\n").into_bytes()
+                }
+                "HGETALL" => {
+                    let mut items = Vec::new();
+                    if let Some(hash) = self.hashes.get(&args[1]) {
+                        for (field, value) in hash {
+                            items.push(field.clone());
+                            items.push(value.clone());
+                        }
+                    }
+                    array_bulk(&items)
+                }
+                "SCAN" => b"*2\r\n$1\r\n0\r\n*0\r\n".to_vec(),
+                "DEL" => {
+                    let mut removed = 0;
+                    for key in &args[1..] {
+                        if self.hashes.remove(key).is_some() {
+                            removed += 1;
+                        }
+                        if self.sets.remove(key).is_some() {
+                            removed += 1;
+                        }
+                    }
+                    format!(":{removed}\r\n").into_bytes()
+                }
+                "SREM" => {
+                    let mut removed = 0;
+                    if let Some(members) = self.sets.get_mut(&args[1]) {
+                        for member in &args[2..] {
+                            let before = members.len();
+                            members.retain(|value| value != member);
+                            if members.len() != before {
+                                removed += 1;
+                            }
+                        }
+                    }
+                    format!(":{removed}\r\n").into_bytes()
+                }
+                "GET" => b"$-1\r\n".to_vec(),
+                "PING" => b"+PONG\r\n".to_vec(),
+                "CLIENT" => b"+OK\r\n".to_vec(),
+                _ => b"-ERR unknown command\r\n".to_vec(),
+            }
+        }
+    }
+
+    fn array_bulk(items: &[String]) -> Vec<u8> {
+        let mut out = format!("*{}\r\n", items.len()).into_bytes();
+        for item in items {
+            out.extend_from_slice(format!("${}\r\n", item.len()).as_bytes());
+            out.extend_from_slice(item.as_bytes());
+            out.extend_from_slice(b"\r\n");
+        }
+        out
+    }
+
+    async fn route_redis(stream: tokio::net::TcpStream, state: Arc<Mutex<FakeRedis>>) {
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+
+        let (reader, mut writer) = stream.into_split();
+        let mut reader = BufReader::new(reader);
+        loop {
+            let mut line = String::new();
+            match reader.read_line(&mut line).await {
+                Ok(0) | Err(_) => return,
+                Ok(_) => {}
+            }
+            let Some(count) = line
+                .trim_end()
+                .strip_prefix('*')
+                .and_then(|value| value.parse::<usize>().ok())
+            else {
+                return;
+            };
+            let mut args = Vec::with_capacity(count);
+            for _ in 0..count {
+                let mut length_line = String::new();
+                if reader.read_line(&mut length_line).await.is_err() {
+                    return;
+                }
+                let Some(length) = length_line
+                    .trim_end()
+                    .strip_prefix('$')
+                    .and_then(|value| value.parse::<usize>().ok())
+                else {
+                    return;
+                };
+                let mut buffer = vec![0u8; length + 2];
+                if reader.read_exact(&mut buffer).await.is_err() {
+                    return;
+                }
+                args.push(String::from_utf8_lossy(&buffer[..length]).into_owned());
+            }
+            let reply = state.lock().unwrap().execute(&args);
+            if writer.write_all(&reply).await.is_err() || writer.flush().await.is_err() {
+                return;
+            }
+        }
+    }
+
+    async fn fake_redis() -> (redis::aio::ConnectionManager, Arc<Mutex<FakeRedis>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let state = Arc::new(Mutex::new(FakeRedis::default()));
+        let server_state = state.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((stream, _)) = listener.accept().await else {
+                    return;
+                };
+                tokio::spawn(route_redis(stream, server_state.clone()));
+            }
+        });
+        let client = redis::Client::open(format!("redis://{addr}")).unwrap();
+        let manager = redis::aio::ConnectionManager::new(client).await.unwrap();
+        (manager, state)
+    }
+
+    fn seed_auth_session(state: &mut FakeRedis, username: &str, raw_session_id: &str) {
+        use brainid_core::security::session_termination::{
+            principal_index_key as auth_index_key, principal_index_member as auth_index_member,
+            session_key as auth_session_key,
+        };
+
+        let namespace = brainid_core::logout_notification::AUTH_SESSION_NAMESPACE;
+        let now = chrono::Utc::now().timestamp_millis();
+        let context = serde_json::json!({
+            "authentication": {
+                "principal": {"id": "user-1", "username": username}
+            }
+        })
+        .to_string();
+        state.hashes.insert(
+            auth_session_key(namespace, raw_session_id),
+            HashMap::from([
+                ("creationTime".to_string(), now.to_string()),
+                ("lastAccessedTime".to_string(), now.to_string()),
+                ("maxInactiveInterval".to_string(), "1800".to_string()),
+                ("sessionAttr:BRAINID_SECURITY_CONTEXT".to_string(), context),
+            ]),
+        );
+        state.sets.insert(
+            auth_index_key(namespace, username),
+            vec![auth_index_member(raw_session_id)],
+        );
+    }
+
+    fn seed_uc_session(state: &mut FakeRedis, username: &str, session_id: &str) {
+        state.hashes.insert(
+            session_key(session_id),
+            HashMap::from([("lastAccessedTime".to_string(), "0".to_string())]),
+        );
+        state.sets.insert(
+            principal_index_key(username),
+            vec![principal_index_member(session_id)],
+        );
+    }
+
+    async fn logout_test_state(
+        store: Arc<dyn crate::oidc_client::OidcClientStore>,
+        redis: redis::aio::ConnectionManager,
+    ) -> AppState {
+        let mut state = crate::test_state_with_store(store);
+        state.redis = redis;
+        state.pool = sqlx::postgres::PgPoolOptions::new()
+            .acquire_timeout(std::time::Duration::from_millis(50))
+            .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
+            .unwrap();
+        state
+    }
+
+    fn oidc_session_entry(
+        session_id: &str,
+        provider_session_id: Option<&str>,
+    ) -> crate::oidc_client::OidcSessionEntry {
+        crate::oidc_client::OidcSessionEntry {
+            session_id: session_id.to_string(),
+            authorities: Default::default(),
+            subject: None,
+            issuer: None,
+            audience: None,
+            provider_session_id: provider_session_id.map(str::to_string),
+        }
+    }
+
+    #[tokio::test]
+    async fn removing_owned_sessions_terminates_the_central_session_first() {
+        use brainid_core::security::session_termination::{
+            hash_session_id, session_key as auth_session_key,
+        };
+
+        let (redis, fake) = fake_redis().await;
+        let store = Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        store
+            .save_registry_entry(&oidc_session_entry(
+                "uc-session-1",
+                Some(&hash_session_id("auth-session-1")),
+            ))
+            .await
+            .unwrap();
+        let state = logout_test_state(store, redis).await;
+        {
+            let mut fake = fake.lock().unwrap();
+            seed_auth_session(&mut fake, "alice", "auth-session-1");
+            seed_uc_session(&mut fake, "alice", "uc-session-1");
+        }
+        revoke_owned_sessions(&state, "alice", &["uc-session-1".to_string()])
+            .await
+            .unwrap();
+        let fake = fake.lock().unwrap();
+        let auth_key = auth_session_key(
+            brainid_core::logout_notification::AUTH_SESSION_NAMESPACE,
+            "auth-session-1",
+        );
+        let uc_key = session_key("uc-session-1");
+        assert!(!fake.hashes.contains_key(&auth_key));
+        assert!(!fake.hashes.contains_key(&uc_key));
+        let auth_del = fake
+            .log
+            .iter()
+            .position(|args| {
+                args.len() > 1 && args[0].eq_ignore_ascii_case("DEL") && args[1] == auth_key
+            })
+            .expect("central session DEL");
+        let uc_del = fake
+            .log
+            .iter()
+            .position(|args| {
+                args.len() > 1 && args[0].eq_ignore_ascii_case("DEL") && args[1] == uc_key
+            })
+            .expect("UC session DEL");
+        assert!(auth_del < uc_del);
+    }
+
+    #[tokio::test]
+    async fn removing_owned_sessions_skips_the_central_session_without_provider_session_id() {
+        use brainid_core::security::session_termination::session_key as auth_session_key;
+
+        let (redis, fake) = fake_redis().await;
+        let store = Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        store
+            .save_registry_entry(&oidc_session_entry("uc-session-1", None))
+            .await
+            .unwrap();
+        let state = logout_test_state(store, redis).await;
+        {
+            let mut fake = fake.lock().unwrap();
+            seed_auth_session(&mut fake, "alice", "auth-session-1");
+            seed_uc_session(&mut fake, "alice", "uc-session-1");
+        }
+        revoke_owned_sessions(&state, "alice", &["uc-session-1".to_string()])
+            .await
+            .unwrap();
+        let fake = fake.lock().unwrap();
+        let auth_key = auth_session_key(
+            brainid_core::logout_notification::AUTH_SESSION_NAMESPACE,
+            "auth-session-1",
+        );
+        assert!(fake.hashes.contains_key(&auth_key));
+        assert!(!fake.hashes.contains_key(&session_key("uc-session-1")));
+        assert!(!fake.log.iter().any(|args| {
+            args.len() > 1 && args[0].eq_ignore_ascii_case("DEL") && args[1] == auth_key
+        }));
     }
 }

@@ -64,6 +64,8 @@ pub struct AppGetResult {
     pub open_api_scopes: Option<BTreeSet<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_api_organization_ids: Option<BTreeSet<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logout_notification_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -94,6 +96,7 @@ pub struct AppUpdateParam {
     pub group_ids: Option<Vec<String>>,
     pub open_api_scopes: Option<BTreeSet<String>>,
     pub open_api_organization_ids: Option<BTreeSet<String>>,
+    pub logout_notification_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

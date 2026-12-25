@@ -329,6 +329,7 @@ async fn session_remove(
                 .unwrap_or(0);
         }
     }
+    let mut auth_session_ids: Vec<String> = Vec::new();
     for username in usernames {
         for namespace in [MGT_SESSION_NAMESPACE, AUTH_SESSION_NAMESPACE] {
             let key = format!("{namespace}:index:{PRINCIPAL_NAME_INDEX_NAME}:{username}");
@@ -348,10 +349,12 @@ async fn session_remove(
                     .unwrap_or(0);
                 if namespace == AUTH_SESSION_NAMESPACE {
                     notify_session_revoked(notifier.as_deref(), &id);
+                    auth_session_ids.push(id);
                 }
             }
         }
     }
+    crate::session_termination::enqueue_logout_notifications(&state.pool, &auth_session_ids).await;
     Ok(empty_ok_response())
 }
 

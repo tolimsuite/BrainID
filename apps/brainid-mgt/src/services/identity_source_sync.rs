@@ -4,8 +4,8 @@ use async_trait::async_trait;
 use brainid_core::message::mail::MailPublisher;
 use brainid_core::message::rabbitmq::RabbitMqPublisherFactory;
 use brainid_core::security::session_termination::{
-    RedisSessionNamespaceStore, terminate_indexed_sessions_for_username,
-    terminate_sessions_for_username_with_notifier,
+    RedisSessionNamespaceStore, expire_session_with_notifier, find_sessions_for_username,
+    terminate_indexed_sessions_for_username,
 };
 use brainid_core::setting::storage_provider_setting_constants::STORAGE_PROVIDER_KEY;
 use brainid_identity_source_all::brainid_identity_source_core::event::IdentitySourceEventListenerRunner;
@@ -75,6 +75,7 @@ impl SyncStorage for SettingStorage {
 struct MgtSessionTerminator {
     redis: redis::aio::ConnectionManager,
     rabbitmq: Option<RabbitMqPublisherFactory>,
+    pool: PgPool,
 }
 
 #[async_trait]
@@ -89,18 +90,26 @@ impl UserSessionTerminator for MgtSessionTerminator {
             .rabbitmq
             .as_ref()
             .map(|factory| factory.session_revoked_notifier());
-        terminate_sessions_for_username_with_notifier(
-            &store,
-            AUTH_SESSION_NAMESPACE,
-            username,
-            now,
-            notifier.as_deref(),
-        )
-        .await
-        .map_err(|error| error.into_brain_id_exception())?;
+        let auth_session_ids =
+            find_sessions_for_username(&store, AUTH_SESSION_NAMESPACE, username, now)
+                .await
+                .map_err(|error| error.into_brain_id_exception())?;
+        for session_id in &auth_session_ids {
+            expire_session_with_notifier(
+                &store,
+                AUTH_SESSION_NAMESPACE,
+                username,
+                session_id,
+                notifier.as_deref(),
+            )
+            .await
+            .map_err(|error| error.into_brain_id_exception())?;
+        }
         terminate_indexed_sessions_for_username(&store, MGT_SESSION_NAMESPACE, username, now)
             .await
             .map_err(|error| error.into_brain_id_exception())?;
+        crate::session_termination::enqueue_logout_notifications(&self.pool, &auth_session_ids)
+            .await;
         Ok(())
     }
 }
@@ -128,6 +137,7 @@ fn processor_dependencies(
         session_terminators: vec![Arc::new(MgtSessionTerminator {
             redis: state.redis.clone(),
             rabbitmq: state.rabbitmq.clone(),
+            pool: state.pool.clone(),
         })],
     }
 }

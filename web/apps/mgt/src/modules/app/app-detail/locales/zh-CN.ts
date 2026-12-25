@@ -24,6 +24,9 @@ export default {
   'pages.app.config.detail.config.client_secret': '客户端秘钥',
   'pages.app.config.detail.config.create_time': '创建时间',
   'pages.app.config.detail.config.remark': '备注',
+  'pages.app.config.detail.config.logout_notification_url': '退出通知 URL',
+  'pages.app.config.detail.config.logout_notification_url.extra':
+    '中央会话结束时，BrainID 会向该地址 POST 一份签名的退出事件。仅支持 HTTPS（localhost 可使用 HTTP），留空则不通知。',
   'pages.app.config.detail.config.open_api_scopes': 'Open API 权限',
   'pages.app.config.detail.config.open_api_scopes.extra':
     '该应用访问令牌可调用的 Open API 能力范围；未选择任何权限时拒绝所有 Open API 访问。',

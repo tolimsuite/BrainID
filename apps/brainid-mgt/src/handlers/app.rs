@@ -270,7 +270,7 @@ async fn app_get(State(state): State<AppState>, Path(id): Path<String>) -> ApiRe
     let icon = service.as_ref().map(|value| value.base64_icon());
     let mut result = svc::app_get_result(&entity, group_ids, protocol_name, icon.as_deref());
     let raw_sets = sqlx::query(
-        "SELECT open_api_scopes::text AS open_api_scopes, open_api_organization_ids::text AS open_api_organization_ids FROM brainid_app WHERE id_ = $1",
+        "SELECT open_api_scopes::text AS open_api_scopes, open_api_organization_ids::text AS open_api_organization_ids, logout_notification_url FROM brainid_app WHERE id_ = $1",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
@@ -280,6 +280,7 @@ async fn app_get(State(state): State<AppState>, Path(id): Path<String>) -> ApiRe
         let organizations: Option<String> = row.try_get("open_api_organization_ids")?;
         result.open_api_scopes = parse_optional_string_set(scopes);
         result.open_api_organization_ids = parse_optional_string_set(organizations);
+        result.logout_notification_url = row.try_get("logout_notification_url")?;
     }
     Ok(ok_response(result))
 }
@@ -300,6 +301,11 @@ async fn app_update(
         ))));
     };
     let merged = svc::merge_app_update(&existing, &param)?;
+    let logout_notification_url = param
+        .logout_notification_url
+        .as_deref()
+        .map(svc::normalize_logout_notification_url)
+        .transpose()?;
     let actor = actor(&identity);
     let scopes_json = serde_json::to_string(&merged.open_api_scopes).map_err(|_| {
         ApiError(BrainIdException::new(Messages::get0(
@@ -325,6 +331,13 @@ async fn app_update(
     .bind(&id)
     .execute(&mut *tx)
     .await?;
+    if let Some(logout_notification_url) = logout_notification_url {
+        sqlx::query("UPDATE brainid_app SET logout_notification_url = $1 WHERE id_ = $2")
+            .bind(logout_notification_url)
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+    }
     if let Some(group_ids) = &param.group_ids {
         let rows = sqlx::query(
             "SELECT group_id FROM brainid_app_group_association WHERE app_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",

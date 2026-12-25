@@ -21,6 +21,7 @@ pub async fn revoke_and_expire<S: SessionNamespaceStore + ?Sized>(
     retained_session_id: Option<&str>,
     now: DateTime<Utc>,
     notifier: Option<&dyn SessionRevokedNotifier>,
+    pool: Option<&sqlx::PgPool>,
 ) -> Result<(), BrainIdException> {
     let sessions = find_sessions_for_username(store, SESSION_NAMESPACE, username, now)
         .await
@@ -39,6 +40,13 @@ pub async fn revoke_and_expire<S: SessionNamespaceStore + ?Sized>(
             expire_session_with_notifier(store, SESSION_NAMESPACE, username, &session_id, notifier)
                 .await
                 .map_err(|error| error.into_brain_id_exception())?;
+            if let Some(pool) = pool {
+                crate::logout_notification::enqueue_logout_notifications_for_session(
+                    pool,
+                    &session_id,
+                )
+                .await;
+            }
         }
     }
     Ok(())
@@ -48,6 +56,7 @@ pub struct PgSessionRevocation {
     redis: redis::aio::ConnectionManager,
     logout: Option<Arc<dyn LogoutTokenDispatch>>,
     notifier: Option<Arc<dyn SessionRevokedNotifier>>,
+    pool: sqlx::PgPool,
 }
 
 impl PgSessionRevocation {
@@ -55,11 +64,13 @@ impl PgSessionRevocation {
         redis: redis::aio::ConnectionManager,
         logout: Option<Arc<dyn LogoutTokenDispatch>>,
         notifier: Option<Arc<dyn SessionRevokedNotifier>>,
+        pool: sqlx::PgPool,
     ) -> Self {
         Self {
             redis,
             logout,
             notifier,
+            pool,
         }
     }
 }
@@ -79,6 +90,7 @@ impl SessionRevocation for PgSessionRevocation {
             retained_session_id,
             Utc::now(),
             self.notifier.as_deref(),
+            Some(&self.pool),
         )
         .await
     }
@@ -264,6 +276,7 @@ mod tests {
             Some("current"),
             Utc::now(),
             None,
+            None,
         )
         .await
         .unwrap();
@@ -291,9 +304,17 @@ mod tests {
         store.insert_document_session("rust-login", "alice");
         let dispatcher = RecordingDispatcher::default();
 
-        revoke_and_expire(&store, Some(&dispatcher), "alice", None, Utc::now(), None)
-            .await
-            .unwrap();
+        revoke_and_expire(
+            &store,
+            Some(&dispatcher),
+            "alice",
+            None,
+            Utc::now(),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
 
         assert!(!store.session_exists("seeded"));
         assert!(!store.session_exists("rust-login"));
@@ -315,9 +336,17 @@ mod tests {
             ..RecordingDispatcher::default()
         };
 
-        revoke_and_expire(&store, Some(&dispatcher), "alice", None, Utc::now(), None)
-            .await
-            .unwrap();
+        revoke_and_expire(
+            &store,
+            Some(&dispatcher),
+            "alice",
+            None,
+            Utc::now(),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
 
         assert!(!store.session_exists("s1"));
         assert_eq!(
@@ -335,9 +364,17 @@ mod tests {
         store.set_index("bob", &["bob-session"]);
         let dispatcher = RecordingDispatcher::default();
 
-        revoke_and_expire(&store, Some(&dispatcher), "alice", None, Utc::now(), None)
-            .await
-            .unwrap();
+        revoke_and_expire(
+            &store,
+            Some(&dispatcher),
+            "alice",
+            None,
+            Utc::now(),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
 
         assert!(!store.session_exists("alice-session"));
         assert!(store.session_exists("bob-session"));
@@ -375,6 +412,7 @@ mod tests {
             Some("current"),
             Utc::now(),
             Some(&notifier),
+            None,
         )
         .await
         .unwrap();
@@ -391,10 +429,109 @@ mod tests {
         store.set_index("alice", &["seeded"]);
         let notifier = RecordingNotifier::default();
 
-        revoke_and_expire(&store, None, "alice", None, Utc::now(), Some(&notifier))
-            .await
-            .unwrap();
+        revoke_and_expire(
+            &store,
+            None,
+            "alice",
+            None,
+            Utc::now(),
+            Some(&notifier),
+            None,
+        )
+        .await
+        .unwrap();
 
         assert_eq!(notifier.sessions.lock().unwrap().as_slice(), &["seeded"]);
+    }
+
+    async fn logout_notification_test_environment() -> Option<(sqlx::PgPool, sqlx::PgPool, String)>
+    {
+        let url = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())?;
+        let options: sqlx::postgres::PgConnectOptions =
+            url.parse().expect("valid test database URL");
+        let admin = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with(options.clone())
+            .await
+            .expect("connect to test database");
+        let schema = format!(
+            "brainid_auth_revoke_logout_test_{}",
+            uuid::Uuid::new_v4().simple()
+        );
+        sqlx::query(&format!("CREATE SCHEMA \"{schema}\""))
+            .execute(&admin)
+            .await
+            .expect("create test schema");
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(2)
+            .connect_with(options.options([("search_path", format!("{schema},public"))]))
+            .await
+            .expect("connect to test schema");
+        brainid_core::migrations::migrate(&pool)
+            .await
+            .expect("apply migrations");
+        Some((admin, pool, schema))
+    }
+
+    #[tokio::test]
+    async fn reset_enqueues_logout_notifications_only_for_expired_sessions() {
+        let Some((admin, pool, schema)) = logout_notification_test_environment().await else {
+            return;
+        };
+        sqlx::query(
+            "INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, is_enabled, create_by, update_by, is_deleted, logout_notification_url) VALUES ('app-1', 'App', 'app-1', 'client-1', 'secret', TRUE, 'test', 'test', FALSE, 'https://app.example.com/logout')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let store = MemoryStore::default();
+        store.insert_hash_session("current", "alice");
+        store.insert_hash_session("other", "alice");
+        store.set_index("alice", &["current", "other"]);
+        let current_hash = brainid_core::security::session_termination::hash_session_id("current");
+        let other_hash = brainid_core::security::session_termination::hash_session_id("other");
+        brainid_core::logout_notification::register_session_application(
+            &pool,
+            &current_hash,
+            "app-1",
+            "user-1",
+            "oidc",
+        )
+        .await
+        .unwrap();
+        brainid_core::logout_notification::register_session_application(
+            &pool,
+            &other_hash,
+            "app-1",
+            "user-1",
+            "oidc",
+        )
+        .await
+        .unwrap();
+
+        revoke_and_expire(
+            &store,
+            None,
+            "alice",
+            Some("current"),
+            Utc::now(),
+            None,
+            Some(&pool),
+        )
+        .await
+        .unwrap();
+
+        let rows: Vec<(String, String)> =
+            sqlx::query_as("SELECT session_hash, status FROM brainid_logout_notification")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(rows, vec![(other_hash, "pending".to_string())]);
+        sqlx::query(&format!("DROP SCHEMA IF EXISTS \"{schema}\" CASCADE"))
+            .execute(&admin)
+            .await
+            .unwrap();
     }
 }

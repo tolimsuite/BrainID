@@ -1,8 +1,8 @@
 use brainid_core::error::CoreError;
 use brainid_core::security::session_termination::{
     RedisSessionNamespaceStore, SessionNamespaceStore, SessionRevokedNotifier,
-    expire_all_sessions_except, terminate_indexed_sessions_for_username,
-    terminate_sessions_for_username_with_notifier,
+    expire_all_sessions_except, expire_session_with_notifier, find_sessions_for_username,
+    terminate_indexed_sessions_for_username,
 };
 use chrono::{DateTime, Utc};
 
@@ -29,8 +29,14 @@ pub async fn terminate_auth_and_mgt_sessions(state: &AppState, username: &str) -
         .rabbitmq
         .as_ref()
         .map(|factory| factory.session_revoked_notifier());
-    terminate_auth_and_mgt_sessions_with_store(&store, username, Utc::now(), notifier.as_deref())
-        .await?;
+    let auth_session_ids = terminate_auth_and_mgt_sessions_with_store(
+        &store,
+        username,
+        Utc::now(),
+        notifier.as_deref(),
+    )
+    .await?;
+    enqueue_logout_notifications(&state.pool, &auth_session_ids).await;
     Ok(())
 }
 
@@ -39,17 +45,38 @@ async fn terminate_auth_and_mgt_sessions_with_store<S: SessionNamespaceStore + ?
     username: &str,
     now: DateTime<Utc>,
     notifier: Option<&dyn SessionRevokedNotifier>,
-) -> Result<(), CoreError> {
-    terminate_sessions_for_username_with_notifier(
-        store,
-        AUTH_SESSION_NAMESPACE,
-        username,
-        now,
-        notifier,
-    )
-    .await?;
+) -> Result<Vec<String>, CoreError> {
+    let auth_session_ids =
+        find_sessions_for_username(store, AUTH_SESSION_NAMESPACE, username, now).await?;
+    for session_id in &auth_session_ids {
+        expire_session_with_notifier(
+            store,
+            AUTH_SESSION_NAMESPACE,
+            username,
+            session_id,
+            notifier,
+        )
+        .await?;
+    }
     terminate_indexed_sessions_for_username(store, MGT_SESSION_NAMESPACE, username, now).await?;
-    Ok(())
+    Ok(auth_session_ids)
+}
+
+pub(crate) async fn enqueue_logout_notifications(pool: &sqlx::PgPool, session_ids: &[String]) {
+    for session_id in session_ids {
+        if let Err(error) =
+            brainid_core::logout_notification::enqueue_logout_notifications(pool, session_id).await
+        {
+            tracing::warn!(
+                %error,
+                "{}",
+                brainid_support::i18n::Messages::get(
+                    "log.mgt.logout_notification.enqueue_failed",
+                    &[error.to_string()]
+                )
+            );
+        }
+    }
 }
 
 pub async fn terminate_all_mgt_sessions_except(
@@ -178,9 +205,11 @@ mod tests {
         store.add_session(AUTH_SESSION_NAMESPACE, "auth-1", "alice");
         store.add_session(MGT_SESSION_NAMESPACE, "mgt-1", "alice");
         store.add_session(MGT_SESSION_NAMESPACE, "mgt-2", "bob");
-        terminate_auth_and_mgt_sessions_with_store(&store, "alice", Utc::now(), None)
-            .await
-            .unwrap();
+        let terminated_auth_sessions =
+            terminate_auth_and_mgt_sessions_with_store(&store, "alice", Utc::now(), None)
+                .await
+                .unwrap();
+        assert_eq!(terminated_auth_sessions, vec!["auth-1".to_string()]);
         assert!(!store.has_session(AUTH_SESSION_NAMESPACE, "auth-1"));
         assert!(!store.has_session(MGT_SESSION_NAMESPACE, "mgt-1"));
         assert!(store.has_session(MGT_SESSION_NAMESPACE, "mgt-2"));

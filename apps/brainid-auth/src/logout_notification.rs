@@ -1,0 +1,691 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use brainid_application_oidc::RsaJwk;
+use brainid_core::logout_notification::{
+    ClaimedLogoutNotification, claim_due_logout_notification,
+    logout_notification_retry_delay_seconds, mark_logout_notification_delivered,
+    mark_logout_notification_failed, mark_logout_notification_retry,
+};
+use brainid_support::exception::BrainIdException;
+use brainid_support::i18n::Messages;
+use chrono::{DateTime, Utc};
+use serde_json::json;
+use sqlx::PgPool;
+use tokio::task::JoinHandle;
+use tokio::time::MissedTickBehavior;
+
+use crate::oidc::{InternalJwkSource, sign_rs256_jwt};
+
+pub const LOGOUT_NOTIFICATION_EVENT: &str = "logout";
+pub const BACKCHANNEL_LOGOUT_EVENT_URI: &str = "http://schemas.openid.net/event/backchannel-logout";
+pub const LOGOUT_NOTIFICATION_TIMEOUT: Duration = Duration::from_secs(5);
+pub const LOGOUT_NOTIFICATION_WORKER_INTERVAL: Duration = Duration::from_secs(1);
+
+pub fn create_logout_notification_token(
+    issuer: &str,
+    delivery: &ClaimedLogoutNotification,
+    client_id: &str,
+    now: DateTime<Utc>,
+    jwk: &RsaJwk,
+) -> Result<String, BrainIdException> {
+    let header = json!({
+        "alg": "RS256",
+        "typ": "logout+jwt",
+        "kid": jwk.kid,
+    });
+    let claims = json!({
+        "iss": issuer,
+        "aud": [delivery.app_id, client_id],
+        "iat": now.timestamp(),
+        "jti": delivery.jti,
+        "event": LOGOUT_NOTIFICATION_EVENT,
+        "sub": delivery.user_id,
+        "sid": delivery.session_hash,
+        "events": { BACKCHANNEL_LOGOUT_EVENT_URI: {} },
+    });
+    sign_rs256_jwt(jwk, &header, &claims)
+}
+
+#[async_trait]
+pub trait LogoutNotificationHttp: Send + Sync {
+    async fn post_logout_notification(&self, url: &str, token: &str) -> Result<(), String>;
+}
+
+pub struct ReqwestLogoutNotificationHttp {
+    client: reqwest::Client,
+}
+
+impl ReqwestLogoutNotificationHttp {
+    pub fn new() -> Self {
+        Self {
+            client: reqwest::Client::new(),
+        }
+    }
+}
+
+impl Default for ReqwestLogoutNotificationHttp {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[async_trait]
+impl LogoutNotificationHttp for ReqwestLogoutNotificationHttp {
+    async fn post_logout_notification(&self, url: &str, token: &str) -> Result<(), String> {
+        let response = self
+            .client
+            .post(url)
+            .header(reqwest::header::CONTENT_TYPE, "application/jwt")
+            .timeout(LOGOUT_NOTIFICATION_TIMEOUT)
+            .body(token.to_string())
+            .send()
+            .await
+            .map_err(|error| error.to_string())?;
+        if response.status().is_success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "unexpected HTTP status {}",
+                response.status().as_u16()
+            ))
+        }
+    }
+}
+
+async fn send_logout_notification(
+    issuer: &str,
+    jwk_source: &InternalJwkSource,
+    http: &dyn LogoutNotificationHttp,
+    delivery: &ClaimedLogoutNotification,
+) -> Result<(), String> {
+    let (Some(client_id), Some(url)) = (
+        delivery.client_id.as_deref(),
+        delivery
+            .logout_notification_url
+            .as_deref()
+            .filter(|url| !url.trim().is_empty()),
+    ) else {
+        return Err(Messages::get0(
+            "error.auth.logout_notification.target_unavailable",
+        ));
+    };
+    let jwk = jwk_source
+        .signing_key()
+        .await
+        .map_err(|error| error.to_string())?;
+    let token = create_logout_notification_token(issuer, delivery, client_id, Utc::now(), &jwk)
+        .map_err(|error| error.to_string())?;
+    http.post_logout_notification(url, &token).await
+}
+
+pub async fn process_due_logout_notifications(
+    pool: &PgPool,
+    issuer: &str,
+    jwk_source: &InternalJwkSource,
+    http: &dyn LogoutNotificationHttp,
+) -> Result<usize, sqlx::Error> {
+    let mut processed = 0usize;
+    loop {
+        let mut transaction = pool.begin().await?;
+        let Some(delivery) = claim_due_logout_notification(&mut transaction).await? else {
+            transaction.commit().await?;
+            break;
+        };
+        let outcome = send_logout_notification(issuer, jwk_source, http, &delivery).await;
+        match outcome {
+            Ok(()) => {
+                mark_logout_notification_delivered(&mut transaction, &delivery.id).await?;
+                transaction.commit().await?;
+                tracing::info!(
+                    app_id = %delivery.app_id,
+                    delivery_id = %delivery.id,
+                    "{}",
+                    Messages::get0("log.auth.logout_notification.delivered")
+                );
+            }
+            Err(error) => {
+                let attempts = delivery.attempts + 1;
+                let retry_delay = logout_notification_retry_delay_seconds(attempts);
+                if let Some(delay_seconds) = retry_delay {
+                    mark_logout_notification_retry(
+                        &mut transaction,
+                        &delivery.id,
+                        attempts,
+                        delay_seconds,
+                        &error,
+                    )
+                    .await?;
+                } else {
+                    mark_logout_notification_failed(
+                        &mut transaction,
+                        &delivery.id,
+                        attempts,
+                        &error,
+                    )
+                    .await?;
+                }
+                transaction.commit().await?;
+                if retry_delay.is_some() {
+                    tracing::warn!(
+                        app_id = %delivery.app_id,
+                        delivery_id = %delivery.id,
+                        attempts,
+                        error = %error,
+                        "{}",
+                        Messages::get0("log.auth.logout_notification.delivery_retry")
+                    );
+                } else {
+                    tracing::error!(
+                        app_id = %delivery.app_id,
+                        delivery_id = %delivery.id,
+                        attempts,
+                        error = %error,
+                        "{}",
+                        Messages::get0("log.auth.logout_notification.delivery_failed")
+                    );
+                }
+            }
+        }
+        processed += 1;
+    }
+    Ok(processed)
+}
+
+pub async fn enqueue_logout_notifications_for_session(pool: &PgPool, session_id: &str) {
+    match brainid_core::logout_notification::enqueue_logout_notifications(pool, session_id).await {
+        Ok(queued) => {
+            if queued > 0 {
+                tracing::info!(
+                    queued,
+                    "{}",
+                    Messages::get0("log.auth.logout_notification.enqueued")
+                );
+            }
+        }
+        Err(error) => tracing::error!(
+            %error,
+            "{}",
+            Messages::get0("log.auth.logout_notification.enqueue_failed")
+        ),
+    }
+}
+
+pub async fn migrate_session_applications_for_session_rotation(
+    pool: &PgPool,
+    old_session_id: &str,
+    new_session_id: &str,
+) {
+    if old_session_id.is_empty() || old_session_id == new_session_id {
+        return;
+    }
+    let old_session_hash =
+        brainid_core::security::session_termination::hash_session_id(old_session_id);
+    let new_session_hash =
+        brainid_core::security::session_termination::hash_session_id(new_session_id);
+    match brainid_core::logout_notification::migrate_session_applications(
+        pool,
+        &old_session_hash,
+        &new_session_hash,
+    )
+    .await
+    {
+        Ok(migrated) if migrated > 0 => tracing::info!(
+            migrated,
+            "{}",
+            Messages::get0("log.auth.logout_notification.session_applications_migrated")
+        ),
+        Ok(_) => {}
+        Err(error) => tracing::error!(
+            %error,
+            "{}",
+            Messages::get0("log.auth.logout_notification.session_application_migration_failed")
+        ),
+    }
+}
+
+pub fn spawn_logout_notification_worker(
+    pool: PgPool,
+    issuer: String,
+    jwk_source: Arc<InternalJwkSource>,
+) -> JoinHandle<()> {
+    tokio::spawn(async move {
+        let http = ReqwestLogoutNotificationHttp::new();
+        let mut interval = tokio::time::interval(LOGOUT_NOTIFICATION_WORKER_INTERVAL);
+        interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+        loop {
+            interval.tick().await;
+            if let Err(error) =
+                process_due_logout_notifications(&pool, &issuer, &jwk_source, &http).await
+            {
+                tracing::error!(
+                    %error,
+                    "{}",
+                    Messages::get0("log.auth.logout_notification.worker_failed")
+                );
+            }
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::VecDeque;
+    use std::sync::Mutex;
+
+    use axum::Router;
+    use axum::body::Bytes;
+    use axum::extract::State as AxumState;
+    use axum::http::{HeaderMap, StatusCode};
+    use axum::response::{IntoResponse, Response};
+    use axum::routing::post;
+    use base64::Engine;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use rsa::pkcs1v15::{Signature as RsaSignature, VerifyingKey};
+    use rsa::signature::Verifier;
+    use serde_json::Value;
+    use sha2::Sha256;
+    use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+    use sqlx::{PgPool, Row};
+    use uuid::Uuid;
+
+    use super::*;
+    use crate::oidc::{RedisStringStore, public_key_from_jwk};
+
+    struct MemoryStringStore {
+        value: Mutex<Option<String>>,
+    }
+
+    #[async_trait]
+    impl RedisStringStore for MemoryStringStore {
+        async fn get(&self, _key: &str) -> Result<Option<String>, BrainIdException> {
+            Ok(self.value.lock().unwrap().clone())
+        }
+
+        async fn set(&self, _key: &str, value: &str) -> Result<(), BrainIdException> {
+            *self.value.lock().unwrap() = Some(value.to_string());
+            Ok(())
+        }
+    }
+
+    fn test_jwk() -> RsaJwk {
+        let (private, public) = brainid_support::crypto::generate_rsa_key_pair(2048).unwrap();
+        RsaJwk::from_rsa_keys("test-kid", &private, &public).unwrap()
+    }
+
+    fn test_jwk_source(jwk: &RsaJwk) -> InternalJwkSource {
+        let serialized = serde_json::to_string(jwk).unwrap();
+        InternalJwkSource::new(
+            Arc::new(MemoryStringStore {
+                value: Mutex::new(Some(serialized)),
+            }),
+            "brainid",
+        )
+    }
+
+    fn delivery() -> ClaimedLogoutNotification {
+        ClaimedLogoutNotification {
+            id: "delivery-1".to_string(),
+            jti: "jti-1".to_string(),
+            app_id: "app-1".to_string(),
+            client_id: Some("client-1".to_string()),
+            logout_notification_url: Some("https://app.example.com/logout".to_string()),
+            session_hash: "sid-hash".to_string(),
+            user_id: "user-1".to_string(),
+            attempts: 0,
+        }
+    }
+
+    fn decode_part(token: &str, index: usize) -> Value {
+        let part = token.split('.').nth(index).unwrap();
+        serde_json::from_slice(&URL_SAFE_NO_PAD.decode(part).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn token_has_the_required_claims_and_verifies_with_the_public_jwk() {
+        let jwk = test_jwk();
+        let now = DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let token = create_logout_notification_token(
+            "https://auth.example.com",
+            &delivery(),
+            "client-1",
+            now,
+            &jwk,
+        )
+        .unwrap();
+        let parts: Vec<&str> = token.split('.').collect();
+        assert_eq!(parts.len(), 3);
+        let header = decode_part(&token, 0);
+        assert_eq!(header["alg"], "RS256");
+        assert_eq!(header["typ"], "logout+jwt");
+        assert_eq!(header["kid"], "test-kid");
+        let claims = decode_part(&token, 1);
+        assert_eq!(claims["iss"], "https://auth.example.com");
+        assert_eq!(claims["aud"], json!(["app-1", "client-1"]));
+        assert_eq!(claims["iat"], now.timestamp());
+        assert_eq!(claims["jti"], "jti-1");
+        assert_eq!(claims["event"], "logout");
+        assert_eq!(claims["sub"], "user-1");
+        assert_eq!(claims["sid"], "sid-hash");
+        assert_eq!(claims["events"][BACKCHANNEL_LOGOUT_EVENT_URI], json!({}));
+        assert!(claims.get("nonce").is_none());
+        let public = public_key_from_jwk(&jwk).unwrap();
+        let signature =
+            RsaSignature::try_from(URL_SAFE_NO_PAD.decode(parts[2]).unwrap().as_slice()).unwrap();
+        VerifyingKey::<Sha256>::new(public)
+            .verify(format!("{}.{}", parts[0], parts[1]).as_bytes(), &signature)
+            .unwrap();
+    }
+
+    #[derive(Clone)]
+    struct RecordingLogoutServer {
+        statuses: Arc<Mutex<VecDeque<u16>>>,
+        tokens: Arc<Mutex<Vec<String>>>,
+        content_types: Arc<Mutex<Vec<String>>>,
+    }
+
+    async fn receive_logout(
+        AxumState(server): AxumState<RecordingLogoutServer>,
+        headers: HeaderMap,
+        body: Bytes,
+    ) -> Response {
+        let content_type = headers
+            .get("content-type")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_string();
+        server.content_types.lock().unwrap().push(content_type);
+        server
+            .tokens
+            .lock()
+            .unwrap()
+            .push(String::from_utf8(body.to_vec()).unwrap());
+        let status = server.statuses.lock().unwrap().pop_front().unwrap_or(200);
+        StatusCode::from_u16(status).unwrap().into_response()
+    }
+
+    async fn start_logout_server(
+        statuses: Vec<u16>,
+    ) -> (String, Arc<Mutex<Vec<String>>>, Arc<Mutex<Vec<String>>>) {
+        let server = RecordingLogoutServer {
+            statuses: Arc::new(Mutex::new(VecDeque::from(statuses))),
+            tokens: Arc::new(Mutex::new(Vec::new())),
+            content_types: Arc::new(Mutex::new(Vec::new())),
+        };
+        let app = Router::new()
+            .route("/logout", post(receive_logout))
+            .with_state(server.clone());
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        (
+            format!("http://{address}/logout"),
+            server.tokens,
+            server.content_types,
+        )
+    }
+
+    async fn test_environment() -> Option<(PgPool, PgPool, String)> {
+        let url = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())?;
+        let options: PgConnectOptions = url.parse().expect("valid test database URL");
+        let admin = PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with(options.clone())
+            .await
+            .expect("connect to test database");
+        let schema = format!("brainid_auth_logout_test_{}", Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA \"{schema}\""))
+            .execute(&admin)
+            .await
+            .expect("create test schema");
+        let pool = PgPoolOptions::new()
+            .max_connections(4)
+            .connect_with(options.options([("search_path", format!("{schema},public"))]))
+            .await
+            .expect("connect to test schema");
+        brainid_core::migrations::migrate(&pool)
+            .await
+            .expect("apply migrations");
+        Some((admin, pool, schema))
+    }
+
+    async fn drop_schema(admin: &PgPool, schema: &str) {
+        sqlx::query(&format!("DROP SCHEMA IF EXISTS \"{schema}\" CASCADE"))
+            .execute(admin)
+            .await
+            .expect("drop test schema");
+    }
+
+    async fn seed_app(pool: &PgPool, id: &str, url: &str) {
+        sqlx::query(
+            "INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, is_enabled, create_by, update_by, is_deleted, logout_notification_url) VALUES ($1, $1, $1, $1, 'secret', TRUE, 'test', 'test', FALSE, $2)",
+        )
+        .bind(id)
+        .bind(url)
+        .execute(pool)
+        .await
+        .expect("seed app");
+    }
+
+    async fn prepare_outbox(pool: &PgPool, session_id: &str, app_ids: &[&str]) {
+        let session_hash = brainid_core::security::session_termination::hash_session_id(session_id);
+        for app_id in app_ids {
+            brainid_core::logout_notification::register_session_application(
+                pool,
+                &session_hash,
+                app_id,
+                "user-1",
+                "oidc",
+            )
+            .await
+            .unwrap();
+        }
+        brainid_core::logout_notification::enqueue_logout_notifications(pool, session_id)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn failed_delivery_retries_with_the_same_jti_then_marks_delivered() {
+        let Some((admin, pool, schema)) = test_environment().await else {
+            return;
+        };
+        let (url, tokens, content_types) = start_logout_server(vec![500, 200]).await;
+        seed_app(&pool, "app-1", &url).await;
+        prepare_outbox(&pool, "raw-session", &["app-1"]).await;
+        let source = test_jwk_source(&test_jwk());
+        let http = ReqwestLogoutNotificationHttp::new();
+        let issuer = "https://auth.example.com";
+
+        assert_eq!(
+            process_due_logout_notifications(&pool, issuer, &source, &http)
+                .await
+                .unwrap(),
+            1
+        );
+        let row = sqlx::query(
+            "SELECT jti, status, attempts, last_error, delivered_time IS NULL AS undelivered, next_attempt_time > CURRENT_TIMESTAMP AS scheduled FROM brainid_logout_notification",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let jti: String = row.get("jti");
+        assert_eq!(row.get::<String, _>("status"), "pending");
+        assert_eq!(row.get::<i32, _>("attempts"), 1);
+        assert_eq!(
+            row.get::<Option<String>, _>("last_error").as_deref(),
+            Some("unexpected HTTP status 500")
+        );
+        assert!(row.get::<bool, _>("undelivered"));
+        assert!(row.get::<bool, _>("scheduled"));
+        assert_eq!(
+            process_due_logout_notifications(&pool, issuer, &source, &http)
+                .await
+                .unwrap(),
+            0
+        );
+
+        sqlx::query(
+            "UPDATE brainid_logout_notification SET next_attempt_time = CURRENT_TIMESTAMP - INTERVAL '1 second'",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            process_due_logout_notifications(&pool, issuer, &source, &http)
+                .await
+                .unwrap(),
+            1
+        );
+        let row = sqlx::query(
+            "SELECT jti, status, attempts, last_error, delivered_time IS NOT NULL AS delivered FROM brainid_logout_notification",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(row.get::<String, _>("jti"), jti);
+        assert_eq!(row.get::<String, _>("status"), "delivered");
+        assert_eq!(row.get::<i32, _>("attempts"), 1);
+        assert_eq!(row.get::<Option<String>, _>("last_error"), None);
+        assert!(row.get::<bool, _>("delivered"));
+
+        {
+            let tokens = tokens.lock().unwrap();
+            assert_eq!(tokens.len(), 2);
+            assert_eq!(
+                content_types.lock().unwrap().as_slice(),
+                ["application/jwt", "application/jwt"]
+            );
+            let first = decode_part(&tokens[0], 1);
+            let second = decode_part(&tokens[1], 1);
+            assert_eq!(first["jti"], second["jti"]);
+            assert_eq!(first["jti"], Value::String(jti));
+            assert_eq!(first["aud"], json!(["app-1", "app-1"]));
+            assert_eq!(
+                second["sid"],
+                brainid_core::security::session_termination::hash_session_id("raw-session")
+            );
+        }
+        drop_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn applications_fail_independently_and_stop_after_five_attempts() {
+        let Some((admin, pool, schema)) = test_environment().await else {
+            return;
+        };
+        let (ok_url, _ok_tokens, _ok_content_types) = start_logout_server(vec![]).await;
+        let (bad_url, bad_tokens, _bad_content_types) =
+            start_logout_server(vec![500, 500, 500, 500, 500]).await;
+        seed_app(&pool, "app-ok", &ok_url).await;
+        seed_app(&pool, "app-bad", &bad_url).await;
+        prepare_outbox(&pool, "raw-session", &["app-ok", "app-bad"]).await;
+        let source = test_jwk_source(&test_jwk());
+        let http = ReqwestLogoutNotificationHttp::new();
+        let issuer = "https://auth.example.com";
+
+        assert_eq!(
+            process_due_logout_notifications(&pool, issuer, &source, &http)
+                .await
+                .unwrap(),
+            2
+        );
+        let ok_status: String = sqlx::query_scalar(
+            "SELECT status FROM brainid_logout_notification WHERE app_id = 'app-ok'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let bad_attempts: i32 = sqlx::query_scalar(
+            "SELECT attempts FROM brainid_logout_notification WHERE app_id = 'app-bad'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(ok_status, "delivered");
+        assert_eq!(bad_attempts, 1);
+
+        for _ in 0..4 {
+            sqlx::query(
+                "UPDATE brainid_logout_notification SET next_attempt_time = CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE status = 'pending'",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+            assert_eq!(
+                process_due_logout_notifications(&pool, issuer, &source, &http)
+                    .await
+                    .unwrap(),
+                1
+            );
+        }
+        let (bad_status, bad_attempts): (String, i32) = sqlx::query_as(
+            "SELECT status, attempts FROM brainid_logout_notification WHERE app_id = 'app-bad'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(bad_status, "failed");
+        assert_eq!(bad_attempts, 5);
+        let ok_status: String = sqlx::query_scalar(
+            "SELECT status FROM brainid_logout_notification WHERE app_id = 'app-ok'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(ok_status, "delivered");
+        assert_eq!(bad_tokens.lock().unwrap().len(), 5);
+
+        sqlx::query("UPDATE brainid_logout_notification SET next_attempt_time = CURRENT_TIMESTAMP - INTERVAL '1 second'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            process_due_logout_notifications(&pool, issuer, &source, &http)
+                .await
+                .unwrap(),
+            0
+        );
+        drop_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn session_rotation_migrates_registered_applications_to_the_new_hash() {
+        let Some((admin, pool, schema)) = test_environment().await else {
+            return;
+        };
+        let old_hash = brainid_core::security::session_termination::hash_session_id("old-session");
+        let new_hash = brainid_core::security::session_termination::hash_session_id("new-session");
+        brainid_core::logout_notification::register_session_application(
+            &pool, &old_hash, "app-1", "user-1", "oidc",
+        )
+        .await
+        .unwrap();
+        migrate_session_applications_for_session_rotation(&pool, "old-session", "new-session")
+            .await;
+        let old_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM brainid_session_application WHERE session_hash = $1",
+        )
+        .bind(&old_hash)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(old_count, 0);
+        let row: (String, String) =
+            sqlx::query_as("SELECT session_hash, app_id FROM brainid_session_application")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(row, (new_hash, "app-1".to_string()));
+        drop_schema(&admin, &schema).await;
+    }
+}

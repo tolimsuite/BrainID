@@ -162,6 +162,8 @@ pub struct OidcState {
     pub id_token_time_to_live: Option<chrono::Duration>,
     /// App-scoped OIDC configuration; internal authorization servers keep `None`.
     pub app_config: Option<brainid_application_oidc::OidcProtocolConfig>,
+    // Used to record session applications and enqueue logout notifications.
+    pub pool: Option<sqlx::PgPool>,
 }
 
 #[derive(Debug, Clone)]
@@ -191,6 +193,7 @@ enum FlowError {
 enum AuthorizeOutcome {
     Redirect(String),
     ConsentPage(String),
+    ImplicitConsentRedirect(String),
 }
 
 struct LogoutSuccess {
@@ -1320,6 +1323,46 @@ fn zero_param_authorize_request(state: &OidcState) -> Result<AuthorizeRequest, A
     })
 }
 
+fn oidc_application_id(state: &OidcState, client: &RegisteredClient) -> Option<String> {
+    if !state.app_scoped {
+        return None;
+    }
+    Some(
+        state
+            .app_config
+            .as_ref()
+            .map(|config| config.app_id.clone())
+            .unwrap_or_else(|| client.id.clone()),
+    )
+}
+
+async fn record_oidc_session_application(
+    pool: &sqlx::PgPool,
+    session_id: &str,
+    app_id: &str,
+    user_id: &str,
+) {
+    let session_hash = brainid_core::security::session_termination::hash_session_id(session_id);
+    if let Err(error) = brainid_core::logout_notification::register_session_application(
+        pool,
+        &session_hash,
+        app_id,
+        user_id,
+        "oidc",
+    )
+    .await
+    {
+        tracing::warn!(
+            %error,
+            app_id = %app_id,
+            "{}",
+            brainid_support::i18n::Messages::get0(
+                "log.auth.logout_notification.register_failed"
+            )
+        );
+    }
+}
+
 pub async fn authorize(
     State(state): State<OidcState>,
     method: Method,
@@ -1404,12 +1447,21 @@ pub async fn authorize(
         }
         let state_for_issue = state.clone();
         let request_for_issue = validated.clone();
+        let user_id = authentication.user_id.clone();
         let result = tokio::task::spawn_blocking(move || {
             issue_authorization(&state_for_issue, request_for_issue, principal, Utc::now())
         })
         .await;
         return match result {
-            Ok(Ok(AuthorizeOutcome::Redirect(location))) => redirect(&location),
+            Ok(Ok(AuthorizeOutcome::Redirect(location))) => {
+                if let Some(pool) = state.pool.as_ref()
+                    && let Some(app_id) = oidc_application_id(&state, &validated.client)
+                    && let Some(session_id) = existing_session.as_deref()
+                {
+                    record_oidc_session_application(pool, session_id, &app_id, &user_id).await;
+                }
+                redirect(&location)
+            }
             Ok(Ok(AuthorizeOutcome::ConsentPage(html))) => html_response(html),
             Ok(Err(FlowError::Authorize(failure))) => authorize_failure_response(failure),
             Ok(Err(FlowError::OAuth(error))) => oauth_error(&error),
@@ -1626,12 +1678,28 @@ async fn authorize_implicit(
         generator,
     )
     .with_session_registry(state.session_registry.clone());
+    let implicit_user_id = implicit_request.principal.principal.id.clone();
     let result =
         tokio::task::spawn_blocking(move || provider.authenticate(&implicit_request)).await;
     match result {
         Ok(Ok(ImplicitAuthenticationResult::Authorized(authentication))) => {
             match implicit_success_redirect(&authentication) {
-                Ok(location) => redirect(&location),
+                Ok(location) => {
+                    if let Some(pool) = state.pool.as_ref()
+                        && let Some(app_id) =
+                            oidc_application_id(&state, &authentication.registered_client)
+                        && let Some(session_id) = existing_session.as_deref()
+                    {
+                        record_oidc_session_application(
+                            pool,
+                            session_id,
+                            &app_id,
+                            &implicit_user_id,
+                        )
+                        .await;
+                    }
+                    redirect(&location)
+                }
                 Err(error) => oauth_error(&error),
             }
         }
@@ -1690,7 +1758,7 @@ async fn submit_consent(
         Ok(value) => value,
         Err(()) => return internal_error_response(),
     };
-    let Some((_, principal)) = loaded else {
+    let Some((authentication, principal)) = loaded else {
         let saved = SavedRedirect {
             action: Some(state.authorization_endpoint.clone()),
             raw_query: None,
@@ -1724,6 +1792,14 @@ async fn submit_consent(
         }
         return response;
     };
+    let user_id = authentication.user_id;
+    let application = state
+        .clients
+        .find_by_client_id(&client_id)
+        .ok()
+        .flatten()
+        .and_then(|client| oidc_application_id(&state, &client))
+        .zip(state.pool.clone());
     let result = tokio::task::spawn_blocking(move || {
         submit_consent_core(
             &state,
@@ -1736,7 +1812,22 @@ async fn submit_consent(
     })
     .await;
     match result {
-        Ok(Ok(AuthorizeOutcome::Redirect(location))) => redirect(&location),
+        Ok(Ok(AuthorizeOutcome::Redirect(location))) => {
+            if let Some((app_id, pool)) = application.as_ref()
+                && let Some(session_id) = existing_session.as_deref()
+            {
+                record_oidc_session_application(pool, session_id, app_id, &user_id).await;
+            }
+            redirect(&location)
+        }
+        Ok(Ok(AuthorizeOutcome::ImplicitConsentRedirect(location))) => {
+            if let Some((app_id, pool)) = application.as_ref()
+                && let Some(session_id) = existing_session.as_deref()
+            {
+                record_oidc_session_application(pool, session_id, app_id, &user_id).await;
+            }
+            redirect(&location)
+        }
         Ok(Ok(AuthorizeOutcome::ConsentPage(html))) => html_response(html),
         Ok(Err(FlowError::Authorize(failure))) => authorize_failure_response(failure),
         Ok(Err(FlowError::OAuth(error))) => oauth_error(&error),
@@ -1866,7 +1957,7 @@ fn submit_consent_core(
             .remove(&authorization)
             .map_err(|_| FlowError::Internal)?;
         let location = implicit_consent_redirect(state, &implicit_request, &authorized_scopes);
-        return Ok(AuthorizeOutcome::Redirect(location));
+        return Ok(AuthorizeOutcome::ImplicitConsentRedirect(location));
     }
     let code_value = URL_SAFE_NO_PAD.encode(brainid_support::crypto::random_bytes(96));
     let expires_at = now + client.token_settings.authorization_code_time_to_live;
@@ -2459,6 +2550,10 @@ async fn logout_inner(
         if state.sessions.remove_session(session_id).await.is_err() {
             return internal_error_response();
         }
+        if let Some(pool) = state.pool.as_ref() {
+            crate::logout_notification::enqueue_logout_notifications_for_session(pool, session_id)
+                .await;
+        }
         if let Some(dispatcher) = state.back_channel_logout.as_ref()
             && dispatcher.dispatch(session_id, Utc::now()).await.is_err()
         {
@@ -2827,6 +2922,27 @@ mod tests {
         registry_sessions: Vec<SessionInformation>,
         password_authenticator: Arc<dyn OidcPasswordAuthenticator>,
     ) -> Fixture {
+        fixture_with_state_options(
+            client,
+            authenticated,
+            registry_sessions,
+            password_authenticator,
+            None,
+            false,
+            None,
+        )
+        .await
+    }
+
+    async fn fixture_with_state_options(
+        client: RegisteredClient,
+        authenticated: bool,
+        registry_sessions: Vec<SessionInformation>,
+        password_authenticator: Arc<dyn OidcPasswordAuthenticator>,
+        pool: Option<sqlx::PgPool>,
+        app_scoped: bool,
+        app_config: Option<OidcClientConfig>,
+    ) -> Fixture {
         let clients = Arc::new(InMemoryRegisteredClientRepository::with_clients([client]));
         let authorizations = Arc::new(InMemoryAuthorizationService::new());
         let consents = Arc::new(InMemoryAuthorizationConsentService::new());
@@ -2860,9 +2976,10 @@ mod tests {
                 crate::oidc_device::MemoryDeviceAuthorizationStore::default(),
             )),
             device_verification_uri: "https://auth.example.com/oauth2/device_verification".into(),
-            app_scoped: false,
+            app_scoped,
             id_token_time_to_live: None,
-            app_config: None,
+            app_config,
+            pool,
         };
         let app = app_for(state.clone());
         Fixture {
@@ -4666,6 +4783,383 @@ mod tests {
         .await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         assert_eq!(body_json(response).await["error"], "invalid_client");
+    }
+    async fn logout_notification_test_pool() -> Option<(sqlx::PgPool, sqlx::PgPool, String)> {
+        let url = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())?;
+        let options: sqlx::postgres::PgConnectOptions =
+            url.parse().expect("valid test database URL");
+        let admin = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with(options.clone())
+            .await
+            .expect("connect to test database");
+        let schema = format!("brainid_oidc_logout_test_{}", uuid::Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA \"{schema}\""))
+            .execute(&admin)
+            .await
+            .expect("create test schema");
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(2)
+            .connect_with(options.options([("search_path", format!("{schema},public"))]))
+            .await
+            .expect("connect to test schema");
+        brainid_core::migrations::migrate(&pool)
+            .await
+            .expect("apply migrations");
+        Some((admin, pool, schema))
+    }
+
+    async fn drop_logout_notification_test_schema(pool: &sqlx::PgPool, schema: &str) {
+        sqlx::query(&format!("DROP SCHEMA IF EXISTS \"{schema}\" CASCADE"))
+            .execute(pool)
+            .await
+            .expect("drop test schema");
+    }
+
+    fn app_scoped_oidc_config(app_id: &str) -> OidcClientConfig {
+        OidcClientConfig {
+            app_id: app_id.into(),
+            client_id: "uc".into(),
+            ..Default::default()
+        }
+    }
+
+    fn app_scoped_client_config(app_id: &str, require_auth_consent: bool) -> OidcClientConfig {
+        OidcClientConfig {
+            app_id: app_id.into(),
+            app_name: "App".into(),
+            app_code: "app-1".into(),
+            client_id: "uc".into(),
+            client_secret: "secret".into(),
+            client_auth_methods: vec![client_authentication_methods::CLIENT_SECRET_BASIC.into()],
+            auth_grant_types: vec![
+                grant_types::AUTHORIZATION_CODE.into(),
+                grant_types::REFRESH_TOKEN.into(),
+                grant_types::IMPLICIT.into(),
+            ],
+            response_types: vec!["code".into(), "token".into(), "id_token".into()],
+            redirect_uris: vec!["https://client.example.com/callback".into()],
+            post_logout_redirect_uris: vec!["https://client.example.com/logged-out".into()],
+            grant_scopes: vec![
+                "openid".into(),
+                "profile".into(),
+                "email".into(),
+                "phone".into(),
+            ],
+            require_auth_consent: Some(require_auth_consent),
+            require_proof_key: Some(true),
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn authorize_records_the_application_against_the_central_session_hash() {
+        let Some((admin, pool, schema)) = logout_notification_test_pool().await else {
+            return;
+        };
+        let fixture = fixture_with_state_options(
+            test_client(false, true, false),
+            true,
+            vec![SessionInformation::new("alice", "session-1", Utc::now())],
+            Arc::new(TestPasswordAuthenticator),
+            Some(pool.clone()),
+            true,
+            Some(app_scoped_oidc_config("app-1")),
+        )
+        .await;
+        let request = HttpRequest::builder()
+            .uri(authorize_uri("openid profile", ""))
+            .header("cookie", session_cookie())
+            .body(Body::empty())
+            .unwrap();
+        let response = send(&fixture.app, request).await;
+        let _code = code_from_redirect(&response);
+        let row: (String, String, String, String) = sqlx::query_as(
+            "SELECT app_id, user_id, protocol, session_hash FROM brainid_session_application",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(row.0, "app-1");
+        assert_eq!(row.1, "user-1");
+        assert_eq!(row.2, "oidc");
+        assert_eq!(
+            row.3,
+            brainid_core::security::session_termination::hash_session_id("session-1")
+        );
+        drop_logout_notification_test_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn implicit_authorize_records_the_application_against_the_central_session_hash() {
+        let Some((admin, pool, schema)) = logout_notification_test_pool().await else {
+            return;
+        };
+        let fixture = fixture_with_state_options(
+            implicit_client(),
+            true,
+            vec![],
+            Arc::new(TestPasswordAuthenticator),
+            Some(pool.clone()),
+            true,
+            Some(app_scoped_oidc_config("app-1")),
+        )
+        .await;
+        let uri = "/oauth2/authorize?response_type=token&client_id=uc&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcallback&scope=openid%20profile&state=state-value&nonce=nonce-value";
+        let request = HttpRequest::builder()
+            .uri(uri)
+            .header("cookie", session_cookie())
+            .body(Body::empty())
+            .unwrap();
+        let response = send(&fixture.app, request).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let row: (String, String, String, String) = sqlx::query_as(
+            "SELECT app_id, user_id, protocol, session_hash FROM brainid_session_application",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(row.0, "app-1");
+        assert_eq!(row.1, "user-1");
+        assert_eq!(row.2, "oidc");
+        assert_eq!(
+            row.3,
+            brainid_core::security::session_termination::hash_session_id("session-1")
+        );
+        drop_logout_notification_test_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn oidc_logout_enqueues_a_notification_for_the_recorded_application() {
+        let Some((admin, pool, schema)) = logout_notification_test_pool().await else {
+            return;
+        };
+        sqlx::query(
+            "INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, is_enabled, create_by, update_by, is_deleted, logout_notification_url) VALUES ('app-1', 'App', 'app-1', 'uc', 'secret', TRUE, 'test', 'test', FALSE, 'https://app.example.com/logout')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let config = app_scoped_client_config("app-1", false);
+        let fixture = fixture_with_state_options(
+            registered_client_from_config(&config),
+            true,
+            vec![SessionInformation::new("alice", "session-1", Utc::now())],
+            Arc::new(TestPasswordAuthenticator),
+            Some(pool.clone()),
+            true,
+            Some(config),
+        )
+        .await;
+        let tokens = obtain_tokens(&fixture, "openid").await;
+        let id_token = tokens["id_token"].as_str().unwrap();
+        let session_hash =
+            brainid_core::security::session_termination::hash_session_id("session-1");
+        let registered: String = sqlx::query_scalar(
+            "SELECT session_hash FROM brainid_session_application WHERE app_id = 'app-1'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(registered, session_hash);
+        let uri = format!(
+            "/connect/logout?id_token_hint={}&post_logout_redirect_uri={}&state=logout-state",
+            urlencoding::encode(id_token),
+            urlencoding::encode("https://client.example.com/logged-out")
+        );
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let row: (String, String, String, String) = sqlx::query_as(
+            "SELECT app_id, session_hash, user_id, status FROM brainid_logout_notification",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(row.0, "app-1");
+        assert_eq!(row.1, session_hash);
+        assert_eq!(row.2, "user-1");
+        assert_eq!(row.3, "pending");
+        drop_logout_notification_test_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn consent_code_authorization_records_the_application_only_after_approval() {
+        let Some((admin, pool, schema)) = logout_notification_test_pool().await else {
+            return;
+        };
+        let config = app_scoped_client_config("app-1", true);
+        let fixture = fixture_with_state_options(
+            registered_client_from_config(&config),
+            true,
+            vec![SessionInformation::new("alice", "session-1", Utc::now())],
+            Arc::new(TestPasswordAuthenticator),
+            Some(pool.clone()),
+            true,
+            Some(config),
+        )
+        .await;
+        let request = HttpRequest::builder()
+            .uri(authorize_uri("openid profile", ""))
+            .header("cookie", session_cookie())
+            .body(Body::empty())
+            .unwrap();
+        let response = send(&fixture.app, request).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let html = String::from_utf8(
+            response
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes()
+                .to_vec(),
+        )
+        .unwrap();
+        let consent_state = html_input_value(&html, "state");
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM brainid_session_application")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 0);
+        let request = HttpRequest::builder()
+            .method("POST")
+            .uri("/oauth2/authorize")
+            .header("content-type", "application/x-www-form-urlencoded")
+            .header("cookie", session_cookie())
+            .body(Body::from(form(&[
+                ("client_id", "uc"),
+                ("state", &consent_state),
+                ("scope", "profile"),
+            ])))
+            .unwrap();
+        let response = send(&fixture.app, request).await;
+        let _code = code_from_redirect(&response);
+        let row: (String, String) =
+            sqlx::query_as("SELECT app_id, protocol FROM brainid_session_application")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(row, ("app-1".to_string(), "oidc".to_string()));
+        drop_logout_notification_test_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn implicit_consent_authorization_records_the_application() {
+        let Some((admin, pool, schema)) = logout_notification_test_pool().await else {
+            return;
+        };
+        let config = app_scoped_client_config("app-1", true);
+        let fixture = fixture_with_state_options(
+            registered_client_from_config(&config),
+            true,
+            vec![SessionInformation::new("alice", "session-1", Utc::now())],
+            Arc::new(TestPasswordAuthenticator),
+            Some(pool.clone()),
+            true,
+            Some(config),
+        )
+        .await;
+        let uri = "/oauth2/authorize?response_type=token&client_id=uc&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcallback&scope=openid%20profile&state=state-value";
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let html = String::from_utf8(
+            response
+                .into_body()
+                .collect()
+                .await
+                .unwrap()
+                .to_bytes()
+                .to_vec(),
+        )
+        .unwrap();
+        let consent_state = html_input_value(&html, "state");
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM brainid_session_application")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 0);
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/oauth2/authorize")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .header("cookie", session_cookie())
+                .body(Body::from(form(&[
+                    ("client_id", "uc"),
+                    ("state", &consent_state),
+                    ("scope", "profile"),
+                ])))
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let row: (String, String, String, String) = sqlx::query_as(
+            "SELECT app_id, user_id, protocol, session_hash FROM brainid_session_application",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            row,
+            (
+                "app-1".to_string(),
+                "user-1".to_string(),
+                "oidc".to_string(),
+                brainid_core::security::session_termination::hash_session_id("session-1"),
+            )
+        );
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        let parsed = url::Url::parse(&location).unwrap();
+        let request_uri = format!("{}?{}", parsed.path(), parsed.query().unwrap_or(""));
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&request_uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let callback = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(callback.starts_with("https://client.example.com/callback#"));
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM brainid_session_application")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 1);
+        drop_logout_notification_test_schema(&admin, &schema).await;
     }
 }
 

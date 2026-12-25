@@ -442,6 +442,14 @@ async fn cas_dispatch_inner(
                             )
                         );
                     }
+                    crate::logout_notification::register_session_application(
+                        &state,
+                        &auth.session_id,
+                        &config.app_id,
+                        &auth.user.id,
+                        "cas",
+                    )
+                    .await;
                     Ok(redirect_response(location))
                 }
             }
@@ -476,6 +484,12 @@ async fn cas_dispatch_inner(
                     &crate::protocol_audit::actor_from_session_user(session_user),
                 );
                 let mut redis = state.redis.clone();
+                crate::logout_notification::terminate_central_session(
+                    &state,
+                    &session_user.session_id,
+                    &session_user.username,
+                )
+                .await;
                 delete_session(&mut redis, &session_user.session_id, &session_user.username)
                     .await
                     .map_err(|error| error.into_response())?;

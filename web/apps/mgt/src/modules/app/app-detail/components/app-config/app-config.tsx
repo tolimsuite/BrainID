@@ -147,6 +147,7 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
                 openApiScopes: (params.openApiScopes as string[] | undefined) ?? [],
                 openApiOrganizationIds:
                   (params.openApiOrganizationIds as string[] | undefined) ?? [],
+                logoutNotificationUrl: params.logoutNotificationUrl as string | undefined,
                 remark: params.remark as string | undefined,
                 ...(iconModified ? { icon } : {})
               });
@@ -282,6 +283,12 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
                 style={{ width: '100%' }}
               />
             </ProFormItem>
+            <ProFormText
+              label={t('pages.app.config.detail.config.logout_notification_url')}
+              name="logoutNotificationUrl"
+              extra={t('pages.app.config.detail.config.logout_notification_url.extra')}
+              fieldProps={{ maxLength: 500 }}
+            />
             <ProFormTextArea
               label={t('pages.app.config.detail.config.remark')}
               name="remark"

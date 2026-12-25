@@ -56,6 +56,7 @@ pub struct AppOidcShared {
     pub back_channel_logout: Option<Arc<dyn crate::oidc::LogoutTokenDispatch>>,
     pub session_revoked:
         Option<Arc<dyn brainid_core::security::session_termination::SessionRevokedNotifier>>,
+    pub pool: Option<PgPool>,
 }
 
 #[async_trait]
@@ -378,6 +379,7 @@ pub fn build_oidc_state(shared: &AppOidcShared, config: &OidcClientConfig) -> Op
         app_scoped: true,
         id_token_time_to_live: config.id_token_time_to_live,
         app_config: Some(config.clone()),
+        pool: shared.pool.clone(),
     })
 }
 
@@ -903,6 +905,7 @@ mod tests {
             )),
             back_channel_logout: None,
             session_revoked: None,
+            pool: None,
         })
     }
 

@@ -8,6 +8,7 @@ pub mod infra;
 pub mod login;
 pub mod login_failure;
 pub mod login_flow;
+pub mod logout_notification;
 pub mod mfa;
 pub mod models;
 pub mod oidc;

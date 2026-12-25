@@ -520,6 +520,14 @@ async fn saml_sso_inner(
         audit_target,
         &audit_actor,
     );
+    crate::logout_notification::register_session_application(
+        state,
+        &session_user.session_id,
+        &config.app_id,
+        &session_user.user.id,
+        "saml",
+    )
+    .await;
     tracing::info!(
         "{}",
         Messages::get(
@@ -650,6 +658,12 @@ async fn saml_slo_inner(
             &crate::protocol_audit::actor_from_session_user(session_user),
         );
         let mut redis = state.redis.clone();
+        crate::logout_notification::terminate_central_session(
+            state,
+            &session_user.session_id,
+            &session_user.username,
+        )
+        .await;
         delete_session(&mut redis, &session_user.session_id, &session_user.username).await?;
     }
     Ok(crate::protocol_support::logout_redirect_response(
@@ -744,6 +758,12 @@ async fn saml_slo_init_inner(
             &crate::protocol_audit::actor_from_session_user(&session_user),
         );
         let mut redis = state.redis.clone();
+        crate::logout_notification::terminate_central_session(
+            state,
+            &session_user.session_id,
+            &session_user.username,
+        )
+        .await;
         delete_session(&mut redis, &session_user.session_id, &session_user.username).await?;
     }
     Ok(crate::protocol_support::logout_redirect_response(
