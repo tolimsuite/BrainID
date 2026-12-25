@@ -497,6 +497,39 @@ mod tests {
     }
 
     #[test]
+    fn dynamic_group_membership_matches_a_policy_until_the_member_is_removed() {
+        let mut repository = RecordingRepository::default();
+        repository.snapshot.policies = vec![AuthenticationPolicyEntity {
+            user_scope: Some(AuthenticationPolicyUserScope::Custom),
+            ..policy("dynamic-group-deny", AuthenticationPolicyEffect::Deny)
+        }];
+        repository.snapshot.subjects.push(subject(
+            "dynamic-group-deny",
+            AuthenticationPolicySubjectType::UserGroup,
+            "dynamic-group-1",
+        ));
+        repository
+            .snapshot
+            .user_groups
+            .insert("user-1".into(), vec!["dynamic-group-1".into()]);
+
+        let evaluator = AuthenticationPolicyEvaluator::new(&repository);
+        let matched = evaluator
+            .evaluate("user-1", Some(&location("110000")), now())
+            .unwrap();
+        assert!(!matched.allowed());
+        assert_eq!(matched.matched_policy_id(), Some("dynamic-group-deny"));
+
+        repository.snapshot.user_groups.remove("user-1");
+        let evaluator = AuthenticationPolicyEvaluator::new(&repository);
+        let unmatched = evaluator
+            .evaluate("user-1", Some(&location("110000")), now())
+            .unwrap();
+        assert!(unmatched.allowed());
+        assert!(unmatched.matched_policy_id().is_none());
+    }
+
+    #[test]
     fn matches_an_organization_policy_including_descendants_through_the_repository() {
         let mut repository = RecordingRepository::default();
         repository.snapshot.policies = vec![AuthenticationPolicyEntity {
