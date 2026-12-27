@@ -10,10 +10,13 @@ workspace = true
 
 [dependencies]
 brainid-audit = { workspace = true }
+brainid-auth = { path = "../brainid-auth" }
 brainid-communal = { workspace = true }
 brainid-core = { workspace = true }
+brainid-bd-token = { workspace = true }
+brainid-mgt = { path = "../brainid-mgt" }
+brainid-uc = { path = "../brainid-uc" }
 brainid-support = { workspace = true }
-brainid-user-group = { workspace = true }
 axum = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
@@ -32,3 +35,7 @@ rand = { workspace = true }
 subtle = { workspace = true }
 thiserror = { workspace = true }
 url = { workspace = true }
+reqwest = { workspace = true }
+hmac = { workspace = true }
+hex = { workspace = true }
+sha2 = { workspace = true }

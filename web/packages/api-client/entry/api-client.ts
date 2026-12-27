@@ -4,6 +4,7 @@ import QueryString from "qs";
 
 import {
   AccessCredentialsApi,
+  AccessTokenControlApi,
   AccountApi,
   AppAccessPolicyApi,
   AppAccountApi,
@@ -21,6 +22,7 @@ import {
   IdentitySourceEventReceiveApi,
   IdentitySourceManagementApi,
   IdentitySourceSynchronizationApi,
+  IntegrationApi,
   LoginConfigurationApi,
   MFAConfigurationApi,
   MailProviderApi,
@@ -139,6 +141,7 @@ export function createApiClient(axiosInstance: AxiosInstance = defaultAxiosInsta
   const baseURL = axiosInstance.defaults.baseURL ?? "";
   return {
     accessCredentials: new AccessCredentialsApi(undefined, baseURL, axiosInstance),
+    accessTokenControl: new AccessTokenControlApi(undefined, baseURL, axiosInstance),
     account: new AccountApi(undefined, baseURL, axiosInstance),
     appAccessPolicy: new AppAccessPolicyApi(undefined, baseURL, axiosInstance),
     appAccount: new AppAccountApi(undefined, baseURL, axiosInstance),
@@ -156,6 +159,7 @@ export function createApiClient(axiosInstance: AxiosInstance = defaultAxiosInsta
     identitySourceEventReceive: new IdentitySourceEventReceiveApi(undefined, baseURL, axiosInstance),
     identitySourceManagement: new IdentitySourceManagementApi(undefined, baseURL, axiosInstance),
     identitySourceSynchronization: new IdentitySourceSynchronizationApi(undefined, baseURL, axiosInstance),
+    integration: new IntegrationApi(undefined, baseURL, axiosInstance),
     loginConfiguration: new LoginConfigurationApi(undefined, baseURL, axiosInstance),
     mFAConfiguration: new MFAConfigurationApi(undefined, baseURL, axiosInstance),
     mailProvider: new MailProviderApi(undefined, baseURL, axiosInstance),

@@ -1,8 +1,12 @@
 use std::net::SocketAddr;
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use brainid_core::config::{self, DataSourceConfig};
+use brainid_core::context::ServerProperties;
 use brainid_core::web;
 use brainid_open_api::AppState;
+use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
 async fn build_state() -> AppState {
@@ -18,12 +22,130 @@ async fn build_state() -> AppState {
         tracing::error!(error = %error, "{}", brainid_support::i18n::Messages::get0("log.open_api.database.migration_failed"));
         std::process::exit(1);
     }
-    let client = redis::Client::open(config::redis_url()).expect("valid redis url");
+    let _ =
+        brainid_core::security::authorization::BrainIdStpInterface::install_global(pool.clone());
+    let redis_url = config::redis_url();
+    let client = redis::Client::open(redis_url.as_str()).expect("valid redis url");
     let redis = redis::aio::ConnectionManager::new(client)
         .await
         .expect("redis connection manager");
     let audit = brainid_audit::runtime::AuditRuntime::from_env(pool.clone());
-    AppState { pool, redis, audit }
+    let rabbitmq =
+        brainid_core::message::rabbitmq::RabbitMqPublisherFactory::from_env_if_configured()
+            .expect("valid rabbitmq configuration");
+    let mgt = brainid_mgt::state::AppState {
+        pool: pool.clone(),
+        redis: redis.clone(),
+        rabbitmq: rabbitmq.clone(),
+        audit: audit.clone(),
+        identity_sources: Arc::new(OnceLock::new()),
+        oidc_client: brainid_mgt::oidc_client::OidcClientState::production(
+            pool.clone(),
+            redis.clone(),
+        ),
+    };
+    let uc = brainid_uc::AppState {
+        pool: pool.clone(),
+        redis: redis.clone(),
+        oidc_client: brainid_uc::oidc_client::OidcClientState::production(
+            pool.clone(),
+            redis.clone(),
+        ),
+        rabbitmq: rabbitmq.clone(),
+        audit: audit.clone(),
+    };
+    let settings = brainid_auth::infra::load_all_settings_map(&pool)
+        .await
+        .unwrap_or_default();
+    let otp = Arc::new(
+        brainid_auth::infra::CoreOtpPort::new_with_rabbitmq(&redis_url, settings, rabbitmq.clone())
+            .expect("redis otp client"),
+    );
+    let notifier = rabbitmq
+        .as_ref()
+        .map(|factory| factory.session_revoked_notifier());
+    let password_reset = Arc::new(brainid_auth::password_reset::PasswordResetService::new(
+        Arc::new(brainid_auth::infra::PgUserRepository::new(pool.clone())),
+        otp,
+        Arc::new(brainid_auth::infra::RedisSessionStore::new(redis.clone())),
+        Arc::new(brainid_auth::password::Argon2PasswordEncoder),
+        Arc::new(brainid_auth::infra::PgPasswordPolicy::new(pool.clone())),
+        Arc::new(brainid_auth::session_termination::PgSessionRevocation::new(
+            redis.clone(),
+            None,
+            notifier,
+            pool.clone(),
+        )),
+    ));
+    let server = ServerProperties::from_env();
+    let auth_base_url = if !server.auth_internal_base_url.trim().is_empty() {
+        server
+            .auth_internal_base_url
+            .trim_end_matches('/')
+            .to_string()
+    } else if !server.auth_public_base_url.trim().is_empty() {
+        server
+            .auth_public_base_url
+            .trim_end_matches('/')
+            .to_string()
+    } else {
+        "http://localhost:1990".to_string()
+    };
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .expect("http client");
+    AppState {
+        pool,
+        redis,
+        audit,
+        mgt,
+        uc,
+        password_reset,
+        http,
+        auth_base_url,
+    }
+}
+
+fn spawn_dynamic_group_refresh(pool: PgPool) {
+    let worker_pool = pool.clone();
+    tokio::spawn(async move {
+        loop {
+            match brainid_core::user_group::process_pending_refresh(&worker_pool).await {
+                Ok(true) => continue,
+                Ok(false) => {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                }
+                Err(error) => {
+                    tracing::error!(
+                        %error,
+                        "{}",
+                        brainid_support::i18n::Messages::get0(
+                            "log.mgt.dynamic_group.process_pending_failed"
+                        )
+                    );
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+            }
+        }
+    });
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(60));
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        interval.tick().await;
+        loop {
+            interval.tick().await;
+            if let Err(error) = brainid_core::user_group::request_refresh_all(&pool).await {
+                tracing::error!(
+                    %error,
+                    "{}",
+                    brainid_support::i18n::Messages::get0(
+                        "log.mgt.dynamic_group.periodic_refresh_failed"
+                    )
+                );
+            }
+        }
+    });
 }
 
 #[tokio::main]
@@ -39,6 +161,24 @@ async fn main() {
         .init();
     web::init(web::WebOptions::for_app("openapi"));
     let state = build_state().await;
+    let _identity_source_sync =
+        match brainid_mgt::services::identity_source_sync::IdentitySourceSyncRuntime::start(
+            &state.mgt,
+        )
+        .await
+        {
+            Ok(runtime) => {
+                let _ = state.mgt.identity_sources.set(runtime.registry.clone());
+                runtime.spawn();
+                Some(runtime)
+            }
+            Err(error) => {
+                tracing::error!(%error, "{}", error.description());
+                None
+            }
+        };
+    spawn_dynamic_group_refresh(state.pool.clone());
+    brainid_open_api::integration::spawn_worker(state.pool.clone(), state.http.clone());
     let audit = state.audit.clone();
     let app = brainid_open_api::router(state);
     let port = config::listen_port(1988);
