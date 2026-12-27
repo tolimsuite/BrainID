@@ -19,7 +19,7 @@
 - 唯一索引 `uk_user_group_exception (group_id, user_id, exception_type, is_deleted)`。
 - 只有动态组可以配置例外；例外对组成员的影响是 `apply(rule) OR include` 再 `NOT exclude`（exclude 优先）。
 
-## 规则 JSON 扩展（brainid-user-group）
+## 规则 JSON 扩展（brainid_core::user_group）
 
 ### 嵌套用户组
 - 新字段 `userGroup`，运算符只有 `in`、`not_in`，value 是非空的用户组 id 字符串数组。
@@ -33,7 +33,7 @@
 - 值来自 `brainid_user.expand_`：按 JSON 对象解析；key 用点号路径（如 `department.code`）；取到字符串直接比较，数字/布尔转成字符串比较；对象、数组、缺失、非法 JSON 都视为空值。
 - 前端只在 field=customField 时显示 key 输入框。
 
-## 异步刷新状态机（brainid-user-group）
+## 异步刷新状态机（brainid_core::user_group）
 
 - 触发脏标记：`request_group_refresh(pool, id)` 或 `request_refresh_all(pool)`；对每个目标组执行：
   `refresh_generation = refresh_generation + 1`，`refresh_status = CASE WHEN refresh_status = 'running' THEN 'running' ELSE 'pending' END`。只算启用的 dynamic 组。
@@ -72,6 +72,6 @@
 ## 文件边界
 
 - lead：1.7.0 迁移、master、migrations.rs；docs/、CHANGELOG。
-- core-engine：crates/brainid-user-group/** 与相关字段/接口；不改别的。
+- core-engine：crates/brainid-core/src/user_group/** 与相关字段/接口；不改别的。
 - mgt-api：apps/brainid-mgt/src/** 与 two i18n messages、api-docs/**（先做动态组部分；logout 部分等交接）。
 - mgt-frontend：web/apps/mgt/**、web/packages/api-client/**。

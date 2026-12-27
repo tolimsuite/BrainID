@@ -1,17 +1,19 @@
 # 统一的跨协议退出通知（issue #139）设计
 
-目标：任何模板（OIDC、SAML、CAS、JWT、Form）的应用配置同一个 `logout_notification_url` 后，BrainID 中央会话结束时都会收到同一个签名退出事件；不依赖某个协议或发起退出的应用。
+目标：任何模板（OIDC、SAML、CAS、JWT、Form）的应用都配置同一个 `logout_notification_url`，BrainID 中央会话结束时都会收到同一个签名退出事件；不依赖某个协议或发起退出的应用。该 URL 为强制配置，缺失时应用配置与登录均被拒绝。
+
+当前实现已统一为 `/connect` 公共协议命名空间：OIDC/SAML/CAS/JWT/Form 的协议绑定都位于 `/connect/{appCode}/...`，唯一登出入口为 `/connect/logout`；UC 与 MGT 由 auth 启动时登记为普通 `brainid_app` 应用并走同一契约。auth 退出通知 worker 将同一签名 JWT 同时 POST 到 `logout_notification_url` 并发布到 RabbitMQ `brainid.events` 交换机的 `brainid.logout.notification` 路由键；`/connect/jwks` 提供全局退出通知验签公钥。
 
 ## 统一原则（所有实现必须遵守）
 
 - **统一登录态**：以 brainid-auth 的中央会话为唯一登录态来源。用户从认证页、用户中心、管理台还是任一业务应用（OIDC、SAML、CAS、JWT、Form）登录，最终都落在同一个中央会话上；UC 和 MGT 不是特例，不另建登录态、登记表或退出事件。
 - **一处登录到处通行**：任一入口登录得到的中央会话，可被所有应用复用（现有 OIDC SSO / 共享会话）；任何成功认证都只在同一个 session_application 登记表里记录参与应用。
-- **一处退出到处下线**：任何入口的退出（认证页退出、任一应用发起的 RP-initiated logout / SLO、管理台强制下线、改密等会话吊销）都必须走同一个中央退出流程：结束中央会话 → 沿用现有 session revocation 广播清理 UC/MGT 等本地会话 → 按同一份 session_application 登记表向所有参与应用发送同一个签名退出事件。不能有 UC 专用或 MGT 专用的退出通知分支/事件格式。
+- **一处退出到处下线**：任何入口的退出（`/connect/logout`、任一应用发起的 RP-initiated logout / 协议 SLO、管理台强制下线、改密等会话吊销）都必须走同一个中央退出流程：结束中央会话 → 按同一份 session_application 登记表向所有参与应用发送同一个签名退出事件。不能有 UC 专用或 MGT 专用的退出通知分支/事件格式。
 - 协议或产品适配层只做两件事：成功认证时调用同一个登记函数；触发退出时调用同一个中央退出流程。除此之外不应有各自的通知或退出逻辑。
 
 ## 数据库（lead 在 1.7.0 迁移里写入）
 
-- `brainid_app` 新增 `logout_notification_url VARCHAR(500)`（可空，空=不通知）。
+- `brainid_app` 新增 `logout_notification_url VARCHAR(500)`（必填，配置与登录时校验非空）。
 - `brainid_session_application`：
   - `id_ VARCHAR(64)` 主键，`session_hash VARCHAR(128) NOT NULL`，`app_id VARCHAR(64) NOT NULL`，`user_id VARCHAR(64) NOT NULL`，`protocol VARCHAR(32)`，`create_time`，`update_time`。
   - 唯一索引 `uk_session_application (session_hash, app_id)`；索引 `idx_session_application_app_id (app_id)`。
@@ -47,7 +49,7 @@ pub async fn enqueue_logout_notifications_by_hash(pool: &PgPool, session_hash: &
 ## 记录参与应用（registry）
 
 - **OIDC**：auth 在成功发出授权码 / implicit token 的位置，用当前 auth session 的 hash + 该客户端的 app_id 调用 registry。可从 OIDC client 的 client_id 反查 `brainid_app.id_`（或复用现有 client→app 解析）。带上 user_id 和 protocol="oidc"。
-- **UC 的 SAML / CAS / JWT / Form**：它们由 UC 托管，UC 本地 OIDC 会话的 registry 里有 `provider_session_id`（= auth 的 session hash；可看 apps/brainid-uc/src/oidc_client/store.rs）。在四个协议各自“认证成功、准备回跳/发断言/发 ticket”的位置，调用 registry（app_id 用该应用 id、user_id、protocol=saml/cas/jwt/form）。不要在失败路径记录。
+- **auth 的 SAML / CAS / JWT / Form**：hosting 层在 `crates/brainid-protocol/brainid-protocol-hosting`，由 `apps/brainid-auth` 托管，共享 auth bd-token `sso` 会话。在四个协议各自“认证成功、准备回跳/发断言/发 ticket”的位置，用当前 auth session 的 hash 调用 registry（app_id 用该应用 id、user_id、protocol=saml/cas/jwt/form）。不要在失败路径记录；业务系统（UC/MGT/open-api）不托管这些协议。
 - 其它已有 OIDC 授权成功路径（如 UC/MGT 自己的登录）也应是同一机制；如果只影响了内部 client，可选，不强制。
 
 ## 触发点（会话结束时 enqueue）
@@ -59,7 +61,7 @@ pub async fn enqueue_logout_notifications_by_hash(pool: &PgPool, session_hash: &
 4. auth `session_termination::revoke_and_expire`（密码/密码重置等批量吊销会话；函数拿得到 session id）。
 5. mgt 的 `terminate_auth_and_mgt_sessions`、`handlers/session.rs` 里的管理员踢出/会话撤销 —— 在删除 auth session 前先 `find_sessions_for_username` 或该处已有的 session id，然后逐一 enqueue。
 6. mgt 的其它注销/停用/删除用户/修改密码路径若调用上述函数，自动覆盖。`notification` 必须在删除 auth session 之后调用（避免会话还在时收到通知又重登）。
-7. UC 的 SAML/CAS/JWT SLO（`saml_hosting.rs` 的 saml_slo_*、`jwt_hosting.rs` 的 jwt_slo_*、`cas_hosting.rs` 的 logout 等）成功时，用该 UC 会话的 provider_session_id 调用 enqueue；如果该路径同时直接结束 auth 会话也一并做。
+7. auth 上由 `brainid-protocol-hosting` 托管的 SAML/CAS/JWT SLO（`saml_hosting.rs`、`jwt_hosting.rs`、`cas_hosting.rs` 的 logout 等）成功时，用该 auth 会话的 hash 调用 enqueue；如果该路径同时直接结束 auth 会话也一并做。
 8. 其它你发现的删除 auth session 的地方都补上。
 
 注意：不要把浏览器 session cookie 分享给应用；通知是服务端 HTTP POST。
@@ -74,7 +76,7 @@ pub async fn enqueue_logout_notifications_by_hash(pool: &PgPool, session_hash: &
 ## 文件边界建议
 
 - `logout-core`：crates/brainid-core/src/logout_notification.rs + lib.rs；apps/brainid-auth/src/logout_notification.rs + lib.rs；apps/brainid-auth/src/main.rs（worker 启动、logout/过期中间件钩子）、oidc_http.rs、session_termination.rs、OIDC authorize 记录。
-- `logout-wiring`：apps/brainid-uc/src/**（四种协议记录 + SLO 钩子）、apps/brainid-mgt/src/session_termination.rs、handlers/session.rs、app 配置 API（handlers/app.rs、models/app.rs）。不要碰 auth 文件、不要动 i18n。
+- `logout-wiring`：`crates/brainid-protocol/brainid-protocol-hosting/src/**`（四种协议记录 + SLO 钩子，运行于 auth）、apps/brainid-mgt/src/session_termination.rs、handlers/session.rs、app 配置 API（handlers/app.rs、models/app.rs）。不动 i18n。
 - `lead`：1.7.0 迁移、i18n 合并、OpenAPI、api-client 小改动、文档/变更日志。需要的新 i18n key 请列出 name + 中英文文本发给 lead。
 - 若 `logout-core` 需要新的 auth 字段/状态构造，自行修改 auth main 中构造点并告知 lead。
 

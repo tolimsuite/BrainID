@@ -40,9 +40,10 @@ BrainID 是面向企业内部系统与业务应用的自建身份与访问管理
 根目录的 Cargo workspace 包含四个基于 axum 与 Tokio 的服务、共享的协议与领域 crate，
 以及由 Liquibase 管理的 PostgreSQL 表结构。
 
-- **单点登录。** auth 服务是 OpenID Connect 提供方并负责完整登录链路；用户中心（UC）、
-  管理控制台与业务应用共享父域会话 Cookie，通过 OIDC 完成 SSO，并通过 RP-initiated 与
-  back-channel logout 传播登出。
+- **单点登录与统一退出。** auth 服务是唯一的协议提供方并负责完整登录链路；用户中心（UC）、
+  管理控制台与所有业务应用都是普通应用记录，通过 app-scoped OIDC（`/connect/{appCode}/...`）
+  完成 SSO。唯一登出入口是 `/connect/logout`：一次退出撤销该账号全部会话，并向所有参与应用
+  发送签名退出通知（HTTP POST + RabbitMQ `brainid.logout.notification`）。
 - **登录与多因素验证。** 密码、邮箱验证码、短信验证码、钉钉、飞书与身份绑定共享同一条
   登录链和风控；管理员可启用 TOTP、短信或邮箱作为二次认证方式。
 - **认证策略。** 可按用户、用户组、组织机构、时间范围与省级登录区域配置策略，决定允许或
@@ -50,8 +51,13 @@ BrainID 是面向企业内部系统与业务应用的自建身份与访问管理
 - **账号与应用管理。** 在同一个控制台管理用户、组织树、用户组、应用、应用分组、凭证、
   Scope 与权限。
 - **身份源同步。** 从钉钉、飞书拉取部门与用户，并按来源、身份源与外部标识对账落库。
-- **协议托管。** 除 OIDC 外，还托管 SAML、CAS、JWT 与表单类应用协议，并提供面向业务系统
-  的 Open API。
+- **协议托管。** 除 OIDC 外，还托管 SAML、CAS、JWT 与表单类应用协议，全部收敛在
+  `/connect/{appCode}/...` 统一命名空间。业务系统统一登录入口为 `/connect/{appCode}/login`，
+  唯一登出入口为 `/connect/logout`；每个应用必须配置退出通知 URL 才能启用和登录。
+- **业务系统 Open API。** 开放用户、组织、用户组、应用、认证与身份源、会话、审计统计、
+  系统设置、存储，以及 Webhook 事件订阅、SCIM 2.0 增量同步和批量导出能力；管理接口按显式
+  scope 授权，用户自助接口使用 auth introspection 校验的用户 OIDC 访问令牌，详见
+  [Open API 能力说明](docs/open-api.md)。
 - **安全与审计。** 内置密码策略、登录锁定、按 IP 与账号的限流、会话监控、IP 归属地、
   敏感操作审计与登录分析。
 
@@ -64,14 +70,14 @@ BrainID 是面向企业内部系统与业务应用的自建身份与访问管理
 仓库根目录是 Rust workspace，四个应用运行在 [axum](https://github.com/tokio-rs/axum) 与 Tokio 上：
 
 - `apps/brainid-auth` —— 登录服务、OIDC Provider 与登录 SPA；
-- `apps/brainid-uc` —— 用户中心（UC）、OIDC Client，以及 JWT、CAS、SAML 与表单协议端点；
+- `apps/brainid-uc` —— 用户中心（UC），普通 OIDC Client；
 - `apps/brainid-mgt` —— 管理控制台 API 与 OIDC Client；
 - `apps/brainid-open-api` —— 面向业务系统的 Open API。
 
 `crates/` 下的共享库覆盖通用 HTTP、安全与会话、存储、审计、应用协议、身份源、消息与同步。
 PostgreSQL 使用 `migrations/` 中由 Liquibase 管理的表结构保存账号与配置数据；Redis 承载
-会话、缓存与协议状态；Elasticsearch 索引审计事件；RabbitMQ 负责配置刷新、会话撤销与
-邮件 / 短信投递。部署镜像由 supervisord 托管四个 Rust 二进制与 nginx。
+会话、缓存与协议状态；Elasticsearch 索引审计事件；RabbitMQ 负责配置刷新、会话撤销、
+邮件 / 短信投递与退出通知广播。部署镜像由 supervisord 托管四个 Rust 二进制与 nginx。
 
 `web/` 中的前端是 React 19 与 Ant Design 的 Bun workspace：登录 SPA（`@brainid/auth`）、
 用户中心（`@brainid/uc`）、管理控制台（`@brainid/mgt`），以及共享 UI、国际化、认证与

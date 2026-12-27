@@ -31,6 +31,12 @@ These rules apply to every HTTP endpoint, protocol endpoint, gateway route, and 
 - Health checks, metrics, API documentation, static resources, and protocol discovery documents
   may remain outside the prefix; keep the exemption list explicit and change it only with an
   explicit rule change.
+- The unified public protocol surface is `/connect`: per-application protocol bindings live at
+  `/connect/{appCode}/...` (OIDC, SAML, CAS, JWT and Form), the only logout entry is
+  `/connect/logout`, and the logout-notification signing keys are at `/connect/jwks`. These are
+  protocol routes, not business APIs, and are exempt from the versioned business API prefix.
+  Do not add new per-protocol top-level routes outside `/connect` (legacy `/oauth2/*`,
+  `/.well-known/*`, `/userinfo`, `/sso/*` and `/apis/.../authorize/*` routes are retired).
 
 ## Enforcement
 

@@ -74,9 +74,9 @@
 - 校验：不能为空分组；最多 50 个条件、嵌套最多 5 层；字段、运算符和 value 类型必须匹配；文本 value 是字符串（去掉首尾空格后不能为空，纯空格算空）；部门数组不能为空。校验失败返回清晰可读的错误（i18n 文案由 mgt 层给出）。
 - 首版不支持：嵌套用户组（按用户组筛选）、手动例外名单、自定义扩展字段 `expand_`。前两者属于清单中的可选项。
 
-## 三、共享 crate `crates/brainid-user-group`
+## 三、共享模块 `crates/brainid-core/src/user_group`
 
-新成员加入根 `Cargo.toml` 的 workspace `members` 与 `workspace.dependencies`，名字 `brainid-user-group`。依赖：`brainid-support`（按需）、`serde`、`serde_json`、`sqlx`、`chrono`、`uuid`、`thiserror`、`tracing`。
+该模块已合并进 `brainid-core`，作为 `brainid_core::user_group` 暴露，不再单独维护 workspace crate；依赖统一由 `brainid-core` 提供（`serde`、`serde_json`、`sqlx`、`chrono`、`uuid`、`thiserror`、`tracing`）。
 
 对外接口（T1 负责实现；T2 的 handler 直接按此调用）：
 
@@ -108,7 +108,7 @@ pub async fn refresh_all_dynamic_groups(pool: &sqlx::PgPool) -> Result<(), Dynam
 
 ### 共享类型
 
-`GroupRule`、`RuleMatch`、`RuleNode`、`RuleCondition` 放 `crates/brainid-user-group/src/rule.rs`。`serde` 使用 camelCase（`match` 字段是关键字，用 `r#match`）。前端会发送和接收同样的 JSON。
+`GroupRule`、`RuleMatch`、`RuleNode`、`RuleCondition` 放 `crates/brainid-core/src/user_group/src/rule.rs`。`serde` 使用 camelCase（`match` 字段是关键字，用 `r#match`）。前端会发送和接收同样的 JSON。
 
 ## 四、mgt 接口（`apps/brainid-mgt`）
 
@@ -164,7 +164,7 @@ pub async fn refresh_all_dynamic_groups(pool: &sqlx::PgPool) -> Result<(), Dynam
 
 ## 八、写作用域（防冲突）
 
-- T1：`migrations/db/1.6.0-changelog.xml`、`migrations/db/brainid-changelog-master.xml`、`crates/brainid-core/src/migrations.rs`、`crates/brainid-user-group/**`、根 `Cargo.toml`、`Cargo.lock`，以及 mgt / open-api 的 `Cargo.toml` 新增依赖。
+- T1：`migrations/db/1.6.0-changelog.xml`、`migrations/db/brainid-changelog-master.xml`、`crates/brainid-core/src/migrations.rs`、`crates/brainid-core/src/user_group/**`、根 `Cargo.toml`、`Cargo.lock`，以及 mgt / open-api 的 `Cargo.toml` 新增依赖。
 - T2：`apps/brainid-mgt/src/{handlers, models, services, handlers/db.rs, audit.rs, lock_specs.rs, csrf_policy.rs, main.rs}` 与 `crates/brainid-communal/src/entity/account.rs`、两套 i18n messages、`api-docs/openapi/v3_0/apis_api_0.1.11-ga.json`。
 - T3：`web/apps/mgt/**`、`web/packages/api-client/**`。
 - T4：`apps/brainid-auth/src/**`、`apps/brainid-uc/src/**`、`apps/brainid-open-api/**`、`crates/brainid-synchronizer/**`（只在必要处改）。
@@ -181,7 +181,7 @@ pub async fn refresh_all_dynamic_groups(pool: &sqlx::PgPool) -> Result<(), Dynam
 
 ## 实际导出接口
 
-### T1 `crates/brainid-user-group`（最终实现）
+### T1 `crates/brainid-core/src/user_group`（最终实现）
 
 `src/lib.rs` 根导出（`rule` / `evaluation` / `service` / `error` 模块也公开）：
 
@@ -219,4 +219,4 @@ pub enum DynamicGroupError { Database(#[from] sqlx::Error), InvalidRule(String),
 - 时间语义：存储的 naive timestamp 按东八区墙上时间解释（沿用 mgt 会话 timezone=Asia/Shanghai），统一转 UTC 比较；纯日期按东八区 00:00 处理。`within_days N` = `now - N 天 <= 时间 <= now`（含边界；未来时间不算；N ∈ 0..=36500，validate 拒绝越界，求值用 `TimeDelta::try_days` + `DateTime::checked_sub_signed`，越界/溢出按 within=false、not_within=true 处理且不 panic）；`after` 严格大于、`before` 严格小于；value 支持 RFC 3339、naive datetime、`YYYY-MM-DD`。`last_refresh_time` 以 Asia/Shanghai 的 naive `NaiveDateTime` 写入数据库。
 - 校验：分组非空；条件总数 ≤50；分组层级 ≤5（根算第 1 层）；文本 trim 后非空；`is_empty`/`is_not_empty` 不接受值（`null` 视为省略）；status 为非空的已枚举值字符串数组；organization 为非空字符串数组；`within_days`/`not_within_days` 为 0..=36500 的整数（`MAX_WITHIN_DAYS`）；`identityBound` 仅 eq 布尔；`after`/`before` 为可解析的 ISO 8601 字符串。错误消息带路径（如 `rule.conditions[0].conditions[1]`）。
 - 迁移 `1.6.0-dynamic-user-group`：`brainid_user_group` 加 `group_type VARCHAR(16) NOT NULL DEFAULT 'static'`、`filter_rule TEXT`、`is_enabled BOOLEAN NOT NULL DEFAULT TRUE`、`last_refresh_time TIMESTAMP`。
-- 验证：`cargo test -p brainid-user-group`（36 单元 + 4 个需 `BRAINID_TEST_DATABASE_URL` 的 PostgreSQL 集成测试）、`cargo clippy -p brainid-user-group --all-targets -- -D warnings`、`cargo fmt -p brainid-user-group`；`BRAINID_TEST_DATABASE_URL=postgres://brainid:brainid@localhost:5432/brainid cargo test -p brainid-core migrations::` 8/8 通过。
+- 验证：`cargo test -p brainid-core user_group`（36 单元 + 4 个需 `BRAINID_TEST_DATABASE_URL` 的 PostgreSQL 集成测试）、`cargo clippy -p brainid-core --all-targets --all-targets -- -D warnings`、`cargo fmt -p brainid-core`；`BRAINID_TEST_DATABASE_URL=postgres://brainid:brainid@localhost:5432/brainid cargo test -p brainid-core migrations::` 8/8 通过。
