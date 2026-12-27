@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Full Rust-side verification: format, lint, and tests.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"

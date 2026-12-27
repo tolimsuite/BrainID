@@ -1,8 +1,8 @@
-// Shared fixture definition for scripts/e2e-cas-seed.mjs and e2e-cas-flow.mjs.
-// The app row and CAS config are temporary: seed before the e2e run and remove
-// them with the seed script's --cleanup flag afterwards. CAS uses no certificate.
+
+
+
 const callbackPort = Number(process.env.BRAINID_E2E_CAS_CALLBACK_PORT || 18099);
-const callbackOrigin = 'http://127.0.0.1:' + callbackPort;
+const callbackOrigin = process.env.BRAINID_E2E_CAS_CALLBACK_ORIGIN || 'http://127.0.0.1:' + callbackPort;
 
 export const FIXTURE = Object.freeze({
   appId: 'fd0f10a0-0000-4000-8000-0000000000c1',

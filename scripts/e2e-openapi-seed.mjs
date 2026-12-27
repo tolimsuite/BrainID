@@ -179,12 +179,12 @@ const users = [
 const sql = [
   cleanupSql,
   'BEGIN;',
-  ...apps.map((app) => 'INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_type, init_login_url, authorization_type, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, is_deleted, open_api_scopes, open_api_organization_ids) VALUES (' + [
+  ...apps.map((app) => 'INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_type, init_login_url, authorization_type, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, is_deleted, open_api_scopes, open_api_organization_ids, logout_notification_url) VALUES (' + [
     sqlString(app.id), sqlString(app.name), sqlString(app.code),
     sqlString(app.clientId), sqlString(app.clientSecret), sqlString('OIDC'), sqlString('standard'),
     sqlString('OIDC'), 'NULL', 'NULL', 'NULL', sqlString('authorization'), 'true', app.enabled ? 'true' : 'false',
     sqlString('rt_openapi_e2e'), 'CURRENT_TIMESTAMP', sqlString('rt_openapi_e2e'), 'CURRENT_TIMESTAMP',
-    sqlString('round15 openapi e2e fixture'), 'false', sqlString(JSON.stringify(app.scopes)), sqlString(JSON.stringify(app.organizationIds)),
+    sqlString('round15 openapi e2e fixture'), 'false', sqlString(JSON.stringify(app.scopes)), sqlString(JSON.stringify(app.organizationIds)), sqlString('http://127.0.0.1:1990/connect/logout'),
   ].join(', ') + ');'),
   ...orgs.map((org) => 'INSERT INTO brainid_organization (id_, name_, code_, type_, parent_id, path_, display_path, external_id, data_origin, is_leaf, is_enabled, order_, create_by, create_time, update_by, update_time, is_deleted) VALUES (' + [
     sqlString(org.id), sqlString(org.name), sqlString(org.code), sqlString('department'), sqlString(org.parentId),

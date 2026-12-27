@@ -35,6 +35,8 @@ function setupSchema() {
   psqlAdmin('ALTER TABLE ' + SCHEMA + '.brainid_user ALTER COLUMN status_ TYPE varchar(64);');
   psqlAdmin('CREATE TABLE ' + SCHEMA + '.brainid_setting (LIKE public.brainid_setting INCLUDING ALL);');
   psqlAdmin('INSERT INTO ' + SCHEMA + '.brainid_setting SELECT * FROM public.brainid_setting;');
+  psqlAdmin('CREATE TABLE ' + SCHEMA + '.brainid_changelog_table (LIKE public.brainid_changelog_table INCLUDING ALL);');
+  psqlAdmin('INSERT INTO ' + SCHEMA + '.brainid_changelog_table SELECT * FROM public.brainid_changelog_table;');
 }
 function dropSchema() {
   psqlAdmin('DROP SCHEMA IF EXISTS ' + SCHEMA + ' CASCADE;');
@@ -83,10 +85,11 @@ function cleanupLocks() {
 }
 
 function readMessage(key) {
-  const bundle = fs.readFileSync(path.join(ROOT, 'crates/brainid-communal/resources/i18n/messages.properties'), 'utf8');
+  const bundle = fs.readFileSync(path.join(ROOT, 'crates/brainid-communal/assets/i18n/zh-CN/main.flt'), 'utf8');
+  const id = key.replaceAll('.', '-');
   for (const line of bundle.split(/\r?\n/)) {
-    if (!line.startsWith(key + '=')) continue;
-    return line.slice(key.length + 1);
+    if (!line.startsWith(id + ' = ')) continue;
+    return line.slice(id.length + 3);
   }
   throw new Error('missing i18n key ' + key);
 }
@@ -180,7 +183,7 @@ async function main() {
     await waitFor('task log ' + label, () => logs.includes(readMessage(key)), 5000);
     check('task log contains ' + label, true);
   }
-  const failurePrefix = readMessage('log.core.task.scheduled.failed').split('{0}')[0];
+  const failurePrefix = readMessage('log.core.task.scheduled.failed').split('{ $arg0 }')[0];
   await wait(300);
   check('no scheduled task failed', !logs.includes(failurePrefix));
   console.log('all scheduled task E2E checks passed');

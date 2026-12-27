@@ -1,26 +1,26 @@
 #!/usr/bin/env node
-// End-to-end verification of the internal OIDC authorization-code flow (client uc) against a
-// running brainid-auth server.
-//
-// Usage:
-//   node scripts/e2e-oidc-flow.mjs <base-url>
-//
-// The script runs the browser-like flow (PKCE S256, state, nonce, password login, code
-// exchange, refresh, USERINFO, introspection, revocation) against one server and prints the
-// normalized outcome. It never prints secrets, cookies or tokens.
-//
-// The UC client is configured with client id "uc" and redirect_uri
-// BRAINID_SERVER_UCPUBLICBASEURL + "/login/oauth2/code/uc".
-// Environment:
-//   BRAINID_E2E_OIDC_CLIENT_SECRET     required; the internal uc client secret configured on both
-//                                      servers (also accepts BRAINID_AUTH_UC_CLIENT_SECRET or
-//                                      BRAINID_AUTH_CLIENTS_UC_SECRET)
-//   BRAINID_E2E_OIDC_REDIRECT_URI      optional; default http://localhost:1989/login/oauth2/code/uc
-//   BRAINID_E2E_ADMIN_USERNAME         password-login username (default parsonbyte)
-//   BRAINID_E2E_ADMIN_PASSWORD         password-login password (default local stack value)
-//   BRAINID_E2E_REDIS_GUARD=off        skip the login-failure / rate-limit counter guard
-//   BRAINID_E2E_REDIS_HOST / PORT / DB / PASSWORD   local Redis used by the guard
-//                                                    (defaults localhost / 6379 / 9)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import crypto from 'node:crypto';
 import net from 'node:net';
@@ -42,7 +42,7 @@ function usage() {
   return 'Usage: node scripts/e2e-oidc-flow.mjs <base-url>';
 }
 
-/** AES-256-GCM wire format of CryptoFacade: base64(iv[12] || ciphertext || tag[16]). */
+
 function encryptPassword(password, secretBase64) {
   const key = Buffer.from(secretBase64, 'base64');
   if (key.length !== 32) {
@@ -60,7 +60,7 @@ class CookieJar {
     this.cookies = new Map();
   }
 
-  /** Applies Set-Cookie like a browser (expired/max-age=0 deletes) and returns normalized effects. */
+
   store(setCookieHeaders) {
     const changes = [];
     for (const header of setCookieHeaders) {
@@ -198,7 +198,7 @@ function sortedParams(url) {
     .sort(([left], [right]) => left.localeCompare(right));
 }
 
-/** Normalized redirect target: own origin becomes <base>, query order is ignored. */
+
 function normalizeLocation(location, baseUrl, options = {}) {
   if (!location) {
     return null;
@@ -348,27 +348,27 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     cookieChanges: response.cookieChanges,
   });
 
-  // 1. Discovery
-  const discovery = await request(baseUrl, jar, 'GET', '/.well-known/openid-configuration');
+
+  const discovery = await request(baseUrl, jar, 'GET', '/connect/uc/.well-known/openid-configuration');
   record('discovery', {
     ...commonStep(discovery),
     body: replaceBase(discovery.body, baseUrl),
   });
   check(
     'discovery answers 200 with the server issuer',
-    discovery.httpStatus === 200 && discovery.body?.issuer === baseUrl,
+    discovery.httpStatus === 200 && discovery.body?.issuer === baseUrl + '/connect/uc',
     'status=' + discovery.httpStatus,
   );
   check(
     'discovery advertises the internal OIDC endpoints',
-    discovery.body?.authorization_endpoint === baseUrl + '/oauth2/authorize' &&
-      discovery.body?.token_endpoint === baseUrl + '/oauth2/token' &&
-      discovery.body?.userinfo_endpoint === baseUrl + '/userinfo' &&
-      discovery.body?.introspection_endpoint === baseUrl + '/oauth2/introspect' &&
-      discovery.body?.revocation_endpoint === baseUrl + '/oauth2/revoke',
+    discovery.body?.authorization_endpoint === baseUrl + '/connect/uc/authorize' &&
+      discovery.body?.token_endpoint === baseUrl + '/connect/uc/token' &&
+      discovery.body?.userinfo_endpoint === baseUrl + '/connect/uc/userinfo' &&
+      discovery.body?.introspection_endpoint === baseUrl + '/connect/uc/introspect' &&
+      discovery.body?.revocation_endpoint === baseUrl + '/connect/uc/revoke',
   );
 
-  // 2. Unauthenticated authorization request (browser Accept => 302 to the login page)
+
   const authorizeQuery = new URLSearchParams({
     response_type: 'code',
     client_id: CLIENT_ID,
@@ -383,7 +383,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     baseUrl,
     jar,
     'GET',
-    '/oauth2/authorize?' + authorizeQuery.toString(),
+    '/connect/uc/authorize?' + authorizeQuery.toString(),
     { headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } },
   );
   record('authorizePending', {
@@ -399,7 +399,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
   );
   const sessionAfterAuthorize = jar.get(SESSION_COOKIE);
 
-  // 3. Login secret (must merge into the existing session instead of replacing it)
+
   const publicSecret = await request(baseUrl, jar, 'GET', API + '/public_secret?type=login');
   const loginSecret = publicSecret.body?.result?.secret;
   check(
@@ -419,7 +419,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     return finish();
   }
 
-  // 4. Password login through the real encrypted form contract, then resume the saved request
+
   const form = new URLSearchParams({
     username: credentials.username,
     password: encryptPassword(credentials.password, loginSecret),
@@ -456,13 +456,13 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
   check(
     'login/continue redirects back to the saved authorization request',
     loginContinue.httpStatus === 302 &&
-      savedLocation?.pathname === '/oauth2/authorize' &&
+      savedLocation?.pathname === '/connect/uc/authorize' &&
       savedLocation.params.some(([key, value]) => key === 'state' && value === state) &&
       savedLocation.params.some(([key]) => key === 'continue'),
     'status=' + loginContinue.httpStatus + ' location=' + loginContinue.location,
   );
 
-  // 5. Authenticated authorization request => authorization code redirect (uc needs no consent)
+
   const authorizeGrant = await request(baseUrl, jar, 'GET', loginContinue.location, {
     headers: { accept: 'text/html' },
   });
@@ -494,7 +494,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     return finish();
   }
 
-  // 5b. Missing PKCE is rejected (only error code and state are compared; description is localized)
+
   const noPkceQuery = new URLSearchParams({
     response_type: 'code',
     client_id: CLIENT_ID,
@@ -503,7 +503,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     state: options.state + '-no-pkce',
     nonce,
   });
-  const missingPkce = await request(baseUrl, jar, 'GET', '/oauth2/authorize?' + noPkceQuery.toString(), {
+  const missingPkce = await request(baseUrl, jar, 'GET', '/connect/uc/authorize?' + noPkceQuery.toString(), {
     headers: { accept: 'text/html' },
   });
   const missingPkceLocation = normalizeLocation(missingPkce.location, baseUrl);
@@ -524,14 +524,14 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     'status=' + missingPkce.httpStatus + ' location=' + missingPkce.location,
   );
 
-  // 6. Authorization code exchange with Basic client auth and PKCE verifier
+
   const tokenForm = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
     redirect_uri: redirectUri,
     code_verifier: verifier,
   });
-  const token = await request(baseUrl, jar, 'POST', '/oauth2/token', {
+  const token = await request(baseUrl, jar, 'POST', '/connect/uc/token', {
     headers: { authorization: authHeader, accept: 'application/json' },
     body: tokenForm.toString(),
   });
@@ -563,8 +563,10 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
   check(
     'access token claims use the legacy scalar audience and requested scopes',
     access.header.alg === 'RS256' &&
-      access.claims.iss === baseUrl &&
-      access.claims.sub === credentials.username &&
+      access.claims.iss === baseUrl + '/connect/uc' &&
+      typeof access.claims.sub === 'string' &&
+      access.claims.sub.length > 0 &&
+      access.claims.sub === idToken.claims.sub &&
       access.claims.aud === CLIENT_ID &&
       access.claims.exp - access.claims.iat === 600 &&
       access.claims.nbf === access.claims.iat &&
@@ -576,7 +578,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
   check(
     'ID token claims include the original nonce, scalar audience, azp and auth_time',
     idToken.header.alg === 'RS256' &&
-      idToken.claims.iss === baseUrl &&
+      idToken.claims.iss === baseUrl + '/connect/uc' &&
       typeof idToken.claims.sub === 'string' &&
       idToken.claims.sub.length > 0 &&
       idToken.claims.aud === CLIENT_ID &&
@@ -590,8 +592,8 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     'nonceMatches=' + (idToken.claims.nonce === nonce) + ' aud=' + JSON.stringify(idToken.claims.aud),
   );
 
-  // 7. USERINFO
-  const userinfo = await request(baseUrl, jar, 'GET', '/userinfo', {
+
+  const userinfo = await request(baseUrl, jar, 'GET', '/connect/uc/userinfo', {
     headers: { authorization: 'Bearer ' + tokens.access_token },
   });
   const userinfoBody = userinfo.body ? { ...userinfo.body } : userinfo.body;
@@ -616,8 +618,8 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     'status=' + userinfo.httpStatus,
   );
 
-  // 8. Introspection (access + refresh)
-  const introspectAccess = await request(baseUrl, jar, 'POST', '/oauth2/introspect', {
+
+  const introspectAccess = await request(baseUrl, jar, 'POST', '/connect/uc/introspect', {
     headers: { authorization: authHeader },
     body: new URLSearchParams({ token: tokens.access_token }).toString(),
   });
@@ -639,7 +641,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
       introspectAccess.body?.iat === access.claims.iat,
     'status=' + introspectAccess.httpStatus + ' active=' + introspectAccess.body?.active,
   );
-  const introspectRefresh = await request(baseUrl, jar, 'POST', '/oauth2/introspect', {
+  const introspectRefresh = await request(baseUrl, jar, 'POST', '/connect/uc/introspect', {
     headers: { authorization: authHeader },
     body: new URLSearchParams({ token: tokens.refresh_token }).toString(),
   });
@@ -658,8 +660,8 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     'status=' + introspectRefresh.httpStatus + ' lifetime=' + (introspectRefresh.body?.exp - introspectRefresh.body?.iat),
   );
 
-  // 9. Refresh-token grant + rotation
-  const refreshed = await request(baseUrl, jar, 'POST', '/oauth2/token', {
+
+  const refreshed = await request(baseUrl, jar, 'POST', '/connect/uc/token', {
     headers: { authorization: authHeader },
     body: new URLSearchParams({
       grant_type: 'refresh_token',
@@ -696,7 +698,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
         refreshedId.claims.exp - refreshedId.claims.iat === 1800,
     );
   }
-  const oldRefresh = await request(baseUrl, jar, 'POST', '/oauth2/introspect', {
+  const oldRefresh = await request(baseUrl, jar, 'POST', '/connect/uc/introspect', {
     headers: { authorization: authHeader },
     body: new URLSearchParams({ token: tokens.refresh_token }).toString(),
   });
@@ -704,7 +706,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     ...commonStep(oldRefresh),
     body: oldRefresh.body,
   });
-  const oldAccess = await request(baseUrl, jar, 'POST', '/oauth2/introspect', {
+  const oldAccess = await request(baseUrl, jar, 'POST', '/connect/uc/introspect', {
     headers: { authorization: authHeader },
     body: new URLSearchParams({ token: tokens.access_token }).toString(),
   });
@@ -716,7 +718,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
     'rotating the refresh token invalidates both the old refresh token and the old access token',
     oldRefresh.body?.active === false && oldAccess.body?.active === false,
   );
-  const reuseRefresh = await request(baseUrl, jar, 'POST', '/oauth2/token', {
+  const reuseRefresh = await request(baseUrl, jar, 'POST', '/connect/uc/token', {
     headers: { authorization: authHeader },
     body: new URLSearchParams({
       grant_type: 'refresh_token',
@@ -734,9 +736,9 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
       Object.keys(reuseRefresh.body || {}).length === 1,
   );
 
-  // 10. Revoke the refreshed access token; USERINFO and introspection see it revoked
+
   if (typeof refreshedTokens.access_token === 'string') {
-    const revoke = await request(baseUrl, jar, 'POST', '/oauth2/revoke', {
+    const revoke = await request(baseUrl, jar, 'POST', '/connect/uc/revoke', {
       headers: { authorization: authHeader },
       body: new URLSearchParams({ token: refreshedTokens.access_token }).toString(),
     });
@@ -749,7 +751,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
       revoke.httpStatus === 200 && revoke.text === '',
       'status=' + revoke.httpStatus,
     );
-    const afterRevokeIntrospect = await request(baseUrl, jar, 'POST', '/oauth2/introspect', {
+    const afterRevokeIntrospect = await request(baseUrl, jar, 'POST', '/connect/uc/introspect', {
       headers: { authorization: authHeader },
       body: new URLSearchParams({ token: refreshedTokens.access_token }).toString(),
     });
@@ -757,7 +759,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
       ...commonStep(afterRevokeIntrospect),
       body: afterRevokeIntrospect.body,
     });
-    const afterRevokeUserinfo = await request(baseUrl, jar, 'GET', '/userinfo', {
+    const afterRevokeUserinfo = await request(baseUrl, jar, 'GET', '/connect/uc/userinfo', {
       headers: { authorization: 'Bearer ' + refreshedTokens.access_token },
     });
     record('userinfoAfterRevoke', {
@@ -765,18 +767,19 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
       body: afterRevokeUserinfo.body,
     });
     check(
-      'revoked access token is inactive in introspection and rejected by USERINFO as bare invalid_token',
+      'revoked access token is inactive in introspection and rejected by USERINFO with invalid_token and the FAQ error URI',
       afterRevokeIntrospect.httpStatus === 200 &&
         afterRevokeIntrospect.body?.active === false &&
         afterRevokeUserinfo.httpStatus === 401 &&
         afterRevokeUserinfo.body?.error === 'invalid_token' &&
-        Object.keys(afterRevokeUserinfo.body || {}).length === 1,
+        afterRevokeUserinfo.body?.error_uri === 'https://brainid.tolim.cn/docs/application/oidc/faq' &&
+        Object.keys(afterRevokeUserinfo.body || {}).sort().join(',') === 'error,error_uri',
       'introspect=' + JSON.stringify(afterRevokeIntrospect.body) + ' userinfo=' + JSON.stringify(afterRevokeUserinfo.body),
     );
   }
 
-  // 11. Authorization code is single use
-  const replay = await request(baseUrl, jar, 'POST', '/oauth2/token', {
+
+  const replay = await request(baseUrl, jar, 'POST', '/connect/uc/token', {
     headers: { authorization: authHeader },
     body: tokenForm.toString(),
   });
@@ -791,8 +794,8 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
       Object.keys(replay.body || {}).length === 1,
   );
 
-  // 12. Wrong client secret is rejected
-  const badClient = await request(baseUrl, jar, 'POST', '/oauth2/token', {
+
+  const badClient = await request(baseUrl, jar, 'POST', '/connect/uc/token', {
     headers: {
       authorization: 'Basic ' + Buffer.from(CLIENT_ID + ':wrong-secret').toString('base64'),
     },
@@ -827,7 +830,7 @@ async function runFlow(baseUrl, credentials, clientSecret, options) {
   }
 }
 
-// --- minimal Redis RESP client used only to snapshot/restore login-failure / rate-limit counters ---
+
 function parseResp(buffer, offset) {
   if (offset >= buffer.length) {
     return null;

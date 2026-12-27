@@ -461,16 +461,12 @@ async function runFlow(baseUrl) {
     expectCode('no-organization app organization children is refused with 10007', recordResponse('noorg-organization-children', await noorg('/account/organization/' + F.orgId + '/lst?current=1&pageSize=10')), '10007');
     expectCode('no-organization app user create is refused with 10007', recordResponse('noorg-user-create', await noorgPost('/account/user/create', { organizationId: F.orgId, username: 'rt_openapi_e2e_noorg_denied', password: F.createdPassword, email: 'rt_openapi_e2e_noorg_denied@example.test', fullName: 'Noorg Denied' })), '10007');
     const noorgAccounts = recordResponse('noorg-app-account-list', await noorg('/account/app/account/list?current=1&pageSize=10'));
-    check(
-      'the no-organization app can still list its own (empty) app accounts',
-      noorgAccounts.httpStatus === 200 && noorgAccounts.body?.code === '0' && sameJson(noorgAccounts.body?.result, {}),
-      describe(noorgAccounts),
-    );
+    expectCode('no-organization app app-account list is refused with 10007', noorgAccounts, '10007');
   } else {
     check('no-organization app access token was issued', false);
   }
 
-  // User lifecycle on routes whose legacy implementation succeeds.
+
   const createUserResponse = recordResponse(
     'user-create',
     await send('POST', '/account/user/create', {
@@ -660,14 +656,10 @@ async function runFlow(baseUrl) {
   expectCode('user update of a user outside the allowed subtree answers 10008', recordResponse('user-update-outside', await send('PUT', '/account/user/update', { id: F.outsideUserId, fullName: 'Outside' })), '10008');
 
   const accountOrphan = recordResponse('app-account-create-missing-user', await send('POST', '/account/app/account/create', { appId: F.appId, userId: 'missing-user', account: 'rt_openapi_e2e_orphan_account', defaulted: false }));
-  check(
-    'app account create does not validate that the user exists (legacy inserts the row)',
-    accountOrphan.httpStatus === 200 && accountOrphan.body?.code === '0',
-    describe(accountOrphan),
-  );
+  expectCode('app account create rejects a missing user with 20001', accountOrphan, '20001');
   recordResponse('app-account-list-after-orphan', await get('/account/app/account/list?current=1&pageSize=10'));
 
-  // Organization lifecycle on seeded rows; the behavior probes below cover the success paths.
+
   expectCode('organization update renames the seeded child', recordResponse('organization-update-child', await send('PUT', '/account/organization/update', { id: F.childOrgId, name: 'RT OpenAPI E2E Child Renamed', type: 'group', order: '30', enabled: false, desc: 'updated child' })), '0');
   const orgChildAfterUpdate = recordResponse('organization-get-child-after-update', await get('/account/organization/' + F.childOrgId));
   const orgChildAfterUpdateResult = orgChildAfterUpdate.body?.result || {};

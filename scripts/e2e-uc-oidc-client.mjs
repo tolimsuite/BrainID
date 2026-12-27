@@ -298,7 +298,7 @@ async function runFlow(pair, credentials) {
     'UC authorization entry redirects to the auth authorize endpoint and sets the UC session slot',
     start.httpStatus === 302 &&
       startLocation?.origin === '<auth>' &&
-      startLocation?.pathname === '/oauth2/authorize' &&
+      startLocation?.pathname === '/connect/uc/authorize' &&
       start.cookieChanges.includes(SESSION_COOKIE + ':set') &&
       JSON.stringify(baseStep(start).sessionSlots) === JSON.stringify(['uc']),
     'status=' + start.httpStatus + ' origin=' + startLocation?.origin + ' path=' + startLocation?.pathname + ' slots=' + JSON.stringify(baseStep(start).sessionSlots),
@@ -385,7 +385,7 @@ async function runFlow(pair, credentials) {
     'login/continue redirects to the saved authorization request with its original state and continue marker',
     loginContinue.httpStatus === 302 &&
       continueLocation?.origin === '<auth>' &&
-      continueLocation?.pathname === '/oauth2/authorize' &&
+      continueLocation?.pathname === '/connect/uc/authorize' &&
       continueParams.has('continue') &&
       continueParams.get('state')?.join(' ') === '<state>' &&
       loginContinue.location !== null &&
@@ -840,9 +840,6 @@ async function main() {
   }
   pair.authBase = pair.authBase.replace(/\/+$/, '');
   pair.ucBase = pair.ucBase.replace(/\/+$/, '');
-  if (new URL(pair.authBase).hostname !== new URL(pair.ucBase).hostname) {
-    throw new Error('auth and uc URLs must share a hostname for the shared browser cookie jar');
-  }
   const credentials = {
     username: process.env.BRAINID_E2E_ADMIN_USERNAME || DEFAULT_USERNAME,
     password: process.env.BRAINID_E2E_ADMIN_PASSWORD || DEFAULT_PASSWORD,

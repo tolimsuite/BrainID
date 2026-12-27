@@ -19,6 +19,10 @@ const SOURCE_CODE = 'gapidpsyncfeishu0000000000000001';
 const VERIFY_TOKEN = 'e2e-verify-token';
 const ENCRYPT_KEY = 'e2e-encrypt-key';
 const DEBUG = Boolean(process.env.BRAINID_E2E_IDP_SYNC_DEBUG);
+const AUTH_BASE = (process.env.BRAINID_E2E_AUTH_URL || process.env.BRAINID_SERVER_AUTHPUBLICBASEURL || 'http://localhost:1990').replace(/\/+$/, '');
+const SESSION_COOKIE = '__Secure-Session-Cookie-44wiygwj';
+const CSRF_COOKIE = '__Host-Csrf-Cookie-9gw1t3s3';
+let mgtRedirectBackup = null;
 
 function psql(sql) {
   return execFileSync('docker', ['exec', '-i', DB_CONTAINER, 'psql', '-U', 'brainid', '-d', 'brainid', '-v', 'ON_ERROR_STOP=1', '-At', '-F', '|'], { input: sql, encoding: 'utf8' }).trim();
@@ -71,6 +75,10 @@ function cleanup() {
   ].join(';') + ';';
   psql(sql);
   redis('DEL', 'brainid:lock:keys:' + SOURCE_ID);
+  const replayKeys = execFileSync('docker', ['exec', REDIS_CONTAINER, 'redis-cli', '-n', String(REDIS_DB), '--raw', '--scan', '--pattern', 'brainid:identity_source:webhook:feishu:*'], { encoding: 'utf8' }).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (replayKeys.length > 0) {
+    execFileSync('docker', ['exec', REDIS_CONTAINER, 'redis-cli', '-n', String(REDIS_DB), 'DEL', ...replayKeys], { stdio: ['ignore', 'ignore', 'inherit'] });
+  }
 }
 async function cleanupAuditDocuments() {
   const elasticsearch = process.env.BRAINID_E2E_ELASTICSEARCH_URL || 'http://localhost:9200';
@@ -237,37 +245,117 @@ async function sendEvent(plaintext) {
   try { body = JSON.parse(text); } catch { body = null; }
   return { status: response.status, body, text };
 }
-function eventBody(type, object) {
-  return JSON.stringify({ token: VERIFY_TOKEN, header: { event_type: type }, event: { object } });
+async function waitForCheck(name, predicate, timeoutMs = 10000, intervalMs = 100) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await predicate()) {
+      check(name, true);
+      return;
+    }
+    await wait(intervalMs);
+  }
+  check(name, false, 'timed out waiting for condition');
 }
 
-function seedAdminSession() {
-  const sessionId = crypto.randomUUID();
-  const adminId = psql("SELECT id_ FROM brainid_user WHERE username_ = 'parsonbyte' AND COALESCE(is_deleted, false) = false LIMIT 1");
-  if (!adminId) {
-    throw new Error('initial administrator not found for IDP sync E2E');
-  }
-  const context = JSON.stringify({
-    authentication: {
-      authenticated: true,
-      principal: {
-        id: adminId,
-        username: 'parsonbyte',
-        userType: { type: 'admin', name: 'Administrator' },
-        authorities: ['admin'],
-      },
-    },
-  });
-  const now = Date.now();
-  const key = 'brainid:mgt:session:sessions:' + sessionId;
-  redis('HSET', key, 'sessionAttr:BRAINID_SECURITY_CONTEXT', context, 'maxInactiveInterval', '1800', 'lastAccessedTime', String(now), 'creationTime', String(now - 1000));
-  redis('EXPIRE', key, '3600');
-  return { sessionId, key };
+function eventBody(type, object) {
+  return JSON.stringify({ token: VERIFY_TOKEN, header: { event_type: type, event_id: 'e2e-' + crypto.randomUUID() }, event: { object } });
 }
+
+function encryptPassword(password, secretBase64) {
+  const key = Buffer.from(secretBase64, 'base64');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(password, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([iv, ciphertext, tag]).toString('base64');
+}
+
+function patchMgtRedirectUri() {
+  const appId = scalar("SELECT id_ FROM brainid_app WHERE code_ = 'mgt' AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1");
+  if (!appId) throw new Error('first-party mgt application not found for IDP sync E2E login');
+  const configRow = rows("SELECT id_, redirect_uris FROM brainid_app_oidc_config WHERE app_id = " + sq(appId) + " AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1")[0];
+  if (!configRow) throw new Error('mgt oidc config not found for IDP sync E2E login');
+  const [configId, rawUris] = configRow;
+  const uris = JSON.parse(rawUris);
+  const callback = BASE + '/login/oauth2/code/mgt';
+  if (!uris.includes(callback)) {
+    mgtRedirectBackup = { configId, rawUris };
+    uris.push(callback);
+    psql('UPDATE brainid_app_oidc_config SET redirect_uris = ' + sq(JSON.stringify(uris)) + ' WHERE id_ = ' + sq(configId));
+  }
+}
+
+function restoreMgtRedirectUri() {
+  if (!mgtRedirectBackup) return;
+  psql('UPDATE brainid_app_oidc_config SET redirect_uris = ' + sq(mgtRedirectBackup.rawUris) + ' WHERE id_ = ' + sq(mgtRedirectBackup.configId));
+  mgtRedirectBackup = null;
+}
+
+function storeCookies(jar, response) {
+  const setCookies = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
+  for (const header of setCookies) {
+    const parts = header.split(';');
+    const eq = parts[0].indexOf('=');
+    if (eq < 0) continue;
+    const name = parts[0].slice(0, eq).trim();
+    const value = parts[0].slice(eq + 1).trim();
+    const expired = value === '' || parts.slice(1).some((a) => /^max-age\s*=\s*0$/i.test(a.trim()));
+    if (expired) jar.delete(name); else jar.set(name, value);
+  }
+}
+
+function jarHeader(jar) {
+  return [...jar].map(([k, v]) => k + '=' + v).join('; ');
+}
+
+async function seedAdminSession() {
+  const username = process.env.BRAINID_E2E_ADMIN_USERNAME || 'parsonbyte';
+  const password = process.env.BRAINID_E2E_ADMIN_PASSWORD || 'Brainid@2026';
+  const jar = new Map();
+  const go = async (base, path, options = {}) => {
+    const headers = { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', ...(options.headers || {}) };
+    if (jarHeader(jar)) headers.cookie = jarHeader(jar);
+    const method = options.method || 'GET';
+    if (method !== 'GET' && method !== 'HEAD' && path.startsWith(API) && jar.get(CSRF_COOKIE)) {
+      headers['brainid-csrf'] = jar.get(CSRF_COOKIE);
+    }
+    const response = await fetch(new URL(path, base), { method, headers, body: options.body, redirect: 'manual' });
+    storeCookies(jar, response);
+    return response;
+  };
+  const start = await go(BASE, '/oauth2/authorization/mgt');
+  if (start.status !== 302 || !start.headers.get('location')) throw new Error('mgt authorization start failed: ' + start.status);
+  let res = await go(AUTH_BASE, start.headers.get('location'));
+  if (res.status === 302 && new URL(res.headers.get('location'), AUTH_BASE).pathname === '/login') {
+    const secretResponse = await go(AUTH_BASE, `${API}/public_secret?type=login`, { headers: { accept: 'application/json' } });
+    const secretBody = await secretResponse.json();
+    const secret = secretBody?.result?.secret;
+    if (typeof secret !== 'string') throw new Error('idp sync login public_secret failed');
+    const form = new URLSearchParams({ username, password: encryptPassword(password, secret), 'remember-me': 'false' });
+    const login = await go(AUTH_BASE, `${API}/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+      body: form.toString(),
+    });
+    if (login.status !== 200) throw new Error('idp sync login failed: ' + login.status);
+    const loginBody = await login.json();
+    if (loginBody?.success !== true) throw new Error('idp sync login rejected: ' + JSON.stringify(loginBody));
+    const cont = await go(AUTH_BASE, `${API}/login/continue`);
+    if (cont.status !== 302 || !cont.headers.get('location')) throw new Error('idp sync login continue failed: ' + cont.status);
+    res = await go(AUTH_BASE, cont.headers.get('location'));
+  }
+  if (res.status !== 302 || !res.headers.get('location')) throw new Error('mgt authorize grant failed: ' + res.status);
+  const callback = await go(BASE, res.headers.get('location'));
+  if (callback.status !== 302) throw new Error('mgt callback failed: ' + callback.status);
+  const sessionCookie = jar.get(SESSION_COOKIE) || '';
+  const csrf = jar.get(CSRF_COOKIE) || '';
+  if (!sessionCookie || !csrf) throw new Error('idp sync login did not establish mgt session cookies');
+  return { sessionCookie, csrf };
+}
+
 function authHeaders(session, csrf) {
-  const encoded = Buffer.from('mgt=' + session.sessionId).toString('base64url');
   return {
-    Cookie: '__Secure-Session-Cookie-44wiygwj=v1.' + encoded + '; __Host-Csrf-Cookie-9gw1t3s3=' + csrf,
+    Cookie: `${SESSION_COOKIE}=${session.sessionCookie}; ${CSRF_COOKIE}=${csrf}`,
     'brainid-csrf': csrf,
   };
 }
@@ -302,7 +390,6 @@ function assertSorted(actual, expected, name) {
 async function main() {
   let child = null;
   let logs = '';
-  const sessionKeys = [];
   await new Promise((resolve) => providerServer.listen(0, '127.0.0.1', resolve));
   const providerPort = providerServer.address().port;
   const providerOrigin = 'http://127.0.0.1:' + providerPort;
@@ -318,10 +405,12 @@ async function main() {
     Object.assign(env, {
       PORT: String(PORT),
       BRAINID_SERVER_MGTPUBLICBASEURL: BASE,
-      BRAINID_SERVER_AUTHPUBLICBASEURL: process.env.BRAINID_SERVER_AUTHPUBLICBASEURL || 'http://localhost:1990',
+      BRAINID_SERVER_AUTHPUBLICBASEURL: AUTH_BASE,
+      BRAINID_SERVER_AUTHINTERNALBASEURL: process.env.BRAINID_SERVER_AUTHINTERNALBASEURL || AUTH_BASE,
       BRAINID_SERVER_UCPUBLICBASEURL: process.env.BRAINID_SERVER_UCPUBLICBASEURL || 'http://localhost:1989',
       BRAINID_SERVER_OPENAPIPUBLICBASEURL: process.env.BRAINID_SERVER_OPENAPIPUBLICBASEURL || 'http://localhost:1988',
       BRAINID_AUTH_MGT_CLIENT_SECRET: process.env.BRAINID_AUTH_MGT_CLIENT_SECRET || 'changemechangeme',
+      BRAINID_SESSION_COOKIE_DOMAIN: '',
       BRAINID_REDIS_DATABASE: String(REDIS_DB),
       BRAINID_IDENTITY_SOURCE_FEISHU_BASE_URL: providerOrigin,
       BRAINID_IDENTITY_SOURCE_DINGTALK_BASE_URL: providerOrigin,
@@ -341,9 +430,9 @@ async function main() {
       return count >= 1;
     }, 15000, 200);
     console.log('redis event listener is subscribed');
-    const session = seedAdminSession();
-    sessionKeys.push(session.key);
-    const csrf = 'e2e-csrf-token-1';
+    patchMgtRedirectUri();
+    const session = await seedAdminSession();
+    const csrf = session.csrf;
     const first = await syncHttp(session, csrf);
     check('sync execute returns 200', first.status === 200, first.status + ' ' + first.text);
     check('sync execute returns success', Boolean(first.body && first.body.success), first.text);
@@ -391,37 +480,35 @@ async function main() {
     addUser(providerState, makeUser('fs_u5', 'Eve', '13700137000', 'eve@example.com', ['d11']));
     const created = await sendEvent(eventBody('contact.user.created_v3', { user_id: 'fs_u5' }));
     check('user add event returns 200', created.status === 200, created.status + ' ' + created.text);
-    check('user add event creates the user', scalar('SELECT full_name FROM brainid_user WHERE username_ = $$fs_u5$$ AND identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)') === 'Eve');
+    await waitForCheck('user add event creates the user', () => scalar('SELECT full_name FROM brainid_user WHERE username_ = $$fs_u5$$ AND identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)') === 'Eve');
     providerState.allUsers.get('fs_u5').name = 'Eve Updated';
     providerState.allUsers.get('fs_u5').nickname = 'Eve Updated';
     const modified = await sendEvent(eventBody('contact.user.updated_v3', { user_id: 'fs_u5' }));
     check('user modify event returns 200', modified.status === 200, modified.status + ' ' + modified.text);
-    check('user modify event updates the user', scalar('SELECT full_name FROM brainid_user WHERE username_ = $$fs_u5$$ AND identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)') === 'Eve Updated');
+    await waitForCheck('user modify event updates the user', () => scalar('SELECT full_name FROM brainid_user WHERE username_ = $$fs_u5$$ AND identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)') === 'Eve Updated');
     addExtraDept(providerState, 'd9', '0', 'Research', '2');
     const deptCreated = await sendEvent(eventBody('contact.department.created_v3', { open_department_id: 'd9' }));
     check('department create event returns 200', deptCreated.status === 200, deptCreated.status + ' ' + deptCreated.text);
-    const d9Name = scalar('SELECT name_ FROM brainid_organization WHERE external_id = $$d9$$ AND identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)');
-    check('department create event creates the organization', d9Name === 'Research', String(d9Name));
+    await waitForCheck('department create event creates the organization', () => scalar('SELECT name_ FROM brainid_organization WHERE external_id = $$d9$$ AND identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)') === 'Research');
     providerState.extraDepts.get('d9').name = 'Research Lab';
     const deptModified = await sendEvent(eventBody('contact.department.updated_v3', { open_department_id: 'd9' }));
     check('department modify event returns 200', deptModified.status === 200, deptModified.status + ' ' + deptModified.text);
-    check('department modify event updates the organization', scalar('SELECT name_ FROM brainid_organization WHERE external_id = $$d9$$ AND identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)') === 'Research Lab');
+    await waitForCheck('department modify event updates the organization', () => scalar('SELECT name_ FROM brainid_organization WHERE external_id = $$d9$$ AND identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)') === 'Research Lab');
     const d9Id = scalar('SELECT id_ FROM brainid_organization WHERE external_id = $$d9$$ AND identity_source_id = ' + sq(SOURCE_ID));
     psql("INSERT INTO brainid_app_access_policy (id_, app_id, subject_id, subject_type, is_enabled, create_by, update_by, is_deleted, create_time, update_time) VALUES ('fd0f10a0-0000-4000-8000-0000000000c1', 'fd0f10a0-0000-4000-8000-0000000000c2', " + sq(d9Id) + ", 'ORGANIZATION', TRUE, 'e2e', 'e2e', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
     const deptRemoved = await sendEvent(eventBody('contact.department.deleted_v3', { open_department_id: 'd9' }));
     check('department remove event returns 200', deptRemoved.status === 200, deptRemoved.status + ' ' + deptRemoved.text);
-    check('department remove event soft deletes the organization', scalar('SELECT is_deleted FROM brainid_organization WHERE id_ = ' + sq(d9Id)) === 't');
-    check('department remove event cleans access policies', scalar('SELECT is_deleted FROM brainid_app_access_policy WHERE id_ = $$fd0f10a0-0000-4000-8000-0000000000c1$$') === 't');
+    await waitForCheck('department remove event soft deletes the organization', () => scalar('SELECT is_deleted FROM brainid_organization WHERE id_ = ' + sq(d9Id)) === 't');
+    await waitForCheck('department remove event cleans access policies', () => scalar('SELECT is_deleted FROM brainid_app_access_policy WHERE id_ = $$fd0f10a0-0000-4000-8000-0000000000c1$$') === 't');
     const u1Id = scalar('SELECT id_ FROM brainid_user WHERE username_ = $$fs_u1$$ AND identity_source_id = ' + sq(SOURCE_ID));
     psql("INSERT INTO brainid_user_group_member (id_, group_id, user_id, create_by, update_by, is_deleted, create_time, update_time) VALUES ('fd0f10a0-0000-4000-8000-0000000000c3', 'fd0f10a0-0000-4000-8000-0000000000c4', " + sq(u1Id) + ", 'e2e', 'e2e', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP); INSERT INTO brainid_app_access_policy (id_, app_id, subject_id, subject_type, is_enabled, create_by, update_by, is_deleted, create_time, update_time) VALUES ('fd0f10a0-0000-4000-8000-0000000000c5', 'fd0f10a0-0000-4000-8000-0000000000c2', " + sq(u1Id) + ", 'USER', TRUE, 'e2e', 'e2e', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
     const userRemoved = await sendEvent(eventBody('contact.user.deleted_v3', { user_id: 'fs_u1' }));
     check('user remove event returns 200', userRemoved.status === 200, userRemoved.status + ' ' + userRemoved.text);
-    check('user remove event soft deletes the user', scalar('SELECT is_deleted FROM brainid_user WHERE id_ = ' + sq(u1Id)) === 't');
-    check('user remove event cleans group memberships', scalar('SELECT is_deleted FROM brainid_user_group_member WHERE id_ = $$fd0f10a0-0000-4000-8000-0000000000c3$$') === 't');
+    await waitForCheck('user remove event soft deletes the user', () => scalar('SELECT is_deleted FROM brainid_user WHERE id_ = ' + sq(u1Id)) === 't');
+    await waitForCheck('user remove event cleans group memberships', () => scalar('SELECT is_deleted FROM brainid_user_group_member WHERE id_ = $$fd0f10a0-0000-4000-8000-0000000000c3$$') === 't');
     check('user access policies are left intact', scalar('SELECT is_deleted FROM brainid_app_access_policy WHERE id_ = $$fd0f10a0-0000-4000-8000-0000000000c5$$') === 'f');
-    check('user remove event cleans organization memberships', Number(scalar('SELECT COUNT(*) FROM brainid_organization_member WHERE user_id = ' + sq(u1Id) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)')) === 0);
-    const eventRecords = Number(scalar('SELECT COUNT(*) FROM brainid_identity_source_event_record WHERE identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)'));
-    check('event records are written', eventRecords >= 6, String(eventRecords));
+    await waitForCheck('user remove event cleans organization memberships', () => Number(scalar('SELECT COUNT(*) FROM brainid_organization_member WHERE user_id = ' + sq(u1Id) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)')) === 0);
+    await waitForCheck('event records are written', () => Number(scalar('SELECT COUNT(*) FROM brainid_identity_source_event_record WHERE identity_source_id = ' + sq(SOURCE_ID) + ' AND (is_deleted IS NULL OR is_deleted = FALSE)')) >= 6);
     const beforeLock = manualSuccessCount();
     redis('SET', 'brainid:lock:keys:' + SOURCE_ID, 'e2e-other-holder', 'EX', '5');
     redis('PUBLISH', CHANNEL, JSON.stringify({ id: SOURCE_ID, identitySourceEventType: 'SYNC' }));
@@ -449,7 +536,7 @@ async function main() {
     throw error;
   } finally {
     if (child) { child.kill('SIGTERM'); await wait(300); if (!child.killed) child.kill('SIGKILL'); }
-    for (const key of sessionKeys) { try { redis('DEL', key); } catch {} }
+    try { restoreMgtRedirectUri(); } catch (error) { console.error('mgt redirect restore failed: ' + error.message); }
     try { cleanup(); } catch (error) { console.error('cleanup failed: ' + error.message); }
     await cleanupAuditDocuments();
     providerServer.close();

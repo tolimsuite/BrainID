@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// End-to-end verification for the auth login-chain audit listeners and concurrent session
-// maximum enforcement. It runs the scenarios against a Rust auth server, reads the
-// brainid_audit SQL row and the Elasticsearch document by request id, and reports the
-// normalized outcomes.
-//
-// Usage:
-//   node scripts/e2e-auth-residual.mjs <auth-url>
-//   BRAINID_E2E_SESSION_MAXIMUM=1 node scripts/e2e-auth-residual.mjs <auth-url>
-//
-// The optional session-maximum pass temporarily inserts/updates the single
-// security.basic.session_maximum setting row and restores it afterwards. Do not run that pass
-// while other agents depend on concurrent auth logins of the same users.
-//
-// Prerequisites: local PostgreSQL/Redis/Elasticsearch middleware (default container names) and
-// a running Rust brainid-auth. Uses a unique temporary brainid_user row
-// cloned from the administrator password hash and removes it afterwards.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -65,7 +65,7 @@ function redisDel(key) {
   }
 }
 
-/** AES-256-GCM wire format of CryptoFacade: base64(iv[12] || ciphertext || tag[16]). */
+
 function encryptPassword(password, secretBase64) {
   const key = Buffer.from(secretBase64, 'base64');
   if (key.length !== 32) throw new Error('login secret is not a 256-bit key');
@@ -122,8 +122,8 @@ async function request(baseUrl, jar, method, path, { requestId, body, headers = 
     mergedHeaders['content-type'] = 'application/x-www-form-urlencoded';
   }
   const targetUrl = new URL(path, baseUrl);
-  // legacy TraceFilter reads request-id from the query parameter before the header; Rust
-  // reads the header. Send both so both servers record the same trace id.
+
+
   if (requestId) targetUrl.searchParams.set('request-id', requestId);
   const response = await fetch(targetUrl, {
     method,
@@ -198,7 +198,7 @@ function normalizeContent(content) {
       return Object.fromEntries(Object.entries(parsed).sort(([left], [right]) => left.localeCompare(right)));
     }
   } catch {
-    // Plain text failure content.
+
   }
   return content;
 }
@@ -276,7 +276,7 @@ async function runAuditChecks(label, baseUrl, username, password, stamp) {
   assert(loginEs._source?.event?.type === 'brainid:event:login:uc', `${label}: ES login event type mismatch`);
 
   const logoutRequest = `${label}-logout-${stamp}`;
-  const logout = await request(baseUrl, jar, 'POST', `${API}/logout`, { requestId: logoutRequest });
+  const logout = await request(baseUrl, jar, 'POST', '/connect/logout', { requestId: logoutRequest });
   assert(logout.status === 200 && logout.body?.success === true, `${label}: logout failed with ${logout.status}`);
   const logoutRow = await waitForSqlAudit(logoutRequest);
   const logoutEs = await waitForEsAudit(logoutRequest);
@@ -358,8 +358,8 @@ async function runConcurrency(label, baseUrl, username, password, stamp, maximum
     requestId: `${label}-max-expired-${stamp}`,
   });
   assert(
-    expired.status === 401 && expired.body?.status === 'EX000203',
-    `${label}: oldest session request should be 401 EX000203, got ${expired.status} ${expired.body?.status}`,
+    expired.status === 200 && expired.body?.result?.authenticated === false,
+    `${label}: oldest session must be revoked, got ${expired.status} authenticated=${expired.body?.result?.authenticated}`,
   );
   const newest = await request(baseUrl, jars[jars.length - 1], 'GET', `${API}/session/current_status`, {
     requestId: `${label}-max-newest-${stamp}`,
@@ -369,7 +369,7 @@ async function runConcurrency(label, baseUrl, username, password, stamp, maximum
     `${label}: newest session should still authenticate (${newest.status})`,
   );
   for (let index = 1; index < jars.length; index += 1) {
-    await request(baseUrl, jars[index], 'POST', `${API}/logout`, {
+    await request(baseUrl, jars[index], 'POST', '/connect/logout', {
       requestId: `${label}-max-logout-${index}-${stamp}`,
     });
   }

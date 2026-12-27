@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { auditChromeButtons, auditPageButtons } from './button-audit';
 import { expectNoConsoleErrors, watchConsole } from './helpers';
 
 const pages: ReadonlyArray<{ path: string; anchor: string }> = [
@@ -31,4 +32,14 @@ test.describe('uc pages', () => {
 
     expectNoConsoleErrors(errors);
   });
+
+  test('clicks shared chrome buttons', async ({ page }) => {
+    await auditChromeButtons(page, { sidebar: false, path: '/account?type=security' });
+  });
+
+  for (const { path } of pages) {
+    test(`clicks every page button on ${path}`, async ({ page }, testInfo) => {
+      await auditPageButtons(page, path, testInfo);
+    });
+  }
 });

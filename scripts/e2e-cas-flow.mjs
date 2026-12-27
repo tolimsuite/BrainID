@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Scripted Rust end-to-end proof for the hosted UC CAS endpoints.
-// It logs in through the real UC OIDC client chain, issues CAS tickets, validates them
-// through the 2.0, p3, legacy v1 and proxy endpoints, checks single use and logs out.
+
+
+
 import crypto from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
 import { FIXTURE } from './e2e-cas-fixture.mjs';
 
 const API = '/apis/brainid.tolim.cn/v1';
-const CAS_BASE = API + '/authorize/cas/' + FIXTURE.appCode;
+const CAS_BASE = '/connect/' + FIXTURE.appCode + '/cas';
 const CSRF_COOKIE = '__Host-Csrf-Cookie-9gw1t3s3';
 const SESSION_COOKIE = '__Secure-Session-Cookie-44wiygwj';
 const ACCEPT_HTML = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
@@ -335,11 +335,21 @@ function startPgtCallbackServer(port) {
       res.end('ok');
     });
     server.once('error', reject);
-    server.listen(port, '127.0.0.1', () => {
+    server.listen(port, process.env.BRAINID_E2E_CAS_CALLBACK_BIND || '127.0.0.1', () => {
       state.close = () => new Promise((done) => server.close(() => done()));
       resolve(state);
     });
   });
+}
+
+async function waitAnonymousSession(baseUrl, jar) {
+  const deadline = Date.now() + 5000;
+  let response = await request(baseUrl, jar, 'GET', API + '/session/current_status');
+  while (Date.now() < deadline && response.body?.result?.authenticated !== false) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    response = await request(baseUrl, jar, 'GET', API + '/session/current_status');
+  }
+  return response;
 }
 
 async function runFlow(pair, credentials, callbackServer) {
@@ -377,7 +387,7 @@ async function runFlow(pair, credentials, callbackServer) {
   const anon = await request(ucBase, new CookieJar(), 'GET', withQuery(CAS_BASE + '/login', { service: FIXTURE.serviceUrl }), html);
   const anonLocation = normalizeLocation(anon.location, ucBase, flowBases);
   record('casLoginAnonymousHtml', { httpStatus: anon.httpStatus, location: anonLocation });
-  check('anonymous browser CAS login redirects to the UC login page', anon.httpStatus === 302 && anonLocation?.origin === '<uc>' && anonLocation?.pathname === '/login', 'status=' + anon.httpStatus + ' origin=' + anonLocation?.origin + ' path=' + anonLocation?.pathname);
+  check('anonymous browser CAS login redirects to the auth login page', anon.httpStatus === 302 && anonLocation?.origin === '<auth>' && anonLocation?.pathname === '/login', 'status=' + anon.httpStatus + ' origin=' + anonLocation?.origin + ' path=' + anonLocation?.pathname);
 
   const anonJson = await request(ucBase, new CookieJar(), 'GET', withQuery(CAS_BASE + '/login', { service: FIXTURE.serviceUrl }));
   record('casLoginAnonymousJson', { httpStatus: anonJson.httpStatus, body: normalizeBody(anonJson.body) });
@@ -571,7 +581,7 @@ async function runFlow(pair, credentials, callbackServer) {
   });
   check('CAS logout redirects to the allowed service', logout.httpStatus === 302 && logoutLocation?.origin === '<app>' && logoutLocation?.pathname === '/cas/service' && !logoutLocation.params.some(([key]) => key === 'ticket'), 'status=' + logout.httpStatus + ' origin=' + logoutLocation?.origin + ' path=' + logoutLocation?.pathname);
 
-  const afterLogoutStatus = await request(ucBase, jar, 'GET', API + '/session/current_status');
+  const afterLogoutStatus = await waitAnonymousSession(ucBase, jar);
   record('ucAfterCasLogoutStatus', { httpStatus: afterLogoutStatus.httpStatus, body: normalizeBody(afterLogoutStatus.body) });
   check('the UC session is anonymous after CAS logout', afterLogoutStatus.httpStatus === 200 && afterLogoutStatus.body?.result?.authenticated === false, 'status=' + afterLogoutStatus.httpStatus + ' authenticated=' + afterLogoutStatus.body?.result?.authenticated);
 
@@ -582,7 +592,7 @@ async function runFlow(pair, credentials, callbackServer) {
   const afterLogoutLogin = await request(ucBase, jar, 'GET', withQuery(CAS_BASE + '/login', { service: FIXTURE.serviceUrl }), html);
   const afterLogoutLocation = normalizeLocation(afterLogoutLogin.location, ucBase, flowBases);
   record('casLoginAfterLogoutHtml', { httpStatus: afterLogoutLogin.httpStatus, location: afterLogoutLocation });
-  check('CAS login after logout redirects back to the UC login page', afterLogoutLogin.httpStatus === 302 && afterLogoutLocation?.origin === '<uc>' && afterLogoutLocation?.pathname === '/login', 'status=' + afterLogoutLogin.httpStatus + ' origin=' + afterLogoutLocation?.origin + ' path=' + afterLogoutLocation?.pathname);
+  check('CAS login after logout redirects back to the auth login page', afterLogoutLogin.httpStatus === 302 && afterLogoutLocation?.origin === '<auth>' && afterLogoutLocation?.pathname === '/login', 'status=' + afterLogoutLogin.httpStatus + ' origin=' + afterLogoutLocation?.origin + ' path=' + afterLogoutLocation?.pathname);
 
   const anonLogoutJar = new CookieJar();
   const anonLogoutRedirect = await request(ucBase, anonLogoutJar, 'GET', CAS_BASE + '/logout', html);
@@ -594,7 +604,7 @@ async function runFlow(pair, credentials, callbackServer) {
   });
   const anonymousLogoutLocation = normalizeLocation(anonymousLogout.location, ucBase, flowBases);
   record('casLogoutAnonymous', { httpStatus: anonymousLogout.httpStatus, location: anonymousLogoutLocation });
-  check('anonymous CAS logout without service redirects to the UC login page after confirmation', anonymousLogout.httpStatus === 302 && anonymousLogoutLocation?.origin === '<uc>' && anonymousLogoutLocation?.pathname === '/login', 'status=' + anonymousLogout.httpStatus + ' origin=' + anonymousLogoutLocation?.origin + ' path=' + anonymousLogoutLocation?.pathname);
+  check('anonymous CAS logout without service redirects to the auth login page after confirmation', anonymousLogout.httpStatus === 302 && anonymousLogoutLocation?.origin === '<auth>' && anonymousLogoutLocation?.pathname === '/login', 'status=' + anonymousLogout.httpStatus + ' origin=' + anonymousLogoutLocation?.origin + ' path=' + anonymousLogoutLocation?.pathname);
 
   return finish();
 }
@@ -880,9 +890,6 @@ async function main() {
   }
   pair.authBase = pair.authBase.replace(/\/+$/, '');
   pair.ucBase = pair.ucBase.replace(/\/+$/, '');
-  if (new URL(pair.authBase).hostname !== new URL(pair.ucBase).hostname) {
-    throw new Error('auth and uc URLs must share a hostname for the shared browser cookie jar');
-  }
   const credentials = {
     username: process.env.BRAINID_E2E_ADMIN_USERNAME || DEFAULT_USERNAME,
     password: process.env.BRAINID_E2E_ADMIN_PASSWORD || DEFAULT_PASSWORD,

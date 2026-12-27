@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// Seeds or removes the temporary JWT and SAML fixtures used by e2e-jwt-flow.mjs.
-//
-// Usage:
-//   node scripts/e2e-jwt-seed.mjs            # upsert both apps, configs and certs
-//   node scripts/e2e-jwt-seed.mjs --cleanup  # delete the fixture rows and protocol Redis keys
-//
-// Keys/certificates are generated at seed time (never committed): a Node RSA-2048 PKCS8/SPKI
-// pair for the JWT app and an openssl self-signed RSA-2048 certificate for the SAML app.
-// Requires Docker access to the local PostgreSQL container. Override names with
-// BRAINID_E2E_PG_CONTAINER, BRAINID_E2E_PG_USER, BRAINID_E2E_PG_DB,
-// BRAINID_E2E_REDIS_CONTAINER, BRAINID_E2E_REDIS_DB.
+
+
+
+
+
+
+
+
+
+
+
 
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -92,12 +92,12 @@ if (cleanup) {
 }
 
 function appInsert(spec, protocol, template, remark) {
-  return 'INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_type, init_login_url, authorization_type, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, is_deleted, open_api_scopes, open_api_organization_ids) VALUES (' + [
+  return 'INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_type, init_login_url, authorization_type, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, is_deleted, open_api_scopes, open_api_organization_ids, logout_notification_url) VALUES (' + [
     sqlString(spec.appId), sqlString(spec.appName), sqlString(spec.appCode),
     sqlString(spec.clientId), sqlString(spec.clientSecret), sqlString(protocol), sqlString('standard'),
     sqlString(template), 'NULL', 'NULL', 'NULL', sqlString('all_access'), 'true', 'true',
     sqlString('rt_jwt_e2e'), 'CURRENT_TIMESTAMP', sqlString('rt_jwt_e2e'), 'CURRENT_TIMESTAMP',
-    sqlString(remark), 'false', 'NULL', 'NULL',
+    sqlString(remark), 'false', 'NULL', 'NULL', sqlString('http://127.0.0.1:1990/connect/logout'),
   ].join(', ') + ');';
 }
 

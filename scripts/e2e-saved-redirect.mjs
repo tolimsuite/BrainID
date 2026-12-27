@@ -507,7 +507,7 @@ async function withRedisGuard(run) {
   }
 }
 
-const JWT_SSO_PATH = API + '/authorize/jwt/rt_jwt_e2e_app/sso';
+const JWT_SSO_PATH = '/connect/rt_jwt_e2e_app/jwt/sso';
 const SAVED_REDIRECT_ATTRIBUTE = 'sessionAttr:BRAINID_SECURITY_SAVED_REDIRECT';
 
 function sessionIdFromCookie(value) {
@@ -522,7 +522,7 @@ function sessionIdFromCookie(value) {
   }
   for (const entry of raw.split('&')) {
     const equals = entry.indexOf('=');
-    if (equals > 0 && entry.slice(0, equals) === 'uc') {
+    if (equals > 0 && entry.slice(0, equals) === 'auth') {
       return decodeURIComponent(entry.slice(equals + 1));
     }
   }
@@ -547,12 +547,12 @@ async function readSavedRedirect(sessionId) {
     return null;
   }
   return withRedisClient(async (client) => {
-    const raw = await client.command('HGET', 'brainid:session:sessions:' + sessionId, SAVED_REDIRECT_ATTRIBUTE);
+    const raw = await client.command('GET', 'brainid:bdtoken:v1:token-session:' + sessionId);
     if (typeof raw !== 'string' || raw.trim() === '') {
       return null;
     }
     try {
-      return JSON.parse(raw);
+      return JSON.parse(raw)[SAVED_REDIRECT_ATTRIBUTE.replace('sessionAttr:', '')] ?? null;
     } catch {
       return { unparsable: true };
     }
@@ -674,80 +674,97 @@ async function runFlow(pair, credentials) {
     return { ok: true, start, authorize, publicSecret, login, loginContinue, grant, callback };
   }
 
-  // Scenario 1: anonymous GET protocol request -> saved redirect -> OIDC login -> GET resume.
+
+  async function directAuthLogin(jar) {
+    const publicSecret = await request(authBase, jar, 'GET', API + '/public_secret?type=login');
+    const loginSecret = publicSecret.body?.result?.secret;
+    if (typeof loginSecret !== 'string') {
+      return { ok: false, stage: 'publicSecret', response: publicSecret };
+    }
+    const form = new URLSearchParams({
+      username: credentials.username,
+      password: encryptPassword(credentials.password, loginSecret),
+      'remember-me': 'false',
+    });
+    const login = await request(authBase, jar, 'POST', API + '/login', {
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+    });
+    if (login.httpStatus !== 200 || login.body?.success !== true) {
+      return { ok: false, stage: 'login', response: login };
+    }
+    const loginContinue = await request(authBase, jar, 'GET', API + '/login/continue');
+    return { ok: true, publicSecret, login, loginContinue, sessionCookieChanged: login.sessionCookieChanged };
+  }
+
   const getJar = new CookieJar();
   const targetGet = 'https://app.example.test/jwt/sso?from=saved';
   const getQuery = 'target_url=' + encodeURIComponent(targetGet) + '&extra=one';
   const anonGet = await request(ucBase, getJar, 'GET', JWT_SSO_PATH + '?' + getQuery, html);
   record('anonymousProtocolGet', { ...baseStep(anonGet, getJar), location: normalizeLocation(anonGet.location, ucBase, bases) });
+  const anonGetLocation = normalizeLocation(anonGet.location, ucBase, bases);
   check(
-    'anonymous GET protocol request redirects to the UC login entry and creates an anonymous UC session',
+    'anonymous GET protocol request redirects to the auth login entry and creates an anonymous auth session',
     anonGet.httpStatus === 302 &&
-      normalizeLocation(anonGet.location, ucBase, bases)?.origin === '<uc>' &&
-      normalizeLocation(anonGet.location, ucBase, bases)?.pathname === '/login' &&
+      anonGetLocation?.origin === '<auth>' &&
+      anonGetLocation?.pathname === '/login' &&
       anonGet.sessionCookieChanged === true &&
-      JSON.stringify(sessionCookieSlots(getJar.get(SESSION_COOKIE))) === JSON.stringify(['uc']),
+      JSON.stringify(sessionCookieSlots(getJar.get(SESSION_COOKIE))) === JSON.stringify(['auth']),
     'status=' + anonGet.httpStatus + ' location=' + anonGet.location + ' slots=' + JSON.stringify(sessionCookieSlots(getJar.get(SESSION_COOKIE))),
   );
   const getSessionId = sessionIdFromCookie(getJar.get(SESSION_COOKIE));
   const savedGet = normalizeSavedRedirect(await readSavedRedirect(getSessionId));
   record('savedRedirectAfterGet', savedGet);
   check(
-    'anonymous GET stores the native SavedRedirect JSON attribute in the UC session',
+    'anonymous GET stores only the allowed protocol parameters in the auth session SavedRedirect',
     savedGet !== null &&
       savedGet.action === JWT_SSO_PATH &&
       savedGet.method === 'GET' &&
-      savedGet.rawQuery === getQuery &&
+      savedGet.rawQuery === null &&
       JSON.stringify(savedGet.parameters) === JSON.stringify([
-        { key: 'extra', value: 'one' },
         { key: 'target_url', value: targetGet },
       ]),
     JSON.stringify(savedGet),
   );
 
-  const getLogin = await oidcLogin(getJar);
+  const getLogin = await directAuthLogin(getJar);
   if (!getLogin.ok) {
     record('loginFailureForGet', { stage: getLogin.stage, httpStatus: getLogin.response.httpStatus, body: normalizeBody(getLogin.response.body) });
     return finish();
   }
-  record('ucAuthorizeForGet', {
-    ...baseStep(getLogin.start, getJar),
-    location: normalizeLocation(getLogin.start.location, ucBase, bases),
-  });
   record('authLoginForGet', {
-    authorizeStatus: getLogin.authorize.httpStatus,
     loginStatus: getLogin.login.httpStatus,
     loginSuccess: getLogin.login.body?.success === true,
-    grantStatus: getLogin.grant.httpStatus,
+    loginContinueStatus: getLogin.loginContinue.httpStatus,
   });
-  const getCallback = getLogin.callback;
-  record('ucCallbackSavedGet', {
-    ...baseStep(getCallback, getJar),
-    location: normalizeLocation(getCallback.location, ucBase, bases),
+  const getContinue = getLogin.loginContinue;
+  const getContinueUrl = getContinue.location ? new URL(getContinue.location, authBase) : null;
+  const getContinueLocation = normalizeLocation(getContinue.location, authBase, bases);
+  record('authContinueSavedGet', {
+    ...baseStep(getContinue, getJar),
+    location: getContinueLocation,
   });
-  const getResumed = normalizeLocation(getCallback.location, ucBase, bases);
   check(
-    'OIDC callback resumes the saved GET redirect with the original raw query',
-    getCallback.httpStatus === 302 &&
-      getResumed?.origin === '<uc>' &&
-      getResumed?.pathname === JWT_SSO_PATH &&
-      JSON.stringify(getResumed?.params) === JSON.stringify(
-        normalizeLocation(JWT_SSO_PATH + '?' + getQuery, ucBase, bases).params
-      ),
-    'status=' + getCallback.httpStatus + ' location=' + getCallback.location,
+    'auth login/continue resumes the saved GET redirect with the allowed target_url and continue marker',
+    getContinue.httpStatus === 302 &&
+      getContinueLocation?.origin === '<auth>' &&
+      getContinueLocation?.pathname === JWT_SSO_PATH &&
+      getContinueUrl?.searchParams.get('target_url') === targetGet &&
+      getContinueUrl?.searchParams.has('continue') === true,
+    'status=' + getContinue.httpStatus + ' location=' + getContinue.location,
   );
   check(
-    'OIDC callback rotates the session, keeps the auth slot and adds the UC slot',
-    getCallback.sessionCookieChanged === true &&
-      JSON.stringify(sessionCookieSlots(getJar.get(SESSION_COOKIE))) === JSON.stringify(['auth', 'uc']),
-    'slots=' + JSON.stringify(sessionCookieSlots(getJar.get(SESSION_COOKIE))) + ' changed=' + getCallback.sessionCookieChanged,
+    'the auth login rotation keeps only the auth slot after resuming the saved GET redirect',
+    getLogin.sessionCookieChanged === true &&
+      JSON.stringify(sessionCookieSlots(getJar.get(SESSION_COOKIE))) === JSON.stringify(['auth']),
+    'slots=' + JSON.stringify(sessionCookieSlots(getJar.get(SESSION_COOKIE))) + ' changed=' + getLogin.sessionCookieChanged,
   );
   const getNewSessionId = sessionIdFromCookie(getJar.get(SESSION_COOKIE));
   const getSavedCleared = (await readSavedRedirect(getNewSessionId)) === null;
-  record('savedRedirectStateAfterGetCallback', { newSession: Boolean(getNewSessionId), savedRedirectCleared: getSavedCleared });
-  check('the saved redirect attribute is removed from the new UC session after GET resume', getSavedCleared === true, 'savedRedirectCleared=' + getSavedCleared);
-  if (getCallback.httpStatus === 302 && getCallback.location) {
-    const resumedGet = await request(ucBase, getJar, 'GET', getCallback.location, html);
+  record('savedRedirectStateAfterGetContinue', { newSession: Boolean(getNewSessionId), savedRedirectCleared: getSavedCleared });
+  check('the saved redirect attribute is removed from the rotated auth session after GET resume', getSavedCleared === true, 'savedRedirectCleared=' + getSavedCleared);
+  if (getContinueUrl) {
+    const resumedGet = await request(authBase, getJar, 'GET', getContinueUrl.pathname + getContinueUrl.search, html);
     const resumedGetText = resumedGet.text || '';
     record('resumedJwtSsoGet', {
       httpStatus: resumedGet.httpStatus,
@@ -759,16 +776,16 @@ async function runFlow(pair, credentials) {
     check(
       'following the resumed GET URL issues a JWT SSO response for the now authenticated session',
       resumedGet.httpStatus === 200 &&
+        /text\/html/i.test(resumedGet.contentType || '') &&
         resumedGetText.includes('name="id_token"') &&
         resumedGetText.includes(targetGet),
       'status=' + resumedGet.httpStatus + ' hasIdToken=' + resumedGetText.includes('name="id_token"'),
     );
   }
-  const getStatus = await request(ucBase, getJar, 'GET', API + '/session/current_status');
-  record('ucCurrentStatusAfterGetResume', { httpStatus: getStatus.httpStatus, authenticated: getStatus.body?.result?.authenticated === true });
-  check('the UC session created by the GET resume is authenticated', getStatus.httpStatus === 200 && getStatus.body?.result?.authenticated === true, 'status=' + getStatus.httpStatus);
+  const authStatusAfterGet = await request(authBase, getJar, 'GET', API + '/session/current_status');
+  record('authCurrentStatusAfterGetResume', { httpStatus: authStatusAfterGet.httpStatus, authenticated: authStatusAfterGet.body?.result?.authenticated === true });
+  check('the auth session is authenticated after the saved GET resume', authStatusAfterGet.httpStatus === 200 && authStatusAfterGet.body?.result?.authenticated === true, 'status=' + authStatusAfterGet.httpStatus);
 
-  // Scenario 2: anonymous POST protocol request (query + form parameters) -> HTML auto-submit resume.
   const postJar = new CookieJar();
   const targetPost = 'https://app.example.test/jwt/sso?from=post';
   const postQuery = 'via=query&extra=first';
@@ -781,95 +798,80 @@ async function runFlow(pair, credentials) {
     headers: { accept: ACCEPT_HTML, 'content-type': 'application/x-www-form-urlencoded' },
     body: postBody,
   });
-  record('anonymousProtocolPost', { ...baseStep(anonPost, postJar), location: normalizeLocation(anonPost.location, ucBase, bases) });
+  const anonPostLocation = normalizeLocation(anonPost.location, ucBase, bases);
+  record('anonymousProtocolPost', { ...baseStep(anonPost, postJar), location: anonPostLocation });
   check(
-    'anonymous POST protocol request redirects to the UC login entry and creates an anonymous UC session',
+    'anonymous POST protocol request redirects to the auth login entry and creates an anonymous auth session',
     anonPost.httpStatus === 302 &&
-      normalizeLocation(anonPost.location, ucBase, bases)?.pathname === '/login' &&
+      anonPostLocation?.origin === '<auth>' &&
+      anonPostLocation?.pathname === '/login' &&
       anonPost.sessionCookieChanged === true &&
-      JSON.stringify(sessionCookieSlots(postJar.get(SESSION_COOKIE))) === JSON.stringify(['uc']),
+      JSON.stringify(sessionCookieSlots(postJar.get(SESSION_COOKIE))) === JSON.stringify(['auth']),
     'status=' + anonPost.httpStatus + ' location=' + anonPost.location,
   );
   const postSessionId = sessionIdFromCookie(postJar.get(SESSION_COOKIE));
   const savedPost = normalizeSavedRedirect(await readSavedRedirect(postSessionId));
   record('savedRedirectAfterPost', savedPost);
   check(
-    'anonymous POST stores a native SavedRedirect JSON with method POST, first values and the raw query',
+    'anonymous POST stores only the allowed protocol parameters with method POST in the auth session SavedRedirect',
     savedPost !== null &&
       savedPost.action === JWT_SSO_PATH &&
       savedPost.method === 'POST' &&
-      savedPost.rawQuery === postQuery &&
+      savedPost.rawQuery === null &&
       JSON.stringify(savedPost.parameters) === JSON.stringify([
-        { key: 'extra', value: 'first' },
-        { key: 'posted', value: 'yes' },
         { key: 'target_url', value: targetPost },
-        { key: 'via', value: 'query' },
       ]),
     JSON.stringify(savedPost),
   );
 
-  const postLogin = await oidcLogin(postJar);
+  const postLogin = await directAuthLogin(postJar);
   if (!postLogin.ok) {
     record('loginFailureForPost', { stage: postLogin.stage, httpStatus: postLogin.response.httpStatus, body: normalizeBody(postLogin.response.body) });
     return finish();
   }
-  const postCallback = postLogin.callback;
-  const resumeForm = parseResumeForm(postCallback.text || '');
-  record('ucCallbackSavedPost', {
-    ...baseStep(postCallback, postJar),
-    contentType: postCallback.contentType,
-    location: postCallback.location,
-    resumeForm,
-  });
+  const postContinue = postLogin.loginContinue;
+  const postContinueUrl = postContinue.location ? new URL(postContinue.location, authBase) : null;
+  const postContinueLocation = normalizeLocation(postContinue.location, authBase, bases);
+  record('authContinueSavedPost', { ...baseStep(postContinue, postJar), location: postContinueLocation });
   check(
-    'OIDC callback renders the POST auto-submit form for the saved request',
-    postCallback.httpStatus === 200 &&
-      postCallback.location === null &&
-      (postCallback.contentType || '').startsWith('text/html') &&
-      resumeForm.title === true &&
-      resumeForm.autoSubmit === true &&
-      resumeForm.action === JWT_SSO_PATH &&
-      JSON.stringify(resumeForm.inputs) === JSON.stringify([
-        ['extra', 'first'],
-        ['posted', 'yes'],
-        ['target_url', targetPost],
-        ['via', 'query'],
-      ]),
-    'status=' + postCallback.httpStatus + ' form=' + JSON.stringify(resumeForm),
+    'auth login/continue resumes the saved POST redirect with the allowed target_url and continue marker',
+    postContinue.httpStatus === 302 &&
+      postContinueLocation?.origin === '<auth>' &&
+      postContinueLocation?.pathname === JWT_SSO_PATH &&
+      postContinueUrl?.searchParams.get('target_url') === targetPost &&
+      postContinueUrl?.searchParams.has('continue') === true,
+    'status=' + postContinue.httpStatus + ' location=' + postContinue.location,
   );
   check(
-    'the POST resume callback rotates the session and keeps both cookie slots',
-    postCallback.sessionCookieChanged === true &&
-      JSON.stringify(sessionCookieSlots(postJar.get(SESSION_COOKIE))) === JSON.stringify(['auth', 'uc']),
-    'slots=' + JSON.stringify(sessionCookieSlots(postJar.get(SESSION_COOKIE))),
+    'the auth login rotation keeps only the auth slot after resuming the saved POST redirect',
+    postLogin.sessionCookieChanged === true &&
+      JSON.stringify(sessionCookieSlots(postJar.get(SESSION_COOKIE))) === JSON.stringify(['auth']),
+    'slots=' + JSON.stringify(sessionCookieSlots(postJar.get(SESSION_COOKIE))) + ' changed=' + postLogin.sessionCookieChanged,
   );
   const postNewSessionId = sessionIdFromCookie(postJar.get(SESSION_COOKIE));
   const postSavedCleared = (await readSavedRedirect(postNewSessionId)) === null;
-  record('savedRedirectStateAfterPostCallback', { newSession: Boolean(postNewSessionId), savedRedirectCleared: postSavedCleared });
-  check('the saved redirect attribute is removed from the new UC session after POST resume', postSavedCleared === true, 'savedRedirectCleared=' + postSavedCleared);
-  if (resumeForm.action) {
-    const submitBody = new URLSearchParams(resumeForm.inputs).toString();
-    const submitted = await request(ucBase, postJar, 'POST', resumeForm.action, {
-      headers: { accept: ACCEPT_HTML, 'content-type': 'application/x-www-form-urlencoded' },
-      body: submitBody,
-    });
-    const submittedText = submitted.text || '';
+  record('savedRedirectStateAfterPostContinue', { newSession: Boolean(postNewSessionId), savedRedirectCleared: postSavedCleared });
+  check('the saved redirect attribute is removed from the rotated auth session after POST resume', postSavedCleared === true, 'savedRedirectCleared=' + postSavedCleared);
+  if (postContinueUrl) {
+    const resumedPost = await request(authBase, postJar, 'GET', postContinueUrl.pathname + postContinueUrl.search, html);
+    const resumedPostText = resumedPost.text || '';
     record('resumedJwtSsoPost', {
-      httpStatus: submitted.httpStatus,
-      contentType: submitted.contentType,
-      hasIdTokenInput: submittedText.includes('name="id_token"'),
-      echoesSavedTargetUrl: submittedText.includes(targetPost),
-      hasRedirectTitle: submittedText.includes('<title>Redirect - BrainID</title>'),
+      httpStatus: resumedPost.httpStatus,
+      contentType: resumedPost.contentType,
+      hasIdTokenInput: resumedPostText.includes('name="id_token"'),
+      echoesSavedTargetUrl: resumedPostText.includes(targetPost),
+      hasRedirectTitle: resumedPostText.includes('<title>Redirect - BrainID</title>'),
     });
     check(
-      'submitting the resume form issues a JWT SSO response for the now authenticated session',
-      submitted.httpStatus === 200 &&
-        submittedText.includes('name="id_token"') &&
-        submittedText.includes(targetPost),
-      'status=' + submitted.httpStatus,
+      'following the resumed POST URL issues a JWT SSO response for the now authenticated session',
+      resumedPost.httpStatus === 200 &&
+        /text\/html/i.test(resumedPost.contentType || '') &&
+        resumedPostText.includes('name="id_token"') &&
+        resumedPostText.includes(targetPost),
+      'status=' + resumedPost.httpStatus + ' hasIdToken=' + resumedPostText.includes('name="id_token"'),
     );
   }
-  observations.savedRedirectRoundTrip = 'GET redirect + POST auto-submit form';
+  observations.savedRedirectRoundTrip = 'auth login continues protocol SavedRedirect for GET and POST';
   return finish();
 }
 
@@ -892,9 +894,6 @@ async function main() {
   }
   pair.authBase = pair.authBase.replace(/\/+$/, '');
   pair.ucBase = pair.ucBase.replace(/\/+$/, '');
-  if (new URL(pair.authBase).hostname !== new URL(pair.ucBase).hostname) {
-    throw new Error('auth and uc URLs must share a hostname for the shared browser cookie jar');
-  }
   const credentials = {
     username: process.env.BRAINID_E2E_ADMIN_USERNAME || DEFAULT_USERNAME,
     password: process.env.BRAINID_E2E_ADMIN_PASSWORD || DEFAULT_PASSWORD,

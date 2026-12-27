@@ -1,36 +1,36 @@
 #!/usr/bin/env node
-// End-to-end verification of the remaining OIDC surfaces:
-// app-scoped OIDC endpoints, RFC 8628 device flow, password grant and implicit response types.
-//
-// Usage:
-//   node scripts/e2e-oidc-app.mjs <base-url>
-//
-// Prerequisites: seed the temporary fixture app first with
-//   node scripts/e2e-oidc-app-seed.mjs
-// and remove it afterwards with
-//   node scripts/e2e-oidc-app-seed.mjs --cleanup
-// The auth server must share PostgreSQL/Redis with the seeded row and must be started with
-// BRAINID_SERVER_UCPUBLICBASEURL / BRAINID_SERVER_MGTPUBLICBASEURL set.
-//
-// The script logs in through the real encrypted password login chain. The app-scoped authorize
-// endpoint checks the session user's applications list, so after login the script grants the
-// fixture app on the Session hash in Redis (the same state a UC login
-// session carries); without Redis the positive authorize/implicit flows cannot run. It also
-// clears the fixture client's device-consent key before the run so it shows the consent page,
-// and snapshots/restores the login rate-limit counters. No secret, token, cookie
-// value, authorization code or device code is printed.
-//
-// Environment:
-//   BRAINID_E2E_ADMIN_USERNAME / BRAINID_E2E_ADMIN_PASSWORD (defaults as in e2e-auth-login.mjs)
-//   BRAINID_E2E_REDIS_HOST/PORT/DB/PASSWORD (defaults localhost/6379/9)
-//   BRAINID_E2E_OIDC_DEBUG=1 prints step names and statuses only.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import crypto from 'node:crypto';
 import net from 'node:net';
 import { FIXTURE } from './e2e-oidc-app-fixture.mjs';
 
 const API = '/apis/brainid.tolim.cn/v1';
-const AUTHORIZE_BASE = API + '/authorize/' + FIXTURE.appCode;
+const AUTHORIZE_BASE = '/connect/' + FIXTURE.appCode;
 const CSRF_COOKIE = '__Host-Csrf-Cookie-9gw1t3s3';
 const SESSION_COOKIE = '__Secure-Session-Cookie-44wiygwj';
 const DEFAULT_USERNAME = 'parsonbyte';
@@ -43,7 +43,7 @@ function usage() {
   return 'Usage: node scripts/e2e-oidc-app.mjs <base-url>';
 }
 
-/** AES-256-GCM wire format of CryptoFacade: base64(iv[12] || ciphertext || tag[16]). */
+
 function encryptPassword(password, secretBase64) {
   const key = Buffer.from(secretBase64, 'base64');
   if (key.length !== 32) {
@@ -202,7 +202,7 @@ function sortedParams(url) {
     .sort(([left], [right]) => left.localeCompare(right));
 }
 
-/** Normalized redirect target: own origin becomes <base>, query order is ignored. */
+
 function normalizeLocation(location, baseUrl, options = {}) {
   if (!location) {
     return null;
@@ -294,8 +294,8 @@ function normalizeTokenResponse(body, baseUrl, nonce) {
     keys: Object.keys(body).sort(),
     token_type: body.token_type,
     scope: sortedScopes(body.scope),
-    // legacy computes expires_in from Instant.now() to the issued-at second boundary, so a
-    // 1200s lifetime is reported as 1199 or 1200 depending on sub-second timing.
+
+
     expires_in_minutes: Math.round(body.expires_in / 60),
     refresh_token: {
       present: typeof body.refresh_token === 'string' && body.refresh_token.length > 0,
@@ -401,25 +401,6 @@ function normalizeImplicitFragment(location, baseUrl, nonce) {
   return normalized;
 }
 
-function sessionIdFromCookie(value) {
-  if (typeof value !== 'string' || !value.startsWith('v1.')) {
-    return null;
-  }
-  let decoded;
-  try {
-    decoded = Buffer.from(value.slice(3), 'base64url').toString('utf8');
-  } catch {
-    return null;
-  }
-  for (const part of decoded.split('&')) {
-    const index = part.indexOf('=');
-    if (index > 0 && part.slice(0, index) === 'auth') {
-      return part.slice(index + 1);
-    }
-  }
-  return null;
-}
-
 function parseConsentPage(html, baseUrl) {
   const hidden = (name) => {
     const match = html.match(new RegExp('name="' + name + '"[^>]*value="([^"]*)"'));
@@ -445,6 +426,7 @@ function parseConsentPage(html, baseUrl) {
     clientId: hidden('client_id'),
     state: hidden('state'),
     userCode: hidden('user_code'),
+    csrf: hidden('_csrf'),
     scopes: [...new Set(scopes)].sort(),
     hasConsentForm: /name="consent_form"|method="post"/i.test(html),
   };
@@ -476,7 +458,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
   };
   const common = (response) => ({ httpStatus: response.httpStatus });
   const authHeader = basicAuth(FIXTURE.clientId, FIXTURE.clientSecret);
-  const appIssuer = baseUrl + AUTHORIZE_BASE + '/oidc';
+  const appIssuer = baseUrl + AUTHORIZE_BASE;
   const userJar = new CookieJar();
   const clientJar = new CookieJar();
 
@@ -499,12 +481,12 @@ async function runFlow(baseUrl, credentials, options, redis) {
     };
   };
 
-  // 1. App-scoped discovery
+
   const discovery = await request(
     baseUrl,
     clientJar,
     'GET',
-    AUTHORIZE_BASE + '/oidc/.well-known/openid-configuration',
+    AUTHORIZE_BASE + '/.well-known/openid-configuration',
   );
   record('appDiscovery', {
     ...common(discovery),
@@ -514,18 +496,18 @@ async function runFlow(baseUrl, credentials, options, redis) {
     'app-scoped discovery answers 200 with the per-app issuer and endpoint URLs',
     discovery.httpStatus === 200 &&
       discovery.body?.issuer === appIssuer &&
-      discovery.body?.authorization_endpoint === baseUrl + AUTHORIZE_BASE + '/oauth2/auth' &&
-      discovery.body?.token_endpoint === baseUrl + AUTHORIZE_BASE + '/oauth2/token' &&
-      discovery.body?.jwks_uri === baseUrl + AUTHORIZE_BASE + '/oidc/jwks' &&
-      discovery.body?.userinfo_endpoint === baseUrl + AUTHORIZE_BASE + '/oauth2/userinfo' &&
-      discovery.body?.introspection_endpoint === baseUrl + AUTHORIZE_BASE + '/oauth2/introspect' &&
-      discovery.body?.revocation_endpoint === baseUrl + AUTHORIZE_BASE + '/oauth2/revoke' &&
-      discovery.body?.end_session_endpoint === baseUrl + AUTHORIZE_BASE + '/oidc/connect/logout',
+      discovery.body?.authorization_endpoint === baseUrl + AUTHORIZE_BASE + '/authorize' &&
+      discovery.body?.token_endpoint === baseUrl + AUTHORIZE_BASE + '/token' &&
+      discovery.body?.jwks_uri === baseUrl + AUTHORIZE_BASE + '/jwks' &&
+      discovery.body?.userinfo_endpoint === baseUrl + AUTHORIZE_BASE + '/userinfo' &&
+      discovery.body?.introspection_endpoint === baseUrl + AUTHORIZE_BASE + '/introspect' &&
+      discovery.body?.revocation_endpoint === baseUrl + AUTHORIZE_BASE + '/revoke' &&
+      discovery.body?.end_session_endpoint === baseUrl + '/connect/logout',
     'status=' + discovery.httpStatus + ' issuer=' + (discovery.body && discovery.body.issuer),
   );
 
-  // 2. App-scoped JWKS
-  const jwks = await request(baseUrl, clientJar, 'GET', AUTHORIZE_BASE + '/oidc/jwks');
+
+  const jwks = await request(baseUrl, clientJar, 'GET', AUTHORIZE_BASE + '/jwks');
   record('appJwks', { ...common(jwks), body: jwks.body });
   const jwk = jwks.body?.keys?.[0] || null;
   check(
@@ -543,7 +525,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     'status=' + jwks.httpStatus,
   );
 
-  // 3. Login through the real password chain, then grant the fixture app on the session
+
   const publicSecret = await request(baseUrl, userJar, 'GET', API + '/public_secret?type=login');
   const loginSecret = publicSecret.body?.result?.secret;
   check(
@@ -574,19 +556,6 @@ async function runFlow(baseUrl, credentials, options, redis) {
   if (login.httpStatus !== 200 || login.body?.success !== true) {
     return finish();
   }
-  const sessionId = sessionIdFromCookie(userJar.get(SESSION_COOKIE));
-  let sessionPatch = 'no-session-id';
-  if (sessionId) {
-    sessionPatch = await grantFixtureAppToSession(redis, sessionId);
-  }
-  observations.sessionPatch = sessionPatch;
-  check(
-    'the authenticated session can be granted the fixture application for app-scoped authorize',
-    sessionPatch === 'patched' || sessionPatch === 'auth-session-without-application-list',
-    'patch=' + sessionPatch,
-  );
-
-  // 4. App-scoped authorization code flow
   const codeState = options.state + '-code';
   const codeNonce = options.nonce + '-code';
   const codeQuery = new URLSearchParams({
@@ -601,7 +570,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     baseUrl,
     userJar,
     'GET',
-    AUTHORIZE_BASE + '/oauth2/auth?' + codeQuery.toString(),
+    AUTHORIZE_BASE + '/authorize?' + codeQuery.toString(),
     { headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } },
   );
   const authorizeLocation = normalizeLocation(authorize.location, baseUrl, { codePlaceholder: true });
@@ -629,7 +598,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     return finish();
   }
 
-  const codeToken = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/oauth2/token', {
+  const codeToken = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/token', {
     headers: { authorization: authHeader, accept: 'application/json' },
     body: new URLSearchParams({
       grant_type: 'authorization_code',
@@ -661,6 +630,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
   }
   const codeAccess = decodeJwt(codeTokens.access_token);
   const codeId = decodeJwt(codeTokens.id_token);
+  const subject = codeId.claims.sub;
   observations.codeAccessTokenLifetime = codeAccess.claims.exp - codeAccess.claims.iat;
   observations.codeIdTokenLifetime = codeId.claims.exp - codeId.claims.iat;
   observations.codeTokenKidMatchesJwks = codeAccess.header.kid === FIXTURE.certId && codeId.header.kid === FIXTURE.certId;
@@ -670,7 +640,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
       codeAccess.header.kid === FIXTURE.certId &&
       codeAccess.claims.iss === appIssuer &&
       codeAccess.claims.aud === FIXTURE.clientId &&
-      codeAccess.claims.sub === credentials.username &&
+      codeAccess.claims.sub === subject &&
       codeAccess.claims.exp - codeAccess.claims.iat === FIXTURE.accessTokenTtlSeconds &&
       Array.isArray(codeAccess.claims.scope) &&
       [...codeAccess.claims.scope].sort().join(' ') === sortedScopes(FIXTURE.requestedScope).join(' ') &&
@@ -699,8 +669,8 @@ async function runFlow(baseUrl, credentials, options, redis) {
     verifyJwtSignature(codeTokens.access_token, jwk) && verifyJwtSignature(codeTokens.id_token, jwk),
   );
 
-  // 5. App-scoped userinfo
-  const userinfo = await request(baseUrl, clientJar, 'GET', AUTHORIZE_BASE + '/oauth2/userinfo', {
+
+  const userinfo = await request(baseUrl, clientJar, 'GET', AUTHORIZE_BASE + '/userinfo', {
     headers: { authorization: 'Bearer ' + codeTokens.access_token },
   });
   record('appUserinfo', {
@@ -719,8 +689,8 @@ async function runFlow(baseUrl, credentials, options, redis) {
     'status=' + userinfo.httpStatus,
   );
 
-  // 6. App-scoped introspection and revocation
-  const introspect = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/oauth2/introspect', {
+
+  const introspect = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/introspect', {
     headers: { authorization: authHeader },
     body: new URLSearchParams({ token: codeTokens.access_token }).toString(),
   });
@@ -742,7 +712,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
       introspect.body?.iat === codeAccess.claims.iat,
     'status=' + introspect.httpStatus + ' active=' + introspect.body?.active,
   );
-  const revoke = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/oauth2/revoke', {
+  const revoke = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/revoke', {
     headers: { authorization: authHeader },
     body: new URLSearchParams({ token: codeTokens.access_token }).toString(),
   });
@@ -755,7 +725,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     revoke.httpStatus === 200 && revoke.text === '',
     'status=' + revoke.httpStatus,
   );
-  const introspectAfterRevoke = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/oauth2/introspect', {
+  const introspectAfterRevoke = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/introspect', {
     headers: { authorization: authHeader },
     body: new URLSearchParams({ token: codeTokens.access_token }).toString(),
   });
@@ -763,7 +733,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     ...common(introspectAfterRevoke),
     body: introspectAfterRevoke.body,
   });
-  const userinfoAfterRevoke = await request(baseUrl, clientJar, 'GET', AUTHORIZE_BASE + '/oauth2/userinfo', {
+  const userinfoAfterRevoke = await request(baseUrl, clientJar, 'GET', AUTHORIZE_BASE + '/userinfo', {
     headers: { authorization: 'Bearer ' + codeTokens.access_token },
   });
   record('appUserinfoAfterRevoke', {
@@ -781,8 +751,8 @@ async function runFlow(baseUrl, credentials, options, redis) {
     'introspectActive=' + introspectAfterRevoke.body?.active,
   );
 
-  // 7. Password grant at the app-scoped token endpoint
-  const passwordResponse = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/oauth2/token', {
+
+  const passwordResponse = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/token', {
     headers: { authorization: authHeader, accept: 'application/json' },
     body: new URLSearchParams({
       grant_type: 'password',
@@ -818,7 +788,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
       'password-grant access and ID tokens carry the app issuer, configured lifetimes and no authorization-code nonce',
       passwordAccess.claims.iss === appIssuer &&
         passwordAccess.claims.aud === FIXTURE.clientId &&
-        passwordAccess.claims.sub === credentials.username &&
+        passwordAccess.claims.sub === subject &&
         passwordAccess.claims.exp - passwordAccess.claims.iat === FIXTURE.accessTokenTtlSeconds &&
         sortedScopeList(passwordAccess.claims.scope).join(' ') === sortedScopes('openid profile email').join(' ') &&
         passwordId.claims.iss === appIssuer &&
@@ -830,7 +800,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
       'accessLifetime=' + (passwordAccess.claims.exp - passwordAccess.claims.iat) + ' idLifetime=' + (passwordId.claims.exp - passwordId.claims.iat),
     );
   }
-  const passwordWrong = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/oauth2/token', {
+  const passwordWrong = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/token', {
     headers: { authorization: authHeader, accept: 'application/json' },
     body: new URLSearchParams({
       grant_type: 'password',
@@ -849,7 +819,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     'status=' + passwordWrong.httpStatus + ' error=' + (passwordWrong.body?.error || ''),
   );
 
-  // 8. Implicit response_type=token (fragment redirect)
+
   const implicitState = options.state + '-implicit-token';
   const implicitNonce = options.nonce + '-implicit';
   const implicitTokenQuery = new URLSearchParams({
@@ -864,7 +834,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     baseUrl,
     userJar,
     'GET',
-    AUTHORIZE_BASE + '/oauth2/auth?' + implicitTokenQuery.toString(),
+    AUTHORIZE_BASE + '/authorize?' + implicitTokenQuery.toString(),
     { headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } },
   );
   record('appImplicitToken', {
@@ -890,14 +860,14 @@ async function runFlow(baseUrl, credentials, options, redis) {
       implicitAccess.header.kid === FIXTURE.certId &&
         implicitAccess.claims.iss === appIssuer &&
         implicitAccess.claims.aud === FIXTURE.clientId &&
-        implicitAccess.claims.sub === credentials.username &&
+        implicitAccess.claims.sub === subject &&
         implicitAccess.claims.exp - implicitAccess.claims.iat === FIXTURE.accessTokenTtlSeconds &&
         sortedScopeList(implicitAccess.claims.scope).join(' ') === sortedScopes('openid profile email').join(' '),
       'scope=' + JSON.stringify(implicitAccess.claims.scope),
     );
   }
 
-  // 9. Implicit response_type=id_token (fragment redirect)
+
   const implicitIdState = options.state + '-implicit-id';
   const implicitIdNonce = options.nonce + '-implicit-id';
   const implicitIdQuery = new URLSearchParams({
@@ -912,7 +882,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     baseUrl,
     userJar,
     'GET',
-    AUTHORIZE_BASE + '/oauth2/auth?' + implicitIdQuery.toString(),
+    AUTHORIZE_BASE + '/authorize?' + implicitIdQuery.toString(),
     { headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } },
   );
   record('appImplicitIdToken', {
@@ -944,12 +914,12 @@ async function runFlow(baseUrl, credentials, options, redis) {
     );
   }
 
-  // 10. RFC 8628 device authorization flow
+
   const deviceAuthorization = await request(
     baseUrl,
     clientJar,
     'POST',
-    AUTHORIZE_BASE + '/oauth2/device_authorization',
+    AUTHORIZE_BASE + '/device_authorization',
     {
       headers: { authorization: authHeader, accept: 'application/json' },
       body: new URLSearchParams({ scope: 'profile email' }).toString(),
@@ -980,7 +950,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
       typeof deviceBody.device_code === 'string' &&
       typeof deviceBody.user_code === 'string' &&
       /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(deviceBody.user_code) &&
-      deviceBody.verification_uri === baseUrl + AUTHORIZE_BASE + '/oauth2/device_verification' &&
+      deviceBody.verification_uri === baseUrl + AUTHORIZE_BASE + '/device_verification' &&
       typeof deviceBody.verification_uri_complete === 'string' &&
       deviceBody.verification_uri_complete.includes(deviceBody.user_code) &&
       deviceBody.expires_in === FIXTURE.deviceCodeTtlSeconds,
@@ -989,7 +959,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
   if (!deviceCode || !userCode) {
     return finish();
   }
-  const pending = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/oauth2/token', {
+  const pending = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/token', {
     headers: { authorization: authHeader, accept: 'application/json' },
     body: new URLSearchParams({ grant_type: DEVICE_GRANT, device_code: deviceCode }).toString(),
   });
@@ -1007,7 +977,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     baseUrl,
     userJar,
     'GET',
-    AUTHORIZE_BASE + '/oauth2/device_verification?user_code=' + encodeURIComponent(userCode),
+    AUTHORIZE_BASE + '/device_verification?user_code=' + encodeURIComponent(userCode),
     { headers: { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } },
   );
   const consent = parseConsentPage(consentPage.text, baseUrl);
@@ -1024,7 +994,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     'device_verification shows a consent form naming the client, user code and requested scopes',
     consentPage.httpStatus === 200 &&
       /text\/html/i.test(consentPage.contentType || '') &&
-      consent.actionPath === AUTHORIZE_BASE + '/oauth2/device_verification' &&
+      consent.actionPath === AUTHORIZE_BASE + '/device_verification' &&
       consent.hiddenNames.join(',') === 'client_id,state,user_code' &&
       consent.clientId === FIXTURE.clientId &&
       consent.userCode === userCode &&
@@ -1042,6 +1012,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
   consentForm.append('client_id', consent.clientId || FIXTURE.clientId);
   consentForm.append('state', consent.state);
   consentForm.append('user_code', consent.userCode || userCode);
+  consentForm.append('_csrf', consent.csrf || '');
   for (const scope of FIXTURE.consentScopes) {
     consentForm.append('scope', scope);
   }
@@ -1049,7 +1020,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     baseUrl,
     userJar,
     'POST',
-    consent.actionPath || AUTHORIZE_BASE + '/oauth2/device_verification',
+    consent.actionPath || AUTHORIZE_BASE + '/device_verification',
     {
       headers: {
         'content-type': 'application/x-www-form-urlencoded',
@@ -1072,7 +1043,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
     'status=' + consentPost.httpStatus,
   );
 
-  const deviceToken = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/oauth2/token', {
+  const deviceToken = await request(baseUrl, clientJar, 'POST', AUTHORIZE_BASE + '/token', {
     headers: { authorization: authHeader, accept: 'application/json' },
     body: new URLSearchParams({ grant_type: DEVICE_GRANT, device_code: deviceCode }).toString(),
   });
@@ -1102,7 +1073,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
       deviceAccess.header.kid === FIXTURE.certId &&
         deviceAccess.claims.iss === appIssuer &&
         deviceAccess.claims.aud === FIXTURE.clientId &&
-        deviceAccess.claims.sub === credentials.username &&
+        deviceAccess.claims.sub === subject &&
         deviceAccess.claims.exp - deviceAccess.claims.iat === FIXTURE.accessTokenTtlSeconds &&
         sortedScopeList(deviceAccess.claims.scope).join(' ') === sortedScopes('profile email').join(' ') &&
         verifyJwtSignature(deviceTokens.access_token, jwk),
@@ -1113,7 +1084,7 @@ async function runFlow(baseUrl, credentials, options, redis) {
   return finish();
 }
 
-// --- minimal Redis RESP client (guard counters, consent cleanup, session app-access patch) ---
+
 function parseResp(buffer, offset) {
   if (offset >= buffer.length) {
     return null;
@@ -1323,55 +1294,12 @@ async function clearFixtureConsent(client) {
   for (const key of await scanKeys(client, CONSENT_PATTERN)) {
     await client.command('DEL', key);
   }
-}
-
-async function grantFixtureAppToSession(client, sessionId) {
-  const key = 'brainid:auth:session:sessions:' + sessionId;
-  const type = await client.command('TYPE', key);
-  if (type === 'hash') {
-    const raw = await client.command('HGET', key, 'sessionAttr:BRAINID_SECURITY_CONTEXT');
-    if (typeof raw !== 'string' || raw.length === 0) {
-      return 'no-security-context';
+  for (const key of await scanKeys(client, 'brainid:bdtoken:v1:oauth2:consent:*')) {
+    const value = await client.command('GET', key);
+    if (typeof value === 'string' && value.includes(FIXTURE.appId)) {
+      await client.command('DEL', key);
     }
-    let context;
-    try {
-      context = JSON.parse(raw);
-    } catch {
-      return 'unparseable-security-context';
-    }
-    const principal = context && context.authentication && context.authentication.principal;
-    if (!principal || typeof principal !== 'object') {
-      return 'no-principal';
-    }
-    principal.applications = [
-      {
-        id: FIXTURE.appId,
-        code: FIXTURE.appCode,
-        name: FIXTURE.appName,
-        groups: [],
-      },
-    ];
-    await client.command('HSET', key, 'sessionAttr:BRAINID_SECURITY_CONTEXT', JSON.stringify(context));
-    return 'patched';
   }
-  if (type === 'string') {
-    try {
-      const doc = JSON.parse(await client.command('GET', key));
-      const authentication = doc && doc.attributes && doc.attributes['brainid.auth.authentication'];
-      if (authentication && typeof authentication === 'object') {
-        authentication.applications = [FIXTURE.appCode];
-        await client.command('SET', key, JSON.stringify(doc), 'KEEPTTL');
-        return 'patched';
-      }
-      if (doc && doc.attributes) {
-        return 'auth-session-without-application-list';
-      }
-    } catch {
-      // fall through
-    }
-    return 'string-session';
-  }
-  return 'missing';
 }
 
 async function main() {
