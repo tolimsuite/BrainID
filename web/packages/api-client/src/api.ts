@@ -14,6 +14,7 @@
 
 
 export * from './api/access-credentials-api';
+export * from './api/access-token-control-api';
 export * from './api/account-api';
 export * from './api/app-access-policy-api';
 export * from './api/app-account-api';
@@ -31,6 +32,7 @@ export * from './api/identity-source-event-api';
 export * from './api/identity-source-event-receive-api';
 export * from './api/identity-source-management-api';
 export * from './api/identity-source-synchronization-api';
+export * from './api/integration-api';
 export * from './api/login-configuration-api';
 export * from './api/mfaconfiguration-api';
 export * from './api/mail-provider-api';

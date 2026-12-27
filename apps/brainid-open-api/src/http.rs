@@ -12,18 +12,18 @@ use brainid_communal::validation::ValidationViolation;
 use brainid_core::web;
 use brainid_support::i18n::Messages;
 use brainid_support::repository::page::PageModel;
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 
 use crate::AppState;
 use crate::access_context::{AuthenticatedApp, SqlxAccessContext};
-use crate::access_token::RedisAccessTokenStore;
-use crate::api_models::access_token::{GetAccessTokenRequest, GetAccessTokenResponse};
+use crate::access_token::{ACCESS_TOKEN_EXPIRES_IN, AccessTokenStore, RedisAccessTokenStore};
+use crate::api_models::access_token::{AccessToken, GetAccessTokenRequest, GetAccessTokenResponse};
 use crate::api_models::app_account::{AppAccountCreateParam, OapiV1AppAccountQuery};
 use crate::api_models::organization::{OrganizationCreateParam, OrganizationUpdateParam};
 use crate::api_models::user::{UserCreateParam, UserListQueryParams, UserUpdateParam};
-use crate::authorization::{AppLookup, AuthorizationService};
+use crate::authorization::{AppLookup, AuthorizationService, generate_access_token};
 use crate::error::{ServiceError, ServiceResult};
 use crate::password::{Argon2PasswordEncoder, CorePasswordPolicy};
 use crate::rate_limit::{
@@ -79,7 +79,6 @@ pub fn validation_violations_response(violations: &[ValidationViolation]) -> Res
     validation_messages_response(&messages)
 }
 
-/// One boundary handler for every application error.
 pub fn service_error_response(error: ServiceError) -> Response {
     let log_message = error.to_string();
     match error {
@@ -341,9 +340,146 @@ pub async fn access_token(State(state): State<AppState>, request: Request) -> Re
     }
 }
 
-/// Rate limit responses keep the Java 0.1.7 transport contract: HTTP 200 with
-/// the normal GetAccessTokenResponse envelope. The distinct code (10009) tells
-/// callers this is throttling, not invalid client credentials (10003).
+#[derive(Debug, Default, Deserialize)]
+struct AccessTokenTargetRequest {
+    token: Option<String>,
+}
+
+fn current_access_token(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get("x-brainid-access-token")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+}
+
+fn requested_access_token(headers: &HeaderMap, body: &Bytes) -> Result<Option<String>, Response> {
+    let requested = if body.is_empty() {
+        None
+    } else {
+        let request: AccessTokenTargetRequest =
+            serde_json::from_slice(body).map_err(|_| invalid_parameter_response())?;
+        request
+            .token
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+    };
+    Ok(requested.or_else(|| current_access_token(headers)))
+}
+
+fn owns_token(authenticated: &AuthenticatedApp, token: &AccessToken) -> bool {
+    authenticated
+        .0
+        .client_id
+        .as_deref()
+        .is_some_and(|client_id| client_id.eq_ignore_ascii_case(&token.client_id))
+}
+
+fn access_token_store_error(error: crate::access_token::AccessTokenStoreError) -> Response {
+    service_error_response(ServiceError::Internal(error.to_string()))
+}
+
+pub async fn access_token_introspect(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let target = match requested_access_token(&headers, &body) {
+        Ok(Some(target)) => target,
+        Ok(None) => return invalid_parameter_response(),
+        Err(response) => return response,
+    };
+    let tokens = RedisAccessTokenStore::new(state.redis.clone());
+    let token = match AccessTokenStore::find_by_token(&tokens, &target).await {
+        Ok(value) => value,
+        Err(error) => return access_token_store_error(error),
+    };
+    let Some(token) = token.filter(|token| owns_token(&authenticated, token)) else {
+        return web::json_response(&OpenApiResponse::success(serde_json::json!({
+            "active": false
+        })));
+    };
+    let remaining = match AccessTokenStore::find_remaining_expires_in(&tokens, &token.value).await {
+        Ok(value) => value,
+        Err(error) => return access_token_store_error(error),
+    };
+    if remaining <= 0 {
+        return web::json_response(&OpenApiResponse::success(serde_json::json!({
+            "active": false
+        })));
+    }
+    let expires_at = (chrono::Utc::now() + chrono::Duration::seconds(remaining)).to_rfc3339();
+    web::json_response(&OpenApiResponse::success(serde_json::json!({
+        "active": true,
+        "clientId": token.client_id,
+        "expiresIn": remaining,
+        "expiresAt": expires_at
+    })))
+}
+
+pub async fn access_token_revoke(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let target = match requested_access_token(&headers, &body) {
+        Ok(Some(target)) => target,
+        Ok(None) => return invalid_parameter_response(),
+        Err(response) => return response,
+    };
+    let tokens = RedisAccessTokenStore::new(state.redis.clone());
+    let token = match AccessTokenStore::find_by_token(&tokens, &target).await {
+        Ok(value) => value,
+        Err(error) => return access_token_store_error(error),
+    };
+    let Some(token) = token.filter(|token| owns_token(&authenticated, token)) else {
+        return web::json_response(&OpenApiResponse::success(false));
+    };
+    match AccessTokenStore::delete_by_token(&tokens, &token.value).await {
+        Ok(()) => web::json_response(&OpenApiResponse::success(true)),
+        Err(error) => access_token_store_error(error),
+    }
+}
+
+pub async fn access_token_renew(
+    State(state): State<AppState>,
+    axum::Extension(authenticated): axum::Extension<AuthenticatedApp>,
+) -> Response {
+    let Some(client_id) = authenticated.0.client_id.clone() else {
+        return web::json_response(&OpenApiResponse::<()>::from_status(
+            OpenApiStatus::InvalidAccessToken,
+        ));
+    };
+    let tokens = RedisAccessTokenStore::new(state.redis.clone());
+    let existing = match AccessTokenStore::find_by_client_id(&tokens, &client_id).await {
+        Ok(value) => value,
+        Err(error) => return access_token_store_error(error),
+    };
+    if let Some(existing) = existing
+        && let Err(error) = AccessTokenStore::delete_by_token(&tokens, &existing.value).await
+    {
+        return access_token_store_error(error);
+    }
+    let value = generate_access_token();
+    if let Err(error) = AccessTokenStore::save(
+        &tokens,
+        &AccessToken::new(client_id, value.clone(), ACCESS_TOKEN_EXPIRES_IN),
+    )
+    .await
+    {
+        return access_token_store_error(error);
+    }
+    web::json_response(&GetAccessTokenResponse {
+        access_token: Some(value),
+        expires_in: Some(ACCESS_TOKEN_EXPIRES_IN),
+        code: OpenApiStatus::Success.code().to_string(),
+        msg: OpenApiStatus::Success.desc(),
+    })
+}
+
 fn too_many_access_token_requests(retry_after_seconds: u64) -> Response {
     let body = GetAccessTokenResponse {
         code: OpenApiStatus::TooManyRequests.code().to_string(),
@@ -786,6 +922,7 @@ async fn api_fallback(State(state): State<AppState>, request: Request) -> Respon
 }
 
 pub fn router(state: AppState) -> Router {
+    let mgt_state = state.mgt.clone();
     let protected = Router::new()
         .route(
             &api_path("/account/app/account/list"),
@@ -842,6 +979,18 @@ pub fn router(state: AppState) -> Router {
         .route(&api_path("/account/user/delete/{id}"), delete(delete_user))
         .route(&api_path("/account/user/enable/{id}"), put(enable_user))
         .route(&api_path("/account/user/disable/{id}"), put(disable_user))
+        .route(
+            &api_path("/auth/access_token/introspect"),
+            post(access_token_introspect),
+        )
+        .route(
+            &api_path("/auth/access_token/revoke"),
+            post(access_token_revoke),
+        )
+        .route(
+            &api_path("/auth/access_token/renew"),
+            post(access_token_renew),
+        )
         .layer(middleware::from_fn_with_state(
             state.clone(),
             crate::audit::audit_middleware,
@@ -853,21 +1002,271 @@ pub fn router(state: AppState) -> Router {
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             authenticate_request,
+        ))
+        .with_state(state.clone());
+
+    let mgt_protected = brainid_mgt::handlers::router_without_app_list()
+        .layer(middleware::from_fn_with_state(
+            mgt_state.clone(),
+            brainid_mgt::audit::audit_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
+            mgt_state.clone(),
+            brainid_mgt::lock_middleware::lock_middleware,
+        ))
+        .layer(middleware::from_fn_with_state(
+            mgt_state.clone(),
+            crate::principal::mgt_dynamic_group_refresh,
+        ))
+        .with_state(mgt_state.clone());
+
+    let user_routes = Router::new()
+        .route(
+            &api_path("/account/change_info"),
+            put(crate::account_gateway::change_info),
+        )
+        .route(
+            &api_path("/account/prepare_change_password"),
+            post(crate::account_gateway::prepare_change_password),
+        )
+        .route(
+            &api_path("/account/change_password"),
+            put(crate::account_gateway::change_password),
+        )
+        .route(
+            &api_path("/account/reset_password"),
+            put(crate::account_gateway::reset_password),
+        )
+        .route(
+            &api_path("/account/prepare_change_phone"),
+            post(crate::account_gateway::prepare_change_phone),
+        )
+        .route(
+            &api_path("/account/change_phone"),
+            put(crate::account_gateway::change_phone),
+        )
+        .route(
+            &api_path("/account/prepare_change_email"),
+            post(crate::account_gateway::prepare_change_email),
+        )
+        .route(
+            &api_path("/account/change_email"),
+            put(crate::account_gateway::change_email),
+        )
+        .route(
+            &api_path("/account/bound_idp"),
+            get(crate::account_gateway::bound_idp),
+        )
+        .route(
+            &api_path("/account/unbind_idp/{id}"),
+            delete(crate::account_gateway::unbind_idp),
+        )
+        .route(
+            &api_path("/app/list"),
+            get(crate::app_gateway::app_list_dispatch),
+        )
+        .route(&api_path("/app/count"), get(crate::app_gateway::app_count))
+        .route(
+            &api_path("/app/group_list"),
+            get(crate::app_gateway::app_group_list),
+        )
+        .route(
+            &api_path("/app/account/{appId}"),
+            get(crate::app_gateway::app_accounts),
+        )
+        .with_state(state.clone())
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            crate::principal::openapi_account_dynamic_group_refresh,
         ));
-    Router::new()
+
+    let management = Router::new()
+        .merge(mgt_protected)
+        .merge(user_routes)
+        .merge(
+            Router::new()
+                .route(
+                    &api_path("/integration/config"),
+                    get(crate::integration::config_get).put(crate::integration::config_update),
+                )
+                .route(
+                    &api_path("/integration/webhooks"),
+                    get(crate::integration::webhook_list).post(crate::integration::webhook_create),
+                )
+                .route(
+                    &api_path("/integration/webhooks/event_types"),
+                    get(crate::integration::webhook_event_types),
+                )
+                .route(
+                    &api_path("/integration/webhooks/{id}"),
+                    put(crate::integration::webhook_update)
+                        .delete(crate::integration::webhook_delete),
+                )
+                .route(
+                    &api_path("/integration/webhooks/{id}/test"),
+                    post(crate::integration::webhook_test),
+                )
+                .route(
+                    &api_path("/integration/webhooks/{id}/deliveries"),
+                    get(crate::integration::webhook_deliveries),
+                )
+                .route(
+                    &api_path("/integration/scim/v2/ServiceProviderConfig"),
+                    get(crate::integration::scim_service_provider_config),
+                )
+                .route(
+                    &api_path("/integration/scim/v2/Users"),
+                    get(crate::integration::scim_users),
+                )
+                .route(
+                    &api_path("/integration/scim/v2/Users/{id}"),
+                    get(crate::integration::scim_user),
+                )
+                .route(
+                    &api_path("/integration/scim/v2/Groups"),
+                    get(crate::integration::scim_groups),
+                )
+                .route(
+                    &api_path("/integration/scim/v2/Groups/{id}"),
+                    get(crate::integration::scim_group),
+                )
+                .route(
+                    &api_path("/integration/export/{resource}"),
+                    get(crate::integration::export_resource),
+                )
+                .with_state(state.clone()),
+        )
+        .layer(middleware::from_fn(crate::principal::inject_mgt_identity))
+        .layer(middleware::from_fn(crate::principal::authorize_management))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            crate::principal::authenticate_management,
+        ));
+
+    let public_routes = Router::new()
+        .route(
+            &api_path("/login/config"),
+            get(crate::app_gateway::login_config),
+        )
+        .route(
+            &api_path("/account/forget_password_code"),
+            get(crate::password_reset_gateway::forget_password_code),
+        )
+        .route(
+            &api_path("/account/prepare_forget_password"),
+            post(crate::password_reset_gateway::prepare_forget_password),
+        )
+        .route(
+            &api_path("/account/forget_password"),
+            put(crate::password_reset_gateway::forget_password),
+        )
+        .with_state(state.clone());
+
+    let mgt_public = Router::new()
+        .route(
+            &api_path("/public_secret"),
+            get(brainid_mgt::public_secret::public_secret),
+        )
+        .route(
+            &api_path("/session/current_status"),
+            get(brainid_mgt::handlers::session::current_status),
+        )
+        .merge(brainid_mgt::handlers::identity_source::public_router())
+        .layer(middleware::from_fn_with_state(
+            mgt_state.clone(),
+            crate::principal::mgt_public_dynamic_group_refresh,
+        ))
+        .with_state(mgt_state);
+
+    let auth_routes = Router::new()
         .route(&api_path("/auth/access_token"), post(access_token))
+        .with_state(state.clone());
+    let fallback = Router::new()
+        .fallback(api_fallback)
+        .with_state(state.clone());
+
+    Router::new()
+        .merge(auth_routes)
         .merge(protected)
+        .merge(management)
+        .merge(public_routes)
+        .merge(mgt_public)
         .route("/actuator/health", get(health))
         .route("/actuator/health/readiness", get(readiness))
         .route("/actuator/health/liveness", get(readiness))
-        .fallback(api_fallback)
+        .fallback_service(fallback)
         .layer(middleware::from_fn(web::context_middleware))
-        .with_state(state)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn router_builds_with_management_and_user_routes() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
+            .unwrap();
+        let redis = redis::Client::open("redis://127.0.0.1:1")
+            .unwrap()
+            .get_connection_manager_lazy(redis::aio::ConnectionManagerConfig::new())
+            .unwrap();
+        let audit = brainid_audit::runtime::AuditRuntime::from_env(pool.clone());
+        let mgt = brainid_mgt::state::AppState {
+            pool: pool.clone(),
+            redis: redis.clone(),
+            rabbitmq: None,
+            audit: audit.clone(),
+            identity_sources: std::sync::Arc::new(std::sync::OnceLock::new()),
+            oidc_client: brainid_mgt::oidc_client::OidcClientState::production(
+                pool.clone(),
+                redis.clone(),
+            ),
+        };
+        let uc = brainid_uc::AppState {
+            pool: pool.clone(),
+            redis: redis.clone(),
+            oidc_client: brainid_uc::oidc_client::OidcClientState::production(
+                pool.clone(),
+                redis.clone(),
+            ),
+            rabbitmq: None,
+            audit: audit.clone(),
+        };
+        let otp = std::sync::Arc::new(
+            brainid_auth::infra::CoreOtpPort::new_with_rabbitmq(
+                "redis://127.0.0.1:1",
+                std::collections::HashMap::new(),
+                None,
+            )
+            .unwrap(),
+        );
+        let password_reset =
+            std::sync::Arc::new(brainid_auth::password_reset::PasswordResetService::new(
+                std::sync::Arc::new(brainid_auth::infra::PgUserRepository::new(pool.clone())),
+                otp,
+                std::sync::Arc::new(brainid_auth::infra::RedisSessionStore::new(redis.clone())),
+                std::sync::Arc::new(brainid_auth::password::Argon2PasswordEncoder),
+                std::sync::Arc::new(brainid_auth::infra::PgPasswordPolicy::new(pool.clone())),
+                std::sync::Arc::new(brainid_auth::session_termination::PgSessionRevocation::new(
+                    redis.clone(),
+                    None,
+                    None,
+                    pool.clone(),
+                )),
+            ));
+        let state = AppState {
+            pool,
+            redis,
+            audit,
+            mgt,
+            uc,
+            password_reset,
+            http: reqwest::Client::new(),
+            auth_base_url: "http://127.0.0.1:1".to_string(),
+        };
+        let _ = router(state);
+    }
 
     #[tokio::test]
     async fn throttled_access_token_keeps_http_200_and_legacy_envelope() {

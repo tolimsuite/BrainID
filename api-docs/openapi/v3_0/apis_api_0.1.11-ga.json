@@ -125,6 +125,9 @@
     },
     {
       "name" : "User profile"
+    },
+    {
+      "name" : "Integration"
     }
   ],
   "paths" : {
@@ -346,6 +349,11 @@
         "summary" : "List bound identity providers",
         "tags" : [
           "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -377,6 +385,11 @@
         "summary" : "Change email",
         "tags" : [
           "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -408,6 +421,11 @@
         "summary" : "Update account information",
         "tags" : [
           "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -439,6 +457,11 @@
         "summary" : "Change account password",
         "tags" : [
           "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -470,6 +493,11 @@
         "summary" : "Change phone",
         "tags" : [
           "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -907,6 +935,11 @@
         "summary" : "Prepare email change",
         "tags" : [
           "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -938,6 +971,11 @@
         "summary" : "Prepare password change",
         "tags" : [
           "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -969,6 +1007,11 @@
         "summary" : "Prepare phone change",
         "tags" : [
           "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1031,6 +1074,11 @@
         "summary" : "Reset account password with the current password",
         "tags" : [
           "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1063,6 +1111,11 @@
         "summary" : "Unbind identity provider account",
         "tags" : [
           "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1551,6 +1604,11 @@
         "summary" : "App access ranking",
         "tags" : [
           "Statistics"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1582,6 +1640,11 @@
         "summary" : "Top identity providers",
         "tags" : [
           "Statistics"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1613,6 +1676,11 @@
         "summary" : "Authentication count",
         "tags" : [
           "Statistics"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1644,6 +1712,11 @@
         "summary" : "Login region",
         "tags" : [
           "Statistics"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1665,6 +1738,11 @@
         "summary" : "Overview",
         "tags" : [
           "Statistics"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1696,6 +1774,11 @@
         "summary" : "Create app access policy",
         "tags" : [
           "App access policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1727,6 +1810,11 @@
         "summary" : "Cancel app access policy",
         "tags" : [
           "App access policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1758,6 +1846,11 @@
         "summary" : "Disable app access policy",
         "tags" : [
           "App access policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1789,6 +1882,11 @@
         "summary" : "Enable app access policy",
         "tags" : [
           "App access policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1919,6 +2017,11 @@
         "summary" : "Get app access policy list",
         "tags" : [
           "App access policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1950,6 +2053,11 @@
         "summary" : "Set app account as default",
         "tags" : [
           "App account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -1981,6 +2089,11 @@
         "summary" : "Create app account",
         "tags" : [
           "App account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2012,6 +2125,11 @@
         "summary" : "Clear default app account",
         "tags" : [
           "App account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2043,6 +2161,11 @@
         "summary" : "Delete app account",
         "tags" : [
           "App account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2166,6 +2289,11 @@
         "summary" : "Get app account list",
         "tags" : [
           "App account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2197,6 +2325,11 @@
         "summary" : "Get current user app accounts",
         "tags" : [
           "App account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2244,6 +2377,11 @@
         "summary" : "Get app certificate list",
         "tags" : [
           "App certificate"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2275,6 +2413,11 @@
         "summary" : "Get app count",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2306,6 +2449,11 @@
         "summary" : "Create app",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2337,6 +2485,11 @@
         "summary" : "Delete app",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2368,6 +2521,11 @@
         "summary" : "Disable app",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2399,6 +2557,11 @@
         "summary" : "Enable app",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2430,6 +2593,11 @@
         "summary" : "Get app configuration",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2461,6 +2629,11 @@
         "summary" : "Get app details",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2492,6 +2665,11 @@
         "summary" : "Create App group",
         "tags" : [
           "App group management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2523,6 +2701,11 @@
         "summary" : "Delete App group",
         "tags" : [
           "App group management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2554,6 +2737,11 @@
         "summary" : "Get app group details",
         "tags" : [
           "App group management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2672,6 +2860,11 @@
         "summary" : "Get group list",
         "tags" : [
           "App group management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2715,6 +2908,11 @@
         "summary" : "Remove app group association",
         "tags" : [
           "App group management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2746,6 +2944,11 @@
         "summary" : "Update App group",
         "tags" : [
           "App group management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2841,6 +3044,11 @@
         "summary" : "Get apps in group",
         "tags" : [
           "App group management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2904,6 +3112,11 @@
         "summary" : "Get grouped app list",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3016,6 +3229,11 @@
         "summary" : "Get app list",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3047,6 +3265,11 @@
         "summary" : "Save app configuration",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3080,6 +3303,11 @@
         "summary" : "Template form schema",
         "tags" : [
           "App template"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3111,6 +3339,11 @@
         "summary" : "Template list",
         "tags" : [
           "App template"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3142,6 +3375,11 @@
         "summary" : "Update app",
         "tags" : [
           "App management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3400,6 +3638,11 @@
         },
         "tags" : [
           "System audit"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3431,6 +3674,11 @@
         },
         "tags" : [
           "System audit"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3461,6 +3709,11 @@
         "summary" : "Get access token",
         "tags" : [
           "Access credentials"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3492,6 +3745,11 @@
         "summary" : "Create authentication policy",
         "tags" : [
           "Authentication policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3523,6 +3781,11 @@
         "summary" : "Delete authentication policy",
         "tags" : [
           "Authentication policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3554,6 +3817,11 @@
         "summary" : "Disable authentication policy",
         "tags" : [
           "Authentication policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3585,6 +3853,11 @@
         "summary" : "Enable authentication policy",
         "tags" : [
           "Authentication policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3616,6 +3889,11 @@
         "summary" : "Get authentication policy",
         "tags" : [
           "Authentication policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3714,6 +3992,11 @@
         "summary" : "Authentication policy list",
         "tags" : [
           "Authentication policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3735,6 +4018,11 @@
         "summary" : "List selectable regions",
         "tags" : [
           "Authentication policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3776,6 +4064,11 @@
         "summary" : "Update authentication policy",
         "tags" : [
           "Authentication policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3807,6 +4100,11 @@
         "summary" : "Create Provider",
         "tags" : [
           "Identity provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3838,6 +4136,11 @@
         "summary" : "Delete Provider",
         "tags" : [
           "Identity provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3869,6 +4172,11 @@
         "summary" : "Disable Provider",
         "tags" : [
           "Identity provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3900,6 +4208,11 @@
         "summary" : "Enable Provider",
         "tags" : [
           "Identity provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -3931,6 +4244,11 @@
         "summary" : "Get provider details",
         "tags" : [
           "Identity provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4027,6 +4345,11 @@
         "summary" : "Provider list",
         "tags" : [
           "Identity provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4058,6 +4381,11 @@
         "summary" : "Update Provider",
         "tags" : [
           "Identity provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4079,6 +4407,11 @@
         "summary" : "Get MFA configuration",
         "tags" : [
           "MFA configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       },
       "put" : {
@@ -4108,6 +4441,11 @@
         "summary" : "Save MFA configuration",
         "tags" : [
           "MFA configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4139,6 +4477,11 @@
         "summary" : "Identity source configuration validation",
         "tags" : [
           "Identity source management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4170,6 +4513,11 @@
         "summary" : "Create identity source",
         "tags" : [
           "Identity source management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4201,6 +4549,11 @@
         "summary" : "Delete identity source",
         "tags" : [
           "Identity source management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4232,6 +4585,11 @@
         "summary" : "Disable identity source",
         "tags" : [
           "Identity source management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4263,6 +4621,11 @@
         "summary" : "Enable identity source",
         "tags" : [
           "Identity source management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4393,6 +4756,11 @@
         "summary" : "Identity source event list",
         "tags" : [
           "Identity source event"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4424,6 +4792,11 @@
         "summary" : "Get identity source configuration",
         "tags" : [
           "Identity source management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4455,6 +4828,11 @@
         "summary" : "Get identity provider",
         "tags" : [
           "Identity source management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4542,6 +4920,11 @@
         "summary" : "Identity source list",
         "tags" : [
           "Identity source management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4573,6 +4956,11 @@
         "summary" : "Save Identity source configuration",
         "tags" : [
           "Identity source management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4604,6 +4992,11 @@
         "summary" : "Execute Identity source synchronization",
         "tags" : [
           "Identity source synchronization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4733,6 +5126,11 @@
         "summary" : "Sync history list",
         "tags" : [
           "Identity source synchronization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4863,6 +5261,11 @@
         "summary" : "Sync record list",
         "tags" : [
           "Identity source synchronization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4894,6 +5297,11 @@
         "summary" : "Update identity source",
         "tags" : [
           "Identity source management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4948,6 +5356,11 @@
         "summary" : "Batch get organization details",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -4979,6 +5392,11 @@
         "summary" : "Create organization",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5010,6 +5428,11 @@
         "summary" : "Delete organization",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5041,6 +5464,11 @@
         "summary" : "Disable organization",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5072,6 +5500,11 @@
         "summary" : "Enable organization",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5103,6 +5536,11 @@
         "summary" : "Get organization details",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5134,6 +5572,11 @@
         "summary" : "Get child organizations",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5155,6 +5598,11 @@
         "summary" : "Get root organization",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5194,6 +5642,11 @@
         "summary" : "Move organization",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5225,6 +5678,11 @@
         "summary" : "Search organizations",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5256,6 +5714,11 @@
         "summary" : "Search organization tree",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5287,6 +5750,11 @@
         "summary" : "Update organization",
         "tags" : [
           "Organization"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5361,6 +5829,11 @@
         },
         "tags" : [
           "Current user"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5382,6 +5855,11 @@
         "summary" : "List online sessions",
         "tags" : [
           "Session management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5403,6 +5881,11 @@
         "summary" : "Terminate sessions",
         "tags" : [
           "Session management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5434,6 +5917,11 @@
         "summary" : "Create Administrator",
         "tags" : [
           "System administrator"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5465,6 +5953,11 @@
         "summary" : "Delete Administrator",
         "tags" : [
           "System administrator"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5496,6 +5989,11 @@
         "summary" : "Disable Administrator",
         "tags" : [
           "System administrator"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5527,6 +6025,11 @@
         "summary" : "Enable Administrator",
         "tags" : [
           "System administrator"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5558,6 +6061,11 @@
         "summary" : "Get administrator details",
         "tags" : [
           "System administrator"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5663,6 +6171,11 @@
         "summary" : "Get administrator list",
         "tags" : [
           "System administrator"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5721,6 +6234,11 @@
         "summary" : "Parameter validation",
         "tags" : [
           "System administrator"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5752,6 +6270,11 @@
         "summary" : "Reset administrator password",
         "tags" : [
           "System administrator"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5783,6 +6306,11 @@
         "summary" : "Update Administrator",
         "tags" : [
           "System administrator"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5804,6 +6332,11 @@
         "summary" : "Get geolocation configuration",
         "tags" : [
           "IP geolocation database"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5825,6 +6358,11 @@
         "summary" : "Disable geolocation service",
         "tags" : [
           "IP geolocation database"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5857,6 +6395,11 @@
         "summary" : "Query IP geolocation",
         "tags" : [
           "IP geolocation database"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5888,6 +6431,11 @@
         "summary" : "Save geolocation configuration",
         "tags" : [
           "IP geolocation database"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5919,6 +6467,11 @@
         "summary" : "Disable custom email template",
         "tags" : [
           "Email template"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5940,6 +6493,11 @@
         "summary" : "Get email template list",
         "tags" : [
           "Email template"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -5981,6 +6539,11 @@
         "summary" : "Save Email template",
         "tags" : [
           "Email template"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6012,6 +6575,11 @@
         "summary" : "Get email template details",
         "tags" : [
           "Email template"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6033,6 +6601,11 @@
         "summary" : "Get mail provider configuration",
         "tags" : [
           "Mail provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6054,6 +6627,11 @@
         "summary" : "Disable mail provider",
         "tags" : [
           "Mail provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6085,6 +6663,11 @@
         "summary" : "Save mail provider configuration",
         "tags" : [
           "Mail provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6136,6 +6719,11 @@
         "summary" : "Send test email",
         "tags" : [
           "Mail provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6157,6 +6745,11 @@
         "summary" : "Get SMS provider configuration",
         "tags" : [
           "SMS provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6178,6 +6771,11 @@
         "summary" : "Disable SMS provider",
         "tags" : [
           "SMS provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6209,6 +6807,11 @@
         "summary" : "Save SMS provider configuration",
         "tags" : [
           "SMS provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6261,6 +6864,11 @@
         "summary" : "Send test SMS",
         "tags" : [
           "SMS provider"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6282,6 +6890,11 @@
         "summary" : "Get basic configuration",
         "tags" : [
           "Security basic settings"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6313,6 +6926,11 @@
         "summary" : "Save basic configuration",
         "tags" : [
           "Security basic settings"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6334,6 +6952,11 @@
         "summary" : "Get security policy",
         "tags" : [
           "Security defense policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6365,6 +6988,11 @@
         "summary" : "Save security defense policy",
         "tags" : [
           "Security defense policy"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6386,6 +7014,11 @@
         "summary" : "Get password policy",
         "tags" : [
           "Password policy configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6417,6 +7050,11 @@
         "summary" : "Save password policy",
         "tags" : [
           "Password policy configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6438,6 +7076,11 @@
         "summary" : "Get system weak password library",
         "tags" : [
           "Password policy configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6474,6 +7117,11 @@
         "summary" : "Get SMS template list",
         "tags" : [
           "SMS template"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6495,6 +7143,11 @@
         "summary" : "Get storage configuration",
         "tags" : [
           "Storage configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6516,6 +7169,11 @@
         "summary" : "Disable storage service",
         "tags" : [
           "Storage configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6547,6 +7205,11 @@
         "summary" : "Save storage configuration",
         "tags" : [
           "Storage configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6580,6 +7243,11 @@
         "summary" : "Get storage file URL",
         "tags" : [
           "Storage files"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6619,6 +7287,11 @@
         "summary" : "Upload file",
         "tags" : [
           "Storage files"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6913,6 +7586,11 @@
         "summary" : "Batch delete User",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6947,6 +7625,11 @@
         "summary" : "Batch get user details",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -6978,6 +7661,11 @@
         "summary" : "Create User",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7009,6 +7697,11 @@
         "summary" : "Delete User",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7040,6 +7733,11 @@
         "summary" : "Disable User",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7071,6 +7769,11 @@
         "summary" : "Enable User",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7102,6 +7805,11 @@
         "summary" : "Get user details",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7135,6 +7843,11 @@
         "summary" : "Query user identity provider bindings",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7310,6 +8023,11 @@
         "summary" : "Get user list",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7397,6 +8115,11 @@
         },
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7428,6 +8151,11 @@
         "summary" : "Merge User",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7525,6 +8253,11 @@
         "summary" : "Get users not in the specified user group",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7555,6 +8288,11 @@
         },
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7613,6 +8351,11 @@
         "summary" : "Parameter validation",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7644,6 +8387,11 @@
         "summary" : "Update Email",
         "tags" : [
           "User profile"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7675,6 +8423,11 @@
         "summary" : "Update account information",
         "tags" : [
           "User profile"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7706,6 +8459,11 @@
         "summary" : "Update Account password",
         "tags" : [
           "User profile"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7737,6 +8495,11 @@
         "summary" : "Change phone",
         "tags" : [
           "User profile"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7768,6 +8531,11 @@
         "summary" : "Forgot password",
         "tags" : [
           "User profile"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7800,6 +8568,11 @@
         "summary" : "Send forgot-password verification code",
         "tags" : [
           "User profile"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7831,6 +8604,11 @@
         "summary" : "Prepare email change",
         "tags" : [
           "User profile"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7862,6 +8640,11 @@
         "summary" : "Prepare phone change",
         "tags" : [
           "User profile"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7893,6 +8676,11 @@
         "summary" : "Prepare forgot password",
         "tags" : [
           "User profile"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7924,6 +8712,11 @@
         "summary" : "Reset user password",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7957,6 +8750,11 @@
         "summary" : "Delete user identity provider binding",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -7988,6 +8786,11 @@
         "summary" : "Unlock user",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8019,6 +8822,11 @@
         "summary" : "Update User",
         "tags" : [
           "User management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8062,6 +8870,11 @@
         "summary" : "Add user group member",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8093,6 +8906,11 @@
         "summary" : "Create user group",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8124,6 +8942,11 @@
         "summary" : "Delete user group",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8155,6 +8978,11 @@
         "summary" : "Disable dynamic user group",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8186,6 +9014,11 @@
         "summary" : "Enable dynamic user group",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8227,6 +9060,11 @@
         "summary" : "Add dynamic user group exceptions",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8283,6 +9121,11 @@
         "summary" : "Remove dynamic user group exceptions",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8361,6 +9204,11 @@
         "summary" : "Get dynamic user group exception list",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8392,6 +9240,11 @@
         "summary" : "Get user group details",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8501,6 +9354,11 @@
         "summary" : "Get user group list",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8532,6 +9390,11 @@
         "summary" : "Preview dynamic user group filter rule",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8563,6 +9426,11 @@
         "summary" : "Refresh dynamic user group",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8606,6 +9474,11 @@
         "summary" : "Remove user group member",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8637,6 +9510,11 @@
         "summary" : "Update user group",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8668,6 +9546,11 @@
         "summary" : "Update dynamic user group filter rule",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8724,6 +9607,11 @@
         "summary" : "Get dynamic user group rule history",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -8819,7 +9707,862 @@
         "summary" : "Get user group members",
         "tags" : [
           "User group"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/config" : {
+      "get" : {
+        "operationId" : "integrationGetConfig",
+        "summary" : "Get integration configuration",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "$ref" : "#/components/schemas/IntegrationConfig"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "operationId" : "integrationUpdateConfig",
+        "summary" : "Update integration configuration",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IntegrationConfigUpdate"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "$ref" : "#/components/schemas/IntegrationConfig"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/webhooks" : {
+      "get" : {
+        "operationId" : "integrationListWebhooks",
+        "summary" : "List webhook subscriptions",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "type" : "array",
+                      "items" : {
+                        "$ref" : "#/components/schemas/WebhookSubscription"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "operationId" : "integrationCreateWebhook",
+        "summary" : "Create webhook subscription",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WebhookRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "$ref" : "#/components/schemas/WebhookSubscription"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/webhooks/event_types" : {
+      "get" : {
+        "operationId" : "integrationListWebhookEventTypes",
+        "summary" : "List supported webhook event types",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "type" : "array",
+                      "items" : {
+                        "type" : "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/webhooks/{id}" : {
+      "put" : {
+        "operationId" : "integrationUpdateWebhook",
+        "summary" : "Update webhook subscription",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "required" : true,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WebhookRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "$ref" : "#/components/schemas/WebhookSubscription"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "operationId" : "integrationDeleteWebhook",
+        "summary" : "Delete webhook subscription",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "type" : "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/webhooks/{id}/test" : {
+      "post" : {
+        "operationId" : "integrationTestWebhook",
+        "summary" : "Enqueue a test webhook delivery",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "$ref" : "#/components/schemas/WebhookTestResponse"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/webhooks/{id}/deliveries" : {
+      "get" : {
+        "operationId" : "integrationListWebhookDeliveries",
+        "summary" : "List webhook deliveries",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "type" : "array",
+                      "items" : {
+                        "type" : "object",
+                        "additionalProperties" : true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/scim/v2/ServiceProviderConfig" : {
+      "get" : {
+        "operationId" : "integrationScimServiceProviderConfig",
+        "summary" : "SCIM service provider configuration",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScimServiceProviderConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/scim/v2/Users" : {
+      "get" : {
+        "operationId" : "integrationScimListUsers",
+        "summary" : "List SCIM users",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "filter",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "startIndex",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "minimum" : 1
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "count",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "minimum" : 0,
+              "maximum" : 200
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScimListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/scim/v2/Users/{id}" : {
+      "get" : {
+        "operationId" : "integrationScimGetUser",
+        "summary" : "Get SCIM user",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScimUser"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/scim/v2/Groups" : {
+      "get" : {
+        "operationId" : "integrationScimListGroups",
+        "summary" : "List SCIM groups",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "parameters" : [
+          {
+            "in" : "query",
+            "name" : "filter",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "startIndex",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "minimum" : 1
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "count",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "minimum" : 0,
+              "maximum" : 200
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScimListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/scim/v2/Groups/{id}" : {
+      "get" : {
+        "operationId" : "integrationScimGetGroup",
+        "summary" : "Get SCIM group",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScimGroup"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/integration/export/{resource}" : {
+      "get" : {
+        "operationId" : "integrationExportResource",
+        "summary" : "Export a directory resource",
+        "tags" : [
+          "Integration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "resource",
+            "required" : true,
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "users",
+                "organizations",
+                "user_groups"
+              ]
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "updatedSince",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "offset",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "minimum" : 0
+            }
+          },
+          {
+            "in" : "query",
+            "name" : "limit",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "minimum" : 1,
+              "maximum" : 500
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean"
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "$ref" : "#/components/schemas/IntegrationExportResponse"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/auth/access_token/introspect" : {
+      "post" : {
+        "operationId" : "openapiIntrospectAccessToken",
+        "summary" : "Introspect the current application access token",
+        "tags" : [
+          "Access credentials"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string"
+                    },
+                    "msg" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "$ref" : "#/components/schemas/AccessTokenIntrospection"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody" : {
+          "required" : false,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AccessTokenTargetRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/auth/access_token/revoke" : {
+      "post" : {
+        "operationId" : "openapiRevokeAccessToken",
+        "summary" : "Revoke the current application access token",
+        "tags" : [
+          "Access credentials"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "code" : {
+                      "type" : "string"
+                    },
+                    "msg" : {
+                      "type" : "string"
+                    },
+                    "requestId" : {
+                      "type" : "string"
+                    },
+                    "result" : {
+                      "type" : "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody" : {
+          "required" : false,
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AccessTokenTargetRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/auth/access_token/renew" : {
+      "post" : {
+        "operationId" : "openapiRenewAccessToken",
+        "summary" : "Rotate the current application access token",
+        "tags" : [
+          "Access credentials"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GetAccessTokenResponse"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -11270,7 +13013,7 @@
           },
           "logoutNotificationUrl" : {
             "type" : "string",
-            "description" : "Logout notification URL (HTTPS, localhost HTTP allowed)",
+            "description" : "Logout notification URL required to enable the application or start login (HTTPS, localhost HTTP allowed)",
             "maxLength" : 500
           },
           "name" : {
@@ -11548,7 +13291,7 @@
           },
           "logoutNotificationUrl" : {
             "type" : "string",
-            "description" : "Logout notification URL (HTTPS, localhost HTTP allowed)",
+            "description" : "Logout notification URL required to enable the application or start login (HTTPS, localhost HTTP allowed)",
             "maxLength" : 500
           },
           "name" : {
@@ -16198,6 +17941,196 @@
         "properties" : {
           "value" : {
             "type" : "string"
+          }
+        }
+      },
+      "IntegrationConfig" : {
+        "type" : "object",
+        "properties" : {
+          "webhookEnabled" : {
+            "type" : "boolean"
+          },
+          "scimEnabled" : {
+            "type" : "boolean"
+          },
+          "exportEnabled" : {
+            "type" : "boolean"
+          },
+          "scimBaseUrl" : {
+            "type" : "string"
+          },
+          "supportedEvents" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "exportResources" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "IntegrationConfigUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "webhookEnabled" : {
+            "type" : "boolean"
+          },
+          "scimEnabled" : {
+            "type" : "boolean"
+          },
+          "exportEnabled" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "WebhookRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200
+          },
+          "url" : {
+            "type" : "string",
+            "format" : "uri",
+            "maxLength" : 1000
+          },
+          "secret" : {
+            "type" : "string"
+          },
+          "eventTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "WebhookSubscription" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "eventTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "secret" : {
+            "type" : "string"
+          }
+        }
+      },
+      "WebhookTestResponse" : {
+        "type" : "object",
+        "properties" : {
+          "deliveryId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ScimListResponse" : {
+        "type" : "object",
+        "additionalProperties" : true
+      },
+      "ScimUser" : {
+        "type" : "object",
+        "additionalProperties" : true
+      },
+      "ScimGroup" : {
+        "type" : "object",
+        "additionalProperties" : true
+      },
+      "ScimServiceProviderConfig" : {
+        "type" : "object",
+        "additionalProperties" : true
+      },
+      "IntegrationExportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "resource" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : true
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "exportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "AccessTokenTargetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AccessTokenIntrospection" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "clientId" : {
+            "type" : "string"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       }

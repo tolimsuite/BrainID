@@ -4,10 +4,10 @@ use brainid_communal::entity::account::row::UserRow;
 use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
 use brainid_communal::enums::app::OpenApiScope;
 use brainid_communal::enums::{CheckValidityType, MessageNoticeChannel, UserStatus};
+use brainid_core::user_group::DynamicGroupError;
 use brainid_support::i18n::Messages;
 use brainid_support::repository::page::PageModel;
 use brainid_support::util::phone::{get_phone_area_code, get_phone_number, is_phone_validate};
-use brainid_user_group::DynamicGroupError;
 use chrono::Local;
 use uuid::Uuid;
 
@@ -101,7 +101,7 @@ impl<'a> PgDynamicGroupRefresher<'a> {
 #[async_trait]
 impl DynamicGroupRefresher for PgDynamicGroupRefresher<'_> {
     async fn refresh_all(&self) -> Result<(), DynamicGroupError> {
-        brainid_user_group::request_refresh_all(self.pool).await
+        brainid_core::user_group::request_refresh_all(self.pool).await
     }
 }
 
@@ -463,7 +463,6 @@ fn is_blank(value: Option<&str>) -> bool {
     value.is_none_or(|text| text.trim().is_empty())
 }
 
-/// Channels that legacy would notify after creating the user with a password.
 pub fn requested_notice_channels(param: &UserCreateParam) -> Vec<MessageNoticeChannel> {
     match &param.password_initialize_config {
         Some(config) if config.notice_enabled() => {
