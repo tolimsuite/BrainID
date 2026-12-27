@@ -1,9 +1,12 @@
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
-const ZH_BUNDLE: &str = include_str!("../../brainid-communal/resources/i18n/messages.properties");
-const EN_BUNDLE: &str =
-    include_str!("../../brainid-communal/resources/i18n/messages_en.properties");
+use fluent_bundle::concurrent::FluentBundle;
+use fluent_bundle::resolver::ResolverError;
+use fluent_bundle::resolver::errors::ReferenceKind;
+use fluent_bundle::{FluentArgs, FluentError, FluentResource, FluentValue};
+
+const ZH_BUNDLE: &str = include_str!("../../brainid-communal/assets/i18n/zh-CN/main.flt");
+const EN_BUNDLE: &str = include_str!("../../brainid-communal/assets/i18n/en-US/main.flt");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Locale {
@@ -54,119 +57,78 @@ pub async fn with_locale<F: std::future::Future>(locale: Locale, future: F) -> F
     CURRENT_LOCALE.scope(locale, future).await
 }
 
-fn parse_bundle(source: &str) -> HashMap<String, String> {
-    let mut entries = HashMap::new();
-    let mut lines = source.lines().peekable();
-    while let Some(raw) = lines.next() {
-        let line = raw.trim_start_matches([' ', '\t', '\u{feff}']);
-        if line.is_empty() || line.starts_with('#') || line.starts_with('!') {
-            continue;
-        }
-        let mut logical = line.to_string();
-        while has_continuation(&logical) {
-            logical.pop();
-            if let Some(next) = lines.next() {
-                logical.push_str(next.trim_start_matches([' ', '\t']));
-            }
-        }
-        if let Some((key, value)) = split_property(&logical) {
-            entries.insert(unescape(&key), unescape(&value));
-        }
+fn build_bundle(source: &str, locale_tag: &str) -> FluentBundle<FluentResource> {
+    let resource = FluentResource::try_new(source.to_string()).unwrap_or_else(|(_, errors)| {
+        panic!("invalid {locale_tag} message bundle: {errors:?}");
+    });
+    let mut bundle =
+        FluentBundle::new_concurrent(vec![locale_tag.parse().unwrap_or_else(|error| {
+            panic!("invalid {locale_tag} message bundle locale: {error}")
+        })]);
+    bundle.set_use_isolating(false);
+    bundle.add_resource(resource).unwrap_or_else(|errors| {
+        panic!("invalid {locale_tag} message bundle: {errors:?}");
+    });
+    bundle
+}
+
+fn zh_bundle() -> &'static FluentBundle<FluentResource> {
+    static BUNDLE: OnceLock<FluentBundle<FluentResource>> = OnceLock::new();
+    BUNDLE.get_or_init(|| build_bundle(ZH_BUNDLE, "zh-CN"))
+}
+
+fn en_bundle() -> &'static FluentBundle<FluentResource> {
+    static BUNDLE: OnceLock<FluentBundle<FluentResource>> = OnceLock::new();
+    BUNDLE.get_or_init(|| build_bundle(EN_BUNDLE, "en-US"))
+}
+
+fn bundle(locale: Locale) -> &'static FluentBundle<FluentResource> {
+    match locale {
+        Locale::ZhCn => zh_bundle(),
+        Locale::EnUs => en_bundle(),
     }
-    entries
 }
 
-fn has_continuation(line: &str) -> bool {
-    let trailing = line.chars().rev().take_while(|c| *c == '\\').count();
-    trailing % 2 == 1
+fn message_id(key: &str) -> String {
+    key.replace('.', "-")
 }
 
-fn split_property(line: &str) -> Option<(String, String)> {
-    let mut escaped = false;
-    for (index, ch) in line.char_indices() {
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        if ch == '\\' {
-            escaped = true;
-            continue;
-        }
-        if ch == '=' || ch == ':' {
-            let key = line[..index].trim().to_string();
-            let value = line[index + ch.len_utf8()..].trim_start().to_string();
-            return Some((key, value));
-        }
-        if ch == ' ' || ch == '\t' {
-            let rest = line[index..].trim_start();
-            if let Some(stripped) = rest.strip_prefix(['=', ':']) {
-                return Some((
-                    line[..index].trim().to_string(),
-                    stripped.trim_start().to_string(),
-                ));
-            }
-            if rest.is_empty() {
-                return Some((line[..index].trim().to_string(), String::new()));
-            }
-        }
+fn render_message(locale: Locale, key: &str, args: &[String]) -> Option<String> {
+    let bundle = bundle(locale);
+    let message = bundle.get_message(&message_id(key))?;
+    let pattern = message.value()?;
+    let mut fluent_args = FluentArgs::new();
+    for (index, arg) in args.iter().enumerate() {
+        fluent_args.set(format!("arg{index}"), FluentValue::from(arg.as_str()));
     }
-    None
-}
-
-fn unescape(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    let mut chars = value.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch != '\\' {
-            out.push(ch);
+    let mut errors = Vec::new();
+    let mut formatted = bundle
+        .format_pattern(pattern, Some(&fluent_args), &mut errors)
+        .into_owned();
+    for error in errors {
+        let FluentError::ResolverError(ResolverError::Reference(ReferenceKind::Variable { id })) =
+            error
+        else {
             continue;
-        }
-        match chars.next() {
-            Some('u') => {
-                let digits: String = (0..4).filter_map(|_| chars.next()).collect();
-                if let Ok(code) = u32::from_str_radix(&digits, 16) {
-                    out.extend(char::from_u32(code));
-                }
-            }
-            Some('n') => out.push('\n'),
-            Some('t') => out.push('\t'),
-            Some('r') => out.push('\r'),
-            Some(other) => out.push(other),
-            None => out.push('\\'),
-        }
+        };
+        let placeholder = id
+            .strip_prefix("arg")
+            .and_then(|index| index.parse::<usize>().ok())
+            .map_or_else(|| format!("{{{id}}}"), |index| format!("{{{index}}}"));
+        formatted = formatted.replace(&format!("{{${id}}}"), &placeholder);
     }
-    out
-}
-
-fn zh_bundle() -> &'static HashMap<String, String> {
-    static BUNDLE: OnceLock<HashMap<String, String>> = OnceLock::new();
-    BUNDLE.get_or_init(|| parse_bundle(ZH_BUNDLE))
-}
-
-fn en_bundle() -> &'static HashMap<String, String> {
-    static BUNDLE: OnceLock<HashMap<String, String>> = OnceLock::new();
-    BUNDLE.get_or_init(|| parse_bundle(EN_BUNDLE))
+    Some(formatted)
 }
 
 pub struct Messages;
 
 impl Messages {
     pub fn find(locale: Locale, key: &str) -> Option<String> {
-        let bundle = match locale {
-            Locale::ZhCn => zh_bundle(),
-            Locale::EnUs => en_bundle(),
-        };
-        bundle.get(key).cloned()
+        render_message(locale, key, &[])
     }
 
     pub fn get_locale(locale: Locale, key: &str, args: &[String]) -> String {
-        let Some(pattern) = Self::find(locale, key) else {
-            return key.to_string();
-        };
-        if args.is_empty() {
-            return pattern;
-        }
-        format_pattern(&pattern, args)
+        render_message(locale, key, args).unwrap_or_else(|| key.to_string())
     }
 
     pub fn get(key: &str, args: &[String]) -> String {
@@ -178,60 +140,29 @@ impl Messages {
     }
 }
 
-fn format_pattern(pattern: &str, args: &[String]) -> String {
-    let mut out = String::with_capacity(pattern.len());
-    let mut chars = pattern.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch != '{' {
-            out.push(ch);
-            continue;
-        }
-        let mut token = String::new();
-        let mut closed = false;
-        for c in chars.by_ref() {
-            if c == '}' {
-                closed = true;
-                break;
-            }
-            token.push(c);
-        }
-        if !closed {
-            out.push('{');
-            out.push_str(&token);
-            continue;
-        }
-        let index_part = token.split(',').next().unwrap_or_default().trim();
-        if let Ok(index) = index_part.parse::<usize>() {
-            if let Some(arg) = args.get(index) {
-                out.push_str(arg);
-            } else {
-                out.push('{');
-                out.push_str(&token);
-                out.push('}');
-            }
-        } else {
-            out.push('{');
-            out.push_str(&token);
-            out.push('}');
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn message_ids(source: &str) -> Vec<String> {
+        let mut ids: Vec<String> = source
+            .lines()
+            .filter_map(|line| line.split_once(" = ").map(|(id, _)| id.to_string()))
+            .collect();
+        ids.sort();
+        ids
+    }
+
     #[test]
     fn bundles_have_the_same_keys() {
-        let zh = zh_bundle();
-        let en = en_bundle();
-        assert!(zh.len() > 1000);
-        let mut zh_keys: Vec<_> = zh.keys().collect();
-        let mut en_keys: Vec<_> = en.keys().collect();
-        zh_keys.sort();
-        en_keys.sort();
-        assert_eq!(zh_keys, en_keys);
+        let zh = FluentResource::try_new(ZH_BUNDLE.to_string()).expect("zh-CN bundle parses");
+        let en = FluentResource::try_new(EN_BUNDLE.to_string()).expect("en-US bundle parses");
+        let zh_ids = message_ids(ZH_BUNDLE);
+        let en_ids = message_ids(EN_BUNDLE);
+        assert!(zh_ids.len() > 1000);
+        assert_eq!(zh_ids, en_ids);
+        assert_eq!(zh.entries().count(), zh_ids.len());
+        assert_eq!(en.entries().count(), en_ids.len());
     }
 
     #[test]
@@ -253,8 +184,44 @@ mod tests {
             "缺少审计聚合 [agg]"
         );
         assert_eq!(
+            Messages::get_locale(
+                Locale::ZhCn,
+                "error.support.password.length",
+                &["8".to_string(), "64".to_string()]
+            ),
+            "密码长度必须在 8 到 64 个字符之间"
+        );
+        assert_eq!(
             Messages::get_locale(Locale::EnUs, "missing.key", &[]),
             "missing.key"
+        );
+    }
+
+    #[test]
+    fn preserves_unresolved_placeholders_and_raw_patterns() {
+        assert_eq!(
+            Messages::get_locale(
+                Locale::ZhCn,
+                "error.support.password.length",
+                &["8".to_string()]
+            ),
+            "密码长度必须在 8 到 {1} 个字符之间"
+        );
+        assert_eq!(
+            Messages::get_locale(Locale::EnUs, "validation.support.page.size.range", &[]),
+            "Page size must be between {min} and {max}"
+        );
+        assert_eq!(
+            Messages::find(Locale::ZhCn, "error.support.password.length"),
+            Some("密码长度必须在 {0} 到 {1} 个字符之间".to_string())
+        );
+    }
+
+    #[test]
+    fn decodes_escaped_newline() {
+        assert_eq!(
+            Messages::get_locale(Locale::ZhCn, "log.open_api.password_policy.rejected", &[]),
+            "密码策略拒绝了该密码\n"
         );
     }
 

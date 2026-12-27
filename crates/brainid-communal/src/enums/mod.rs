@@ -86,9 +86,9 @@ impl BaseEnum for Language {
 }
 
 const ZH_MAIL_TEMPLATE: &str =
-    include_str!("../../resources/mail/template/mail-template_zh.properties");
+    include_str!("../../assets/mail/template/mail-template_zh.properties");
 const EN_MAIL_TEMPLATE: &str =
-    include_str!("../../resources/mail/template/mail-template_en.properties");
+    include_str!("../../assets/mail/template/mail-template_en.properties");
 
 enum_with_code! {
     pub enum MailType {
@@ -149,64 +149,64 @@ impl MailType {
         let language = language.unwrap_or(Language::En);
         match (self, language) {
             (Self::BindEmail, Language::Zh) => {
-                include_str!("../../resources/mail/content/bind-mail-content_zh.html")
+                include_str!("../../assets/mail/content/bind-mail-content_zh.html")
             }
             (Self::BindEmail, Language::En) => {
-                include_str!("../../resources/mail/content/bind-mail-content_en.html")
+                include_str!("../../assets/mail/content/bind-mail-content_en.html")
             }
             (Self::UpdateBindMail, Language::Zh) => {
-                include_str!("../../resources/mail/content/update-bind-mail-content_zh.html")
+                include_str!("../../assets/mail/content/update-bind-mail-content_zh.html")
             }
             (Self::UpdateBindMail, Language::En) => {
-                include_str!("../../resources/mail/content/update-bind-mail-content_en.html")
+                include_str!("../../assets/mail/content/update-bind-mail-content_en.html")
             }
             (Self::ForgetPassword, Language::Zh) => {
-                include_str!("../../resources/mail/content/update-password-content_zh.html")
+                include_str!("../../assets/mail/content/update-password-content_zh.html")
             }
             (Self::ForgetPassword, Language::En) => {
-                include_str!("../../resources/mail/content/update-password-content_en.html")
+                include_str!("../../assets/mail/content/update-password-content_en.html")
             }
             (Self::UpdatePassword, Language::Zh) => {
-                include_str!("../../resources/mail/content/update-password-content_zh.html")
+                include_str!("../../assets/mail/content/update-password-content_zh.html")
             }
             (Self::UpdatePassword, Language::En) => {
-                include_str!("../../resources/mail/content/update-password-content_en.html")
+                include_str!("../../assets/mail/content/update-password-content_en.html")
             }
             (Self::ResetPassword, Language::Zh) => {
-                include_str!("../../resources/mail/content/reset-password-content_zh.html")
+                include_str!("../../assets/mail/content/reset-password-content_zh.html")
             }
             (Self::ResetPassword, Language::En) => {
-                include_str!("../../resources/mail/content/reset-password-content_en.html")
+                include_str!("../../assets/mail/content/reset-password-content_en.html")
             }
             (Self::ResetPasswordConfirm, Language::Zh) => {
-                include_str!("../../resources/mail/content/reset-password-confirm-content_zh.html")
+                include_str!("../../assets/mail/content/reset-password-confirm-content_zh.html")
             }
             (Self::ResetPasswordConfirm, Language::En) => {
-                include_str!("../../resources/mail/content/reset-password-confirm-content_en.html")
+                include_str!("../../assets/mail/content/reset-password-confirm-content_en.html")
             }
             (Self::Login, Language::Zh) => {
-                include_str!("../../resources/mail/content/login-content_zh.html")
+                include_str!("../../assets/mail/content/login-content_zh.html")
             }
             (Self::Login, Language::En) => {
-                include_str!("../../resources/mail/content/login-content_en.html")
+                include_str!("../../assets/mail/content/login-content_en.html")
             }
             (Self::Mfa, Language::Zh) => {
-                include_str!("../../resources/mail/content/mfa-content_zh.html")
+                include_str!("../../assets/mail/content/mfa-content_zh.html")
             }
             (Self::Mfa, Language::En) => {
-                include_str!("../../resources/mail/content/mfa-content_en.html")
+                include_str!("../../assets/mail/content/mfa-content_en.html")
             }
             (Self::PasswordSoonExpiredRemind, Language::Zh) => {
-                include_str!("../../resources/mail/content/password-soon-expired-content_zh.html")
+                include_str!("../../assets/mail/content/password-soon-expired-content_zh.html")
             }
             (Self::PasswordSoonExpiredRemind, Language::En) => {
-                include_str!("../../resources/mail/content/password-soon-expired-content_en.html")
+                include_str!("../../assets/mail/content/password-soon-expired-content_en.html")
             }
             (Self::WelcomeMail, Language::Zh) => {
-                include_str!("../../resources/mail/content/welcome-mail-content_zh.html")
+                include_str!("../../assets/mail/content/welcome-mail-content_zh.html")
             }
             (Self::WelcomeMail, Language::En) => {
-                include_str!("../../resources/mail/content/welcome-mail-content_en.html")
+                include_str!("../../assets/mail/content/welcome-mail-content_en.html")
             }
         }
     }
@@ -661,10 +661,10 @@ mod tests {
 
     #[test]
     fn mail_type_templates_exist_for_both_languages() {
-        let resources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources");
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
         for value in MAIL_TYPES {
             for language in [Language::Zh, Language::En] {
-                assert!(resources.join(value.content(Some(language))).is_file());
+                assert!(assets.join(value.content(Some(language))).is_file());
                 assert!(!value.subject(Some(language)).trim().is_empty());
                 assert!(!value.sender(Some(language)).trim().is_empty());
             }
