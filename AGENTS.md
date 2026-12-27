@@ -25,6 +25,10 @@ These instructions apply to the entire repository.
 
 ## Authentication Service
 
+- BD-Token is BrainID's in-house authentication and authorization kernel, implemented in
+  `vendor/bd-token` and integrated through `crates/brainid-bd-token`. It owns application
+  sessions, OIDC/OAuth2 token records, the cookie slot envelope, SSO/SLO state and permission
+  checks under the `brainid:bdtoken:v1:` storage prefix.
 - `apps/brainid-auth` is the single sign-on service and OpenID Connect provider. It owns the login
   chain (password, email/SMS OTP, DingTalk/Feishu, identity binding), the login SPA
   (`web/apps/auth`), and the Authorization Server endpoints.
@@ -40,7 +44,12 @@ These instructions apply to the entire repository.
   sessions; they never authenticate passwords directly. The UC reads its client secret from
   `BRAINID_AUTH_UC_CLIENT_SECRET` and the console from `BRAINID_AUTH_MGT_CLIENT_SECRET`;
   each must match the auth service's `BRAINID_AUTH_CLIENTS_UC_SECRET` /
-  `BRAINID_AUTH_CLIENTS_MGT_SECRET`.
+  `BRAINID_AUTH_CLIENTS_MGT_SECRET`. At startup `brainid-auth` seeds the UC and MGT as ordinary
+  `brainid_app` records (codes and client ids `uc` and `mgt`, OIDC issuer
+  `{auth}/connect/{uc|mgt}`, redirect URI `{base}/login/oauth2/code/{uc|mgt}`, logout
+  notification URL `{base}/logout/connect/back-channel/{uc|mgt}`) when they do not exist. They
+  have no internal client special case: they use the same app-scoped OIDC endpoints, the same
+  unified logout entry and the same mandatory logout notification contract as business apps.
 - The auth service public URL comes from `brainid.server.auth-public-base-url`
   (`BRAINID_SERVER_AUTHPUBLICBASEURL` in deployments). OIDC issuer, discovery, and callback URLs
   resolve through `ContextService::oidc_public_base_url()` in `crates/brainid-core/src/context`.
@@ -49,22 +58,51 @@ These instructions apply to the entire repository.
   the auth public URL when unset; the container defaults it to `http://127.0.0.1:1990` so a
   remapped host port does not break MGT/UC login. Browser-facing authorization, logout, and
   redirect URLs keep using the public auth URL.
-- Applications keep their own Redis session data (auth uses `brainid:auth:session`, the console
-  `brainid:mgt:session`, and UC `brainid:session`), but all four share one parent-domain
+- Application sessions are bd-token token sessions under `brainid:bdtoken:v1:` (auth uses login
+  type `sso`; UC and MGT use `sso_client`). The retired legacy `brainid:auth:session`,
+  `brainid:mgt:session` and `brainid:session` hashes are no longer used for authentication and new
+  writes never use them; revocation/cleanup sweeps may still expire leftover keys. DeviceId is
+  recorded on auth `sso` tokens and UC/MGT ticket `sso_client` tokens; the BD-Token bd-token-core
+  exposes `logout_by_device` while existing user-facing logout remains all-session.
+  OIDC/OAuth2 access and refresh token
+  records also live under the same bd-token prefix. All four applications share one parent-domain
   envelope cookie (`__Secure-Session-Cookie-44wiygwj`, one slot per application). Set
   `BRAINID_SESSION_COOKIE_DOMAIN` to the common parent (for example `.slainc.cn`) in deployment;
   the cookie stays host-only when the setting is empty. SSO is the auth-service session plus OIDC
-  redirects; logout propagates through RP-initiated and OIDC back-channel logout. Other cookies
+  redirects; logout propagates through the unified `/connect/logout` entry and the mandatory
+  signed logout notification contract. Other cookies
   are `__Host-Csrf-Cookie-9gw1t3s3` (per origin), `__Secure-Remember-Me-3y3nu4gd`, `Locale-x122avmn`,
   `Last-Login-Identity-f2zsb3nr`, and `Visit-Id-o8x5anc1`.
   Cross-service asynchronous messaging uses RabbitMQ through the `brainid-rabbitmq` crate (a
   `lapin` AMQP client): configuration refresh, session revocation notifications, and mail/SMS
-  delivery use RabbitMQ; local audit events remain in-process. RabbitMQ connection settings use
+  delivery use RabbitMQ, and every delivered logout notification is also published to the
+  `brainid.events` topic exchange with routing key `brainid.logout.notification`; local audit
+  events remain in-process. RabbitMQ connection settings use
   the standard `BRAINID_RABBITMQ_*` variables; without any RabbitMQ setting the applications skip
   RabbitMQ consumers and connection attempts.
-- Business application protocols live in the `crates/brainid-protocol` crates: OIDC is hosted by
-  `apps/brainid-auth`, while Form, JWT, CAS and SAML endpoints are hosted by `apps/brainid-uc` and
-  share its local session. SAML uses the `saml2` crate.
+- `brainid-auth` is the only application-protocol provider. OAuth2/OIDC (in
+  `brainid-protocol-oidc`) and the CAS, SAML, JWT and Form protocol endpoints are hosted by
+  `apps/brainid-auth` on the shared bd-token `sso` session. `brainid-uc`, `brainid-mgt`,
+  `brainid-open-api` and future external business systems are protocol clients only; they never
+  host protocol endpoints. All public protocol endpoints live under one `/connect` namespace:
+  per-application protocol bindings are `/connect/{appCode}/...` (OIDC discovery, authorize,
+  token, jwks, userinfo, introspect, revoke and device endpoints at `/connect/{appCode}/...`;
+  SAML at `/connect/{appCode}/saml/...`; CAS at `/connect/{appCode}/cas/...`; JWT at
+  `/connect/{appCode}/jwt/...`; Form at `/connect/{appCode}/form/...`), the unified login entry
+  is `/connect/{appCode}/login` (auth dispatches it to the application's canonical protocol
+  handler while preserving protocol parameters and CSRF checks), the unified logout entry is
+  `/connect/logout`, and the global logout-notification verification keys are served at
+  `/connect/jwks`. Legacy root `/oauth2/*`, `/userinfo`, `/sso/*`, `/apis/.../authorize/*`
+  routes are not exposed. Every application (including UC and MGT) must configure a
+  `logout_notification_url`; app login/configuration is rejected when it is missing. Every
+  logout that ends a central session (unified logout, protocol SLO adapters, administrator
+  termination, password reset, session expiry) enqueues one RS256 `logout+jwt` per participating
+  application in `brainid_logout_notification`; the auth worker POSTs it as
+  `application/jwt` to the app URL and publishes the same token on RabbitMQ with the
+  `brainid.logout.notification` routing key. The token issuer is the per-app
+  `{auth}/connect/{appCode}`, its audience contains the app id and client id, and its `events`
+  carries the standard back-channel logout event; apps verify it with `/connect/jwks`. Session-
+  to-app participation is recorded in `brainid_session_application`. SAML uses the `saml2` crate.
 - Passwords are hashed with Argon2 (the Rust `argon2` crate); legacy bcrypt/pbkdf2 hashes still
   verify through the `brainid-support::security::password` facade (`verify_bcrypt`,
   `verify_pbkdf2`).
@@ -134,19 +172,29 @@ These instructions apply to the entire repository.
 - Check static route coverage in the Rust applications with
   `python3 scripts/route-coverage.py` (it reads the committed OpenAPI document).
 - The Rust workspace verifies the checked-in client against every OpenAPI operation and the base path.
+- `brainid-open-api` serves the existing open-api routes plus the MGT, UC and Auth business
+  surfaces from the committed contract. Management routes require an application access token
+  with an explicit Open API scope; user self-service routes require a user OIDC JWT access token
+  verified through auth introspection. Integration endpoints under `/integration/` add signed
+  webhook subscriptions, read-only SCIM 2.0 synchronization and directory export. Details live in
+  `docs/open-api.md`; database changes require a new changelog file and registry entry in
+  `crates/brainid-core/src/migrations.rs`.
 
 ## Internationalization
 
 - Backend exceptions, log messages, and validation messages are localized. Resolve text through
   `Messages` in `crates/brainid-support/src/i18n.rs` (`brainid_support::i18n::Messages`); never
   pass a hardcoded sentence to an error or a logger.
-- Message bundles: `crates/brainid-communal/resources/i18n/messages.properties` (Chinese
-  default) and `messages_en.properties` (English). Both must contain the same keys; the
-  `bundles_have_the_same_keys` test in `crates/brainid-support` enforces parity.
+- Message bundles are Fluent files loaded through `fluent-bundle`:
+  `crates/brainid-communal/assets/i18n/zh-CN/main.flt` (Chinese default) and
+  `crates/brainid-communal/assets/i18n/en-US/main.flt` (English). Both must contain the same
+  message identifiers; the `bundles_have_the_same_keys` test in `crates/brainid-support`
+  enforces parity.
 - Key namespaces: `error.<module>.…`, `log.<module>.…`, and `validation.<module>.…`, where
   `<module>` is `support`, `communal`, `core`, `mgt`, `uc`, `open_api`, `audit`,
   `synchronizer`, `authentication`, `auth`, `identity_source`, `application`, or `protocol`.
-  Patterns use MessageFormat placeholders (`{0}`, `{1}`).
+  Message keys stay dotted in Rust code and map to Fluent identifiers by replacing `.` with
+  `-`; positional arguments use `{ $arg0 }`, `{ $arg1 }` placeholders.
 - Validation failures use message keys of the form `{validation.<module>.<rule>}`, resolved from
   the same bundles.
 - The locale comes from the `Locale-x122avmn` cookie, then `Accept-Language`, then Simplified
@@ -218,9 +266,10 @@ These instructions apply to the entire repository.
   (`/session/current_user`), password login (fetch the login secret from `/public_secret`,
   AES-GCM-encrypt the password, POST the form to `/login`), logout, the 401 unauthorized
   handler, and the action filter. React bindings live under `@brainid/site-authentication/react`
-  (`AuthProvider`, `useAuth`, `useCurrentUser`, `useIsAuthenticated`). The login and logout
-  routes are backend endpoints outside the OpenAPI contract; apps must build those
-  URLs from the `apiBasePath` exported by `@brainid/api-client`. The defaults in
+  (`AuthProvider`, `useAuth`, `useCurrentUser`, `useIsAuthenticated`). The login routes are
+  backend endpoints outside the OpenAPI contract; apps must build those URLs from the
+  `apiBasePath` exported by `@brainid/api-client`. Logout uses the unified auth entry
+  `/connect/logout`, which is the default logout URL. The defaults in
   `packages/site-authentication/src/constants.ts` are only a fallback.
 - `@ahooksjs/use-url-state` only declares React 18 peers; the root `overrides` widens that peer
   edge to React 19. Do not remove the override or bypass installs with legacy peer resolution.

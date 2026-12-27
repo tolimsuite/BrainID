@@ -9,12 +9,26 @@ BrainID 的重要变更记录在此。
 - 新增动态用户组：可按用户属性、账号状态、时间、组织部门（含子部门）和是否绑定第三方身份组合筛选成员，支持「且 / 或」条件组、规则预览、立即刷新、启用停用和只读成员列表；规则、用户或部门变化后会自动重算成员，认证策略和应用访问策略随即生效，Open API 写用户后也会触发刷新。
 - 管理台新增动态用户组的新建、规则编辑与预览、启停和刷新入口，并补齐中英文文案；管理接口、审计事件、OpenAPI 契约和 API 客户端同步更新。
 - 动态用户组支持异步重算与「计算中」状态、规则变更历史、手动例外名单（手动加入与手动排除）、嵌套用户组条件和自定义扩展字段筛选；成员重算改为后台队列执行，管理页面会显示重算状态并自动刷新，保存规则不再等待全量计算。
-- 新增统一的跨应用退出通知：任意模板的应用都可配置退出通知 URL；BrainID 结束中央会话时，会按统一的会话应用登记向所有参与应用发送同一份签名退出事件，覆盖认证页退出、OIDC、SAML、CAS、JWT 的注销入口和管理台会话终止，并带超时、可重试与幂等投递。
+- 统一对外协议接入面：OIDC、SAML、CAS、JWT 与表单协议端点全部收敛到 `/connect/{appCode}/...` 命名空间，OIDC 发现文档、SAML metadata、CAS 校验和各协议回调均从应用基址派生；统一登录入口为 `/connect/{appCode}/login`，唯一登出入口为 `/connect/logout`，旧 `/oauth2/*`、`/userinfo`、`/sso/*`、`/apis/.../authorize/*` 路由与 nginx 对应 location 全部下线。
+- 新增统一登录入口：`/connect/{appCode}/login` 按应用协议把请求分派到 OIDC、SAML、CAS、JWT 或表单协议的现有处理器，保留协议查询参数、认证请求、会话确认与 CSRF 校验，所有协议仍继续对外支持。
+- 全量补齐业务系统 Open API：在保留原有 20 个接口的同时开放 MGT、UC 与 Auth 的 203 个业务接口，覆盖用户组、用户完整生命周期、组织、应用与协议配置、认证策略/MFA/身份提供方、身份源同步、会话与令牌、审计统计、系统设置/存储、管理员、用户自助资料与找回密码；`/app/list` 按令牌类型兼容管理列表与当前用户应用列表。
+- Open API 管理能力采用显式 scope 隔离（目录、应用、认证、身份源、会话、审计、统计、设置、管理员、存储、集成），用户自助接口必须使用用户 OIDC JWT 访问令牌，并由 Open API 调用 auth introspection 校验令牌类型与用户状态；管理台应用配置页同步提供全部新 scope 及中英文文案。
+- 新增应用访问令牌管理接口：支持令牌自省与过期时间查询、主动吊销和轮换（续期），并且只能操作当前应用自己的令牌。
+- 新增业务系统集成能力：支持签名 Webhook 订阅与投递记录、测试投递、导出/重试与审计事件驱动的用户/组织/用户组事件；提供只读 SCIM 2.0 Users/Groups 增量同步、全量/增量目录导出，以及按应用控制 Webhook、SCIM 与导出开关的集成配置。
+- 新增统一单点退出：`/connect/logout` 是唯一登出入口，结束中央会话时撤销该账号全部设备、全部应用的会话与授权，并按统一的会话-应用登记向所有参与应用发送 RS256 签名的 `logout+jwt`；退出通知同时通过应用 `logout_notification_url` 的 HTTP POST 与 RabbitMQ `brainid.logout.notification` 发布，支持超时、重试、幂等与逐应用 issuer/audience 校验。
+- 新增强制退出通知接入：所有应用（含 UC、MGT）必须配置退出通知 URL，缺失时管理台更新/启用和 OIDC、SAML、CAS、JWT、表单协议登录均被拒绝；UC 与 MGT 由初始化器登记为普通应用记录并接受同一退出契约，不再有内部客户端或专用 `/sso/slo` 接收器。
 
 ### 其他变更
 
 - 用户组新增类型、筛选规则、启用状态和最近刷新时间字段（1.6.0 数据库迁移）。
 - 新增异步重算状态、规则历史、手动例外、会话应用登记与退出通知投递相关的表和字段（1.7.0 数据库迁移）。
+- 新增 Open API 集成配置、Webhook 订阅/投递/游标表（1.8.0 数据库迁移），并在 open-api 启动时运行身份源同步与动态用户组刷新/Webhook worker。
+- 上线自研 BD-Token 认证授权内核：统一承载应用会话、OIDC/OAuth2 访问与刷新令牌记录、Cookie 槽位信封、SSO/SLO 状态与权限检查，登录态统一存储在 `brainid:bdtoken:v1:` 前缀下；实现位于 `vendor/bd-token`，Rust 集成 crate 为 `brainid-bd-token`，OIDC 适配模块为 `oidc_bdtoken.rs`，环境变量更名为 `BRAINID_OIDC_BDTOKEN_MODE`，数据库存储表更名为 `bd_token_storage`。升级后旧会话与旧令牌不会跨前缀复用，需要重新登录，并请按新名称配置环境变量及迁移旧数据库存储表。
+- 用户组模块并入 `brainid-core::user_group`：删除独立的 `brainid-user-group` crate，规则引擎、评估、引用校验、刷新状态机与集成测试迁入 `brainid-core`，MGT 与 open-api 改为直接使用 `brainid_core::user_group`，同步移除相关 workspace 成员和依赖。
+- 按仓库注释规范清理 BD-Token 相关 Rust 源码、vendored 清单与 SQL 中的块注释、文档注释、作者标签、横幅和模板化注释；删除过期的迁移规划文档与 PoC 文件。
+- 移除 UC/MGT 内置 OIDC 客户端注册、签名 S2S SLO 推送与 `/sso/slo` 接收端，更新部署 compose、nginx 模板、e2e 脚本、fixture seed 与迁移契约文档以匹配统一协议路由、强制退出通知和 MQ 退出事件。
+- 更新单元测试、集成测试、OpenAPI 客户端校验与部署回归测试，覆盖统一 `/connect` 路由、强制退出通知门槛与投递、MQ 消息格式以及合并后的 `brainid_core::user_group` 模块。
+- OpenAPI 契约与 `@brainid/api-client` 同步扩展至 228 个操作，补充集成接口、令牌管理接口、鉴权声明及 Open API 能力说明文档；open-api 增加路由器构建、权限映射与集成能力单元测试。
 
 ## [0.1.11-ga] - 2026-12-24
 

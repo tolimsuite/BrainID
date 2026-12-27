@@ -26,10 +26,11 @@ These rules apply whenever code writes a log statement.
 ## Internationalization
 
 - Both language bundles must carry every log key: the Chinese default
-  `crates/brainid-communal/resources/i18n/messages.properties` and the English
-  `messages_en.properties` in the same directory. The task-local request locale selects the text.
-- Use the `log.<module>` key namespace; keep the English text in the `_en` bundle and a natural
-  Chinese translation in the default bundle.
+  `crates/brainid-communal/assets/i18n/zh-CN/main.flt` and the English
+  `crates/brainid-communal/assets/i18n/en-US/main.flt`. The task-local request locale selects the
+  text.
+- Use the `log.<module>` key namespace; keep the English text in the `en-US` bundle and a natural
+  Chinese translation in the `zh-CN` bundle.
 
 ## Content
 

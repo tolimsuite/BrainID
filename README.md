@@ -41,10 +41,12 @@ system across their internal tools and business applications. Rust is the only b
 implementation: a Cargo workspace with four axum services on Tokio, shared protocol and domain
 crates, and the Liquibase-managed PostgreSQL schema.
 
-- **Single sign-on.** The auth service is the OpenID Connect provider and owns the login chain.
-  User Center (UC), the administration console, and business applications share the parent-domain
-  session cookie and complete SSO through OIDC. Logout propagates through RP-initiated and
-  back-channel logout.
+- **Single sign-on and unified logout.** The auth service is the only protocol provider and owns
+  the login chain. User Center (UC), the administration console, and every business application
+  are ordinary application records that complete SSO through app-scoped OIDC
+  (`/connect/{appCode}/...`). The single logout entry is `/connect/logout`: it revokes every
+  session of the account and sends a signed logout notification to every participating application
+  (HTTP POST plus RabbitMQ `brainid.logout.notification`).
 - **Login and MFA.** Password, email OTP, SMS OTP, DingTalk, Feishu, and identity binding share one
   flow and its risk controls. Administrators can enable TOTP, SMS, and email as a second factor.
 - **Authentication policies.** Policies can target users, user groups, organizations, time ranges,
@@ -54,7 +56,15 @@ crates, and the Liquibase-managed PostgreSQL schema.
 - **Identity source sync.** Departments and users are pulled from DingTalk and Feishu and
   reconciled by origin, source, and external identity.
 - **Protocol hosting.** In addition to OIDC, BrainID hosts SAML, CAS, JWT, and form-based
-  application protocols and provides a machine-facing Open API.
+  application protocols under the single `/connect/{appCode}/...` namespace; every application
+  must configure a logout notification URL before it can be enabled or used to log in. The
+  unified login entry is `/connect/{appCode}/login`, and `/connect/logout` is the single logout
+  entry.
+- **Business Open API.** Users, organizations, user groups, applications, authentication and
+  identity sources, sessions, audit statistics, system settings, storage, signed webhook
+  subscriptions, read-only SCIM 2.0 synchronization, and directory exports are exposed. Management
+  routes use explicit scopes; user self-service routes require user OIDC access tokens verified
+  through auth introspection. See [Open API capabilities](docs/open-api.md).
 - **Security and audit.** Password policy, login lockout, per-IP and per-account rate limits,
   session monitoring, GeoIP, sensitive-operation audit, and login analytics are built in.
 
@@ -68,8 +78,7 @@ The repository root is a Rust workspace. Four applications run on [axum](https:/
 and Tokio:
 
 - `apps/brainid-auth` — login service, OIDC provider, and the sign-in SPA;
-- `apps/brainid-uc` — User Center (UC), an OIDC client, and the host for JWT, CAS, SAML, and form
-  protocol endpoints;
+- `apps/brainid-uc` — User Center (UC), an ordinary OIDC client;
 - `apps/brainid-mgt` — administration console API and OIDC client;
 - `apps/brainid-open-api` — Open API for business systems.
 

@@ -16,7 +16,7 @@ application services, and infrastructure adapters.
   `Messages::get("error.<module>.<condition>", &args)` from
   `brainid_support::i18n::Messages`. Never hardcode a description sentence. Both the
   Chinese default bundle and the English bundle (under
-  `crates/brainid-communal/resources/i18n/`) must carry every key.
+  `crates/brainid-communal/assets/i18n/{zh-CN,en-US}/main.flt`) must carry every key.
 - Validation messages use keys of the form `{validation.<module>.<rule>}` from the same bundles.
 
 ## Boundaries
