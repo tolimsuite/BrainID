@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Run the web Playwright smoke suite against the deployed Rust stack.
-# Defaults: mgt.localhost:8080 / uc.localhost:8080 (the compose nginx).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/web"

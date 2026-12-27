@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
 const API = '/apis/brainid.tolim.cn/v1';
@@ -8,9 +9,12 @@ const PG_CONTAINER = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-local-midd
 const DEBUG = Boolean(process.env.BRAINID_E2E_AUDIT_DEBUG);
 const REDIS_CONTAINER = process.env.BRAINID_E2E_REDIS_CONTAINER || 'brainid-local-middleware-redis-1';
 const REDIS_DB = process.env.BRAINID_E2E_REDIS_DB || '9';
-const ADMIN_SESSION_ID = '3a231a14-0365-4251-b23f-73b1bae7c172';
-const SESSION_COOKIE = '__Secure-Session-Cookie-44wiygwj=v1.bWd0PTNhMjMxYTE0LTAzNjUtNDI1MS1iMjNmLTczYjFiYWU3YzE3Mg';
-const CSRF_TOKEN = 'audit-e2e-csrf-token';
+const AUTH_BASE = (process.env.BRAINID_E2E_AUTH_URL || 'http://localhost:1990').replace(/\/+$/, '');
+const SESSION_COOKIE = '__Secure-Session-Cookie-44wiygwj';
+const CSRF_COOKIE = '__Host-Csrf-Cookie-9gw1t3s3';
+let sessionCookieValue = '';
+let csrfToken = '';
+let mgtBase = '';
 const MUTATION_PATH = `${API}/authn/mfa/config`;
 const MUTATION_BODY = { enabledMethods: ['SMS', 'EMAIL', 'OTP'] };
 const EVENT_TYPE = 'brainid:event:save_mfa_configuration';
@@ -26,39 +30,91 @@ function usage() {
   ].join('\n');
 }
 
-function seedSession() {
-  const adminId = execFileSync(
-    'docker',
-    ['exec', PG_CONTAINER, 'psql', '-U', 'brainid', '-d', 'brainid', '-At', '-c', "SELECT id_ FROM brainid_user WHERE username_ = 'parsonbyte' AND COALESCE(is_deleted, false) = false LIMIT 1"],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
-  ).trim();
-  if (!adminId) {
-    throw new Error('initial administrator not found for audit E2E');
+function encryptPassword(password, secretBase64) {
+  const key = Buffer.from(secretBase64, 'base64');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(password, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([iv, ciphertext, tag]).toString('base64');
+}
+
+function storeCookies(jar, response) {
+  const setCookies = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
+  for (const header of setCookies) {
+    const parts = header.split(';');
+    const eq = parts[0].indexOf('=');
+    if (eq < 0) continue;
+    const name = parts[0].slice(0, eq).trim();
+    const value = parts[0].slice(eq + 1).trim();
+    const expired = value === '' || parts.slice(1).some((a) => /^max-age\s*=\s*0$/i.test(a.trim()));
+    if (expired) jar.delete(name); else jar.set(name, value);
   }
-  const context = JSON.stringify({
-    authentication: {
-      authenticated: true,
-      principal: {
-        id: adminId,
-        username: 'parsonbyte',
-        userType: { type: 'admin', name: 'Administrator' },
-        authorities: ['admin'],
-      },
+}
+
+function jarHeader(jar) {
+  return [...jar].map(([k, v]) => k + '=' + v).join('; ');
+}
+
+async function seedSession() {
+  const username = process.env.BRAINID_E2E_ADMIN_USERNAME || 'parsonbyte';
+  const password = process.env.BRAINID_E2E_ADMIN_PASSWORD || 'Brainid@2026';
+  const jar = new Map();
+  const go = async (base, path, options = {}) => {
+    const headers = { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', ...(options.headers || {}) };
+    if (jarHeader(jar)) headers.cookie = jarHeader(jar);
+    const method = options.method || 'GET';
+    if (method !== 'GET' && method !== 'HEAD' && path.startsWith(API) && jar.get(CSRF_COOKIE)) {
+      headers['brainid-csrf'] = jar.get(CSRF_COOKIE);
+    }
+    const response = await fetch(new URL(path, base), { method, headers, body: options.body, redirect: 'manual' });
+    storeCookies(jar, response);
+    return response;
+  };
+  const start = await go(mgtBase, '/oauth2/authorization/mgt');
+  if (start.status !== 302 || !start.headers.get('location')) throw new Error('mgt authorization start failed: ' + start.status);
+  let res = await go(AUTH_BASE, start.headers.get('location'));
+  if (res.status === 302 && new URL(res.headers.get('location'), AUTH_BASE).pathname === '/login') {
+    const secretResponse = await go(AUTH_BASE, `${API}/public_secret?type=login`, { headers: { accept: 'application/json' } });
+    const secretBody = await secretResponse.json();
+    const secret = secretBody?.result?.secret;
+    if (typeof secret !== 'string') throw new Error('audit login public_secret failed');
+    const form = new URLSearchParams({ username, password: encryptPassword(password, secret), 'remember-me': 'false' });
+    const login = await go(AUTH_BASE, `${API}/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+      body: form.toString(),
+    });
+    if (login.status !== 200) throw new Error('audit login failed: ' + login.status);
+    const loginBody = await login.json();
+    if (loginBody?.success !== true) throw new Error('audit login rejected: ' + JSON.stringify(loginBody));
+    const cont = await go(AUTH_BASE, `${API}/login/continue`);
+    if (cont.status !== 302 || !cont.headers.get('location')) throw new Error('audit login continue failed: ' + cont.status);
+    res = await go(AUTH_BASE, cont.headers.get('location'));
+  }
+  if (res.status !== 302 || !res.headers.get('location')) throw new Error('mgt authorize grant failed: ' + res.status);
+  const callback = await go(mgtBase, res.headers.get('location'));
+  if (callback.status !== 302) throw new Error('mgt callback failed: ' + callback.status);
+  sessionCookieValue = jar.get(SESSION_COOKIE) || '';
+  csrfToken = jar.get(CSRF_COOKIE) || '';
+  if (!sessionCookieValue || !csrfToken) throw new Error('audit login did not establish mgt session cookies');
+  const status = await fetch(new URL(`${API}/session/current_status`, mgtBase), {
+    headers: {
+      accept: 'application/json',
+      cookie: `${SESSION_COOKIE}=${sessionCookieValue}; ${CSRF_COOKIE}=${csrfToken}`,
+      'brainid-csrf': csrfToken,
     },
   });
-  const key = 'brainid:mgt:session:sessions:' + ADMIN_SESSION_ID;
-  const now = Date.now();
-  execFileSync('docker', ['exec', REDIS_CONTAINER, 'redis-cli', '-n', REDIS_DB, '--raw', 'HSET', key,
-    'sessionAttr:BRAINID_SECURITY_CONTEXT', context, 'maxInactiveInterval', '1800',
-    'lastAccessedTime', String(now), 'creationTime', String(now - 1000)], { stdio: ['ignore', 'ignore', 'inherit'] });
-  execFileSync('docker', ['exec', REDIS_CONTAINER, 'redis-cli', '-n', REDIS_DB, '--raw', 'EXPIRE', key, '86400'],
-    { stdio: ['ignore', 'ignore', 'inherit'] });
+  const statusBody = await status.json();
+  if (status.status !== 200 || statusBody?.result?.authenticated !== true) {
+    throw new Error('audit session did not authenticate against mgt: ' + status.status);
+  }
 }
 
 function auditHeaders() {
   return {
-    Cookie: `${SESSION_COOKIE}; __Host-Csrf-Cookie-9gw1t3s3=${CSRF_TOKEN}`,
-    'brainid-csrf': CSRF_TOKEN,
+    Cookie: `${SESSION_COOKIE}=${sessionCookieValue}; ${CSRF_COOKIE}=${csrfToken}`,
+    'brainid-csrf': csrfToken,
     'X-Forwarded-For': '10.0.0.10',
     'User-Agent': 'node',
     accept: 'application/json',
@@ -159,7 +215,7 @@ function normalizeSource(source) {
           copy.event.result = parsed;
         }
       } catch {
-        // Keep non-JSON results as text.
+
       }
     }
   }
@@ -496,7 +552,8 @@ async function main() {
     process.exit(2);
   }
   const [baseUrl] = args;
-  seedSession();
+  mgtBase = baseUrl.replace(/\/+$/, '');
+  await seedSession();
   console.log('Seeded shared mgt admin session.');
   console.log('Running mgt:', baseUrl);
   const server = await runServer(baseUrl, 'mgt');

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { apiBasePath } from '@brainid/api-client';
 
+import { auditActionLinks, auditChromeButtons, auditPageButtons } from './button-audit';
 import { expectNoConsoleErrors, watchConsole } from './helpers';
 
 const pages: ReadonlyArray<{ path: string; anchor: string }> = [
@@ -45,5 +47,48 @@ test.describe('console pages', () => {
     await expect(page.getByText('页面不存在', { exact: true })).toBeVisible();
 
     expectNoConsoleErrors(errors);
+  });
+
+  test('clicks shared chrome buttons', async ({ page }) => {
+    await auditChromeButtons(page, { sidebar: true });
+  });
+
+  for (const { path } of pages) {
+    test(`clicks every page button on ${path}`, async ({ page }, testInfo) => {
+      await auditPageButtons(page, path, testInfo);
+    });
+
+    test(`clicks every action link on ${path}`, async ({ page }, testInfo) => {
+      await auditActionLinks(page, path, testInfo);
+    });
+  }
+
+  test('clicks every button and link on the current user detail page', async ({
+    page
+  }, testInfo) => {
+    const response = await page.request.get(`${apiBasePath}/session/current_user`);
+    const body = (await response.json()) as { result?: { accountId?: string } };
+    const accountId = body.result?.accountId;
+    expect(accountId).toBeTruthy();
+    for (const type of ['user_info', 'login_audit']) {
+      const detailPath = `/account/user/detail?type=${type}&id=${encodeURIComponent(accountId ?? '')}`;
+      await auditPageButtons(page, detailPath, testInfo);
+      await auditActionLinks(page, detailPath, testInfo);
+    }
+  });
+
+  test('clicks every button and link on an app detail page', async ({ page }, testInfo) => {
+    await page.goto('/app/list');
+    await page.locator('main a:visible').filter({ hasText: /^管理$/ }).first().click();
+    await expect(page).toHaveURL(/\/app\/list\/detail/);
+    const detailUrl = page.url();
+    await auditPageButtons(page, detailUrl, testInfo);
+    await auditActionLinks(page, detailUrl, testInfo);
+    const appId = new URL(detailUrl).searchParams.get('id') ?? '';
+    for (const type of ['protocol_config', 'access_policy']) {
+      const detailPath = `/app/list/detail?type=${type}&id=${encodeURIComponent(appId)}`;
+      await auditPageButtons(page, detailPath, testInfo);
+      await auditActionLinks(page, detailPath, testInfo);
+    }
   });
 });

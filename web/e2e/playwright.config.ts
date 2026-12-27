@@ -5,6 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const mgtUrl = process.env.BRAINID_E2E_MGT_URL ?? 'http://localhost:1898';
 const ucUrl = process.env.BRAINID_E2E_UC_URL ?? 'http://localhost:1989';
+const authUrl = process.env.BRAINID_E2E_AUTH_URL ?? 'http://localhost:1990';
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 const storageState = (name: string): string => path.join(configDir, 'tests/.auth', name);
 const browserChannel = process.env.BRAINID_E2E_BROWSER_CHANNEL;
@@ -65,6 +66,15 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         ...(browserChannel ? { channel: browserChannel } : {})
+      }
+    },
+    {
+      name: 'auth',
+      testMatch: /auth-login\.spec\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(browserChannel ? { channel: browserChannel } : {}),
+        baseURL: authUrl
       }
     }
   ]

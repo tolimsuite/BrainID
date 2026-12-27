@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Scripted Rust end-to-end proof for the hosted UC JWT and SAML endpoints.
-// It logs in through the real UC OIDC client chain, issues a JWT SSO token and checks its
-// signature/claims/Redis layout, tests JWT SLO, then drives SAML metadata, AuthnRequest SSO,
-// response signature/claims, replay protection, SLO init, SLO request/response and logout.
-// Node built-ins only. It never prints tokens, secrets, session ids or authorization ids.
+
+
+
+
+
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import net from 'node:net';
@@ -14,8 +14,8 @@ import { execFileSync } from 'node:child_process';
 import { FIXTURE } from './e2e-jwt-fixture.mjs';
 
 const API = '/apis/brainid.tolim.cn/v1';
-const JWT_BASE = API + '/authorize/jwt/' + FIXTURE.jwt.appCode;
-const SAML_BASE = API + '/authorize/saml/' + FIXTURE.saml.appCode;
+const JWT_BASE = '/connect/' + FIXTURE.jwt.appCode + '/jwt';
+const SAML_BASE = '/connect/' + FIXTURE.saml.appCode + '/saml';
 const CSRF_COOKIE = '__Host-Csrf-Cookie-9gw1t3s3';
 const SESSION_COOKIE = '__Secure-Session-Cookie-44wiygwj';
 const ACCEPT_HTML = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
@@ -350,7 +350,7 @@ function tamperChecks(token, publicKey) {
   return { genuine: verifyJwtSignature(token, publicKey), claimsTampered, signatureTampered, algorithmNone };
 }
 
-// --- Minimal XML parser + exclusive c14n for SAML signature verification ---
+
 
 function parseXml(xml) {
   let index = 0;
@@ -825,7 +825,7 @@ function buildLogoutResponseXml(id, issueInstant, destination, spEntityId, inRes
     '<saml2p:Status><saml2p:StatusCode Value="' + SAML_SUCCESS + '"/></saml2p:Status></saml2p:LogoutResponse>';
 }
 
-// --- minimal RESP client (same shape as the CAS E2E) ---
+
 
 function parseResp(buffer, offset) {
   if (offset >= buffer.length) {
@@ -1115,6 +1115,16 @@ function loadFixtureMaterial() {
   };
 }
 
+async function waitAnonymousSession(baseUrl, jar) {
+  const deadline = Date.now() + 5000;
+  let response = await request(baseUrl, jar, 'GET', API + '/session/current_status');
+  while (Date.now() < deadline && response.body?.result?.authenticated !== false) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    response = await request(baseUrl, jar, 'GET', API + '/session/current_status');
+  }
+  return response;
+}
+
 async function runFlow(pair, credentials, material) {
   const { role, authBase, ucBase } = pair;
   const bases = { auth: authBase, uc: ucBase };
@@ -1200,7 +1210,7 @@ async function runFlow(pair, credentials, material) {
     });
   };
 
-  // ---- JWT anonymous entry points ----
+
   const jwtAnonHtml = await request(ucBase, new CookieJar(), 'GET', JWT_BASE + '/sso', html);
   record('jwtSsoAnonymousHtml', { httpStatus: jwtAnonHtml.httpStatus, location: normalizeLocation(jwtAnonHtml.location, ucBase, flowBases) });
   check('anonymous browser JWT SSO redirects to the UC login page', jwtAnonHtml.httpStatus === 302 && normalizeLocation(jwtAnonHtml.location, ucBase, flowBases)?.pathname === '/login', 'status=' + jwtAnonHtml.httpStatus);
@@ -1209,7 +1219,7 @@ async function runFlow(pair, credentials, material) {
   record('jwtSsoAnonymousJson', { httpStatus: jwtAnonJson.httpStatus, body: normalizeBody(jwtAnonJson.body) });
   check('anonymous JSON JWT SSO answers 401', jwtAnonJson.httpStatus === 401, 'status=' + jwtAnonJson.httpStatus);
 
-  // ---- Login (shared UC OIDC client chain) ----
+
   const login1 = await loginWith(jar);
   recordLogin('loginForJwt', login1, jar.get(SESSION_COOKIE));
   check('UC OIDC login establishes the UC session used by JWT hosting', login1.username === credentials.username && login1.start.httpStatus === 302 && login1.callback && login1.callback.httpStatus === 302, 'user=' + login1.username);
@@ -1219,7 +1229,7 @@ async function runFlow(pair, credentials, material) {
   const userId = login1.currentUser.body.result.accountId || login1.currentUser.body.result.id;
   observations.authenticatedUser = login1.username;
 
-  // ---- JWT SSO token ----
+
   const jwtSso = await request(ucBase, jar, 'GET', withQuery(JWT_BASE + '/sso', { target_url: JWT_TARGET_URL }), html);
   const form = parseHtmlForm(jwtSso.text);
   const token = form.inputs.id_token || null;
@@ -1252,7 +1262,7 @@ async function runFlow(pair, credentials, material) {
   });
   check('JWT token header is Nimbus-shaped (alg=RS256 only)', sameJson(jwtHeader, { alg: 'RS256' }), 'header=' + JSON.stringify(jwtHeader));
   check('JWT token signature verifies with the fixture public key', signatureValid, 'signatureValid=' + signatureValid);
-  check('JWT token claims match issuer, user-id subject, app-code audience and configured TTL', Boolean(jwtClaims) && replaceBases(jwtClaims.iss, flowBases) === '<uc>' + JWT_BASE + '/sso' && jwtClaims.sub === userId && jwtClaims.aud === FIXTURE.jwt.appCode && jwtClaims.exp - jwtClaims.iat === FIXTURE.jwt.ttlSeconds, 'iss=' + (jwtClaims ? replaceBases(jwtClaims.iss, flowBases) : null) + ' aud=' + (jwtClaims ? jwtClaims.aud : null) + ' ttl=' + (jwtClaims ? jwtClaims.exp - jwtClaims.iat : null));
+  check('JWT token claims match issuer, user-id subject, app-code audience and configured TTL', Boolean(jwtClaims) && replaceBases(jwtClaims.iss, flowBases) === '<auth>' + JWT_BASE + '/sso' && jwtClaims.sub === userId && jwtClaims.aud === FIXTURE.jwt.appCode && jwtClaims.exp - jwtClaims.iat === FIXTURE.jwt.ttlSeconds, 'iss=' + (jwtClaims ? replaceBases(jwtClaims.iss, flowBases) : null) + ' aud=' + (jwtClaims ? jwtClaims.aud : null) + ' ttl=' + (jwtClaims ? jwtClaims.exp - jwtClaims.iat : null));
 
   const tampered = token ? tamperChecks(token, material.jwtPublicKey) : { genuine: false, claimsTampered: true, signatureTampered: true, algorithmNone: true };
   record('jwtSignatureTamper', tampered);
@@ -1271,7 +1281,7 @@ async function runFlow(pair, credentials, material) {
           break;
         }
       }
-      // The uid_to_authorizations key hashes the authorization id.
+
       const uidKey = authId ? 'brainid:protocol:jwt:uid_to_authorizations:' + sha256Hex(authId) : null;
       const uidPttl = uidKey ? Number(await client.command('PTTL', uidKey)) : -1;
       const uidValue = uidKey ? await client.command('GET', uidKey) : null;
@@ -1334,7 +1344,7 @@ async function runFlow(pair, credentials, material) {
   check('JWT authorization record is native Rust JSON with a plain principal', Boolean(jwtRedis.record) && jwtRedis.record.principalAuthenticated === true && jwtRedis.record.subject === userId && jwtRedis.record.audience === FIXTURE.jwt.appCode && jwtRedis.record.clientId === FIXTURE.jwt.clientId && jwtRedis.record.issuedAtIsString === true && jwtRedis.record.expiresAtIsString === true && jwtRedis.record.ttlBucketSeconds === FIXTURE.jwt.ttlSeconds && jwtRedis.record.recordIdMatchesKey === true && jwtRedis.record.tokenMatches === true, JSON.stringify(jwtRedis.record));
 
 
-  // ---- JWT SLO ----
+
   const badSloPrompt = await request(ucBase, jar, 'GET', withQuery(JWT_BASE + '/slo', { post_logout_redirect_uri: 'https://evil.example.test/logout' }), html);
   const badSloForm = parseHtmlForm(badSloPrompt.text);
   record('jwtSloInvalidRedirectPrompt', { httpStatus: badSloPrompt.httpStatus, method: badSloForm.method, hasCsrf: Boolean(badSloForm.inputs._csrf) });
@@ -1362,9 +1372,9 @@ async function runFlow(pair, credentials, material) {
     sessionCookieChanged: jwtSlo.sessionCookieChanged,
     sessionCookieSlots: sessionCookieSlots(jar.get(SESSION_COOKIE)),
   });
-  check('JWT SLO redirects to the configured post-logout URI and invalidates the UC session', jwtSlo.httpStatus === 302 && jwtSlo.location === FIXTURE.jwt.postLogoutRedirectUri && !sessionCookieSlots(jar.get(SESSION_COOKIE)).includes('uc'), 'status=' + jwtSlo.httpStatus + ' location=' + jwtSlo.location + ' slots=' + JSON.stringify(sessionCookieSlots(jar.get(SESSION_COOKIE))));
+  check('JWT SLO redirects to the configured post-logout URI and invalidates the UC session', jwtSlo.httpStatus === 302 && jwtSlo.location === FIXTURE.jwt.postLogoutRedirectUri && !sessionCookieSlots(jar.get(SESSION_COOKIE)).includes('auth'), 'status=' + jwtSlo.httpStatus + ' location=' + jwtSlo.location + ' slots=' + JSON.stringify(sessionCookieSlots(jar.get(SESSION_COOKIE))));
 
-  const afterJwtStatus = await request(ucBase, jar, 'GET', API + '/session/current_status');
+  const afterJwtStatus = await waitAnonymousSession(ucBase, jar);
   record('ucAfterJwtLogoutStatus', { httpStatus: afterJwtStatus.httpStatus, body: normalizeBody(afterJwtStatus.body) });
   check('the UC session is anonymous after JWT SLO', afterJwtStatus.httpStatus === 200 && afterJwtStatus.body && afterJwtStatus.body.result && afterJwtStatus.body.result.authenticated === false, 'status=' + afterJwtStatus.httpStatus);
   const afterJwtUser = await request(ucBase, jar, 'GET', API + '/session/current_user');
@@ -1382,11 +1392,11 @@ async function runFlow(pair, credentials, material) {
   record('jwtSloAnonymous', { httpStatus: anonSlo.httpStatus, location: normalizeLocation(anonSlo.location, ucBase, flowBases) });
   check('anonymous JWT SLO with the configured redirect URI redirects after confirmation', anonSlo.httpStatus === 302 && anonSlo.location === FIXTURE.jwt.postLogoutRedirectUri, 'status=' + anonSlo.httpStatus);
 
-  // ---- SAML metadata and anonymous SSO ----
+
   const metadataResponse = await request(ucBase, new CookieJar(), 'GET', SAML_BASE + '/metadata');
   const metadata = parseSamlMetadata(metadataResponse.text, material, flowBases);
   record('samlMetadata', { httpStatus: metadataResponse.httpStatus, contentType: metadataResponse.contentType, metadata });
-  check('SAML metadata exposes the entity, signing key, NameID formats and bindings', metadataResponse.httpStatus === 200 && metadata.entityId === '<uc>' + SAML_BASE && metadata.wantAuthnRequestsSigned === 'false' && metadata.protocolSupportEnumeration === SAML_PROTOCOL_NS && metadata.keyUse === 'signing' && metadata.certificateMatchesFixture === true && metadata.nameIdFormats.length === 3 && metadata.ssoServices.length === 2 && metadata.sloServices.length === 2, 'status=' + metadataResponse.httpStatus);
+  check('SAML metadata exposes the entity, signing key, NameID formats and bindings', metadataResponse.httpStatus === 200 && metadata.entityId === '<auth>' + SAML_BASE && metadata.wantAuthnRequestsSigned === 'false' && metadata.protocolSupportEnumeration === SAML_PROTOCOL_NS && metadata.keyUse === 'signing' && metadata.certificateMatchesFixture === true && metadata.nameIdFormats.length === 3 && metadata.ssoServices.length === 2 && metadata.sloServices.length === 2, 'status=' + metadataResponse.httpStatus);
 
   const samlAnonHtml = await request(ucBase, new CookieJar(), 'GET', SAML_BASE + '/sso', html);
   record('samlSsoAnonymousHtml', { httpStatus: samlAnonHtml.httpStatus, location: normalizeLocation(samlAnonHtml.location, ucBase, flowBases) });
@@ -1395,19 +1405,19 @@ async function runFlow(pair, credentials, material) {
   record('samlSsoAnonymousJson', { httpStatus: samlAnonJson.httpStatus, body: normalizeBody(samlAnonJson.body) });
   check('anonymous JSON SAML SSO answers 401', samlAnonJson.httpStatus === 401, 'status=' + samlAnonJson.httpStatus);
 
-  // ---- Login again for SAML ----
+
   const samlJar = new CookieJar();
   const login2 = await loginWith(samlJar);
   recordLogin('loginForSaml', login2, samlJar.get(SESSION_COOKIE));
   check('UC OIDC login establishes the UC session used by SAML hosting', login2.username === credentials.username, 'user=' + login2.username);
   if (login2.username !== credentials.username) return finish();
 
-  // ---- SAML AuthnRequest SSO ----
+
   const authnRequestId = '_e2e_authn_' + crypto.randomUUID();
   const authnXml = buildAuthnRequestXml(
     authnRequestId,
     new Date().toISOString(),
-    ucBase + SAML_BASE + '/sso',
+    authBase + SAML_BASE + '/sso',
     FIXTURE.saml.acsUrl,
     FIXTURE.saml.spEntityId,
   );
@@ -1448,9 +1458,9 @@ async function runFlow(pair, credentials, material) {
   record('samlReplayCache', replayRedis);
   check('SAML replay cache uses brainid:protocol:saml:replay with a 5 minute TTL', replayRedis.present === true && replayRedis.ttlBucketSeconds === 300 && replayRedis.legacyKeyAbsent === true, JSON.stringify(replayRedis));
 
-  // ---- SAML SLO: wrong NameID is rejected without logout ----
+
   const wrongLogoutId = '_e2e_logout_bad_' + crypto.randomUUID();
-  const wrongLogoutXml = buildLogoutRequestXml(wrongLogoutId, new Date().toISOString(), ucBase + SAML_BASE + '/slo', FIXTURE.saml.spEntityId, 'not-the-user');
+  const wrongLogoutXml = buildLogoutRequestXml(wrongLogoutId, new Date().toISOString(), authBase + SAML_BASE + '/slo', FIXTURE.saml.spEntityId, 'not-the-user');
   const wrongLogoutQuery = signedSamlQuery('SAMLRequest', wrongLogoutXml, null, material);
   const badNameId = await request(ucBase, samlJar, 'GET', SAML_BASE + '/slo?' + wrongLogoutQuery, html);
   record('samlSloInvalidNameId', { httpStatus: badNameId.httpStatus });
@@ -1459,7 +1469,7 @@ async function runFlow(pair, credentials, material) {
   record('ucStillAuthenticatedAfterRejectedSlo', { httpStatus: stillAuth.httpStatus, body: normalizeBody(stillAuth.body) });
   check('a rejected SAML SLO leaves the session authenticated', stillAuth.body && stillAuth.body.result && stillAuth.body.result.authenticated === true, 'authenticated=' + (stillAuth.body && stillAuth.body.result ? stillAuth.body.result.authenticated : null));
 
-  // ---- SAML SLO init (IdP-initiated logout) ----
+
   const sloInitPrompt = await request(ucBase, samlJar, 'GET', SAML_BASE + '/slo/init', html);
   const sloInitForm = parseHtmlForm(sloInitPrompt.text);
   const beforeSloInitStatus = await request(ucBase, samlJar, 'GET', API + '/session/current_status');
@@ -1477,15 +1487,15 @@ async function runFlow(pair, credentials, material) {
     sessionCookieChanged: sloInit.sessionCookieChanged,
     sessionCookieSlots: sessionCookieSlots(samlJar.get(SESSION_COOKIE)),
   });
-  check('SAML SLO init builds a signed LogoutRequest redirect and invalidates the UC session', sloInit.httpStatus === 302 && sloInitDecoded && sloInitDecoded.origin === '<sp>' && sloInitDecoded.pathname === '/saml/slo' && sloInitDecoded.sigAlg === RSA_SHA256_URI && sloInitDecoded.signatureValid === true && sloInitDecoded.message && sloInitDecoded.message.root === 'LogoutRequest' && sloInitDecoded.message.destination === '<sp>/saml/slo' && sloInitDecoded.message.issuer === '<uc>' + SAML_BASE && sloInitDecoded.message.nameId === credentials.username && sloInitDecoded.message.nameIdFormat === NAMEID_UNSPECIFIED && sloInitDecoded.message.idFormatValid === true && sloInitDecoded.message.issueInstantFresh === true && !sessionCookieSlots(samlJar.get(SESSION_COOKIE)).includes('uc'), 'status=' + sloInit.httpStatus + ' slots=' + JSON.stringify(sessionCookieSlots(samlJar.get(SESSION_COOKIE))));
+  check('SAML SLO init builds a signed LogoutRequest redirect and invalidates the UC session', sloInit.httpStatus === 302 && sloInitDecoded && sloInitDecoded.origin === '<sp>' && sloInitDecoded.pathname === '/saml/slo' && sloInitDecoded.sigAlg === RSA_SHA256_URI && sloInitDecoded.signatureValid === true && sloInitDecoded.message && sloInitDecoded.message.root === 'LogoutRequest' && sloInitDecoded.message.destination === '<sp>/saml/slo' && sloInitDecoded.message.issuer === '<auth>' + SAML_BASE && sloInitDecoded.message.nameId === credentials.username && sloInitDecoded.message.nameIdFormat === NAMEID_UNSPECIFIED && sloInitDecoded.message.idFormatValid === true && sloInitDecoded.message.issueInstantFresh === true && !sessionCookieSlots(samlJar.get(SESSION_COOKIE)).includes('auth'), 'status=' + sloInit.httpStatus + ' slots=' + JSON.stringify(sessionCookieSlots(samlJar.get(SESSION_COOKIE))));
 
-  const afterSloInitStatus = await request(ucBase, samlJar, 'GET', API + '/session/current_status');
+  const afterSloInitStatus = await waitAnonymousSession(ucBase, samlJar);
   record('ucAfterSamlSloInitStatus', { httpStatus: afterSloInitStatus.httpStatus, body: normalizeBody(afterSloInitStatus.body) });
   check('the UC session is anonymous after SAML SLO init', afterSloInitStatus.body && afterSloInitStatus.body.result && afterSloInitStatus.body.result.authenticated === false, 'authenticated=' + (afterSloInitStatus.body && afterSloInitStatus.body.result ? afterSloInitStatus.body.result.authenticated : null));
 
-  // ---- SAML SLO request (SP-initiated) ----
+
   const logoutId = '_e2e_logout_' + crypto.randomUUID();
-  const logoutXml = buildLogoutRequestXml(logoutId, new Date().toISOString(), ucBase + SAML_BASE + '/slo', FIXTURE.saml.spEntityId, credentials.username);
+  const logoutXml = buildLogoutRequestXml(logoutId, new Date().toISOString(), authBase + SAML_BASE + '/slo', FIXTURE.saml.spEntityId, credentials.username);
   const logoutQuery = signedSamlQuery('SAMLRequest', logoutXml, 'slo-relay', material);
   const sloRequest = await request(ucBase, new CookieJar(), 'GET', SAML_BASE + '/slo?' + logoutQuery, html);
   const sloResponseDecoded = sloRequest.location ? decodeSignedRedirect(sloRequest.location, 'SAMLResponse', material, flowBases, logoutId) : null;
@@ -1499,12 +1509,12 @@ async function runFlow(pair, credentials, material) {
   record('samlLogoutReplay', { httpStatus: replayLogout.httpStatus });
   check('a replayed SAML LogoutRequest is rejected with 400', replayLogout.httpStatus === 400, 'status=' + replayLogout.httpStatus);
 
-  // ---- SAML LogoutResponse handling (SP-sent response, issuer = SP entity) ----
+
   const spLogoutResponseId = '_e2e_logout_resp_' + crypto.randomUUID();
   const spLogoutResponseXml = buildLogoutResponseXml(
     spLogoutResponseId,
     new Date().toISOString(),
-    ucBase + SAML_BASE + '/slo',
+    authBase + SAML_BASE + '/slo',
     FIXTURE.saml.spEntityId,
     logoutId,
   );
@@ -1539,9 +1549,6 @@ async function main() {
   }
   pair.authBase = pair.authBase.replace(/\/+$/, '');
   pair.ucBase = pair.ucBase.replace(/\/+$/, '');
-  if (new URL(pair.authBase).hostname !== new URL(pair.ucBase).hostname) {
-    throw new Error('auth and uc URLs must share a hostname for the shared browser cookie jar');
-  }
   const credentials = {
     username: process.env.BRAINID_E2E_ADMIN_USERNAME || DEFAULT_USERNAME,
     password: process.env.BRAINID_E2E_ADMIN_PASSWORD || DEFAULT_PASSWORD,

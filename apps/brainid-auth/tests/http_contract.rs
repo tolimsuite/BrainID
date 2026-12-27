@@ -1,8 +1,3 @@
-//! Rust-native HTTP contract smoke test for the auth application.
-//!
-//! Runs only when `BRAINID_HTTP_SMOKE=1`; the surrounding `verify-all.sh` workflow starts the
-//! PostgreSQL/Redis middleware and bootstraps the database first.
-
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -77,16 +72,26 @@ async fn auth_http_contract() {
         .get_multiplexed_async_connection()
         .await
         .expect("connect to Redis for the auth session fixture");
-    let session_key = format!("brainid:auth:session:sessions:{SESSION_ID}");
-    let session = r#"{"attributes":{"brainid.auth.authentication":{"authenticated":true,"needChangePassword":false}}}"#;
-    redis::cmd("SET")
-        .arg(&session_key)
-        .arg(session)
-        .arg("EX")
-        .arg(86400)
-        .query_async::<()>(&mut redis)
+    let session_connection = redis::aio::ConnectionManager::new(redis_client)
         .await
-        .expect("seed the auth session");
+        .expect("connect to Redis for the bd-token session fixture");
+    let session_store = brainid_bd_token::session::SessionStore::from_redis(session_connection);
+    session_store
+        .set_attribute(
+            SESSION_ID,
+            "brainid.auth.authentication",
+            serde_json::json!({"authenticated": true, "needChangePassword": false}),
+        )
+        .await
+        .expect("seed auth session attribute");
+    session_store
+        .establish_login(
+            SESSION_ID,
+            "http-contract-user",
+            Some(serde_json::json!({"username": "http-contract-user"})),
+        )
+        .await
+        .expect("seed bd-token auth session");
     redis::cmd("SET")
         .arg(INTERNAL_JWK_KEY)
         .arg(INTERNAL_JWK.trim())
@@ -141,17 +146,16 @@ async fn auth_http_contract() {
     assert_eq!(status, 200);
     assert!(body["result"]["secret"].is_string());
 
-    let (status, body) = send(
+    let (status, body) = send(&http, http.get(format!("{base}/connect/jwks"))).await;
+    assert_eq!(status, 200);
+    assert!(!body["keys"].as_array().expect("keys array").is_empty());
+
+    let (status, _) = send(
         &http,
         http.get(format!("{base}/.well-known/openid-configuration")),
     )
     .await;
-    assert_eq!(status, 200);
-    assert_eq!(body["issuer"], Value::String(base.clone()));
-
-    let (status, body) = send(&http, http.get(format!("{base}/oauth2/jwks"))).await;
-    assert_eq!(status, 200);
-    assert!(!body["keys"].as_array().expect("keys array").is_empty());
+    assert_eq!(status, 404);
 
     let (status, body) = send(&http, http.get(format!("{base}/actuator/health"))).await;
     assert_eq!(status, 200);
@@ -204,11 +208,7 @@ async fn auth_http_contract() {
     .await;
     assert_eq!(status, 403);
 
-    let (status, _) = send(
-        &http,
-        http.post(format!("{base}{api}/authorize/nope/oidc/whatever")),
-    )
-    .await;
+    let (status, _) = send(&http, http.post(format!("{base}/connect/nope/whatever"))).await;
     assert_eq!(status, 403);
 
     let ds = brainid_core::config::DataSourceConfig::from_env();
@@ -260,4 +260,103 @@ async fn auth_http_contract() {
         location.starts_with("https://passport.feishu.cn/suite/passport/oauth/authorize?"),
         "unexpected identity provider redirect: {location}"
     );
+
+    let oidc_fixture = format!("http-contract-oidc-{}", &provider_id[..8]);
+    let oidc_app_id = format!("http-contract-app-{}", &provider_id[..8]);
+    let oidc_config_id = format!("http-contract-config-{}", &provider_id[..8]);
+    let oidc_cert_id = format!("http-contract-cert-{}", &provider_id[..8]);
+    let oidc_client_id = format!("http-contract-client-{}", &provider_id[..8]);
+    let oidc_redirect_uri = "http://localhost:1989/login/oauth2/code/http-contract";
+    let (private_key, public_key) =
+        brainid_support::crypto::generate_rsa_key_pair(2048).expect("generate app signing key");
+    let private_pem =
+        brainid_support::util::cert::encode_pem_private_key(&private_key).expect("private pem");
+    let public_pem =
+        brainid_support::util::cert::encode_pem_public_key(&public_key).expect("public pem");
+    sqlx::query(
+        "INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, authorization_type, is_configured, is_enabled, logout_notification_url, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, 'HTTP Contract OIDC', $2, $3, 'http-contract-secret', 'OIDC', 'standard', 'oidc', 'all_access', TRUE, TRUE, 'http://127.0.0.1:1990/connect/logout', 'http-contract', CURRENT_TIMESTAMP, 'http-contract', CURRENT_TIMESTAMP, FALSE)",
+    )
+    .bind(&oidc_app_id)
+    .bind(&oidc_fixture)
+    .bind(&oidc_client_id)
+    .execute(&pool)
+    .await
+    .expect("seed unified login app");
+    sqlx::query(
+        "INSERT INTO brainid_app_oidc_config (id_, app_id, client_auth_methods, auth_grant_types, response_types, redirect_uris, post_logout_redirect_uris, grant_scopes, require_auth_consent, require_proof_key, reuse_refresh_token, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, $3::json, $4::json, $5::json, $6, $7, $8::json, FALSE, TRUE, TRUE, 'http-contract', CURRENT_TIMESTAMP, 'http-contract', CURRENT_TIMESTAMP, FALSE)",
+    )
+    .bind(&oidc_config_id)
+    .bind(&oidc_app_id)
+    .bind(r#"["client_secret_basic","client_secret_post"]"#)
+    .bind(r#"["authorization_code","refresh_token"]"#)
+    .bind(r#"["code"]"#)
+    .bind(format!(r#"["{oidc_redirect_uri}"]"#))
+    .bind(r#"["http://localhost:1989/logout"]"#)
+    .bind(r#"["openid","profile","email","phone"]"#)
+    .execute(&pool)
+    .await
+    .expect("seed unified login oidc config");
+    sqlx::query(
+        "INSERT INTO brainid_app_cert (id_, app_id, sign_algo, key_long, private_key, public_key, using_type, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, 'SHA256WITHRSA', '2048', $3, $4, 'oidc_jwk', 'http-contract', CURRENT_TIMESTAMP, 'http-contract', CURRENT_TIMESTAMP, FALSE)",
+    )
+    .bind(&oidc_cert_id)
+    .bind(&oidc_app_id)
+    .bind(&private_pem)
+    .bind(&public_pem)
+    .execute(&pool)
+    .await
+    .expect("seed unified login app cert");
+    let unified_login_uri = format!(
+        "{base}/connect/{oidc_fixture}/login?response_type=code&client_id={oidc_client_id}&redirect_uri=http%3A%2F%2Flocalhost%3A1989%2Flogin%2Foauth2%2Fcode%2Fhttp-contract&scope=openid%20profile&state=http-contract-state&code_challenge={}&code_challenge_method=S256",
+        "a".repeat(43)
+    );
+    let response = http
+        .get(&unified_login_uri)
+        .send()
+        .await
+        .expect("request unified login entry");
+    let status = response.status().as_u16();
+    let location = response
+        .headers()
+        .get(reqwest::header::LOCATION)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    let set_cookies: Vec<String> = response
+        .headers()
+        .get_all(reqwest::header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .map(str::to_string)
+        .collect();
+    sqlx::query("DELETE FROM brainid_app_cert WHERE id_ = $1")
+        .bind(&oidc_cert_id)
+        .execute(&pool)
+        .await
+        .expect("remove unified login app cert");
+    sqlx::query("DELETE FROM brainid_app_oidc_config WHERE id_ = $1")
+        .bind(&oidc_config_id)
+        .execute(&pool)
+        .await
+        .expect("remove unified login oidc config");
+    sqlx::query("DELETE FROM brainid_app WHERE id_ = $1")
+        .bind(&oidc_app_id)
+        .execute(&pool)
+        .await
+        .expect("remove unified login app");
+    assert_eq!(
+        status, 302,
+        "unified login must dispatch without a path extraction failure"
+    );
+    assert_eq!(location, format!("{base}/login"));
+    assert!(
+        set_cookies
+            .iter()
+            .any(|cookie| cookie.contains("__Secure-Session-Cookie-44wiygwj=")),
+        "unified login must create the login session: {set_cookies:?}"
+    );
+    session_store
+        .delete_session(SESSION_ID)
+        .await
+        .expect("remove seeded bd-token auth session");
 }

@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// End-to-end verification of the auth login HTTP chain against a running brainid-auth server.
-//
-// Usage:
-//   node scripts/e2e-auth-login.mjs <base-url>
-// The script runs the scenarios against one server and prints the normalized outcome.
-// No cookie values, login secrets or passwords are printed.
-//
-// Environment:
-//   BRAINID_E2E_ADMIN_USERNAME  admin username (default: parsonbyte)
-//   BRAINID_E2E_ADMIN_PASSWORD  admin password (default: local stack value Brainid@2026)
-//   BRAINID_E2E_REDIS_GUARD=off skip the Redis login-failure / rate-limit counter guard
-//   BRAINID_E2E_REDIS_HOST / PORT / DB / PASSWORD  local Redis used by the guard
-//                                                  (defaults: localhost / 6379 / 9)
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 import crypto from 'node:crypto';
 import net from 'node:net';
@@ -30,7 +30,7 @@ function usage() {
   return 'Usage: node scripts/e2e-auth-login.mjs <base-url>';
 }
 
-/** AES-256-GCM wire format of CryptoFacade: base64(iv[12] || ciphertext || tag[16]). */
+
 function encryptPassword(password, secretBase64) {
   const key = Buffer.from(secretBase64, 'base64');
   if (key.length !== 32) {
@@ -54,7 +54,7 @@ class CookieJar {
     return jar;
   }
 
-  /** Applies Set-Cookie like a browser (expired/max-age=0 deletes) and returns normalized effects. */
+
   store(setCookieHeaders) {
     const changes = [];
     for (const header of setCookieHeaders) {
@@ -189,7 +189,7 @@ async function runFlow(baseUrl, credentials) {
     return response;
   };
 
-  // --- (1) successful login -> authenticated session -> logout invalidation ---
+
   const jar = new CookieJar();
   const publicSecret = record(
     'publicSecret',
@@ -279,7 +279,7 @@ async function runFlow(baseUrl, credentials) {
   const preLogoutSession = jar.get(SESSION_COOKIE);
   const logout = record(
     'logout',
-    await request(baseUrl, jar, 'POST', `${API}/logout`),
+    await request(baseUrl, jar, 'POST', '/connect/logout'),
   );
   check(
     'logout answers 200 with status 200 and success true',
@@ -312,7 +312,7 @@ async function runFlow(baseUrl, credentials) {
     );
   }
 
-  // --- (2) wrong password -> 400 EX000101, no authentication ---
+
   const wrongJar = new CookieJar();
   const wrongSecretStep = record(
     'wrongPasswordPublicSecret',
@@ -370,7 +370,7 @@ async function runFlow(baseUrl, credentials) {
   }
 }
 
-// --- minimal Redis RESP client used only to snapshot/restore login-failure / rate-limit counters ---
+
 function parseResp(buffer, offset) {
   if (offset >= buffer.length) {
     return null;
@@ -577,11 +577,11 @@ async function restoreCounters(client, snapshot) {
 
 let redisGuardUnavailable = false;
 
-/**
- * Repeated runs would increment the admin login-failure counter (default lock after 3 failures)
- * and the login rate limit. Snapshot those local Redis counters, zero them for the run, then
- * restore them exactly, so the verification is repeatable without locking the admin account.
- */
+
+
+
+
+
 async function withRedisGuard(run) {
   const disabled =
     process.argv.includes('--no-redis-guard') ||

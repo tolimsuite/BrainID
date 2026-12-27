@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Seeds or removes the temporary CAS fixture used by e2e-cas-flow.mjs.
-//
-// Usage:
-//   node scripts/e2e-cas-seed.mjs            # upsert the fixture app and CAS config
-//   node scripts/e2e-cas-seed.mjs --cleanup  # delete the fixture rows and CAS Redis keys
-//
-// Requires Docker access to the local PostgreSQL container. Override names with
-// BRAINID_E2E_PG_CONTAINER, BRAINID_E2E_PG_USER, BRAINID_E2E_PG_DB,
-// BRAINID_E2E_REDIS_CONTAINER, BRAINID_E2E_REDIS_DB.
+
+
+
+
+
+
+
+
+
 
 import { execFileSync } from 'node:child_process';
 import { FIXTURE } from './e2e-cas-fixture.mjs';
@@ -71,12 +71,12 @@ const serviceUrls = JSON.stringify([FIXTURE.serviceUrl, FIXTURE.targetService]);
 const sql = [
   deleteSql,
   'BEGIN;',
-  'INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_type, init_login_url, authorization_type, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, is_deleted, open_api_scopes, open_api_organization_ids) VALUES (' + [
+  'INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_type, init_login_url, authorization_type, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, is_deleted, open_api_scopes, open_api_organization_ids, logout_notification_url) VALUES (' + [
     sqlString(FIXTURE.appId), sqlString(FIXTURE.appName), sqlString(FIXTURE.appCode),
     sqlString(FIXTURE.clientId), sqlString(FIXTURE.clientSecret), sqlString('CAS'), sqlString('standard'),
     sqlString('CAS'), 'NULL', 'NULL', 'NULL', sqlString('all_access'), 'true', 'true',
     sqlString('rt_cas_e2e'), 'CURRENT_TIMESTAMP', sqlString('rt_cas_e2e'), 'CURRENT_TIMESTAMP',
-    sqlString('round13 cas e2e fixture'), 'false', 'NULL', 'NULL',
+    sqlString('round13 cas e2e fixture'), 'false', 'NULL', 'NULL', sqlString('http://127.0.0.1:1990/connect/logout'),
   ].join(', ') + ');',
   'INSERT INTO brainid_app_cas_config (id_, app_id, service_urls, ticket_time_to_live, pgt_time_to_live, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES (' + [
     sqlString(FIXTURE.configId), sqlString(FIXTURE.appId), sqlString(serviceUrls) + '::json',
