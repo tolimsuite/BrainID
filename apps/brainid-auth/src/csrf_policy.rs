@@ -4,6 +4,10 @@ use brainid_communal::constant::protocol_constants::oidc_endpoint_constants as o
 use brainid_core::web::is_api_path;
 
 const IGNORED_ENDPOINTS: &[(&str, &[&str])] = &[
+    (
+        brainid_communal::constant::protocol_constants::CONNECT_LOGIN_PATH,
+        &["GET", "POST"],
+    ),
     (oidc::WELL_KNOWN_OPENID_CONFIGURATION, &["GET"]),
     (oidc::JWK_SET_ENDPOINT, &["GET"]),
     (oidc::OIDC_LOGOUT_ENDPOINT, &["GET", "POST"]),
@@ -27,7 +31,7 @@ fn path_matches(pattern: &str, path: &str) -> bool {
 }
 
 pub fn ignored(method: &Method, path: &str) -> bool {
-    if !is_api_path(path) {
+    if !is_api_path(path) && !path.starts_with("/connect/") && path != "/connect" {
         return true;
     }
     IGNORED_ENDPOINTS
@@ -39,27 +43,27 @@ pub fn ignored(method: &Method, path: &str) -> bool {
 mod tests {
     use super::*;
 
-    const BASE: &str = "/apis/brainid.tolim.cn/v1/authorize/app-one";
+    const BASE: &str = "/connect/app-one";
 
     #[test]
     fn ignores_app_scoped_oidc_protocol_endpoints() {
         for (method, path) in [
-            (Method::GET, format!("{BASE}/oauth2/auth")),
-            (Method::POST, format!("{BASE}/oauth2/auth")),
-            (Method::POST, format!("{BASE}/oauth2/token")),
-            (Method::POST, format!("{BASE}/oauth2/introspect")),
-            (Method::POST, format!("{BASE}/oauth2/revoke")),
-            (Method::GET, format!("{BASE}/oauth2/userinfo")),
-            (Method::POST, format!("{BASE}/oauth2/userinfo")),
-            (Method::POST, format!("{BASE}/oauth2/device_authorization")),
-            (Method::GET, format!("{BASE}/oauth2/device_verification")),
+            (Method::GET, format!("{BASE}/authorize")),
+            (Method::POST, format!("{BASE}/authorize")),
+            (Method::POST, format!("{BASE}/token")),
+            (Method::POST, format!("{BASE}/introspect")),
+            (Method::POST, format!("{BASE}/revoke")),
+            (Method::GET, format!("{BASE}/userinfo")),
+            (Method::POST, format!("{BASE}/userinfo")),
+            (Method::POST, format!("{BASE}/device_authorization")),
+            (Method::GET, format!("{BASE}/device_verification")),
             (
                 Method::GET,
-                format!("{BASE}/oidc/.well-known/openid-configuration"),
+                format!("{BASE}/.well-known/openid-configuration"),
             ),
-            (Method::GET, format!("{BASE}/oidc/jwks")),
-            (Method::GET, format!("{BASE}/oidc/connect/logout")),
-            (Method::POST, format!("{BASE}/oidc/connect/logout")),
+            (Method::GET, format!("{BASE}/jwks")),
+            (Method::GET, "/connect/logout".to_string()),
+            (Method::POST, "/connect/logout".to_string()),
         ] {
             assert!(ignored(&method, &path), "{method} {path}");
         }
@@ -68,14 +72,12 @@ mod tests {
     #[test]
     fn protects_other_application_routes_and_wrong_methods() {
         for (method, path) in [
-            (Method::POST, "/apis/brainid.tolim.cn/v1/logout".to_string()),
             (Method::POST, "/apis/brainid.tolim.cn/v1/login".to_string()),
-            (Method::PUT, format!("{BASE}/oauth2/token")),
-            (Method::POST, format!("{BASE}/oidc/connect/register")),
-            (Method::POST, format!("{BASE}/oidc/unknown")),
-            (Method::POST, format!("{BASE}/oauth2/auth/consent")),
-            (Method::POST, format!("{BASE}/oauth2/device_verification")),
-            (Method::POST, format!("{BASE}/oauth2/unknown")),
+            (Method::PUT, format!("{BASE}/token")),
+            (Method::POST, format!("{BASE}/register")),
+            (Method::POST, format!("{BASE}/unknown")),
+            (Method::POST, format!("{BASE}/authorize/consent")),
+            (Method::POST, format!("{BASE}/device_verification")),
         ] {
             assert!(!ignored(&method, &path), "{method} {path}");
         }

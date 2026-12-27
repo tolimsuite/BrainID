@@ -51,6 +51,14 @@ pub trait OidcClientStore: Send + Sync {
         session_id: &str,
         session: &SessionToSave<'_>,
     ) -> Result<(), ApiError>;
+    async fn save_session_with_device(
+        &self,
+        session_id: &str,
+        session: &SessionToSave<'_>,
+        _device_id: Option<&str>,
+    ) -> Result<(), ApiError> {
+        self.save_session(session_id, session).await
+    }
     async fn delete_session(&self, session_id: &str) -> Result<(), ApiError>;
     async fn get_registry_entry(
         &self,
@@ -182,66 +190,47 @@ impl OidcClientStore for RedisOidcClientStore {
         session: &SessionToSave<'_>,
     ) -> Result<(), ApiError> {
         let mut redis = self.redis.clone();
-        let key = session::session_key(session_id);
-        let _: i64 = redis::cmd("DEL").arg(&key).query_async(&mut redis).await?;
-        let mut write = redis::cmd("HSET");
-        write.arg(&key);
-        write
-            .arg("creationTime")
-            .arg(session.creation_time.timestamp_millis());
-        write
-            .arg("lastAccessedTime")
-            .arg(session.last_accessed_time.timestamp_millis());
-        write
-            .arg("maxInactiveInterval")
-            .arg(session.max_inactive_interval_seconds);
-        for (name, value) in session.attributes {
-            write
-                .arg(format!("sessionAttr:{name}"))
-                .arg(value.to_string());
-        }
-        let _: i64 = write.query_async(&mut redis).await?;
-        let ttl = session.max_inactive_interval_seconds.max(1);
-        let _: i64 = redis::cmd("EXPIRE")
-            .arg(&key)
-            .arg(ttl)
-            .query_async(&mut redis)
-            .await?;
-        if let Some(username) = session
-            .principal_username
-            .filter(|value| !value.trim().is_empty())
-        {
-            let index_key = session::principal_index_key(username);
-            let _: i64 = redis::cmd("SADD")
-                .arg(&index_key)
-                .arg(session::principal_index_member(session_id))
-                .query_async(&mut redis)
-                .await?;
-            let _: i64 = redis::cmd("EXPIRE")
-                .arg(&index_key)
-                .arg(ttl)
-                .query_async(&mut redis)
-                .await?;
-        }
-        Ok(())
+        let stored = StoredSession {
+            id: session_id.to_string(),
+            creation_time: session.creation_time,
+            last_accessed_time: session.last_accessed_time,
+            max_inactive_interval_seconds: session.max_inactive_interval_seconds,
+            attributes: session.attributes.clone(),
+        };
+        session::save_bd_token_session(&mut redis, &stored, session.principal_username).await
+    }
+
+    async fn save_session_with_device(
+        &self,
+        session_id: &str,
+        session: &SessionToSave<'_>,
+        device_id: Option<&str>,
+    ) -> Result<(), ApiError> {
+        let mut redis = self.redis.clone();
+        let stored = StoredSession {
+            id: session_id.to_string(),
+            creation_time: session.creation_time,
+            last_accessed_time: session.last_accessed_time,
+            max_inactive_interval_seconds: session.max_inactive_interval_seconds,
+            attributes: session.attributes.clone(),
+        };
+        session::save_bd_token_session_with_device(
+            &mut redis,
+            &stored,
+            session.principal_username,
+            device_id,
+        )
+        .await
     }
 
     async fn delete_session(&self, session_id: &str) -> Result<(), ApiError> {
         let mut redis = self.redis.clone();
-        if let Some(session) = self.load_session(session_id).await?
-            && let Some(username) = session_view_username(&session)
-        {
-            let _: i64 = redis::cmd("SREM")
-                .arg(session::principal_index_key(&username))
-                .arg(session::principal_index_member(session_id))
-                .query_async(&mut redis)
-                .await?;
-        }
-        let _: i64 = redis::cmd("DEL")
-            .arg(session::session_key(session_id))
-            .query_async(&mut redis)
-            .await?;
-        Ok(())
+        let username = self
+            .load_session(session_id)
+            .await?
+            .and_then(|session| session_view_username(&session))
+            .unwrap_or_default();
+        session::delete_session(&mut redis, session_id, &username).await
     }
 
     async fn get_registry_entry(

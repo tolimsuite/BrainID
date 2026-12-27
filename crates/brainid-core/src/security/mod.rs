@@ -1,3 +1,5 @@
+pub mod authorization;
+pub mod client_session;
 pub mod configurer;
 pub mod cookie;
 pub mod filter;
@@ -8,4 +10,5 @@ pub mod scheduler;
 pub mod session;
 pub mod session_revocation;
 pub mod session_termination;
+pub mod sso_slo;
 pub mod task;

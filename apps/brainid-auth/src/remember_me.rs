@@ -4,7 +4,6 @@ use base64::Engine;
 use brainid_core::security::cookie::set_cookie_header;
 use brainid_support::constant::REMEMBER_ME_COOKIE_NAME;
 use brainid_support::crypto;
-use chrono::{DateTime, Utc};
 
 pub const TWO_WEEKS_SECONDS: i64 = 1_209_600;
 pub const DEFAULT_REMEMBER_ME_VALIDITY_SECONDS: i64 = 604_800;
@@ -26,7 +25,6 @@ pub struct RememberMeToken {
     pub algorithm: String,
 }
 
-/// legacy's `URLEncoder.encode(token, UTF_8)`: unreserved set is `a-zA-Z0-9.-*_`, space becomes `+`.
 fn form_encode(value: &str) -> String {
     let mut encoded = String::with_capacity(value.len());
     for byte in value.as_bytes() {
@@ -70,7 +68,6 @@ fn expected_signature(
     }
 }
 
-/// `TokenBasedRememberMeServices.onLoginSuccess` token value.
 pub fn create_token_value(
     username: &str,
     password: &str,
@@ -109,7 +106,6 @@ pub fn create_token_cookie_value(
     (value, token_lifetime)
 }
 
-/// Extracts the username from an unverified cookie for account lookup only, never for failure accounting.
 pub fn unverified_username_from_cookie(cookie_value: &str) -> Option<String> {
     let tokens = decode_cookie_tokens(cookie_value).ok()?;
     if tokens.len() == 3 || tokens.len() == 4 {
@@ -134,7 +130,6 @@ fn decode_cookie_tokens(cookie_value: &str) -> Result<Vec<String>, RememberMeTok
     Ok(text.split(':').map(form_decode).collect())
 }
 
-/// Parses and validates a remember-me cookie against the stored password hash.
 pub fn verify_cookie_value(
     cookie_value: &str,
     password: &str,
@@ -172,7 +167,6 @@ pub fn verify_cookie_value(
     })
 }
 
-/// Builds the Set-Cookie header for `__Secure-Remember-Me-3y3nu4gd` (Secure, HttpOnly, SameSite=Lax).
 pub fn remember_me_cookie_header(
     value: &str,
     cookie_domain: Option<&str>,
@@ -208,26 +202,27 @@ pub fn clear_remember_me_cookie_header(cookie_domain: Option<&str>) -> String {
     )
 }
 
-/// Convenience helper used by the login success handlers.
 pub fn issue_remember_me_cookie(
-    username: &str,
-    password: &str,
-    key: &str,
+    session_id: &str,
     validity_seconds: i64,
-    now: DateTime<Utc>,
     cookie_domain: Option<&str>,
 ) -> Option<String> {
-    if username.is_empty() || password.is_empty() || key.is_empty() {
+    if session_id.trim().is_empty() {
         return None;
     }
-    let (value, max_age) = create_token_cookie_value(
-        username,
-        password,
-        key,
-        now.timestamp_millis(),
-        validity_seconds,
-    );
-    Some(remember_me_cookie_header(&value, cookie_domain, max_age))
+    let (effective_lifetime, cookie_max_age) = if validity_seconds < 0 {
+        (TWO_WEEKS_SECONDS, -1)
+    } else {
+        (validity_seconds, validity_seconds)
+    };
+    if effective_lifetime <= 0 {
+        return None;
+    }
+    Some(remember_me_cookie_header(
+        session_id,
+        cookie_domain,
+        cookie_max_age,
+    ))
 }
 
 #[cfg(test)]
@@ -349,6 +344,22 @@ mod tests {
         assert_eq!(
             cleared,
             "__Secure-Remember-Me-3y3nu4gd=; Path=/; Domain=.slainc.cn; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+        );
+    }
+
+    #[test]
+    fn issues_a_persistent_cookie_with_the_bd_token_session_id() {
+        let header = issue_remember_me_cookie("session-abc", 604800, Some(".slainc.cn")).unwrap();
+        assert_eq!(
+            header,
+            "__Secure-Remember-Me-3y3nu4gd=session-abc; Path=/; Domain=.slainc.cn; Max-Age=604800; Secure; HttpOnly; SameSite=Lax"
+        );
+        assert!(issue_remember_me_cookie("  ", 60, None).is_none());
+        assert!(issue_remember_me_cookie("session", 0, None).is_none());
+        assert!(
+            !issue_remember_me_cookie("session", -1, None)
+                .unwrap()
+                .contains("Max-Age")
         );
     }
 

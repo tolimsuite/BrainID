@@ -1,9 +1,10 @@
+use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use brainid_core::security::session_termination::{
     RedisSessionNamespaceStore, SessionNamespaceStore, SessionRevokedNotifier,
-    expire_session_with_notifier, find_sessions_for_username,
+    expire_session_with_notifier, find_sessions_for_username, notify_session_revoked,
 };
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
@@ -52,6 +53,63 @@ pub async fn revoke_and_expire<S: SessionNamespaceStore + ?Sized>(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
+pub async fn revoke_and_expire_bd_tokens<S: SessionNamespaceStore + ?Sized>(
+    store: &S,
+    tokens: &brainid_bd_token::session::SessionStore,
+    logout: Option<&dyn LogoutTokenDispatch>,
+    username: &str,
+    login_id: &str,
+    retained_session_id: Option<&str>,
+    now: DateTime<Utc>,
+    notifier: Option<&dyn SessionRevokedNotifier>,
+    pool: Option<&sqlx::PgPool>,
+) -> Result<(), BrainIdException> {
+    let legacy_sessions = find_sessions_for_username(store, SESSION_NAMESPACE, username, now)
+        .await
+        .map_err(|error| error.into_brain_id_exception())?;
+    let token_sessions = tokens
+        .active_session_ids(login_id)
+        .await
+        .map_err(|error| BrainIdException::new(error.to_string()))?;
+    let legacy_sessions: HashSet<String> = legacy_sessions.into_iter().collect();
+    let token_sessions: HashSet<String> = token_sessions.into_iter().collect();
+    let sessions: BTreeSet<String> = legacy_sessions.union(&token_sessions).cloned().collect();
+
+    for session_id in sessions {
+        if let Some(dispatcher) = logout
+            && let Err(error) = dispatcher.dispatch(&session_id, now).await
+        {
+            tracing::error!(
+                %error,
+                "{}",
+                Messages::get0("log.auth.oidc.back_channel_dispatch_failed")
+            );
+        }
+        if retained_session_id == Some(session_id.as_str()) {
+            continue;
+        }
+        if token_sessions.contains(&session_id) {
+            tokens
+                .delete_session(&session_id)
+                .await
+                .map_err(|error| BrainIdException::new(error.to_string()))?;
+        }
+        if legacy_sessions.contains(&session_id) {
+            expire_session_with_notifier(store, SESSION_NAMESPACE, username, &session_id, notifier)
+                .await
+                .map_err(|error| error.into_brain_id_exception())?;
+        } else if token_sessions.contains(&session_id) {
+            notify_session_revoked(notifier, &session_id);
+        }
+        if let Some(pool) = pool {
+            crate::logout_notification::enqueue_logout_notifications_for_session(pool, &session_id)
+                .await;
+        }
+    }
+    Ok(())
+}
+
 pub struct PgSessionRevocation {
     redis: redis::aio::ConnectionManager,
     logout: Option<Arc<dyn LogoutTokenDispatch>>,
@@ -83,16 +141,40 @@ impl SessionRevocation for PgSessionRevocation {
         retained_session_id: Option<&str>,
     ) -> Result<(), BrainIdException> {
         let store = RedisSessionNamespaceStore::new(self.redis.clone());
-        revoke_and_expire(
+        let login_id = if username.trim().is_empty() {
+            None
+        } else {
+            crate::infra::PgUserRepository::new(self.pool.clone())
+                .find_by_username(username)
+                .await?
+                .and_then(|user| user.base.id)
+        };
+        let Some(login_id) = login_id else {
+            return revoke_and_expire(
+                &store,
+                self.logout.as_deref(),
+                username,
+                retained_session_id,
+                Utc::now(),
+                self.notifier.as_deref(),
+                Some(&self.pool),
+            )
+            .await;
+        };
+        let tokens = brainid_bd_token::session::SessionStore::from_redis(self.redis.clone());
+        revoke_and_expire_bd_tokens(
             &store,
+            &tokens,
             self.logout.as_deref(),
             username,
+            &login_id,
             retained_session_id,
             Utc::now(),
             self.notifier.as_deref(),
             Some(&self.pool),
         )
-        .await
+        .await?;
+        Ok(())
     }
 }
 
@@ -533,5 +615,71 @@ mod tests {
             .execute(&admin)
             .await
             .unwrap();
+    }
+
+    fn memory_bd_token_sessions() -> brainid_bd_token::session::SessionStore {
+        let manager = Arc::new(
+            bd_token_core::BdTokenConfig::builder()
+                .storage(Arc::new(bd_token_storage_memory::MemoryStorage::new()))
+                .storage_key_prefix(brainid_bd_token::session::STORAGE_KEY_PREFIX)
+                .timeout(brainid_bd_token::session::SESSION_TIMEOUT_SECONDS)
+                .build(),
+        );
+        brainid_bd_token::session::SessionStore::from_manager(manager)
+    }
+
+    #[tokio::test]
+    async fn bd_token_revocation_combines_legacy_and_token_sessions_without_duplicates() {
+        let store = MemoryStore::default();
+        let tokens = memory_bd_token_sessions();
+        let current = "current-token-session".to_string();
+        let other = "other-token-session".to_string();
+        tokens
+            .establish_login(&current, "user-1", None)
+            .await
+            .unwrap();
+        tokens
+            .establish_login(&other, "user-1", None)
+            .await
+            .unwrap();
+        store.insert_document_session(&other, "alice");
+        store.insert_document_session("legacy-only", "alice");
+        let dispatcher = RecordingDispatcher::default();
+        let notifier = RecordingNotifier::default();
+
+        revoke_and_expire_bd_tokens(
+            &store,
+            &tokens,
+            Some(&dispatcher),
+            "alice",
+            "user-1",
+            Some(&current),
+            Utc::now(),
+            Some(&notifier),
+            None,
+        )
+        .await
+        .unwrap();
+
+        assert!(tokens.is_logged_in(&current).await);
+        assert!(!tokens.is_logged_in(&other).await);
+        assert!(!store.session_exists(&other));
+        assert!(!store.session_exists("legacy-only"));
+        let mut dispatched = dispatcher.dispatched.lock().unwrap().clone();
+        dispatched.sort();
+        assert_eq!(
+            dispatched,
+            vec![
+                "current-token-session".to_string(),
+                "legacy-only".to_string(),
+                "other-token-session".to_string(),
+            ]
+        );
+        let mut notified = notifier.sessions.lock().unwrap().clone();
+        notified.sort();
+        assert_eq!(
+            notified,
+            vec!["legacy-only".to_string(), "other-token-session".to_string(),]
+        );
     }
 }

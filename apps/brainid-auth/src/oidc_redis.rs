@@ -239,11 +239,20 @@ impl ExchangeLock for RedisExchangeLock {
 #[derive(Clone)]
 pub struct RedisOidcSessionRegistry {
     url: String,
+    include_bd_token_sessions: bool,
 }
 
 impl RedisOidcSessionRegistry {
     pub fn new(url: impl Into<String>) -> Self {
-        Self { url: url.into() }
+        Self {
+            url: url.into(),
+            include_bd_token_sessions: false,
+        }
+    }
+
+    pub fn with_bd_token_sessions(mut self) -> Self {
+        self.include_bd_token_sessions = true;
+        self
     }
 }
 
@@ -264,6 +273,54 @@ fn legacy_authentication_time(value: &str) -> Option<DateTime<Utc>> {
         .from_local_datetime(&naive)
         .earliest()
         .map(|time| time.with_timezone(&Utc))
+}
+
+fn bd_token_sessions_for_username(
+    connection: &mut redis::Connection,
+    principal: &str,
+) -> Result<Vec<SessionInformation>, OidcError> {
+    let index_key = format!(
+        "{}{principal}",
+        brainid_bd_token::session::USERNAME_SESSION_INDEX_PREFIX
+    );
+    let session_ids: Vec<String> = redis::cmd("SMEMBERS")
+        .arg(&index_key)
+        .query(connection)
+        .map_err(|error| OidcError::internal(error.to_string()))?;
+    let now = Utc::now();
+    let mut sessions = Vec::new();
+    for session_id in session_ids {
+        let token_key = brainid_bd_token::session::token_info_storage_key(&session_id);
+        let raw: Option<String> = redis::cmd("GET")
+            .arg(&token_key)
+            .query(connection)
+            .map_err(|error| OidcError::internal(error.to_string()))?;
+        let Some(raw) = raw else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_str::<Value>(&raw) else {
+            continue;
+        };
+        if value.get("login_type").and_then(Value::as_str) != Some("sso") {
+            continue;
+        }
+        if value
+            .get("expire_time")
+            .and_then(Value::as_str)
+            .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+            .is_some_and(|expires| expires.with_timezone(&Utc) <= now)
+        {
+            continue;
+        }
+        let last_request = value
+            .get("last_active_time")
+            .and_then(Value::as_str)
+            .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+            .map(|parsed| parsed.with_timezone(&Utc))
+            .unwrap_or(now);
+        sessions.push(SessionInformation::new(principal, session_id, last_request));
+    }
+    Ok(sessions)
 }
 
 impl SessionRegistry for RedisOidcSessionRegistry {
@@ -370,6 +427,17 @@ impl SessionRegistry for RedisOidcSessionRegistry {
                 break;
             }
             cursor = next_cursor;
+        }
+        if self.include_bd_token_sessions {
+            for session in bd_token_sessions_for_username(&mut connection, principal)? {
+                if sessions
+                    .iter()
+                    .any(|existing| existing.session_id == session.session_id)
+                {
+                    continue;
+                }
+                sessions.push(session);
+            }
         }
         Ok(sessions)
     }
@@ -565,5 +633,43 @@ mod tests {
             Some(expected)
         );
         assert_eq!(legacy_authentication_time("not-a-time"), None);
+    }
+
+    #[tokio::test]
+    async fn session_registry_lists_bd_token_sessions_for_username() {
+        let Ok(url) = std::env::var("BRAINID_TEST_REDIS_URL") else {
+            return;
+        };
+        let client = redis::Client::open(url.clone()).expect("redis url");
+        let connection = redis::aio::ConnectionManager::new(client)
+            .await
+            .expect("redis connection");
+        let store = brainid_bd_token::session::SessionStore::from_redis(connection);
+        let username = format!("oidc-registry-{}", uuid::Uuid::new_v4());
+        let session_id = uuid::Uuid::new_v4().to_string();
+        store
+            .establish_login(
+                &session_id,
+                &format!("user-{}", uuid::Uuid::new_v4()),
+                Some(serde_json::json!({ "username": username.clone() })),
+            )
+            .await
+            .expect("login");
+        let registry = RedisOidcSessionRegistry::new(url).with_bd_token_sessions();
+        let sessions = registry
+            .get_all_sessions(&username, false)
+            .expect("get sessions");
+        assert!(
+            sessions.iter().any(|session| {
+                session.session_id == session_id && session.principal == username
+            })
+        );
+        store.delete_session(&session_id).await.expect("delete");
+        assert!(
+            registry
+                .get_all_sessions(&username, false)
+                .expect("get sessions after logout")
+                .is_empty()
+        );
     }
 }

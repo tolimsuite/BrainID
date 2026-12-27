@@ -14,7 +14,8 @@ use brainid_application_core::exception::{
 use brainid_communal::constant::protocol_constants::oidc_endpoint_constants;
 use brainid_protocol_oidc::authorization::OAuth2Authorization;
 use brainid_protocol_oidc::client::{
-    ApplicationScope, ConfiguredClientRepository, OidcClientConfig, RegisteredClientRepository,
+    ApplicationScope, ConfiguredClientRepository, OidcClientConfig, RegisteredClient,
+    RegisteredClientRepository, registered_client_from_config,
 };
 use brainid_protocol_oidc::discovery::{AuthorizationServerSettings, ProviderConfiguration};
 use brainid_protocol_oidc::error::OidcError;
@@ -35,9 +36,6 @@ use crate::oidc_http::{self, OidcPasswordAuthenticator, OidcSessions, OidcState,
 
 pub type AppOidcState = Arc<AppOidcShared>;
 
-/// Shared infrastructure for the app-scoped OIDC authorization servers. Each request resolves
-/// the application from `brainid_app` + `brainid_app_oidc_config` + its `oidc_jwk` certificate and
-/// builds a scoped `OidcState` (issuer, endpoints, signing key, registered client).
 #[derive(Clone)]
 pub struct AppOidcShared {
     pub public_base_url: String,
@@ -56,6 +54,7 @@ pub struct AppOidcShared {
     pub back_channel_logout: Option<Arc<dyn crate::oidc::LogoutTokenDispatch>>,
     pub session_revoked:
         Option<Arc<dyn brainid_core::security::session_termination::SessionRevokedNotifier>>,
+    pub redis: Option<redis::aio::ConnectionManager>,
     pub pool: Option<PgPool>,
 }
 
@@ -76,41 +75,67 @@ pub trait AppAccessChecker: Send + Sync {
 
 pub struct PgAppAccessChecker {
     pool: PgPool,
+    redis: redis::aio::ConnectionManager,
 }
 
 impl PgAppAccessChecker {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    pub fn new(pool: PgPool, redis: redis::aio::ConnectionManager) -> Self {
+        Self { pool, redis }
     }
 }
 
 #[async_trait]
 impl AppAccessChecker for PgAppAccessChecker {
     async fn can_access(&self, app_code: &str, user_id: &str) -> Result<bool, BrainIdException> {
-        let row = sqlx::query(
-            "SELECT a.authorization_type, EXISTS (SELECT 1 FROM brainid_app_access_policy p WHERE p.app_id = a.id_ AND p.is_enabled = TRUE AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) AND ((p.subject_type = 'USER' AND p.subject_id = $2) OR (p.subject_type = 'USER_GROUP' AND EXISTS (SELECT 1 FROM brainid_user_group_member m INNER JOIN brainid_user_group g ON g.id_ = m.group_id AND (g.is_deleted IS NULL OR g.is_deleted = FALSE) AND g.is_enabled = TRUE WHERE m.user_id = $2 AND m.group_id = p.subject_id AND (m.is_deleted IS NULL OR m.is_deleted = FALSE))) OR (p.subject_type = 'ORGANIZATION' AND EXISTS (SELECT 1 FROM brainid_organization_member m INNER JOIN brainid_organization o ON o.id_ = m.org_id AND (o.is_deleted IS NULL OR o.is_deleted = FALSE) WHERE m.user_id = $2 AND m.org_id = p.subject_id AND (m.is_deleted IS NULL OR m.is_deleted = FALSE))))) AS has_policy FROM brainid_app a WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) AND (a.is_enabled IS NULL OR a.is_enabled = TRUE) LIMIT 1",
+        brainid_core::security::authorization::has_app_access(
+            &self.pool,
+            &self.redis,
+            brainid_bd_token::session::AUTH_LOGIN_TYPE,
+            user_id,
+            app_code,
         )
-        .bind(app_code)
-        .bind(user_id)
-        .fetch_optional(&self.pool)
         .await
-        .map_err(db_error)?;
-        let Some(row) = row else {
-            return Ok(false);
-        };
-        let authorization_type: Option<String> =
-            row.try_get("authorization_type").map_err(db_error)?;
-        let has_policy: bool = row.try_get("has_policy").map_err(db_error)?;
-        Ok(match authorization_type.as_deref() {
-            Some("all_access") => true,
-            Some("authorization") => has_policy,
-            _ => false,
-        })
+        .map_err(|error| BrainIdException::new(error.to_string()))
     }
 }
 
 pub struct PgAppOidcConfigStore {
     pool: PgPool,
+}
+
+pub struct PgRegisteredClientRepository {
+    pool: PgPool,
+}
+
+impl PgRegisteredClientRepository {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+
+    fn load(&self, column: &str, value: &str) -> Result<Option<RegisteredClient>, OidcError> {
+        let sql = format!(
+            "SELECT oc.*, oc.client_auth_methods::text AS client_auth_methods, oc.auth_grant_types::text AS auth_grant_types, oc.response_types::text AS response_types, oc.redirect_uris::text AS redirect_uris, oc.post_logout_redirect_uris::text AS post_logout_redirect_uris, oc.grant_scopes::text AS grant_scopes, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.is_configured AS configured FROM brainid_app_oidc_config oc INNER JOIN brainid_app a ON a.id_ = oc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE {column} = $1 AND (oc.is_deleted IS NULL OR oc.is_deleted = FALSE) LIMIT 1"
+        );
+        let row = tokio::runtime::Handle::current()
+            .block_on(sqlx::query(&sql).bind(value).fetch_optional(&self.pool))
+            .map_err(|error| OidcError::internal(error.to_string()))?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let config =
+            oidc_config_from_row(&row).map_err(|error| OidcError::internal(error.to_string()))?;
+        Ok(Some(registered_client_from_config(&config)))
+    }
+}
+
+impl RegisteredClientRepository for PgRegisteredClientRepository {
+    fn find_by_id(&self, id: &str) -> Result<Option<RegisteredClient>, OidcError> {
+        self.load("oc.app_id", id)
+    }
+
+    fn find_by_client_id(&self, client_id: &str) -> Result<Option<RegisteredClient>, OidcError> {
+        self.load("a.client_id", client_id)
+    }
 }
 
 impl PgAppOidcConfigStore {
@@ -129,8 +154,6 @@ fn parse_vec(raw: Option<String>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Hibernate stores legacy.time.Duration columns (brainid_app_oidc_config.*_time_to_live)
-/// as nanoseconds; convert them instead of reinterpreting the raw bigint as seconds.
 fn hibernate_duration(value: Option<i64>) -> Option<Duration> {
     value.map(Duration::nanoseconds)
 }
@@ -201,7 +224,7 @@ impl AppOidcConfigStore for PgAppOidcConfigStore {
         &self,
         app_code: &str,
     ) -> Result<Option<OidcClientConfig>, BrainIdException> {
-        let row = sqlx::query("SELECT oc.*, oc.client_auth_methods::text AS client_auth_methods, oc.auth_grant_types::text AS auth_grant_types, oc.response_types::text AS response_types, oc.redirect_uris::text AS redirect_uris, oc.post_logout_redirect_uris::text AS post_logout_redirect_uris, oc.grant_scopes::text AS grant_scopes, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.is_configured AS configured FROM brainid_app_oidc_config oc INNER JOIN brainid_app a ON a.id_ = oc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE a.code_ = $1 AND (oc.is_deleted IS NULL OR oc.is_deleted = FALSE) LIMIT 1")
+        let row = sqlx::query("SELECT oc.*, oc.client_auth_methods::text AS client_auth_methods, oc.auth_grant_types::text AS auth_grant_types, oc.response_types::text AS response_types, oc.redirect_uris::text AS redirect_uris, oc.post_logout_redirect_uris::text AS post_logout_redirect_uris, oc.grant_scopes::text AS grant_scopes, a.code_ AS app_code, a.name_ AS app_name, a.template_ AS app_template, a.client_id, a.client_secret, a.is_configured AS configured, a.logout_notification_url FROM brainid_app_oidc_config oc INNER JOIN brainid_app a ON a.id_ = oc.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE a.code_ = $1 AND (oc.is_deleted IS NULL OR oc.is_deleted = FALSE) LIMIT 1")
             .bind(app_code)
             .fetch_optional(&self.pool)
             .await
@@ -209,6 +232,11 @@ impl AppOidcConfigStore for PgAppOidcConfigStore {
         let Some(row) = row else {
             return Ok(None);
         };
+        let logout_notification_url: Option<String> =
+            row.try_get("logout_notification_url").map_err(db_error)?;
+        if !logout_notification_url.is_some_and(|value| !value.trim().is_empty()) {
+            return Err(app_not_config_exception());
+        }
         let mut config = oidc_config_from_row(&row).map_err(db_error)?;
         let Some(app_id) = row
             .try_get::<Option<String>, _>("app_id")
@@ -274,8 +302,6 @@ impl ApplicationScope for ConfigScope {
     }
 }
 
-/// Port of `RedisOAuth2AuthorizationServiceWrapper`: app-scoped endpoints only see authorizations
-/// whose registered client is the application of the current path.
 struct AppScopedAuthorizationService {
     inner: Arc<dyn AuthorizationService>,
     app_id: String,
@@ -342,11 +368,13 @@ pub fn build_oidc_state(shared: &AppOidcShared, config: &OidcClientConfig) -> Op
         shared.clients.clone(),
         scope,
     ));
+    let scoped_base: Arc<dyn AuthorizationService> = Arc::new(RedisAuthorizationService::new(
+        shared.value_store.clone(),
+        clients.clone(),
+    ));
+    let scoped_base = crate::oidc_bdtoken::wrap_authorization_service(scoped_base, clients.clone());
     let authorizations: Arc<dyn AuthorizationService> = Arc::new(AppScopedAuthorizationService {
-        inner: Arc::new(RedisAuthorizationService::new(
-            shared.value_store.clone(),
-            clients.clone(),
-        )),
+        inner: scoped_base,
         app_id: config.app_id.clone(),
     });
     let authorization_endpoint = format!(
@@ -379,6 +407,7 @@ pub fn build_oidc_state(shared: &AppOidcShared, config: &OidcClientConfig) -> Op
         app_scoped: true,
         id_token_time_to_live: config.id_token_time_to_live,
         app_config: Some(config.clone()),
+        redis: shared.redis.clone(),
         pool: shared.pool.clone(),
     })
 }
@@ -467,6 +496,17 @@ pub async fn jwks(State(shared): State<AppOidcState>, Path(app_code): Path<Strin
 pub async fn authorize(
     State(shared): State<AppOidcState>,
     Path(app_code): Path<String>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    authorize_for_app(shared, app_code, method, uri, headers, body).await
+}
+
+pub async fn authorize_for_app(
+    shared: AppOidcState,
+    app_code: String,
     method: Method,
     uri: Uri,
     headers: HeaderMap,
@@ -599,10 +639,6 @@ pub fn routes() -> Router<AppOidcState> {
         .route(
             oidc_endpoint_constants::OIDC_USER_INFO_ENDPOINT,
             get(userinfo).post(userinfo),
-        )
-        .route(
-            oidc_endpoint_constants::OIDC_LOGOUT_ENDPOINT,
-            get(logout).post(logout),
         )
         .route(
             oidc_endpoint_constants::DEVICE_AUTHORIZATION_ENDPOINT,
@@ -905,6 +941,7 @@ mod tests {
             )),
             back_channel_logout: None,
             session_revoked: None,
+            redis: None,
             pool: None,
         })
     }
@@ -964,7 +1001,7 @@ mod tests {
         serde_json::from_slice(&bytes).unwrap()
     }
 
-    const AUTH_BASE: &str = "/apis/brainid.tolim.cn/v1/authorize/app-one";
+    const AUTH_BASE: &str = "/connect/app-one";
 
     #[tokio::test]
     async fn app_scoped_discovery_and_jwks_use_the_application_issuer_and_key() {
@@ -972,34 +1009,34 @@ mod tests {
         let response = send(
             &app,
             HttpRequest::builder()
-                .uri(format!("{AUTH_BASE}/oidc/.well-known/openid-configuration"))
+                .uri(format!("{AUTH_BASE}/.well-known/openid-configuration"))
                 .body(Body::empty())
                 .unwrap(),
         )
         .await;
         assert_eq!(response.status(), StatusCode::OK);
         let document = body_json(response).await;
-        let issuer = "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-one/oidc";
+        let issuer = "https://auth.example.com/connect/app-one";
         assert_eq!(document["issuer"], issuer);
         assert_eq!(
             document["authorization_endpoint"],
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-one/oauth2/auth"
+            "https://auth.example.com/connect/app-one/authorize"
         );
         assert_eq!(
             document["token_endpoint"],
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-one/oauth2/token"
+            "https://auth.example.com/connect/app-one/token"
         );
         assert_eq!(
             document["jwks_uri"],
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-one/oidc/jwks"
+            "https://auth.example.com/connect/app-one/jwks"
         );
         assert_eq!(
             document["userinfo_endpoint"],
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-one/oauth2/userinfo"
+            "https://auth.example.com/connect/app-one/userinfo"
         );
         assert_eq!(
             document["end_session_endpoint"],
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-one/oidc/connect/logout"
+            "https://auth.example.com/connect/logout"
         );
         let response_types = document["response_types_supported"].as_array().unwrap();
         assert!(response_types.contains(&Value::String("token".into())));
@@ -1014,7 +1051,7 @@ mod tests {
         let response = send(
             &app,
             HttpRequest::builder()
-                .uri(format!("{AUTH_BASE}/oidc/jwks"))
+                .uri(format!("{AUTH_BASE}/jwks"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -1030,7 +1067,7 @@ mod tests {
     async fn app_scoped_authorization_code_flow_issues_tokens_and_userinfo() {
         let app = app_for(vec![app_config("app-1", "app-one", "app-client")]);
         let uri = format!(
-            "{AUTH_BASE}/oauth2/auth?response_type=code&client_id=app-client&redirect_uri={}&scope={}&state=state-value",
+            "{AUTH_BASE}/authorize?response_type=code&client_id=app-client&redirect_uri={}&scope={}&state=state-value",
             urlencoding::encode("https://app.example.com/callback"),
             urlencoding::encode("openid profile email"),
         );
@@ -1057,7 +1094,7 @@ mod tests {
             .unwrap();
         let response = post_form(
             &app,
-            &format!("{AUTH_BASE}/oauth2/token"),
+            &format!("{AUTH_BASE}/token"),
             Some(&basic("app-client", "secret")),
             form(&[
                 ("grant_type", "authorization_code"),
@@ -1069,7 +1106,7 @@ mod tests {
         let status = response.status();
         let tokens = body_json(response).await;
         assert_eq!(status, StatusCode::OK, "token response: {tokens}");
-        let issuer = "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-one/oidc";
+        let issuer = "https://auth.example.com/connect/app-one";
         let access = decode_jwt(tokens["access_token"].as_str().unwrap());
         assert_eq!(access["iss"], issuer);
         assert_eq!(access["aud"], "app-client");
@@ -1091,7 +1128,7 @@ mod tests {
         let response = send(
             &app,
             HttpRequest::builder()
-                .uri(format!("{AUTH_BASE}/oauth2/userinfo"))
+                .uri(format!("{AUTH_BASE}/userinfo"))
                 .header(
                     "authorization",
                     format!("Bearer {}", tokens["access_token"].as_str().unwrap()),
@@ -1106,7 +1143,7 @@ mod tests {
         let response = send(
             &app,
             HttpRequest::builder()
-                .uri(format!("{AUTH_BASE}/oauth2/userinfo"))
+                .uri(format!("{AUTH_BASE}/userinfo"))
                 .header("authorization", "Bearer missing-token")
                 .body(Body::empty())
                 .unwrap(),
@@ -1128,7 +1165,7 @@ mod tests {
             app_config("app-2", "app-two", "other-client"),
         ]);
         let uri = format!(
-            "{AUTH_BASE}/oauth2/auth?response_type=code&client_id=app-client&redirect_uri={}&scope=openid&state=state-value",
+            "{AUTH_BASE}/authorize?response_type=code&client_id=app-client&redirect_uri={}&scope=openid&state=state-value",
             urlencoding::encode("https://app.example.com/callback"),
         );
         let response = send(
@@ -1156,7 +1193,7 @@ mod tests {
             .unwrap();
         let response = post_form(
             &app,
-            "/apis/brainid.tolim.cn/v1/authorize/app-two/oauth2/token",
+            "/connect/app-two/token",
             Some(&basic("app-client", "secret")),
             form(&[
                 ("grant_type", "authorization_code"),
@@ -1170,7 +1207,7 @@ mod tests {
 
         let response = post_form(
             &app,
-            &format!("{AUTH_BASE}/oauth2/token"),
+            &format!("{AUTH_BASE}/token"),
             Some(&basic("app-client", "secret")),
             form(&[
                 ("grant_type", "authorization_code"),
@@ -1185,7 +1222,7 @@ mod tests {
 
         let response = post_form(
             &app,
-            "/apis/brainid.tolim.cn/v1/authorize/app-two/oauth2/introspect",
+            "/connect/app-two/introspect",
             Some(&basic("other-client", "secret")),
             form(&[("token", access)]),
         )
@@ -1199,7 +1236,7 @@ mod tests {
         let app = app_for(vec![app_config("app-1", "app-one", "app-client")]);
         let response = post_form(
             &app,
-            &format!("{AUTH_BASE}/oauth2/token"),
+            &format!("{AUTH_BASE}/token"),
             Some(&basic("app-client", "secret")),
             form(&[
                 ("grant_type", "password"),
@@ -1214,10 +1251,7 @@ mod tests {
         assert_eq!(status, StatusCode::OK, "token response: {tokens}");
         let access = decode_jwt(tokens["access_token"].as_str().unwrap());
         assert_eq!(access["sub"], "user-1");
-        assert_eq!(
-            access["iss"],
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-one/oidc"
-        );
+        assert_eq!(access["iss"], "https://auth.example.com/connect/app-one");
         assert_eq!(
             access["exp"].as_i64().unwrap() - access["iat"].as_i64().unwrap(),
             600
@@ -1229,7 +1263,7 @@ mod tests {
         );
         let response = post_form(
             &app,
-            &format!("{AUTH_BASE}/oauth2/token"),
+            &format!("{AUTH_BASE}/token"),
             Some(&basic("app-client", "secret")),
             form(&[
                 ("grant_type", "password"),
@@ -1254,7 +1288,7 @@ mod tests {
         let response = send(
             &app,
             HttpRequest::builder()
-                .uri("/apis/brainid.tolim.cn/v1/authorize/missing/oidc/.well-known/openid-configuration")
+                .uri("/connect/missing/.well-known/openid-configuration")
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -1269,7 +1303,7 @@ mod tests {
         let response = send(
             &app,
             HttpRequest::builder()
-                .uri("/apis/brainid.tolim.cn/v1/authorize/app-off/oidc/.well-known/openid-configuration")
+                .uri("/connect/app-off/.well-known/openid-configuration")
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -1295,7 +1329,7 @@ mod tests {
         let expected = Messages::get0("error.application.app.not_enabled");
         let response = post_form(
             &app,
-            &format!("{AUTH_BASE}/oauth2/token"),
+            &format!("{AUTH_BASE}/token"),
             Some(&basic("app-client", "secret")),
             form(&[("grant_type", "authorization_code"), ("code", "missing")]),
         )
@@ -1304,7 +1338,7 @@ mod tests {
         assert_eq!(body_json(response).await["message"], expected);
         let response = post_form(
             &app,
-            &format!("{AUTH_BASE}/oauth2/introspect"),
+            &format!("{AUTH_BASE}/introspect"),
             Some(&basic("app-client", "secret")),
             form(&[("token", "missing")]),
         )
@@ -1314,7 +1348,7 @@ mod tests {
         let response = send(
             &app,
             HttpRequest::builder()
-                .uri(format!("{AUTH_BASE}/oauth2/userinfo"))
+                .uri(format!("{AUTH_BASE}/userinfo"))
                 .header("authorization", "Bearer missing")
                 .body(Body::empty())
                 .unwrap(),
@@ -1328,7 +1362,7 @@ mod tests {
     async fn app_scoped_implicit_authorize_and_logout_use_application_issuer() {
         let app = app_for(vec![app_config("app-1", "app-one", "app-client")]);
         let uri = format!(
-            "{AUTH_BASE}/oauth2/auth?response_type=id_token&client_id=app-client&redirect_uri={}&scope=openid&state=state-value&nonce=nonce-value",
+            "{AUTH_BASE}/authorize?response_type=id_token&client_id=app-client&redirect_uri={}&scope=openid&state=state-value&nonce=nonce-value",
             urlencoding::encode("https://app.example.com/callback"),
         );
         let response = send(
@@ -1355,36 +1389,13 @@ mod tests {
             .collect();
         let id_token = pairs.get("id_token").unwrap();
         let claims = decode_jwt(id_token);
-        assert_eq!(
-            claims["iss"],
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-one/oidc"
-        );
+        assert_eq!(claims["iss"], "https://auth.example.com/connect/app-one");
         assert_eq!(claims["nonce"], "nonce-value");
         assert_eq!(
             claims["exp"].as_i64().unwrap() - claims["iat"].as_i64().unwrap(),
             900
         );
         assert_eq!(pairs.get("state").map(String::as_str), Some("state-value"));
-
-        let uri = format!(
-            "{AUTH_BASE}/oidc/connect/logout?id_token_hint={}&post_logout_redirect_uri={}&state=logout-state",
-            urlencoding::encode(id_token),
-            urlencoding::encode("https://app.example.com/logout"),
-        );
-        let response = send(
-            &app,
-            HttpRequest::builder()
-                .uri(&uri)
-                .header("cookie", session_cookie())
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await;
-        assert_eq!(response.status(), StatusCode::FOUND);
-        assert_eq!(
-            response.headers().get(header::LOCATION).unwrap(),
-            "https://app.example.com/logout?state=logout-state"
-        );
     }
 
     #[test]
@@ -1414,7 +1425,7 @@ mod tests {
         });
         let app = routes().with_state(Arc::new(limited));
         let uri = format!(
-            "{AUTH_BASE}/oauth2/auth?response_type=code&client_id=app-client&redirect_uri={}&scope=openid&state=state-value",
+            "{AUTH_BASE}/authorize?response_type=code&client_id=app-client&redirect_uri={}&scope=openid&state=state-value",
             urlencoding::encode("https://app.example.com/callback"),
         );
         let response = send(
@@ -1445,7 +1456,7 @@ mod tests {
             &app,
             HttpRequest::builder()
                 .method("POST")
-                .uri(format!("{AUTH_BASE}/oauth2/device_authorization"))
+                .uri(format!("{AUTH_BASE}/device_authorization"))
                 .header("cookie", session_cookie())
                 .header("content-type", "application/x-www-form-urlencoded")
                 .header("authorization", basic("app-client", "secret"))
@@ -1458,7 +1469,7 @@ mod tests {
             &app,
             HttpRequest::builder()
                 .uri(format!(
-                    "{AUTH_BASE}/oauth2/device_verification?user_code=BCDF-GHJK"
+                    "{AUTH_BASE}/device_verification?user_code=BCDF-GHJK"
                 ))
                 .header("cookie", session_cookie())
                 .body(Body::empty())
@@ -1488,7 +1499,7 @@ mod tests {
         });
         let app = routes().with_state(Arc::new(state));
         let uri = format!(
-            "{AUTH_BASE}/oauth2/auth?response_type=code&client_id=app-client&redirect_uri={}&scope=openid&state=state-value",
+            "{AUTH_BASE}/authorize?response_type=code&client_id=app-client&redirect_uri={}&scope=openid&state=state-value",
             urlencoding::encode("https://app.example.com/callback"),
         );
         let response = send(
@@ -1521,7 +1532,7 @@ mod tests {
         let response = send(
             &app,
             HttpRequest::builder()
-                .uri(format!("{AUTH_BASE}/oauth2/auth"))
+                .uri(format!("{AUTH_BASE}/authorize"))
                 .header("cookie", session_cookie())
                 .body(Body::empty())
                 .unwrap(),
@@ -1549,7 +1560,7 @@ mod tests {
         );
         let response = post_form(
             &app,
-            &format!("{AUTH_BASE}/oauth2/token"),
+            &format!("{AUTH_BASE}/token"),
             Some(&basic("app-client", "secret")),
             form(&[
                 ("grant_type", "authorization_code"),

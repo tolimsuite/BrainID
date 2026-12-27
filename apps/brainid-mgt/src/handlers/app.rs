@@ -175,7 +175,7 @@ async fn load_app(pool: &sqlx::PgPool, id: &str) -> Result<Option<AppEntity>, sq
     row.as_ref().map(app_from_row).transpose()
 }
 
-async fn app_list(
+pub async fn app_list(
     State(state): State<AppState>,
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Response> {
@@ -301,11 +301,24 @@ async fn app_update(
         ))));
     };
     let merged = svc::merge_app_update(&existing, &param)?;
-    let logout_notification_url = param
-        .logout_notification_url
+    let current_logout_notification_url: Option<String> =
+        sqlx::query_scalar("SELECT logout_notification_url FROM brainid_app WHERE id_ = $1")
+            .bind(&id)
+            .fetch_optional(&state.pool)
+            .await?
+            .flatten();
+    let logout_notification_url = match param.logout_notification_url.as_deref() {
+        Some(raw) => svc::normalize_logout_notification_url(raw)?,
+        None => current_logout_notification_url,
+    };
+    if !logout_notification_url
         .as_deref()
-        .map(svc::normalize_logout_notification_url)
-        .transpose()?;
+        .is_some_and(|value| !value.trim().is_empty())
+    {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("validation.mgt.app.logout_notification_url.required"),
+        ])));
+    }
     let actor = actor(&identity);
     let scopes_json = serde_json::to_string(&merged.open_api_scopes).map_err(|_| {
         ApiError(BrainIdException::new(Messages::get0(
@@ -331,13 +344,11 @@ async fn app_update(
     .bind(&id)
     .execute(&mut *tx)
     .await?;
-    if let Some(logout_notification_url) = logout_notification_url {
-        sqlx::query("UPDATE brainid_app SET logout_notification_url = $1 WHERE id_ = $2")
-            .bind(logout_notification_url)
-            .bind(&id)
-            .execute(&mut *tx)
-            .await?;
-    }
+    sqlx::query("UPDATE brainid_app SET logout_notification_url = $1 WHERE id_ = $2")
+        .bind(logout_notification_url.as_deref())
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
     if let Some(group_ids) = &param.group_ids {
         let rows = sqlx::query(
             "SELECT group_id FROM brainid_app_group_association WHERE app_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
@@ -389,6 +400,22 @@ async fn app_set_status(
             "error.mgt.app.operation_failed_not_found",
         ))));
     };
+    if enabled {
+        let logout_notification_url: Option<String> =
+            sqlx::query_scalar("SELECT logout_notification_url FROM brainid_app WHERE id_ = $1")
+                .bind(id)
+                .fetch_optional(&state.pool)
+                .await?
+                .flatten();
+        if !logout_notification_url
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty())
+        {
+            return Err(ApiError(crate::services::setting::constraint_violation(&[
+                Messages::get0("validation.mgt.app.logout_notification_url.required"),
+            ])));
+        }
+    }
     let updated = sqlx::query(
         "UPDATE brainid_app SET is_enabled = $1, update_by = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $3",
     )
@@ -1417,8 +1444,13 @@ async fn app_group_app_list(
     )))
 }
 pub fn router() -> Router<AppState> {
+    let mut router = router_without_app_list();
+    router = router.route(&format!("{API_PREFIX}/app/list"), get(app_list));
+    router
+}
+
+pub fn router_without_app_list() -> Router<AppState> {
     Router::new()
-        .route(&format!("{API_PREFIX}/app/list"), get(app_list))
         .route(&format!("{API_PREFIX}/app/create"), post(app_create))
         .route(
             &format!("{API_PREFIX}/app/delete/{{id}}"),

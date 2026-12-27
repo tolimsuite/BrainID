@@ -266,7 +266,7 @@ mod tests {
                 "https://uc.example.com"
             )
             .as_deref(),
-            Some("https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/app/oauth2/auth")
+            Some("https://uc.example.com/connect/app/authorize")
         );
         assert_eq!(
             get_idp_init_url(
@@ -275,7 +275,7 @@ mod tests {
                 "https://uc.example.com"
             )
             .as_deref(),
-            Some("https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/form/app/initiator")
+            Some("https://uc.example.com/connect/app/form/initiator")
         );
         assert_eq!(
             get_idp_init_url(
@@ -284,7 +284,7 @@ mod tests {
                 "https://uc.example.com"
             )
             .as_deref(),
-            Some("https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/jwt/app/initiator")
+            Some("https://uc.example.com/connect/app/jwt/initiator")
         );
         assert!(
             get_idp_init_url(
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(result.description.as_deref(), Some("description:oidc"));
         assert_eq!(
             result.init_login_url.as_deref(),
-            Some("https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/console/oauth2/auth")
+            Some("https://uc.example.com/connect/console/authorize")
         );
     }
 

@@ -185,7 +185,7 @@ impl FakeOidcServer {
             .expect("bind fake auth");
         let base_url = format!("http://{}", listener.local_addr().unwrap());
         let shared = Arc::new(FakeOidc {
-            issuer: base_url.clone(),
+            issuer: format!("{}/connect/mgt", base_url),
             kid: Mutex::new("test-key".to_string()),
             private,
             public,
@@ -200,8 +200,9 @@ impl FakeOidcServer {
             }),
         });
         let app = Router::new()
-            .route("/oauth2/token", post(fake_token))
-            .route("/oauth2/jwks", get(fake_jwks))
+            .route("/connect/mgt/token", post(fake_token))
+            .route("/connect/mgt/jwks", get(fake_jwks))
+            .route("/connect/jwks", get(fake_jwks))
             .with_state(shared.clone());
         let task = tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
@@ -458,7 +459,11 @@ async fn begin_authorization(
     server: &FakeOidcServer,
     code: &str,
 ) -> AuthorizationStart {
-    let response = send(app, get_request("/oauth2/authorization/mgt", ACCEPT_HTML)).await;
+    let response = send(
+        app,
+        get_request("/oauth2/authorization/mgt?mode=oidc", ACCEPT_HTML),
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::FOUND);
     let location = response
         .headers()
@@ -469,7 +474,7 @@ async fn begin_authorization(
         .to_string();
     let url = url::Url::parse(&location).expect("absolute location");
     assert_eq!(url.origin().ascii_serialization(), server.base_url);
-    assert_eq!(url.path(), "/oauth2/authorize");
+    assert_eq!(url.path(), "/connect/mgt/authorize");
     let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
     server.configure_authorization(&params, code);
     let cookie_value = session_cookie_pair(&response);
@@ -637,7 +642,7 @@ fn remapped_public_port_uses_internal_auth_base_for_server_calls() {
     .with_internal_auth_base_url("http://127.0.0.1:1990/");
     assert_eq!(
         settings.authorization_endpoint(),
-        "http://127.0.0.1:2090/oauth2/authorize"
+        "http://127.0.0.1:2090/connect/mgt/authorize"
     );
     assert_eq!(
         settings.logout_endpoint(),
@@ -649,9 +654,12 @@ fn remapped_public_port_uses_internal_auth_base_for_server_calls() {
     );
     assert_eq!(
         settings.token_endpoint(),
-        "http://127.0.0.1:1990/oauth2/token"
+        "http://127.0.0.1:1990/connect/mgt/token"
     );
-    assert_eq!(settings.jwks_uri(), "http://127.0.0.1:1990/oauth2/jwks");
+    assert_eq!(
+        settings.jwks_uri(),
+        "http://127.0.0.1:1990/connect/mgt/jwks"
+    );
 }
 
 #[test]
@@ -841,7 +849,10 @@ async fn callback_exchanges_code_verifies_id_token_and_creates_mgt_session() {
         .registry_entry(&new_session_id)
         .expect("registry entry");
     assert_eq!(entry.subject.as_deref(), Some("admin-1"));
-    assert_eq!(entry.issuer.as_deref(), Some(server.base_url.as_str()));
+    assert_eq!(
+        entry.issuer.as_deref(),
+        Some(format!("{}/connect/mgt", server.base_url).as_str())
+    );
     assert_eq!(entry.audience.as_deref(), Some(&["mgt".to_string()][..]));
     assert_eq!(entry.provider_session_id.as_deref(), Some("sid-1"));
     assert!(store.index_members("alice").contains(&new_session_id));
@@ -1161,6 +1172,27 @@ async fn back_channel_logout_invalidates_matching_mgt_session_and_registry() {
     let body: Value = serde_json::from_slice(&body_bytes(response).await).unwrap();
     assert_eq!(body["error"], "invalid_request");
     assert!(body["error_description"].is_string());
+}
+
+#[tokio::test]
+async fn back_channel_logout_accepts_application_jwt_body() {
+    let server = FakeOidcServer::start().await;
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let admins = FakeAdmins::with_user(active_admin());
+    let app = build_app(settings_for(&server), store.clone(), admins);
+    let login = complete_login(&app, &server, &store).await;
+    let token = logout_token(&server, Some("sid-1"), None);
+    let request = Request::builder()
+        .method("POST")
+        .uri("/logout/connect/back-channel/mgt")
+        .header(header::CONTENT_TYPE, "application/jwt")
+        .header(header::ACCEPT, ACCEPT_JSON)
+        .body(Body::from(token))
+        .unwrap();
+    let response = send(&app, request).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(store.saved_session(&login.session_id).is_none());
+    assert!(store.registry_entry(&login.session_id).is_none());
 }
 
 #[tokio::test]
@@ -1490,4 +1522,225 @@ async fn callback_enforces_the_configured_session_maximum() {
     assert!(store.saved_session(&first.session_id).is_none());
     assert!(store.registry_entry(&first.session_id).is_none());
     assert!(store.saved_session(&second.session_id).is_some());
+}
+
+fn ticket_callback_request(cookie: &str, ticket: &str, state: &str) -> Request<Body> {
+    ticket_callback_request_with_provider_session_hash(cookie, ticket, state, None)
+}
+
+fn ticket_callback_request_with_provider_session_hash(
+    cookie: &str,
+    ticket: &str,
+    state: &str,
+    provider_session_hash: Option<&str>,
+) -> Request<Body> {
+    let mut serializer = url::form_urlencoded::Serializer::new(String::new());
+    serializer.append_pair("ticket", ticket);
+    serializer.append_pair("state", state);
+    if let Some(provider_session_hash) = provider_session_hash {
+        serializer.append_pair("provider_session_hash", provider_session_hash);
+    }
+    let query = serializer.finish();
+    Request::builder()
+        .method("GET")
+        .uri(format!("{OIDC_CALLBACK_PATH}?{query}"))
+        .header(header::COOKIE, cookie)
+        .header(header::ACCEPT, ACCEPT_HTML)
+        .body(Body::empty())
+        .unwrap()
+}
+
+fn build_app_with_redis(
+    settings: OidcClientSettings,
+    store: Arc<MemoryOidcClientStore>,
+    admins: Arc<FakeAdmins>,
+    redis: redis::aio::ConnectionManager,
+) -> Router {
+    let pool = PgPoolOptions::new()
+        .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
+        .expect("lazy pool");
+    let state = AppState {
+        pool: pool.clone(),
+        redis,
+        rabbitmq: None,
+        audit: brainid_audit::runtime::AuditRuntime::from_env(pool),
+        identity_sources: Arc::new(std::sync::OnceLock::new()),
+        oidc_client: OidcClientState::new(settings, store, admins),
+    };
+    Router::new()
+        .merge(crate::oidc_client::router())
+        .layer(middleware::from_fn(web::context_middleware))
+        .with_state(state)
+}
+
+#[tokio::test]
+async fn default_authorization_starts_oidc_and_stores_state() {
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let admins = FakeAdmins::with_user(active_admin());
+    let settings = OidcClientSettings::new(
+        "https://auth.example.com",
+        "https://mgt.example.com",
+        "secret",
+    );
+    let app = build_app(settings.clone(), store.clone(), admins);
+    let response = send(&app, get_request("/oauth2/authorization/mgt", ACCEPT_HTML)).await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let location = response
+        .headers()
+        .get(header::LOCATION)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    let url = url::Url::parse(&location).unwrap();
+    assert_eq!(
+        url.origin().ascii_serialization(),
+        "https://auth.example.com"
+    );
+    assert_eq!(url.path(), "/connect/mgt/authorize");
+    let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
+    assert_eq!(
+        params.get("response_type").map(String::as_str),
+        Some("code")
+    );
+    assert_eq!(params.get("client_id").map(String::as_str), Some("mgt"));
+    assert_eq!(
+        params.get("redirect_uri").map(String::as_str),
+        Some(settings.redirect_uri().as_str())
+    );
+    let state = params.get("state").unwrap();
+    assert_eq!(state.len(), 44);
+    let cookie_value = session_cookie_pair(&response);
+    let session_id = cookie_session_id(&cookie_value);
+    let session = store.load_session(&session_id).await.unwrap().unwrap();
+    let stored = StoredAuthorizationRequest::from_session_value(
+        session
+            .attributes
+            .get(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE)
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(&stored.state, state);
+    assert!(!session.attributes.contains_key(SSO_TICKET_LOGIN_ATTRIBUTE));
+}
+
+#[tokio::test]
+async fn ticket_callback_rejects_a_mismatched_state_before_consuming_the_ticket() {
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let settings = OidcClientSettings::new(
+        "https://auth.example.com",
+        "https://mgt.example.com",
+        "secret",
+    );
+    let app = build_app(settings, store, FakeAdmins::with_user(active_admin()));
+    let response = send(&app, get_request("/oauth2/authorization/mgt", ACCEPT_HTML)).await;
+    let cookie_value = session_cookie_pair(&response);
+    let cookie = format!("{}={}", web::SESSION_COOKIE_NAME, cookie_value);
+    let response = send(
+        &app,
+        ticket_callback_request(&cookie, "a-ticket", "wrong-state"),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn ticket_callback_consumes_the_ticket_and_creates_an_mgt_session() {
+    let Ok(redis_url) = std::env::var("BRAINID_TEST_REDIS_URL") else {
+        return;
+    };
+    let client = redis::Client::open(redis_url).expect("redis url");
+    let redis = redis::aio::ConnectionManager::new(client)
+        .await
+        .expect("redis manager");
+    let login_id = format!("ticket-admin-{}", uuid::Uuid::new_v4());
+    let mut admin = active_admin();
+    admin.base.id = Some(login_id.clone());
+    admin.username = Some("ticket-admin".to_string());
+    let admins = FakeAdmins::with_user(admin);
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let settings = OidcClientSettings::new(
+        "https://auth.example.com",
+        "https://mgt.example.com",
+        "secret",
+    );
+    let service = settings.redirect_uri();
+    let app = build_app_with_redis(settings, store.clone(), admins.clone(), redis.clone());
+    let manager = brainid_bd_token::session::SessionStore::from_redis(redis.clone())
+        .manager()
+        .clone();
+    let server = brainid_bd_token::core::sso::SsoServer::new(manager.clone());
+    let device_id = brainid_core::security::session_termination::hash_session_id(&format!(
+        "auth-session-{}",
+        uuid::Uuid::new_v4()
+    ));
+    let login = server
+        .login_with_token_and_device(login_id.clone(), service.clone(), device_id.clone())
+        .await
+        .expect("sso login");
+    let ticket = login.ticket.ticket_id.clone();
+    assert!(
+        server
+            .validate_ticket(&ticket, "https://other.example.com/login/oauth2/code/mgt")
+            .await
+            .is_err()
+    );
+
+    let response = send(&app, get_request("/oauth2/authorization/mgt", ACCEPT_HTML)).await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let location = response
+        .headers()
+        .get(header::LOCATION)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    let url = url::Url::parse(&location).unwrap();
+    let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
+    let state = params.get("state").unwrap().clone();
+    let unrelated_provider_hash = brainid_core::security::session_termination::hash_session_id(
+        &format!("other-auth-session-{}", uuid::Uuid::new_v4()),
+    );
+    let cookie_value = session_cookie_pair(&response);
+    let cookie = format!("{}={}", web::SESSION_COOKIE_NAME, cookie_value);
+    let old_session_id = cookie_session_id(&cookie_value);
+    let wrong_state = send(
+        &app,
+        ticket_callback_request(&cookie, &ticket, "wrong-state"),
+    )
+    .await;
+    assert_eq!(wrong_state.status(), StatusCode::UNAUTHORIZED);
+
+    let response = send(
+        &app,
+        ticket_callback_request_with_provider_session_hash(
+            &cookie,
+            &ticket,
+            &state,
+            Some(&unrelated_provider_hash),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let new_cookie_value = session_cookie_pair(&response);
+    let new_session_id = cookie_session_id(&new_cookie_value);
+    assert_ne!(new_session_id, old_session_id);
+    assert!(store.load_session(&old_session_id).await.unwrap().is_none());
+    let session = store.load_session(&new_session_id).await.unwrap().unwrap();
+    assert!(session.attributes.contains_key("BRAINID_SECURITY_CONTEXT"));
+    assert!(!session.attributes.contains_key(OIDC_ID_TOKEN_ATTRIBUTE));
+    let entry = store
+        .get_registry_entry(&new_session_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(entry.subject.as_deref(), Some(login_id.as_str()));
+    assert_eq!(
+        entry.provider_session_id.as_deref(),
+        Some(device_id.as_str())
+    );
+    assert_eq!(admins.updates().len(), 1);
+
+    assert!(server.validate_ticket(&ticket, &service).await.is_err());
+    let _ = server.logout(&login_id).await;
 }

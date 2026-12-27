@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -25,14 +25,20 @@ use crate::error::ApiError;
 pub struct RedisSessionTerminator {
     redis: ConnectionManager,
     notifier: Option<Arc<dyn SessionRevokedNotifier>>,
+    pool: PgPool,
 }
 
 impl RedisSessionTerminator {
     pub fn new(
         redis: ConnectionManager,
         notifier: Option<Arc<dyn SessionRevokedNotifier>>,
+        pool: PgPool,
     ) -> Self {
-        Self { redis, notifier }
+        Self {
+            redis,
+            notifier,
+            pool,
+        }
     }
 }
 
@@ -43,14 +49,70 @@ impl SessionTerminator for RedisSessionTerminator {
             self.redis.clone(),
         );
         let now = chrono::Utc::now();
-        brainid_core::security::session_termination::terminate_indexed_sessions_for_username_with_notifier(
-            &store,
-            "brainid:auth:session",
-            username,
-            now,
-            self.notifier.as_deref(),
+        let auth_session_ids =
+            brainid_core::security::session_termination::find_sessions_for_username(
+                &store,
+                "brainid:auth:session",
+                username,
+                now,
+            )
+            .await?;
+        for session_id in &auth_session_ids {
+            brainid_core::security::session_termination::expire_session_with_notifier(
+                &store,
+                "brainid:auth:session",
+                username,
+                session_id,
+                self.notifier.as_deref(),
+            )
+            .await?;
+        }
+        let already_notified: HashSet<String> = auth_session_ids.iter().cloned().collect();
+        let login_id: Option<String> = sqlx::query_scalar(
+            "SELECT id_ FROM brainid_user WHERE username_ = $1 AND COALESCE(is_deleted, false) = false LIMIT 1",
         )
+        .bind(username)
+        .fetch_optional(&self.pool)
         .await?;
+        if let Some(login_id) = login_id {
+            let tokens = brainid_bd_token::session::SessionStore::from_redis(self.redis.clone());
+            let token_session_ids = tokens
+                .active_session_ids(&login_id)
+                .await
+                .map_err(|error| BrainIdException::new(error.to_string()))?;
+            for session_id in &token_session_ids {
+                tokens
+                    .delete_session(session_id)
+                    .await
+                    .map_err(|error| BrainIdException::new(error.to_string()))?;
+                if !already_notified.contains(session_id) {
+                    brainid_core::security::session_termination::notify_session_revoked(
+                        self.notifier.as_deref(),
+                        session_id,
+                    );
+                }
+            }
+            let client_tokens = brainid_bd_token::session::SessionStore::from_redis_for_login_type(
+                self.redis.clone(),
+                brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+            );
+            let client_session_ids = client_tokens
+                .active_session_ids(&login_id)
+                .await
+                .map_err(|error| BrainIdException::new(error.to_string()))?;
+            for session_id in &client_session_ids {
+                client_tokens
+                    .delete_session(session_id)
+                    .await
+                    .map_err(|error| BrainIdException::new(error.to_string()))?;
+                if !already_notified.contains(session_id) {
+                    brainid_core::security::session_termination::notify_session_revoked(
+                        self.notifier.as_deref(),
+                        session_id,
+                    );
+                }
+            }
+        }
         brainid_core::security::session_termination::terminate_indexed_sessions_for_username(
             &store,
             crate::session::SESSION_NAMESPACE,

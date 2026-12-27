@@ -1,9 +1,12 @@
+use std::collections::HashSet;
+
 use brainid_core::error::CoreError;
 use brainid_core::security::session_termination::{
     RedisSessionNamespaceStore, SessionNamespaceStore, SessionRevokedNotifier,
     expire_all_sessions_except, expire_session_with_notifier, find_sessions_for_username,
-    terminate_indexed_sessions_for_username,
+    notify_session_revoked, terminate_indexed_sessions_for_username,
 };
+use brainid_support::exception::BrainIdException;
 use chrono::{DateTime, Utc};
 
 use crate::handlers::ApiResult;
@@ -17,7 +20,44 @@ pub async fn terminate_mgt_sessions(state: &AppState, username: &str) -> ApiResu
     let store = RedisSessionNamespaceStore::new(state.redis.clone());
     terminate_indexed_sessions_for_username(&store, MGT_SESSION_NAMESPACE, username, Utc::now())
         .await?;
+    revoke_mgt_token_sessions(&state.redis, username).await?;
     Ok(())
+}
+
+pub(crate) async fn revoke_mgt_token_sessions(
+    redis: &redis::aio::ConnectionManager,
+    username: &str,
+) -> ApiResult<Vec<String>> {
+    if username.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut connection = redis.clone();
+    Ok(
+        brainid_core::security::client_session::delete_service_sessions_for_username(
+            &mut connection,
+            username,
+            "mgt",
+        )
+        .await?,
+    )
+}
+
+pub(crate) async fn revoke_uc_token_sessions(
+    redis: &redis::aio::ConnectionManager,
+    username: &str,
+) -> ApiResult<Vec<String>> {
+    if username.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut connection = redis.clone();
+    Ok(
+        brainid_core::security::client_session::delete_service_sessions_for_username(
+            &mut connection,
+            username,
+            "uc",
+        )
+        .await?,
+    )
 }
 
 pub async fn terminate_auth_and_mgt_sessions(state: &AppState, username: &str) -> ApiResult<()> {
@@ -36,8 +76,58 @@ pub async fn terminate_auth_and_mgt_sessions(state: &AppState, username: &str) -
         notifier.as_deref(),
     )
     .await?;
-    enqueue_logout_notifications(&state.pool, &auth_session_ids).await;
+    let already_notified: HashSet<String> = auth_session_ids.iter().cloned().collect();
+    let token_session_ids = revoke_auth_token_sessions(
+        &state.pool,
+        &state.redis,
+        username,
+        notifier.as_deref(),
+        &already_notified,
+    )
+    .await?;
+    revoke_mgt_token_sessions(&state.redis, username).await?;
+    revoke_uc_token_sessions(&state.redis, username).await?;
+    let mut all_sessions: HashSet<String> = auth_session_ids.into_iter().collect();
+    all_sessions.extend(token_session_ids);
+    let all_sessions: Vec<String> = all_sessions.into_iter().collect();
+    enqueue_logout_notifications(&state.pool, &all_sessions).await;
     Ok(())
+}
+
+pub(crate) async fn revoke_auth_token_sessions(
+    pool: &sqlx::PgPool,
+    redis: &redis::aio::ConnectionManager,
+    username: &str,
+    notifier: Option<&dyn SessionRevokedNotifier>,
+    already_notified: &HashSet<String>,
+) -> ApiResult<Vec<String>> {
+    if username.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let login_id: Option<String> = sqlx::query_scalar(
+        "SELECT id_ FROM brainid_user WHERE username_ = $1 AND COALESCE(is_deleted, false) = false LIMIT 1",
+    )
+    .bind(username)
+    .fetch_optional(pool)
+    .await?;
+    let Some(login_id) = login_id else {
+        return Ok(Vec::new());
+    };
+    let tokens = brainid_bd_token::session::SessionStore::from_redis(redis.clone());
+    let session_ids = tokens
+        .active_session_ids(&login_id)
+        .await
+        .map_err(|error| BrainIdException::new(error.to_string()))?;
+    for session_id in &session_ids {
+        tokens
+            .delete_session(session_id)
+            .await
+            .map_err(|error| BrainIdException::new(error.to_string()))?;
+        if !already_notified.contains(session_id) {
+            notify_session_revoked(notifier, session_id);
+        }
+    }
+    Ok(session_ids)
 }
 
 async fn terminate_auth_and_mgt_sessions_with_store<S: SessionNamespaceStore + ?Sized>(
@@ -91,6 +181,17 @@ pub async fn terminate_all_mgt_sessions_except(
         Utc::now(),
     )
     .await?;
+    let mut connection = state.redis.clone();
+    let session_ids =
+        brainid_core::security::client_session::scan_service_session_ids(&mut connection, "mgt")
+            .await?;
+    for session_id in session_ids {
+        if session_id == current_session_id {
+            continue;
+        }
+        brainid_core::security::client_session::delete_session(&mut connection, &session_id, "")
+            .await?;
+    }
     Ok(())
 }
 
@@ -213,5 +314,50 @@ mod tests {
         assert!(!store.has_session(AUTH_SESSION_NAMESPACE, "auth-1"));
         assert!(!store.has_session(MGT_SESSION_NAMESPACE, "mgt-1"));
         assert!(store.has_session(MGT_SESSION_NAMESPACE, "mgt-2"));
+    }
+
+    #[tokio::test]
+    async fn revoke_uc_token_sessions_removes_target_username_uc_tokens_only() {
+        let Ok(url) = std::env::var("BRAINID_TEST_REDIS_URL") else {
+            return;
+        };
+        let client = redis::Client::open(url).expect("redis url");
+        let connection = redis::aio::ConnectionManager::new(client)
+            .await
+            .expect("redis connection");
+        let username = format!("mgt-revoke-uc-{}", uuid::Uuid::new_v4());
+        let other = format!("mgt-revoke-uc-other-{}", uuid::Uuid::new_v4());
+        let session_id = uuid::Uuid::new_v4().to_string();
+        let other_id = uuid::Uuid::new_v4().to_string();
+        let store = brainid_bd_token::session::SessionStore::from_redis_for_login_type_with_timeout(
+            connection.clone(),
+            brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+            1800,
+        );
+        store
+            .establish_login(
+                &session_id,
+                "user-1",
+                Some(serde_json::json!({"username": username, "service": "uc"})),
+            )
+            .await
+            .expect("login");
+        store
+            .establish_login(
+                &other_id,
+                "user-2",
+                Some(serde_json::json!({"username": other, "service": "uc"})),
+            )
+            .await
+            .expect("other login");
+        let removed = revoke_uc_token_sessions(&connection, &username)
+            .await
+            .expect("revoke");
+        assert_eq!(removed, vec![session_id.clone()]);
+        assert!(!store.is_logged_in(&session_id).await);
+        assert!(store.is_logged_in(&other_id).await);
+        revoke_uc_token_sessions(&connection, &other)
+            .await
+            .expect("cleanup other");
     }
 }

@@ -80,13 +80,14 @@ async fn build_state() -> AppState {
             .expect("valid datasource url")
             .username(&ds.username)
             .password(&ds.password)
-            // legacy writes createTime with JPA auditing's LocalDateTime.now() in the host zone.
             .options([("timezone", "Asia/Shanghai")]),
     );
     if let Err(error) = brainid_core::migrations::migrate(&pool).await {
         tracing::error!(error = %error, "{}", brainid_support::i18n::Messages::get0("log.mgt.database.migration_failed"));
         std::process::exit(1);
     }
+    let _ =
+        brainid_core::security::authorization::BrainIdStpInterface::install_global(pool.clone());
     let client = redis::Client::open(config::redis_url()).expect("valid redis url");
     let redis = redis::aio::ConnectionManager::new(client)
         .await
@@ -150,7 +151,7 @@ async fn dynamic_group_refresh_middleware(
     if !method.is_safe()
         && response.status().is_success()
         && affects_dynamic_group_members(&path)
-        && let Err(error) = brainid_user_group::request_refresh_all(&state.pool).await
+        && let Err(error) = brainid_core::user_group::request_refresh_all(&state.pool).await
     {
         tracing::error!(
             %error,
@@ -166,7 +167,7 @@ fn spawn_dynamic_group_refresh(pool: sqlx::PgPool) {
     let worker_pool = pool.clone();
     tokio::spawn(async move {
         loop {
-            match brainid_user_group::process_pending_refresh(&worker_pool).await {
+            match brainid_core::user_group::process_pending_refresh(&worker_pool).await {
                 Ok(true) => continue,
                 Ok(false) => {
                     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
@@ -190,7 +191,7 @@ fn spawn_dynamic_group_refresh(pool: sqlx::PgPool) {
         interval.tick().await;
         loop {
             interval.tick().await;
-            if let Err(error) = brainid_user_group::request_refresh_all(&pool).await {
+            if let Err(error) = brainid_core::user_group::request_refresh_all(&pool).await {
                 tracing::error!(
                     %error,
                     "{}",

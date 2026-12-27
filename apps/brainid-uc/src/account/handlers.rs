@@ -48,6 +48,7 @@ pub fn build_account_service(state: &AppState) -> AccountService {
                 .rabbitmq
                 .as_ref()
                 .map(|factory| factory.session_revoked_notifier()),
+            state.pool.clone(),
         )),
         auth_public_base_url(),
     )

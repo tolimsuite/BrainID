@@ -90,6 +90,12 @@ impl From<redis::RedisError> for ApiError {
     }
 }
 
+impl From<brainid_bd_token::core::BdTokenError> for ApiError {
+    fn from(error: brainid_bd_token::core::BdTokenError) -> Self {
+        Self::Internal(Box::new(error))
+    }
+}
+
 tokio::task_local! {
     static REQUEST_PATH: String;
 }
@@ -370,11 +376,7 @@ mod tests {
 
     #[tokio::test]
     async fn send_error_response_matches_the_legacy_boot_error_body() {
-        let response = send_error_response(
-            StatusCode::BAD_REQUEST,
-            "/apis/brainid.tolim.cn/v1/authorize/saml/app/sso",
-            false,
-        );
+        let response = send_error_response(StatusCode::BAD_REQUEST, "/connect/app/saml/sso", false);
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         assert_eq!(
             response.headers().get(header::CONTENT_TYPE).unwrap(),
@@ -386,10 +388,7 @@ mod tests {
         let value: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(value["status"], 400);
         assert_eq!(value["error"], "Bad Request");
-        assert_eq!(
-            value["path"],
-            "/apis/brainid.tolim.cn/v1/authorize/saml/app/sso"
-        );
+        assert_eq!(value["path"], "/connect/app/saml/sso");
         assert!(value["timestamp"].is_string());
         assert!(
             chrono::NaiveDateTime::parse_from_str(

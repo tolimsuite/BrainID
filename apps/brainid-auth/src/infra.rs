@@ -40,7 +40,7 @@ use brainid_support::security::password::{
     DefaultPasswordWeakLib, PasswordMatcher, PasswordWeakLib,
 };
 use chrono::{DateTime, NaiveDateTime, Utc};
-use serde_json::{Value, json};
+use serde_json::Value;
 use sqlx::postgres::PgRow;
 use sqlx::{PgPool, Row};
 
@@ -59,7 +59,6 @@ use crate::ports::{
     SecretCipher, SessionAttributes,
 };
 
-const SESSION_NAMESPACE: &str = "brainid:auth:session";
 const SESSION_TTL_SECONDS: u64 = 1800;
 const SETTING_AES_SECRET: &str = "security.aes_secret";
 
@@ -70,10 +69,6 @@ fn storage_error(error: impl std::fmt::Display) -> BrainIdException {
 fn core_error(error: CoreError) -> BrainIdException {
     error.into_brain_id_exception()
 }
-fn is_wrong_type(error: &BrainIdException) -> bool {
-    error.description().contains("WRONGTYPE")
-}
-
 fn parse_session_authorities(value: Option<&Value>) -> Vec<String> {
     let Some(value) = value else {
         return Vec::new();
@@ -205,7 +200,6 @@ impl PgUserRepository {
         column: &str,
         value: &str,
     ) -> Result<Option<UserEntity>, BrainIdException> {
-        // `column` is one of the private literals below, never user input.
         let sql = format!(
             "SELECT {USER_COLUMNS} FROM brainid_user WHERE {column} = $1 AND COALESCE(is_deleted, false) = false LIMIT 1"
         );
@@ -236,7 +230,6 @@ impl PgUserRepository {
         self.find_by_column("id_", user_id).await
     }
 
-    /// Mirrors `SsoUserDetailsService.findByUsernameOrPhoneOrEmail`.
     pub async fn find_for_login(
         &self,
         keyword: &str,
@@ -325,7 +318,6 @@ impl MfaUserRepository for PgUserRepository {
     }
 }
 
-/// Loads a consistent policy snapshot for one user; evaluator logic stays pure and synchronous.
 pub async fn load_policy_snapshot(
     pool: &PgPool,
     user_id: &str,
@@ -473,42 +465,30 @@ pub async fn load_policy_snapshot(
 }
 
 #[derive(Clone)]
-pub struct RedisSessionStore {
+struct RedisPasswordResetTokenStore {
     redis: redis::aio::ConnectionManager,
 }
 
-impl RedisSessionStore {
-    pub fn new(redis: redis::aio::ConnectionManager) -> Self {
+impl RedisPasswordResetTokenStore {
+    fn new(redis: redis::aio::ConnectionManager) -> Self {
         Self { redis }
-    }
-
-    fn session_key(session_id: &str) -> String {
-        format!("{SESSION_NAMESPACE}:sessions:{session_id}")
     }
 
     fn token_key(session_id: &str, token_id: &str) -> String {
         format!("{session_id}{token_id}")
     }
 
-    async fn raw_get(&self, key: &str) -> Result<Option<String>, BrainIdException> {
-        let mut redis = self.redis.clone();
-        redis::cmd("GET")
-            .arg(key)
-            .query_async(&mut redis)
-            .await
-            .map_err(storage_error)
-    }
-
-    async fn raw_set_ex(
+    async fn save(
         &self,
-        key: &str,
-        value: &str,
+        session_id: &str,
+        token_id: &str,
+        user_id: &str,
         ttl_seconds: u64,
     ) -> Result<(), BrainIdException> {
         let mut redis = self.redis.clone();
         redis::cmd("SET")
-            .arg(key)
-            .arg(value)
+            .arg(Self::token_key(session_id, token_id))
+            .arg(user_id)
             .arg("EX")
             .arg(ttl_seconds)
             .query_async(&mut redis)
@@ -516,135 +496,23 @@ impl RedisSessionStore {
             .map_err(storage_error)
     }
 
-    async fn raw_delete(&self, key: &str) -> Result<(), BrainIdException> {
-        let mut redis = self.redis.clone();
-        redis::cmd("DEL")
-            .arg(key)
-            .query_async(&mut redis)
-            .await
-            .map_err(storage_error)
-    }
-
-    async fn raw_hash_field(
+    async fn user_id(
         &self,
-        key: &str,
-        field: &str,
+        session_id: &str,
+        token_id: &str,
     ) -> Result<Option<String>, BrainIdException> {
         let mut redis = self.redis.clone();
-        redis::cmd("HGET")
-            .arg(key)
-            .arg(field)
+        redis::cmd("GET")
+            .arg(Self::token_key(session_id, token_id))
             .query_async(&mut redis)
             .await
             .map_err(storage_error)
     }
 
-    async fn raw_hash_set(
-        &self,
-        key: &str,
-        field: &str,
-        value: &str,
-    ) -> Result<(), BrainIdException> {
-        let mut redis = self.redis.clone();
-        let _: i64 = redis::cmd("HSET")
-            .arg(key)
-            .arg(field)
-            .arg(value)
-            .query_async(&mut redis)
-            .await
-            .map_err(storage_error)?;
-        let _: i64 = redis::cmd("EXPIRE")
-            .arg(key)
-            .arg(SESSION_TTL_SECONDS)
-            .query_async(&mut redis)
-            .await
-            .map_err(storage_error)?;
-        Ok(())
-    }
-
-    async fn raw_hash_delete(&self, key: &str, field: &str) -> Result<(), BrainIdException> {
-        let mut redis = self.redis.clone();
-        let _: i64 = redis::cmd("HDEL")
-            .arg(key)
-            .arg(field)
-            .query_async(&mut redis)
-            .await
-            .map_err(storage_error)?;
-        Ok(())
-    }
-
-    async fn hash_attribute(
-        &self,
-        key: &str,
-        name: &str,
-    ) -> Result<Option<Value>, BrainIdException> {
-        let Some(raw) = self
-            .raw_hash_field(key, &format!("sessionAttr:{name}"))
-            .await?
-        else {
-            return Ok(None);
-        };
-        Ok(serde_json::from_str::<Value>(&raw)
-            .ok()
-            .or(Some(Value::String(raw))))
-    }
-
-    /// legacy Security rotates the session id on successful authentication (`changeSessionId`).
-    /// `RENAME` moves the whole record (JSON session document or legacy Session hash) and keeps
-    /// its TTL, so the previous session id can no longer authenticate.
-    pub async fn rotate_session_id(&self, session_id: &str) -> Result<String, BrainIdException> {
-        let old_key = Self::session_key(session_id);
-        let new_session_id = uuid::Uuid::new_v4().to_string();
-        let new_key = Self::session_key(&new_session_id);
-        let mut redis = self.redis.clone();
-        let exists: i64 = redis::cmd("EXISTS")
-            .arg(&old_key)
-            .query_async(&mut redis)
-            .await
-            .map_err(storage_error)?;
-        if exists != 0 {
-            let _: String = redis::cmd("RENAME")
-                .arg(&old_key)
-                .arg(&new_key)
-                .query_async(&mut redis)
-                .await
-                .map_err(storage_error)?;
-        }
-        Ok(new_session_id)
-    }
-
-    pub async fn delete_session(&self, session_id: &str) -> Result<(), BrainIdException> {
-        let key = Self::session_key(session_id);
+    async fn delete_token(&self, session_id: &str, token_id: &str) -> Result<(), BrainIdException> {
         let mut redis = self.redis.clone();
         let _: i64 = redis::cmd("DEL")
-            .arg(key)
-            .query_async(&mut redis)
-            .await
-            .map_err(storage_error)?;
-        Ok(())
-    }
-
-    pub async fn touch_last_access(&self, session_id: &str) -> Result<(), BrainIdException> {
-        let mut redis = self.redis.clone();
-        let ttl: i64 = redis::cmd("TTL")
-            .arg(Self::session_key(session_id))
-            .query_async(&mut redis)
-            .await
-            .map_err(storage_error)?;
-        if ttl == -2 {
-            return Ok(());
-        }
-        let mut command = redis::cmd("SET");
-        command
-            .arg(format!(
-                "{}{session_id}",
-                crate::session_limit::LAST_ACCESS_KEY_PREFIX
-            ))
-            .arg(Utc::now().to_rfc3339());
-        if ttl > 0 {
-            command.arg("EX").arg(ttl);
-        }
-        let _: () = command
+            .arg(Self::token_key(session_id, token_id))
             .query_async(&mut redis)
             .await
             .map_err(storage_error)?;
@@ -652,25 +520,121 @@ impl RedisSessionStore {
     }
 }
 
+#[derive(Clone)]
+pub struct BdTokenSessionStore {
+    redis: redis::aio::ConnectionManager,
+    sessions: brainid_bd_token::session::SessionStore,
+    password_reset_tokens: RedisPasswordResetTokenStore,
+}
+
+pub type RedisSessionStore = BdTokenSessionStore;
+
+impl BdTokenSessionStore {
+    pub fn new(redis: redis::aio::ConnectionManager) -> Self {
+        Self {
+            sessions: brainid_bd_token::session::SessionStore::from_redis(redis.clone()),
+            password_reset_tokens: RedisPasswordResetTokenStore::new(redis.clone()),
+            redis,
+        }
+    }
+
+    pub async fn is_logged_in(&self, session_id: &str) -> bool {
+        self.sessions.is_logged_in(session_id).await
+    }
+
+    pub async fn enforce_session_limit(
+        &self,
+        login_id: &str,
+        current_session_id: &str,
+        maximum_sessions: i64,
+    ) -> Result<Vec<String>, BrainIdException> {
+        self.sessions
+            .enforce_session_limit(login_id, current_session_id, maximum_sessions)
+            .await
+            .map_err(storage_error)
+    }
+
+    pub async fn rotate_session_id(&self, session_id: &str) -> Result<String, BrainIdException> {
+        self.sessions
+            .rotate_session_id(session_id)
+            .await
+            .map_err(storage_error)
+    }
+
+    pub async fn delete_session(&self, session_id: &str) -> Result<(), BrainIdException> {
+        self.sessions
+            .delete_session(session_id)
+            .await
+            .map_err(storage_error)
+    }
+
+    pub async fn touch_last_access(&self, session_id: &str) -> Result<(), BrainIdException> {
+        if !self.sessions.is_logged_in(session_id).await {
+            return Ok(());
+        }
+        self.sessions
+            .touch_last_access(session_id)
+            .await
+            .map_err(storage_error)?;
+        let mut redis = self.redis.clone();
+        let _: () = redis::cmd("SET")
+            .arg(format!(
+                "{}{session_id}",
+                crate::session_limit::LAST_ACCESS_KEY_PREFIX
+            ))
+            .arg(Utc::now().to_rfc3339())
+            .arg("EX")
+            .arg(SESSION_TTL_SECONDS)
+            .query_async(&mut redis)
+            .await
+            .map_err(storage_error)?;
+        Ok(())
+    }
+
+    pub async fn establish_login(
+        &self,
+        session_id: &str,
+        login_id: &str,
+        extra_data: Option<Value>,
+    ) -> Result<(), BrainIdException> {
+        self.sessions
+            .establish_login(session_id, login_id, extra_data)
+            .await
+            .map_err(storage_error)
+    }
+
+    pub async fn establish_login_with_device(
+        &self,
+        session_id: &str,
+        login_id: &str,
+        extra_data: Option<Value>,
+        device_id: Option<&str>,
+    ) -> Result<(), BrainIdException> {
+        self.sessions
+            .establish_login_with_device(session_id, login_id, extra_data, device_id)
+            .await
+            .map_err(storage_error)
+    }
+
+    pub async fn renew_session_timeout(
+        &self,
+        session_id: &str,
+        timeout_seconds: i64,
+    ) -> Result<(), BrainIdException> {
+        self.sessions
+            .renew_session_timeout(session_id, timeout_seconds)
+            .await
+            .map_err(storage_error)
+    }
+}
+
 #[async_trait]
-impl SessionAttributes for RedisSessionStore {
+impl SessionAttributes for BdTokenSessionStore {
     async fn get(&self, session_id: &str, name: &str) -> Result<Option<Value>, BrainIdException> {
-        let key = Self::session_key(session_id);
-        let raw = match self.raw_get(&key).await {
-            Ok(raw) => raw,
-            Err(error) if is_wrong_type(&error) => return self.hash_attribute(&key, name).await,
-            Err(error) => return Err(error),
-        };
-        let Some(raw) = raw else {
-            return Ok(None);
-        };
-        let Ok(value) = serde_json::from_str::<Value>(&raw) else {
-            return Ok(None);
-        };
-        Ok(value
-            .get("attributes")
-            .and_then(|attributes| attributes.get(name))
-            .cloned())
+        self.sessions
+            .get_attribute(session_id, name)
+            .await
+            .map_err(storage_error)
     }
 
     async fn set(
@@ -679,70 +643,22 @@ impl SessionAttributes for RedisSessionStore {
         name: &str,
         value: Value,
     ) -> Result<(), BrainIdException> {
-        let key = Self::session_key(session_id);
-        let existing = match self.raw_get(&key).await {
-            Ok(value) => value,
-            Err(error) if is_wrong_type(&error) => {
-                let field = format!("sessionAttr:{name}");
-                return self.raw_hash_set(&key, &field, &value.to_string()).await;
-            }
-            Err(error) => return Err(error),
-        };
-        let payload = merge_session_attribute(existing.as_deref(), name, &value)?;
-        self.raw_set_ex(&key, &payload, SESSION_TTL_SECONDS).await
+        self.sessions
+            .set_attribute(session_id, name, value)
+            .await
+            .map_err(storage_error)
     }
 
     async fn remove(&self, session_id: &str, name: &str) -> Result<(), BrainIdException> {
-        let key = Self::session_key(session_id);
-        let existing = match self.raw_get(&key).await {
-            Ok(value) => value,
-            Err(error) if is_wrong_type(&error) => {
-                let field = format!("sessionAttr:{name}");
-                return self.raw_hash_delete(&key, &field).await;
-            }
-            Err(error) => return Err(error),
-        };
-        let Some(raw) = existing else {
-            return Ok(());
-        };
-        let Ok(mut document) = serde_json::from_str::<Value>(&raw) else {
-            return Ok(());
-        };
-        if let Some(attributes) = document
-            .get_mut("attributes")
-            .and_then(Value::as_object_mut)
-        {
-            attributes.remove(name);
-        }
-        let payload = serde_json::to_string(&document).map_err(storage_error)?;
-        self.raw_set_ex(&key, &payload, SESSION_TTL_SECONDS).await
+        self.sessions
+            .remove_attribute(session_id, name)
+            .await
+            .map_err(storage_error)
     }
 }
 
-fn merge_session_attribute(
-    existing: Option<&str>,
-    name: &str,
-    value: &Value,
-) -> Result<String, BrainIdException> {
-    let mut document = match existing {
-        Some(raw) => {
-            serde_json::from_str::<Value>(raw).unwrap_or_else(|_| json!({ "attributes": {} }))
-        }
-        None => json!({ "attributes": {} }),
-    };
-    let Some(object) = document.as_object_mut() else {
-        return Err(storage_error("invalid session document"));
-    };
-    let attributes = object.entry("attributes").or_insert_with(|| json!({}));
-    let Some(attributes) = attributes.as_object_mut() else {
-        return Err(storage_error("invalid session attributes"));
-    };
-    attributes.insert(name.to_string(), value.clone());
-    serde_json::to_string(&document).map_err(storage_error)
-}
-
 #[async_trait]
-impl PasswordResetTokenStore for RedisSessionStore {
+impl PasswordResetTokenStore for BdTokenSessionStore {
     async fn save_token(
         &self,
         session_id: &str,
@@ -750,7 +666,8 @@ impl PasswordResetTokenStore for RedisSessionStore {
         user_id: &str,
         ttl_seconds: u64,
     ) -> Result<(), BrainIdException> {
-        self.raw_set_ex(&Self::token_key(session_id, token_id), user_id, ttl_seconds)
+        self.password_reset_tokens
+            .save(session_id, token_id, user_id, ttl_seconds)
             .await
     }
 
@@ -759,11 +676,14 @@ impl PasswordResetTokenStore for RedisSessionStore {
         session_id: &str,
         token_id: &str,
     ) -> Result<Option<String>, BrainIdException> {
-        self.raw_get(&Self::token_key(session_id, token_id)).await
+        self.password_reset_tokens
+            .user_id(session_id, token_id)
+            .await
     }
 
     async fn delete_token(&self, session_id: &str, token_id: &str) -> Result<(), BrainIdException> {
-        self.raw_delete(&Self::token_key(session_id, token_id))
+        self.password_reset_tokens
+            .delete_token(session_id, token_id)
             .await
     }
 
@@ -950,7 +870,6 @@ impl SessionIndexRedis for RedisSessionIndex {
     }
 }
 
-/// Settings snapshot built from a single/full map so the ported core services can be reused.
 #[derive(Debug, Clone, Default)]
 pub struct SnapshotSettings {
     values: Arc<RwLock<HashMap<String, String>>>,
@@ -1335,7 +1254,6 @@ impl LogoutHttpClient for ReqwestLogoutClient {
     }
 }
 
-/// OTP port placeholder that clearly reports the missing messaging integration.
 pub struct UnavailableOtpPort;
 
 #[async_trait]
@@ -1362,7 +1280,6 @@ impl OtpPort for UnavailableOtpPort {
     }
 }
 
-// Keep helper imports used when tests build without the sqlx macros.
 #[allow(dead_code)]
 fn _digest(bytes: &[u8]) -> [u8; 32] {
     crypto::sha256(bytes)
@@ -1372,12 +1289,6 @@ fn _digest(bytes: &[u8]) -> [u8; 32] {
 fn _unused_history_entity(entity: &UserHistoryPasswordEntity) -> Option<NaiveDateTime> {
     entity.change_time
 }
-
-// ---------------------------------------------------------------------------
-// OTP port backed by the already-ported brainid-core OTP helper.
-// Only the messaging publishers are intentionally unavailable until the
-// shared mail/SMS RabbitMQ transport is wired in brainid-core.
-// ---------------------------------------------------------------------------
 
 pub struct BlockingRedisOtpStore {
     client: redis::Client,
@@ -1673,7 +1584,6 @@ impl CoreOtpPort {
     }
 }
 
-/// Keeps the legacy `OtpSendException` shape: the inner cause message becomes the description.
 fn normalize_otp_send_error(error: BrainIdException) -> BrainIdException {
     if error.error_code() == "otp_send_error" {
         let summary = error.description();
@@ -1819,14 +1729,9 @@ impl OidcSessions for RedisOidcSessions {
     }
 
     async fn remove_session(&self, session_id: &str) -> Result<(), BrainIdException> {
-        let mut redis = self.redis.clone();
-        let key = format!("{SESSION_NAMESPACE}:sessions:{session_id}");
-        let _: i64 = redis::cmd("DEL")
-            .arg(key)
-            .query_async(&mut redis)
+        RedisSessionStore::new(self.redis.clone())
+            .delete_session(session_id)
             .await
-            .map_err(storage_error)?;
-        Ok(())
     }
 }
 
@@ -1883,11 +1788,6 @@ impl OidcUserLookup for PgOidcUserLookup {
         }))
     }
 }
-
-// ---------------------------------------------------------------------------
-// Login chain persistence: OTP recipient lookups, login failure lockout,
-// identity provider bindings and OAuth provider configuration.
-// ---------------------------------------------------------------------------
 
 #[async_trait]
 impl crate::otp_login::OtpRecipientLookup for PgUserRepository {
@@ -2305,6 +2205,7 @@ impl crate::session_limit::ConcurrentSessionStore for RedisConcurrentSessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn snapshot_settings_replace_updates_existing_handles() {
@@ -2329,27 +2230,6 @@ mod tests {
                 .as_deref(),
             Some("1200")
         );
-    }
-
-    #[test]
-    fn session_attribute_write_keeps_other_session_attributes() {
-        let existing = json!({
-            "attributes": {
-                "BRAINID_SECURITY_SAVED_REQUEST": {"action": "/oauth2/authorize"}
-            },
-            "creationTime": 1
-        })
-        .to_string();
-        let payload =
-            merge_session_attribute(Some(&existing), "BRAINID_LOGIN_SECRET", &json!("value"))
-                .unwrap();
-        let document: Value = serde_json::from_str(&payload).unwrap();
-        assert_eq!(
-            document["attributes"]["BRAINID_SECURITY_SAVED_REQUEST"]["action"],
-            "/oauth2/authorize"
-        );
-        assert_eq!(document["attributes"]["BRAINID_LOGIN_SECRET"], "value");
-        assert_eq!(document["creationTime"], 1);
     }
 
     #[test]

@@ -5,6 +5,8 @@ use axum::extract::{Extension, Query, State};
 use axum::http::{HeaderMap, header};
 use axum::response::Response;
 use axum::routing::{delete, get};
+use brainid_core::security::client_session;
+use brainid_core::security::session::StoredSession;
 use brainid_core::security::session_termination::{
     decode_principal_index_member, notify_session_revoked,
 };
@@ -153,9 +155,14 @@ fn session_cookie_id(headers: &HeaderMap) -> Option<String> {
 }
 
 async fn scan_session_ids(redis: &mut redis::aio::ConnectionManager) -> ApiResult<Vec<String>> {
+    let mut ids = client_session::scan_service_session_ids(redis, "mgt")
+        .await
+        .map_err(|error| {
+            tracing::error!(%error, "{}", Messages::get0("log.mgt.session.scan_failed"));
+            ApiError::from(error)
+        })?;
     let prefix = format!("{MGT_SESSION_NAMESPACE}:sessions:");
     let mut cursor: String = "0".to_string();
-    let mut ids = Vec::new();
     loop {
         let (next, keys): (String, Vec<String>) = redis::cmd("SCAN")
             .arg(&cursor)
@@ -166,7 +173,7 @@ async fn scan_session_ids(redis: &mut redis::aio::ConnectionManager) -> ApiResul
             .query_async(redis)
             .await
             .map_err(|error| {
-                tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.session.scan_failed"));
+                tracing::error!(%error, "{}", Messages::get0("log.mgt.session.scan_failed"));
                 ApiError(brainid_support::exception::BrainIdException::new(
                     Messages::get0("error.mgt.common.operation_failed"),
                 ))
@@ -174,6 +181,7 @@ async fn scan_session_ids(redis: &mut redis::aio::ConnectionManager) -> ApiResul
         for key in keys {
             if let Some(id) = key.strip_prefix(&prefix)
                 && !id.is_empty()
+                && !ids.iter().any(|existing| existing == id)
             {
                 ids.push(id.to_string());
             }
@@ -186,21 +194,34 @@ async fn scan_session_ids(redis: &mut redis::aio::ConnectionManager) -> ApiResul
     Ok(ids)
 }
 
+fn session_entries_from_stored(session: &StoredSession) -> HashMap<String, String> {
+    let mut entries = HashMap::new();
+    entries.insert(
+        "lastAccessedTime".to_string(),
+        session.last_accessed_time.timestamp_millis().to_string(),
+    );
+    entries.insert(
+        "maxInactiveInterval".to_string(),
+        session.max_inactive_interval_seconds.to_string(),
+    );
+    for (name, value) in &session.attributes {
+        entries.insert(format!("sessionAttr:{name}"), value.to_string());
+    }
+    entries
+}
+
 async fn load_session_entries(
-    redis: &mut redis::aio::ConnectionManager,
+    state: &AppState,
     session_id: &str,
 ) -> Option<HashMap<String, String>> {
-    let key = format!("{MGT_SESSION_NAMESPACE}:sessions:{session_id}");
-    let entries: HashMap<String, String> = redis::cmd("HGETALL")
-        .arg(&key)
-        .query_async(redis)
+    let session = state
+        .oidc_client
+        .store
+        .load_session(session_id)
         .await
-        .ok()?;
-    if entries.is_empty() {
-        None
-    } else {
-        Some(entries)
-    }
+        .ok()
+        .flatten()?;
+    Some(session_entries_from_stored(&session))
 }
 
 async fn session_list(
@@ -215,14 +236,12 @@ async fn session_list(
         .filter(|value| !value.trim().is_empty())
     {
         Some(username) => {
-            let key =
-                format!("{MGT_SESSION_NAMESPACE}:index:{PRINCIPAL_NAME_INDEX_NAME}:{username}");
-            let members: Vec<String> = redis::cmd("SMEMBERS")
-                .arg(&key)
-                .query_async(&mut redis)
+            client_session::load_session_ids_for_username(&mut redis, username, "mgt")
                 .await
-                .unwrap_or_default();
-            decode_index_members(members)
+                .map_err(|error| {
+                    tracing::error!(%error, "{}", Messages::get0("log.mgt.session.scan_failed"));
+                    ApiError::from(error)
+                })?
         }
         None => scan_session_ids(&mut redis).await?,
     };
@@ -236,7 +255,7 @@ async fn session_list(
         if current_session.as_deref() == Some(session_id.as_str()) {
             continue;
         }
-        let Some(entries) = load_session_entries(&mut redis, &session_id).await else {
+        let Some(entries) = load_session_entries(&state, &session_id).await else {
             continue;
         };
         if session_expired(&entries, now) {
@@ -316,44 +335,60 @@ async fn session_remove(
         if session_id.is_empty() || current_session.as_deref() == Some(session_id) {
             continue;
         }
-        if let Some(entries) = load_session_entries(&mut redis, session_id).await {
-            if let Some(parsed) = parse_stored_session(&entries)
-                && let Some(username) = parsed.username
-            {
-                usernames.insert(username);
+        if let Some(entries) = load_session_entries(&state, session_id).await {
+            let username = parse_stored_session(&entries)
+                .and_then(|parsed| parsed.username)
+                .unwrap_or_default();
+            if !username.is_empty() {
+                usernames.insert(username.clone());
             }
-            let _: i64 = redis::cmd("DEL")
-                .arg(format!("{MGT_SESSION_NAMESPACE}:sessions:{session_id}"))
-                .query_async(&mut redis)
-                .await
-                .unwrap_or(0);
+            client_session::delete_session(&mut redis, session_id, &username).await?;
         }
     }
     let mut auth_session_ids: Vec<String> = Vec::new();
-    for username in usernames {
-        for namespace in [MGT_SESSION_NAMESPACE, AUTH_SESSION_NAMESPACE] {
-            let key = format!("{namespace}:index:{PRINCIPAL_NAME_INDEX_NAME}:{username}");
-            let ids: Vec<String> = redis::cmd("SMEMBERS")
-                .arg(&key)
+    for username in &usernames {
+        let mgt_ids =
+            client_session::load_session_ids_for_username(&mut redis, username, "mgt").await?;
+        for id in mgt_ids {
+            if current_session.as_deref() == Some(id.as_str()) {
+                continue;
+            }
+            client_session::delete_session(&mut redis, &id, username).await?;
+        }
+        let key = format!("{AUTH_SESSION_NAMESPACE}:index:{PRINCIPAL_NAME_INDEX_NAME}:{username}");
+        let ids: Vec<String> = redis::cmd("SMEMBERS")
+            .arg(&key)
+            .query_async(&mut redis)
+            .await
+            .unwrap_or_default();
+        for id in decode_index_members(ids) {
+            if current_session.as_deref() == Some(id.as_str()) {
+                continue;
+            }
+            let _: i64 = redis::cmd("DEL")
+                .arg(format!("{AUTH_SESSION_NAMESPACE}:sessions:{id}"))
                 .query_async(&mut redis)
                 .await
-                .unwrap_or_default();
-            for id in decode_index_members(ids) {
-                if current_session.as_deref() == Some(id.as_str()) {
-                    continue;
-                }
-                let _: i64 = redis::cmd("DEL")
-                    .arg(format!("{namespace}:sessions:{id}"))
-                    .query_async(&mut redis)
-                    .await
-                    .unwrap_or(0);
-                if namespace == AUTH_SESSION_NAMESPACE {
-                    notify_session_revoked(notifier.as_deref(), &id);
-                    auth_session_ids.push(id);
-                }
-            }
+                .unwrap_or(0);
+            notify_session_revoked(notifier.as_deref(), &id);
+            auth_session_ids.push(id);
         }
     }
+    let already_notified: HashSet<String> = auth_session_ids.iter().cloned().collect();
+    for username in &usernames {
+        let token_session_ids = crate::session_termination::revoke_auth_token_sessions(
+            &state.pool,
+            &state.redis,
+            username,
+            notifier.as_deref(),
+            &already_notified,
+        )
+        .await?;
+        auth_session_ids.extend(token_session_ids);
+        crate::session_termination::revoke_uc_token_sessions(&state.redis, username).await?;
+    }
+    auth_session_ids.sort();
+    auth_session_ids.dedup();
     crate::session_termination::enqueue_logout_notifications(&state.pool, &auth_session_ids).await;
     Ok(empty_ok_response())
 }

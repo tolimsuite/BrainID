@@ -358,14 +358,14 @@ mod tests {
     fn resumes_saved_get_request_after_login() {
         let saved = saved_redirect(
             "GET",
-            "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/login",
+            "/connect/app-code/cas/login",
             Some("service=https://app.example.com/cas"),
         );
         let outcome = resume_after_login(Some(&saved), "csrf-token");
         let LoginResume::Redirect(location) = outcome else {
             panic!("expected redirect");
         };
-        assert!(location.starts_with("/apis/brainid.tolim.cn/v1/authorize/cas/app-code/login"));
+        assert!(location.starts_with("/connect/app-code/cas/login"));
         assert!(location.contains("service=https://app.example.com/cas"));
     }
 
@@ -373,11 +373,7 @@ mod tests {
     fn replays_saved_saml_query_verbatim() {
         let raw_query =
             "SAMLRequest=abc%2Bdef&RelayState=relay%20%2F%2B&SigAlg=rsa-sha256&Signature=xyz";
-        let saved = saved_redirect(
-            "GET",
-            "/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso",
-            Some(raw_query),
-        );
+        let saved = saved_redirect("GET", "/connect/app-code/saml/sso", Some(raw_query));
         let LoginResume::Redirect(location) = resume_after_login(Some(&saved), "csrf-token") else {
             panic!("expected redirect");
         };
@@ -389,7 +385,7 @@ mod tests {
         use base64::Engine;
 
         let saved = SavedRedirect {
-            action: Some("/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso".to_string()),
+            action: Some("/connect/app-code/saml/sso".to_string()),
             raw_query: None,
             method: "POST".to_string(),
             parameters: vec![
@@ -401,7 +397,7 @@ mod tests {
             panic!("expected html");
         };
         assert!(html.contains("method=\"post\""));
-        assert!(html.contains("action=\"/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso\""));
+        assert!(html.contains("action=\"/connect/app-code/saml/sso\""));
         assert!(html.contains("name=\"SAMLRequest\""));
         assert!(html.contains("value=\"abc+def\""));
         assert!(html.contains("name=\"RelayState\""));

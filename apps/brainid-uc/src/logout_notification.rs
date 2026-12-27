@@ -17,48 +17,6 @@ async fn provider_session_hash(
         .filter(|value| !value.trim().is_empty()))
 }
 
-pub(crate) async fn register_session_application(
-    state: &AppState,
-    session_id: &str,
-    app_id: &str,
-    user_id: &str,
-    protocol: &str,
-) {
-    let session_hash = match provider_session_hash(state, session_id).await {
-        Ok(Some(session_hash)) => session_hash,
-        Ok(None) => return,
-        Err(error) => {
-            tracing::warn!(
-                error = ?error,
-                "{}",
-                Messages::get(
-                    "log.uc.logout_notification.register_failed",
-                    &[format!("{error:?}")]
-                )
-            );
-            return;
-        }
-    };
-    if let Err(error) = brainid_core::logout_notification::register_session_application(
-        &state.pool,
-        &session_hash,
-        app_id,
-        user_id,
-        protocol,
-    )
-    .await
-    {
-        tracing::warn!(
-            error = ?error,
-            "{}",
-            Messages::get(
-                "log.uc.logout_notification.register_failed",
-                &[error.to_string()]
-            )
-        );
-    }
-}
-
 pub(crate) async fn terminate_central_session(state: &AppState, session_id: &str, username: &str) {
     let session_hash = match provider_session_hash(state, session_id).await {
         Ok(Some(session_hash)) => session_hash,
