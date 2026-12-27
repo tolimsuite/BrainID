@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 
 const DICTIONARY: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/resources/dictionaries/10k-most-common.txt"
+    "/assets/dictionaries/10k-most-common.txt"
 ));
 
 pub trait PasswordWeakLib {

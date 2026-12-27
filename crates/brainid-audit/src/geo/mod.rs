@@ -2,7 +2,7 @@ pub mod district;
 
 use serde_json::{Map, Value};
 
-const XDB: &[u8] = include_bytes!("../../../brainid-communal/resources/ip2region/ip2region.xdb");
+const XDB: &[u8] = include_bytes!("../../../brainid-communal/assets/ip2region/ip2region.xdb");
 const HEADER_INFO_LENGTH: usize = 256;
 const VECTOR_INDEX_COLS: usize = 256;
 const VECTOR_INDEX_SIZE: usize = 8;

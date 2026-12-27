@@ -1,8 +1,3 @@
-//! Browser detection ruleset and matcher used by the user-agent parser.
-//!
-//! The rule data comes from browscap release 6001008, projected to the six fields
-//! the audit entity stores. `scripts/gen-browscap-data.py` regenerates the resource.
-
 use std::io::Read;
 use std::sync::OnceLock;
 
@@ -12,7 +7,6 @@ use crate::entity::UserAgent;
 
 const UNKNOWN: &str = "Unknown";
 
-/// `UserAgentParserImpl.COMMON` from browscap-legacy 1.5.1.
 const COMMON: [&str; 75] = [
     "-",
     "0",
@@ -91,10 +85,9 @@ const COMMON: [&str; 75] = [
     "android?5",
 ];
 
-/// `UserAgentParserImpl.FILTER_PREFIXES` from browscap-legacy 1.5.1.
 const FILTER_PREFIXES: [&str; 2] = ["mozilla/5.0", "mozilla/4"];
 
-const DATA: &[u8] = include_bytes!("../resources/browscap/browscap-6001008.tsv.z");
+const DATA: &[u8] = include_bytes!("../assets/browscap/browscap-6001008.tsv.z");
 
 struct Capability {
     browser: &'static str,
@@ -224,7 +217,6 @@ fn unknown_agent() -> UserAgent {
     }
 }
 
-/// Parses a request `User-Agent` header the same way legacy's browscap parser does.
 pub fn parse(header: Option<&str>) -> UserAgent {
     let Some(header) = header else {
         return unknown_agent();
