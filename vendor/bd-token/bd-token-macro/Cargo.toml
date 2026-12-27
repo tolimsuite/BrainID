@@ -1,0 +1,26 @@
+[package]
+name = "bd-token-macro"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Procedural macros for bd-token"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+syn = { version = "2.0.119", features = ["full"] }
+quote = "1.0.45"
+proc-macro2 = "1.0"
+
+[dev-dependencies]
+tokio = { workspace = true }
+bd-token-core = { workspace = true }
+bd-token-storage-memory = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints]
+workspace = true

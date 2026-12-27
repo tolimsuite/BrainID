@@ -40,6 +40,7 @@ RUN set -eux; \
       rustup target add "${target}"; \
     fi
 COPY Cargo.toml Cargo.lock ./
+COPY vendor/ ./vendor/
 COPY apps/ ./apps/
 COPY crates/ ./crates/
 COPY migrations/ ./migrations/

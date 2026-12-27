@@ -1,0 +1,142 @@
+[package]
+name = "bd-token"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "A powerful Rust authentication and authorization framework"
+
+[dependencies]
+bd-token-core = { workspace = true }
+bd-token-adapter = { workspace = true }
+bd-token-macro = { workspace = true }
+bd-token-storage-memory = { workspace = true, optional = true }
+bd-token-storage-redis = { workspace = true, optional = true }
+bd-token-storage-database = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+async-trait = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+
+[features]
+default = ["memory"]
+memory = ["dep:bd-token-storage-memory"]
+redis = ["dep:bd-token-storage-redis"]
+database = ["dep:bd-token-storage-database"]
+full = ["memory", "redis", "database"]
+fory = ["bd-token-core/fory", "bd-token-adapter/fory"]
+
+[package.metadata.docs.rs]
+features = ["full"]
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints]
+workspace = true
+
+[workspace]
+members = [
+    "bd-token-cookie-envelope",
+    "bd-token-core",
+    "bd-token-adapter",
+    "bd-token-macro",
+    "bd-token-storage-memory",
+    "bd-token-storage-redis",
+    "bd-token-storage-database",
+    "bd-token-plugin-common",
+    "bd-token-plugin-axum",
+]
+resolver = "3"
+
+[workspace.package]
+version = "0.2.1"
+edition = "2024"
+rust-version = "1.85"
+
+[workspace.dependencies]
+bd-token-core = { version = "0.2.1", path = "bd-token-core" }
+bd-token-adapter = { version = "0.2.1", path = "bd-token-adapter" }
+bd-token-macro = { version = "0.2.1", path = "bd-token-macro" }
+bd-token-storage-memory = { version = "0.2.1", path = "bd-token-storage-memory" }
+bd-token-storage-redis = { version = "0.2.1", path = "bd-token-storage-redis" }
+bd-token-storage-database = { version = "0.2.1", path = "bd-token-storage-database" }
+bd-token-plugin-common = { version = "0.2.1", path = "bd-token-plugin-common" }
+
+tokio = { version = "1.54.1", features = ["full"] }
+async-trait = "0.1"
+thiserror = "2.0.21"
+anyhow = "1.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0"
+uuid = { version = "1.29.0", features = ["v4", "serde"] }
+jsonwebtoken = { version = "10.4.0", features = ["rust_crypto"] }
+sha2 = "0.11.1"
+argon2 = "0.5"
+hmac = "0.13"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+bcrypt = "0.19.3"
+chrono = { version = "0.4.45", features = ["serde"] }
+redis = { version = "1.8.0", features = ["tokio-comp", "connection-manager"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+http = "1.5.0"
+tower = "0.5.3"
+urlencoding = "2.1.3"
+regex = "1.13.1"
+base64 = "0.22"
+getrandom = "0.2"
+fory = "1.6.1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "allow"
+unused_must_use = "deny"
+unused_lifetimes = "deny"
+unused_qualifications = "warn"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "allow", priority = -1 }
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+float_cmp = "deny"
+mem_forget = "deny"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+indexing_slicing = "warn"
+unwrap_in_result = "warn"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+too_many_lines = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+[profile.dev]
+opt-level = 0
+debug = true
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.test]
+opt-level = 1
+
+[patch.crates-io]
+bd-token-plugin-common = { path = "bd-token-plugin-common" }
+bd-token-plugin-axum = { path = "bd-token-plugin-axum" }
