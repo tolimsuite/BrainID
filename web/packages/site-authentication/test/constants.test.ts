@@ -31,7 +31,7 @@ describe('route predicates', () => {
 describe('default endpoint URLs', () => {
   it('derives the auth endpoints from the versioned api path', () => {
     expect(DEFAULT_LOGIN_URL).toBe(`${apiBasePath}/login`);
-    expect(DEFAULT_LOGOUT_URL).toBe(`${apiBasePath}/logout`);
+    expect(DEFAULT_LOGOUT_URL).toBe('/connect/logout');
     expect(DEFAULT_PUBLIC_SECRET_URL).toBe(`${apiBasePath}/public_secret`);
     expect(DEFAULT_CURRENT_USER_URL).toBe(`${apiBasePath}/session/current_user`);
   });

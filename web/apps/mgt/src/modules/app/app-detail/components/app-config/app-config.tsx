@@ -263,6 +263,94 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
                 {
                   value: 'app_account:write',
                   label: t('pages.app.config.detail.config.open_api_scopes.app_account_write')
+                },
+                {
+                  value: 'directory:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.directory_read')
+                },
+                {
+                  value: 'directory:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.directory_write')
+                },
+                {
+                  value: 'application:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.application_read')
+                },
+                {
+                  value: 'application:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.application_write')
+                },
+                {
+                  value: 'authn:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.authn_read')
+                },
+                {
+                  value: 'authn:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.authn_write')
+                },
+                {
+                  value: 'identity_source:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.identity_source_read')
+                },
+                {
+                  value: 'identity_source:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.identity_source_write')
+                },
+                {
+                  value: 'session:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.session_read')
+                },
+                {
+                  value: 'session:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.session_write')
+                },
+                {
+                  value: 'audit:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.audit_read')
+                },
+                {
+                  value: 'statistics:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.statistics_read')
+                },
+                {
+                  value: 'setting:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.setting_read')
+                },
+                {
+                  value: 'setting:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.setting_write')
+                },
+                {
+                  value: 'system:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.system_read')
+                },
+                {
+                  value: 'system:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.system_write')
+                },
+                {
+                  value: 'storage:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.storage_read')
+                },
+                {
+                  value: 'storage:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.storage_write')
+                },
+                {
+                  value: 'account:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.account_read')
+                },
+                {
+                  value: 'account:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.account_write')
+                },
+                {
+                  value: 'integration:read',
+                  label: t('pages.app.config.detail.config.open_api_scopes.integration_read')
+                },
+                {
+                  value: 'integration:write',
+                  label: t('pages.app.config.detail.config.open_api_scopes.integration_write')
                 }
               ]}
             />
@@ -287,6 +375,12 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
               label={t('pages.app.config.detail.config.logout_notification_url')}
               name="logoutNotificationUrl"
               extra={t('pages.app.config.detail.config.logout_notification_url.extra')}
+              rules={[
+                {
+                  required: true,
+                  message: t('pages.app.config.detail.config.logout_notification_url.required')
+                }
+              ]}
               fieldProps={{ maxLength: 500 }}
             />
             <ProFormTextArea
