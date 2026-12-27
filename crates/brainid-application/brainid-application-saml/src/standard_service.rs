@@ -632,7 +632,7 @@ mod tests {
         assert_eq!(value["assertionTimeToLive"], "300");
         assert_eq!(
             value["protocolEndpoint"]["idpEntityId"],
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/saml-app"
+            "https://uc.example.com/connect/saml-app/saml"
         );
     }
 

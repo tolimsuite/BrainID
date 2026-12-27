@@ -118,8 +118,7 @@ pub(crate) fn protocol_endpoint_kind(method: &Method, path: &str) -> Option<Prot
 fn requires_authentication(kind: ProtocolEndpointKind, path: &str) -> bool {
     match kind {
         ProtocolEndpointKind::Form => true,
-        // The legacy JWT logout filter is installed before LogoutFilter and responds without
-        // delegating to AuthorizationFilter, so anonymous SLO requests are handled too.
+
         ProtocolEndpointKind::Jwt => !path.ends_with("/slo"),
         ProtocolEndpointKind::Cas => path.ends_with("/login"),
         ProtocolEndpointKind::Saml => !(path.ends_with("/metadata") || path.ends_with("/slo")),
@@ -195,7 +194,7 @@ mod tests {
 
     #[test]
     fn form_login_requires_authentication_and_application_access() {
-        let path = "/apis/brainid.tolim.cn/v1/authorize/form/app-code/initiator";
+        let path = "/connect/app-code/form/initiator";
         assert_eq!(
             decide_protocol_request(&Method::GET, path, None),
             ProtocolDecision::Unauthorized
@@ -220,7 +219,7 @@ mod tests {
 
     #[test]
     fn cas_validation_is_public_but_cas_login_requires_a_session() {
-        let validate = "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/serviceValidate";
+        let validate = "/connect/app-code/cas/serviceValidate";
         assert_eq!(
             decide_protocol_request(&Method::GET, validate, None),
             ProtocolDecision::Allowed {
@@ -228,7 +227,7 @@ mod tests {
                 app_code: Some("app-code".to_string()),
             }
         );
-        let login = "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/login";
+        let login = "/connect/app-code/cas/login";
         assert_eq!(
             decide_protocol_request(&Method::GET, login, None),
             ProtocolDecision::Unauthorized
@@ -237,7 +236,7 @@ mod tests {
 
     #[test]
     fn saml_metadata_is_public_while_sso_requires_access() {
-        let metadata = "/apis/brainid.tolim.cn/v1/authorize/saml/app-code/metadata";
+        let metadata = "/connect/app-code/saml/metadata";
         assert_eq!(
             decide_protocol_request(&Method::GET, metadata, None),
             ProtocolDecision::Allowed {
@@ -245,7 +244,7 @@ mod tests {
                 app_code: Some("app-code".to_string()),
             }
         );
-        let sso = "/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso";
+        let sso = "/connect/app-code/saml/sso";
         assert_eq!(
             decide_protocol_request(&Method::GET, sso, None),
             ProtocolDecision::Unauthorized
@@ -261,7 +260,7 @@ mod tests {
 
     #[test]
     fn jwt_logout_allows_anonymous_but_not_application_access() {
-        let logout = "/apis/brainid.tolim.cn/v1/authorize/jwt/app-code/slo";
+        let logout = "/connect/app-code/jwt/slo";
         assert_eq!(
             decide_protocol_request(&Method::GET, logout, None),
             ProtocolDecision::Allowed {

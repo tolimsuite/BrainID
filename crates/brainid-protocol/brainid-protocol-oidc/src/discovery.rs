@@ -173,37 +173,34 @@ mod tests {
     fn builds_discovery_metadata_like_the_provider_configuration_filter() {
         let configuration =
             ProviderConfiguration::for_application("https://auth.example.com", "uc", &config());
-        assert_eq!(
-            configuration.issuer,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/uc/oidc"
-        );
+        assert_eq!(configuration.issuer, "https://auth.example.com/connect/uc");
         assert_eq!(
             configuration.authorization_endpoint,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/uc/oauth2/auth"
+            "https://auth.example.com/connect/uc/authorize"
         );
         assert_eq!(
             configuration.token_endpoint,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/uc/oauth2/token"
+            "https://auth.example.com/connect/uc/token"
         );
         assert_eq!(
             configuration.jwks_uri,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/uc/oidc/jwks"
+            "https://auth.example.com/connect/uc/jwks"
         );
         assert_eq!(
             configuration.userinfo_endpoint,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/uc/oauth2/userinfo"
+            "https://auth.example.com/connect/uc/userinfo"
         );
         assert_eq!(
             configuration.end_session_endpoint,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/uc/oidc/connect/logout"
+            "https://auth.example.com/connect/logout"
         );
         assert_eq!(
             configuration.revocation_endpoint,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/uc/oauth2/revoke"
+            "https://auth.example.com/connect/uc/revoke"
         );
         assert_eq!(
             configuration.introspection_endpoint,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/uc/oauth2/introspect"
+            "https://auth.example.com/connect/uc/introspect"
         );
         assert_eq!(
             configuration.response_types_supported,
@@ -264,13 +261,13 @@ mod tests {
             &settings.token_introspection_endpoint,
             &settings.token_revocation_endpoint,
             &settings.oidc_user_info_endpoint,
-            &settings.oidc_logout_endpoint,
             &settings.device_authorization_endpoint,
             &settings.device_verification_endpoint,
         ] {
-            assert!(value.contains("/authorize/mgt/"));
+            assert!(value.contains("/connect/mgt"));
             assert!(!value.contains("{appCode}"));
         }
+        assert_eq!(settings.oidc_logout_endpoint, "/connect/logout");
         assert_eq!(
             settings.token_settings.authorization_code_time_to_live,
             chrono::Duration::minutes(5)

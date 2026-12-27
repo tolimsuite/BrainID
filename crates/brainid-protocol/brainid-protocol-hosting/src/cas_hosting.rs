@@ -23,8 +23,7 @@ use sqlx::{PgPool, Row};
 use crate::AppState;
 use crate::error::ApiError;
 use crate::session::{
-    ParsedAuthentication, authenticate, cookies_session_id, delete_session, load_session,
-    session_view,
+    ParsedAuthentication, authenticate, cookies_session_id, delete_session, session_view,
 };
 use crate::user::{PostgresUserStore, UserService};
 
@@ -46,7 +45,7 @@ pub async fn load_cas_config(
     app_code: &str,
 ) -> Result<Option<CasProtocolConfig>, ApiError> {
     let row = sqlx::query(
-        "SELECT a.id_, a.name_, a.code_, a.client_id, a.client_secret, a.template_, a.is_configured, cc.service_urls::text AS service_urls, cc.ticket_time_to_live, cc.pgt_time_to_live FROM brainid_app a JOIN brainid_app_cas_config cc ON cc.app_id = a.id_ AND (cc.is_deleted IS NULL OR cc.is_deleted = FALSE) WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LIMIT 1",
+        "SELECT a.id_, a.name_, a.code_, a.client_id, a.client_secret, a.template_, a.is_configured, a.logout_notification_url, cc.service_urls::text AS service_urls, cc.ticket_time_to_live, cc.pgt_time_to_live FROM brainid_app a JOIN brainid_app_cas_config cc ON cc.app_id = a.id_ AND (cc.is_deleted IS NULL OR cc.is_deleted = FALSE) WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LIMIT 1",
     )
     .bind(app_code)
     .fetch_optional(pool)
@@ -54,6 +53,10 @@ pub async fn load_cas_config(
     let Some(row) = row else {
         return Ok(None);
     };
+    let logout_notification_url: Option<String> = row.try_get("logout_notification_url")?;
+    if !logout_notification_url.is_some_and(|value| !value.trim().is_empty()) {
+        return Err(ApiError::from(app_not_config_exception()));
+    }
     let service_urls_text: Option<String> = row.try_get("service_urls")?;
     let service_urls = service_urls_text
         .and_then(|text| serde_json::from_str::<Vec<String>>(&text).ok())
@@ -85,7 +88,6 @@ pub async fn load_cas_config(
     Ok(Some(config))
 }
 
-// Hibernate stores legacy.time.Duration values in the CAS config columns as nanoseconds.
 fn cas_duration_from_db(value: Option<i64>) -> Option<chrono::Duration> {
     value.map(chrono::Duration::nanoseconds)
 }
@@ -282,8 +284,7 @@ pub(crate) async fn optional_protocol_user(
     let Some(session_id) = cookies_session_id(headers) else {
         return Ok(None);
     };
-    let mut redis = state.redis.clone();
-    let Some(session) = load_session(&mut redis, &session_id).await? else {
+    let Some(session) = state.oidc_client.store.load_session(&session_id).await? else {
         return Ok(None);
     };
     let Some(ParsedAuthentication::User(view)) = session_view(&session) else {
@@ -293,8 +294,7 @@ pub(crate) async fn optional_protocol_user(
         .get_active_user_details(&view.id)
         .await?;
     let Some(details) = details else {
-        let mut redis = state.redis.clone();
-        delete_session(&mut redis, &session_id, &view.username).await?;
+        delete_session(state, &session_id, &view.username).await?;
         return Ok(None);
     };
     Ok(Some(ProtocolSessionUser {
@@ -305,6 +305,22 @@ pub(crate) async fn optional_protocol_user(
         authentication_provider: view.authentication_provider,
         login_time: view.login_time,
     }))
+}
+
+pub(crate) async fn has_application_access(
+    state: &AppState,
+    user_id: &str,
+    app_code: &str,
+) -> Result<bool, ApiError> {
+    brainid_core::security::authorization::has_app_access(
+        &state.pool,
+        &state.redis,
+        brainid_bd_token::session::AUTH_LOGIN_TYPE,
+        user_id,
+        app_code,
+    )
+    .await
+    .map_err(ApiError::from)
 }
 
 pub async fn cas_dispatch(
@@ -385,11 +401,12 @@ async fn cas_dispatch_inner(
                 .get_user_details(&auth.user.id)
                 .await
                 .map_err(|error| error.into_response())?
-                .ok_or_else(|| {
-                    ApiError::from(crate::account::service::user_not_found()).into_response()
-                })?;
+                .ok_or_else(|| ApiError::from(crate::user::user_not_found()).into_response())?;
             let user = details.to_protocol_user();
-            if !user.has_application(&app_code) {
+            if !has_application_access(&state, &details.id, &app_code)
+                .await
+                .map_err(ApiError::into_response)?
+            {
                 return Err(ApiError::forbidden(Messages::get0(
                     "error.communal.app.access_denied",
                 ))
@@ -467,7 +484,9 @@ async fn cas_dispatch_inner(
                 .map_err(|error| error.into_response())?;
             let had_session = session_user.is_some();
             if let Some(session_user) = session_user.as_ref()
-                && !session_user.user.has_application(&app_code)
+                && !has_application_access(&state, &session_user.user.id, &app_code)
+                    .await
+                    .map_err(ApiError::into_response)?
             {
                 return Err(ApiError::forbidden(Messages::get0(
                     "error.communal.app.access_denied",
@@ -483,14 +502,13 @@ async fn cas_dispatch_inner(
                     crate::protocol_audit::application_target(&config.app_id, &config.app_name),
                     &crate::protocol_audit::actor_from_session_user(session_user),
                 );
-                let mut redis = state.redis.clone();
                 crate::logout_notification::terminate_central_session(
                     &state,
                     &session_user.session_id,
                     &session_user.username,
                 )
                 .await;
-                delete_session(&mut redis, &session_user.session_id, &session_user.username)
+                delete_session(&state, &session_user.session_id, &session_user.username)
                     .await
                     .map_err(|error| error.into_response())?;
             }
@@ -499,7 +517,7 @@ async fn cas_dispatch_inner(
                 &config,
                 service,
                 session_user.as_ref().map(|session_user| &session_user.user),
-                &crate::authentication::uc_login_url(&crate::uc_public_base_url()),
+                &crate::authentication::auth_login_url(&crate::auth_public_base_url()),
             );
             match outcome {
                 CasLogoutOutcome::BadRequest(message) => {
@@ -637,7 +655,7 @@ mod tests {
         let state = crate::test_state_with_store(store.clone());
         let mut html = HeaderMap::new();
         html.insert(header::ACCEPT, HeaderValue::from_static("text/html"));
-        let path = "/apis/brainid.tolim.cn/v1/authorize/cas/app/login";
+        let path = "/connect/app/cas/login";
         let parameters = BTreeMap::new();
         let context = crate::protocol_support::ProtocolUnauthorizedContext {
             method: &Method::GET,

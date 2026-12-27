@@ -123,164 +123,89 @@ mod tests {
     fn protocol_constants_match_legacy_values() {
         assert_eq!(protocol_constants::APP_CODE, "appCode");
         assert_eq!(protocol_constants::APP_CODE_VARIABLE, "{appCode}");
-        assert_eq!(
-            protocol_constants::AUTHORIZE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize"
-        );
+        assert_eq!(protocol_constants::AUTHORIZE_PATH, "/connect");
 
         use protocol_constants::cas_endpoint_constants as cas;
-        assert_eq!(
-            cas::CAS_AUTHORIZE_BASE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}"
-        );
-        assert_eq!(
-            cas::CAS_LOGIN_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/login"
-        );
-        assert_eq!(
-            cas::CAS_LOGOUT_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/logout"
-        );
+        assert_eq!(cas::CAS_AUTHORIZE_BASE_PATH, "/connect/{appCode}/cas");
+        assert_eq!(cas::CAS_LOGIN_PATH, "/connect/{appCode}/cas/login");
+        assert_eq!(cas::CAS_LOGOUT_PATH, "/connect/{appCode}/cas/logout");
         assert_eq!(
             cas::CAS_SERVICE_VALIDATE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/serviceValidate"
+            "/connect/{appCode}/cas/serviceValidate"
         );
         assert_eq!(
             cas::CAS_P3_SERVICE_VALIDATE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/p3/serviceValidate"
+            "/connect/{appCode}/cas/p3/serviceValidate"
         );
-        assert_eq!(
-            cas::CAS_VALIDATE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/validate"
-        );
-        assert_eq!(
-            cas::CAS_PROXY_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/proxy"
-        );
+        assert_eq!(cas::CAS_VALIDATE_PATH, "/connect/{appCode}/cas/validate");
+        assert_eq!(cas::CAS_PROXY_PATH, "/connect/{appCode}/cas/proxy");
         assert_eq!(
             cas::CAS_PROXY_VALIDATE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/proxyValidate"
+            "/connect/{appCode}/cas/proxyValidate"
         );
         assert_eq!(
             cas::CAS_P3_PROXY_VALIDATE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/p3/proxyValidate"
+            "/connect/{appCode}/cas/p3/proxyValidate"
         );
 
         use protocol_constants::form_endpoint_constants as form;
-        assert_eq!(
-            form::FORM_AUTHORIZE_BASE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/form/{appCode}"
-        );
-        assert_eq!(
-            form::FORM_SSO_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/form/{appCode}/sso"
-        );
+        assert_eq!(form::FORM_AUTHORIZE_BASE_PATH, "/connect/{appCode}/form");
+        assert_eq!(form::FORM_SSO_PATH, "/connect/{appCode}/form/sso");
         assert_eq!(
             form::IDP_FORM_SSO_INITIATOR,
-            "/apis/brainid.tolim.cn/v1/authorize/form/{appCode}/initiator"
+            "/connect/{appCode}/form/initiator"
         );
 
         use protocol_constants::jwt_endpoint_constants as jwt;
-        assert_eq!(
-            jwt::JWT_AUTHORIZE_BASE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/jwt/{appCode}"
-        );
-        assert_eq!(
-            jwt::JWT_SSO_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/jwt/{appCode}/sso"
-        );
-        assert_eq!(
-            jwt::JWT_SLO_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/jwt/{appCode}/slo"
-        );
+        assert_eq!(jwt::JWT_AUTHORIZE_BASE_PATH, "/connect/{appCode}/jwt");
+        assert_eq!(jwt::JWT_SSO_PATH, "/connect/{appCode}/jwt/sso");
+        assert_eq!(jwt::JWT_SLO_PATH, "/connect/{appCode}/jwt/slo");
         assert_eq!(
             jwt::IDP_JWT_SSO_INITIATOR,
-            "/apis/brainid.tolim.cn/v1/authorize/jwt/{appCode}/initiator"
+            "/connect/{appCode}/jwt/initiator"
         );
 
         use protocol_constants::oidc_endpoint_constants as oidc;
-        assert_eq!(
-            oidc::OIDC_AUTHORIZE_BASE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}"
-        );
-        assert_eq!(
-            oidc::OIDC_AUTHORIZE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oidc"
-        );
-        assert_eq!(
-            oidc::OAUTH2_AUTHORIZE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oauth2"
-        );
+        assert_eq!(oidc::OIDC_AUTHORIZE_BASE_PATH, "/connect/{appCode}");
+        assert_eq!(oidc::OIDC_AUTHORIZE_PATH, "/connect/{appCode}");
+        assert_eq!(oidc::OAUTH2_AUTHORIZE_PATH, "/connect/{appCode}");
         assert_eq!(
             oidc::WELL_KNOWN_OPENID_CONFIGURATION,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oidc/.well-known/openid-configuration"
+            "/connect/{appCode}/.well-known/openid-configuration"
         );
-        assert_eq!(
-            oidc::JWK_SET_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oidc/jwks"
-        );
+        assert_eq!(oidc::JWK_SET_ENDPOINT, "/connect/{appCode}/jwks");
         assert_eq!(
             oidc::OIDC_CLIENT_REGISTRATION_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oidc/connect/register"
+            "/connect/{appCode}/register"
         );
-        assert_eq!(
-            oidc::OIDC_LOGOUT_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oidc/connect/logout"
-        );
-        assert_eq!(
-            oidc::AUTHORIZATION_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oauth2/auth"
-        );
+        assert_eq!(oidc::OIDC_LOGOUT_ENDPOINT, "/connect/logout");
+        assert_eq!(oidc::AUTHORIZATION_ENDPOINT, "/connect/{appCode}/authorize");
         assert_eq!(
             oidc::AUTHORIZATION_CONSENT_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oauth2/auth/consent"
+            "/connect/{appCode}/authorize/consent"
         );
-        assert_eq!(
-            oidc::TOKEN_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oauth2/token"
-        );
-        assert_eq!(
-            oidc::TOKEN_REVOCATION_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oauth2/revoke"
-        );
+        assert_eq!(oidc::TOKEN_ENDPOINT, "/connect/{appCode}/token");
+        assert_eq!(oidc::TOKEN_REVOCATION_ENDPOINT, "/connect/{appCode}/revoke");
         assert_eq!(
             oidc::TOKEN_INTROSPECTION_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oauth2/introspect"
+            "/connect/{appCode}/introspect"
         );
-        assert_eq!(
-            oidc::OIDC_USER_INFO_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oauth2/userinfo"
-        );
+        assert_eq!(oidc::OIDC_USER_INFO_ENDPOINT, "/connect/{appCode}/userinfo");
         assert_eq!(
             oidc::DEVICE_AUTHORIZATION_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oauth2/device_authorization"
+            "/connect/{appCode}/device_authorization"
         );
         assert_eq!(
             oidc::DEVICE_VERIFICATION_ENDPOINT,
-            "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oauth2/device_verification"
+            "/connect/{appCode}/device_verification"
         );
 
         use protocol_constants::saml_endpoint_constants as saml;
-        assert_eq!(
-            saml::SAML_AUTHORIZE_BASE_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}"
-        );
-        assert_eq!(
-            saml::SAML_METADATA_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/metadata"
-        );
-        assert_eq!(
-            saml::SAML_SSO_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/sso"
-        );
-        assert_eq!(
-            saml::SAML_SLO_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/slo"
-        );
-        assert_eq!(
-            saml::SAML_SLO_INIT_PATH,
-            "/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/slo/init"
-        );
+        assert_eq!(saml::SAML_AUTHORIZE_BASE_PATH, "/connect/{appCode}/saml");
+        assert_eq!(saml::SAML_METADATA_PATH, "/connect/{appCode}/saml/metadata");
+        assert_eq!(saml::SAML_SSO_PATH, "/connect/{appCode}/saml/sso");
+        assert_eq!(saml::SAML_SLO_PATH, "/connect/{appCode}/saml/slo");
+        assert_eq!(saml::SAML_SLO_INIT_PATH, "/connect/{appCode}/saml/slo/init");
     }
 
     #[test]

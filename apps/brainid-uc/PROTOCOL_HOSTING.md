@@ -9,15 +9,15 @@ behavioral reference; the CAS hosting from the previous round is unchanged.
 
 | Protocol | Methods | Path | Handler |
 | --- | --- | --- | --- |
-| Form | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/form/{appCode}/sso` | `form_hosting::form_dispatch` |
-| Form | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/form/{appCode}/initiator` | `form_hosting::form_dispatch` |
-| JWT | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/jwt/{appCode}/sso` | `jwt_hosting::jwt_sso_dispatch` |
-| JWT | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/jwt/{appCode}/initiator` | `jwt_hosting::jwt_sso_dispatch` |
-| JWT | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/jwt/{appCode}/slo` | `jwt_hosting::jwt_slo_dispatch` |
-| SAML | GET | `/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/metadata` | `saml_hosting::saml_metadata_dispatch` |
-| SAML | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/sso` | `saml_hosting::saml_sso_dispatch` |
-| SAML | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/slo` | `saml_hosting::saml_slo_dispatch` |
-| SAML | GET, POST | `/apis/brainid.tolim.cn/v1/authorize/saml/{appCode}/slo/init` | `saml_hosting::saml_slo_init_dispatch` |
+| Form | GET, POST | `/connect/{appCode}/form/sso` | `form_hosting::form_dispatch` |
+| Form | GET, POST | `/connect/{appCode}/form/initiator` | `form_hosting::form_dispatch` |
+| JWT | GET, POST | `/connect/{appCode}/jwt/sso` | `jwt_hosting::jwt_sso_dispatch` |
+| JWT | GET, POST | `/connect/{appCode}/jwt/initiator` | `jwt_hosting::jwt_sso_dispatch` |
+| JWT | GET, POST | `/connect/{appCode}/jwt/slo` | `jwt_hosting::jwt_slo_dispatch` |
+| SAML | GET | `/connect/{appCode}/saml/metadata` | `saml_hosting::saml_metadata_dispatch` |
+| SAML | GET, POST | `/connect/{appCode}/saml/sso` | `saml_hosting::saml_sso_dispatch` |
+| SAML | GET, POST | `/connect/{appCode}/saml/slo` | `saml_hosting::saml_slo_dispatch` |
+| SAML | GET, POST | `/connect/{appCode}/saml/slo/init` | `saml_hosting::saml_slo_init_dispatch` |
 
 All paths are outside the public API prefix envelope, exactly as in the legacy protocol
 configurers. Unsupported methods return 405 (covered by the router test), unknown API routes

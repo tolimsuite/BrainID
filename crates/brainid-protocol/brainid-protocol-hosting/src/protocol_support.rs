@@ -17,7 +17,7 @@ use brainid_support::security::web::ClientIpResolver;
 use redis::aio::ConnectionManager;
 
 use crate::AppState;
-use crate::authentication::uc_login_url;
+use crate::authentication::auth_login_url;
 use crate::cas_hosting::redirect_response;
 use crate::error::ApiError;
 use crate::oidc_client::{DEFAULT_SESSION_MAX_INACTIVE_SECONDS, SessionToSave};
@@ -29,13 +29,12 @@ pub const MAX_PROTOCOL_QUERY_BYTES: usize = 64 * 1024;
 const MAX_SAVED_REDIRECT_BYTES: usize = 64 * 1024;
 const ANONYMOUS_SESSION_LIMIT: usize = 20;
 const ANONYMOUS_SESSION_WINDOW_SECONDS: u64 = 60;
-const ANONYMOUS_SESSION_KEY_PREFIX: &str = "brainid:uc:rate_limit:anonymous_session:v1:";
+const ANONYMOUS_SESSION_KEY_PREFIX: &str = "brainid:protocol:rate_limit:anonymous_session:v1:";
 const ANONYMOUS_SESSION_COUNTER_SCRIPT: &str = "local count = redis.call('INCR', KEYS[1]) if count == 1 or redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return count";
 
 const PROTOCOL_UNAUTHORIZED_MESSAGE: &str =
     "Full authentication is required to access this resource";
 
-/// Parsed protocol request shared by the form, JWT and SAML endpoint adapters.
 pub struct ProtocolRequest {
     pub method: Method,
     pub path: String,
@@ -231,8 +230,6 @@ pub fn header_str<'a>(headers: &'a HeaderMap, name: &header::HeaderName) -> Opti
     headers.get(name).and_then(|value| value.to_str().ok())
 }
 
-/// Builds a protocol logout redirect, clearing the UC slot in the shared cookie envelope
-/// when a session was invalidated (`SecurityContextLogoutHandler` + legacy Session in legacy).
 pub fn logout_redirect_response(location: String, had_session: bool) -> Response {
     let mut response = redirect_response(location);
     if had_session {
@@ -243,8 +240,6 @@ pub fn logout_redirect_response(location: String, had_session: bool) -> Response
     response
 }
 
-/// Mirrors servlet `ServletRequest.getParameter` parsing: query parameters plus a
-/// form-urlencoded body on POST.
 pub fn parse_protocol_parameters(
     method: &Method,
     query: Option<&str>,
@@ -298,21 +293,21 @@ pub fn has_text(value: Option<&str>) -> bool {
 
 fn unauthorized_base_response(headers: &HeaderMap) -> Response {
     if is_html_request(header_str(headers, &header::ACCEPT)) {
-        redirect_response(uc_login_url(&crate::uc_public_base_url()))
+        redirect_response(auth_login_url(&crate::auth_public_base_url()))
     } else {
         web::unauthorized_response_with_message(PROTOCOL_UNAUTHORIZED_MESSAGE)
     }
 }
 
 fn protocol_parameter_allowed(path: &str, key: &str) -> bool {
-    if path.contains("/authorize/saml/") {
+    if path.contains("/saml/") {
         matches!(
             key,
             "SAMLRequest" | "SAMLResponse" | "RelayState" | "SigAlg" | "Signature"
         )
-    } else if path.contains("/authorize/jwt/") {
+    } else if path.contains("/jwt/") {
         matches!(key, "target_url" | "post_logout_redirect_uri")
-    } else if path.contains("/authorize/cas/") {
+    } else if path.contains("/cas/") {
         matches!(
             key,
             "service" | "ticket" | "pgt" | "pgtUrl" | "targetService"
@@ -554,7 +549,6 @@ async fn save_protocol_unauthorized_redirect(
     Ok(created.then_some(session_id))
 }
 
-/// Unauthorized protocol boundary matching `UnauthorizedAuthenticationEntryPoint`.
 pub async fn protocol_unauthorized_response(
     state: &AppState,
     headers: &HeaderMap,
@@ -671,19 +665,14 @@ mod tests {
     async fn seed_authenticated_session(store: &crate::oidc_client::MemoryOidcClientStore) {
         let now = chrono::Utc::now();
         let attributes = BTreeMap::from([(
-            "BRAINID_SECURITY_CONTEXT".to_string(),
+            "brainid.auth.authentication".to_string(),
             serde_json::json!({
-                "authentication": {
-                    "principal": {
-                        "id": "user-id",
-                        "username": "alice",
-                        "needChangePassword": false
-                    },
-                    "details": {
-                        "authenticationTime": "2026-12-24 12:00:00",
-                        "authenticationProvider": {"type": "oidc"}
-                    }
-                }
+                "authenticated": true,
+                "userId": "user-id",
+                "username": "alice",
+                "needChangePassword": false,
+                "providerType": "oidc",
+                "authenticationTime": "2026-12-24T12:00:00Z"
             }),
         )]);
         store
@@ -818,7 +807,7 @@ mod tests {
         let method = Method::POST;
         let context = unauthorized_context(
             &method,
-            "/apis/brainid.tolim.cn/v1/authorize/saml/app/sso",
+            "/connect/app/saml/sso",
             Some("SAMLRequest=abc%2Bdef&RelayState=relay"),
             &parameters,
         );
@@ -838,10 +827,7 @@ mod tests {
                 .clone(),
         )
         .unwrap();
-        assert_eq!(
-            saved.action.as_deref(),
-            Some("/apis/brainid.tolim.cn/v1/authorize/saml/app/sso")
-        );
+        assert_eq!(saved.action.as_deref(), Some("/connect/app/saml/sso"));
         assert_eq!(saved.method, "POST");
         assert!(saved.raw_query.is_none());
         assert_eq!(
@@ -901,7 +887,7 @@ mod tests {
         let method = Method::GET;
         let context = unauthorized_context(
             &method,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/app/login",
+            "/connect/app/cas/login",
             Some("service=https%3A%2F%2Fapp.example.com"),
             &parameters,
         );
@@ -919,10 +905,7 @@ mod tests {
                 .clone(),
         )
         .unwrap();
-        assert_eq!(
-            saved.action.as_deref(),
-            Some("/apis/brainid.tolim.cn/v1/authorize/cas/app/login")
-        );
+        assert_eq!(saved.action.as_deref(), Some("/connect/app/cas/login"));
         assert_eq!(
             saved.raw_query.as_deref(),
             Some("service=https%3A%2F%2Fapp.example.com")
@@ -941,7 +924,7 @@ mod tests {
         let method = Method::GET;
         let context = unauthorized_context(
             &method,
-            "/apis/brainid.tolim.cn/v1/authorize/saml/app/sso",
+            "/connect/app/saml/sso",
             Some("SAMLRequest=abc&padding=ignored"),
             &parameters,
         );
@@ -980,12 +963,7 @@ mod tests {
             vec!["A".repeat(MAX_SAVED_REDIRECT_BYTES)],
         )]);
         let method = Method::POST;
-        let context = unauthorized_context(
-            &method,
-            "/apis/brainid.tolim.cn/v1/authorize/saml/app/sso",
-            None,
-            &parameters,
-        );
+        let context = unauthorized_context(&method, "/connect/app/saml/sso", None, &parameters);
         let response = protocol_unauthorized_response(&state, &HeaderMap::new(), &context).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         assert_eq!(store.session_count(), 0);
@@ -1005,7 +983,7 @@ mod tests {
         let method = Method::GET;
         let context = unauthorized_context(
             &method,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/app/login",
+            "/connect/app/cas/login",
             Some("service=https%3A%2F%2Fapp.example.com"),
             &parameters,
         );
@@ -1054,7 +1032,7 @@ mod tests {
         );
         assert_eq!(
             anonymous_session_counter_key("203.0.113.10"),
-            "brainid:uc:rate_limit:anonymous_session:v1:203.0.113.10"
+            "brainid:protocol:rate_limit:anonymous_session:v1:203.0.113.10"
         );
     }
 
@@ -1074,7 +1052,7 @@ mod tests {
             header::HeaderValue::from_static("__Host-Csrf-Cookie-9gw1t3s3=unit-token"),
         );
         let response = logout_confirmation_response(
-            "/apis/brainid.tolim.cn/v1/authorize/jwt/app/slo",
+            "/connect/app/jwt/slo",
             Some("post_logout_redirect_uri=https%3A%2F%2Fapp.example.com"),
             &headers,
         );
@@ -1087,7 +1065,7 @@ mod tests {
         assert!(html.contains("name=\"_csrf\""));
         assert!(html.contains("post_logout_redirect_uri=https%3A%2F%2Fapp.example.com"));
         let missing_cookie = logout_confirmation_response(
-            "/apis/brainid.tolim.cn/v1/authorize/jwt/app/slo",
+            "/connect/app/jwt/slo",
             Some("post_logout_redirect_uri=https%3A%2F%2Fapp.example.com"),
             &HeaderMap::new(),
         );
@@ -1099,7 +1077,7 @@ mod tests {
         let body = vec![b'a'; MAX_PROTOCOL_BODY_BYTES + 1];
         let request = Request::builder()
             .method(Method::POST)
-            .uri("/apis/brainid.tolim.cn/v1/authorize/saml/app/sso")
+            .uri("/connect/app/saml/sso")
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .body(axum::body::Body::from(body))
             .unwrap();
@@ -1144,7 +1122,7 @@ mod tests {
         let state = crate::test_state_with_store(store);
         let request = Request::builder()
             .method(Method::POST)
-            .uri("/apis/brainid.tolim.cn/v1/authorize/form/app-code/sso")
+            .uri("/connect/app-code/form/sso")
             .header(header::ACCEPT, "text/html")
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .body(axum::body::Body::from("username=alice&password=secret"))
@@ -1153,10 +1131,7 @@ mod tests {
             .await
             .expect("unauthenticated SSO POST must reach the login redirect flow");
         let (parts, body) = returned.into_parts();
-        assert_eq!(
-            parts.uri.path(),
-            "/apis/brainid.tolim.cn/v1/authorize/form/app-code/sso"
-        );
+        assert_eq!(parts.uri.path(), "/connect/app-code/form/sso");
         let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
         assert_eq!(&body[..], b"username=alice&password=secret");
     }
@@ -1167,12 +1142,8 @@ mod tests {
         let state = crate::test_state_with_store(store.clone());
         let parameters = BTreeMap::from([("SAMLRequest".to_string(), vec!["abc+def".to_string()])]);
         let method = Method::POST;
-        let context = unauthorized_context(
-            &method,
-            "/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso",
-            None,
-            &parameters,
-        );
+        let context =
+            unauthorized_context(&method, "/connect/app-code/saml/sso", None, &parameters);
         let mut headers = HeaderMap::new();
         headers.insert(
             header::ACCEPT,
@@ -1187,7 +1158,7 @@ mod tests {
                 .unwrap()
                 .to_str()
                 .unwrap(),
-            uc_login_url(&crate::uc_public_base_url())
+            auth_login_url(&crate::auth_public_base_url())
         );
         let session_id = response
             .extensions()
@@ -1208,7 +1179,7 @@ mod tests {
         let store = Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
         seed_authenticated_session(&store).await;
         let state = crate::test_state_with_store(store);
-        let path = "/apis/brainid.tolim.cn/v1/authorize/form/app-code/sso";
+        let path = "/connect/app-code/form/sso";
         let uri = format!("{path}?RelayState=query%3Crelay%3E&extra=1");
         let body = url::form_urlencoded::Serializer::new(String::new())
             .append_pair("username", "<x>&\"y")
@@ -1329,7 +1300,7 @@ mod tests {
         let csrf_cookie = format!("{}={token}", web::CSRF_COOKIE_NAME);
         let request = Request::builder()
             .method(Method::POST)
-            .uri("/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso")
+            .uri("/connect/app-code/saml/sso")
             .header(header::COOKIE, authenticated_cookie(Some(&csrf_cookie)))
             .header(header::ACCEPT, "text/html")
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -1352,7 +1323,7 @@ mod tests {
         let state = crate::test_state_with_store(store);
         let request = Request::builder()
             .method(Method::POST)
-            .uri("/apis/brainid.tolim.cn/v1/authorize/form/app-code/initiator")
+            .uri("/connect/app-code/form/initiator")
             .header(header::COOKIE, authenticated_cookie(None))
             .header(header::ACCEPT, "application/json")
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -1388,7 +1359,7 @@ mod tests {
                 .finish();
             Request::builder()
                 .method(Method::POST)
-                .uri("/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso")
+                .uri("/connect/app-code/saml/sso")
                 .header(header::COOKIE, authenticated_cookie(None))
                 .header(header::ACCEPT, "text/html")
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")

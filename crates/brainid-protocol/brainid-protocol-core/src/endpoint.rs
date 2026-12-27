@@ -173,17 +173,14 @@ mod tests {
 
     use super::*;
 
-    const CAS_LOGIN_PATTERN: &str = "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/login";
+    const CAS_LOGIN_PATTERN: &str = "/connect/{appCode}/cas/login";
 
     #[test]
     fn matches_path_and_extracts_variables() {
         assert_eq!(CAS_LOGIN_PATH, CAS_LOGIN_PATTERN);
         let matcher = EndpointMatcher::get_post(CAS_LOGIN_PATTERN, true);
         let variables = matcher
-            .matches(
-                &Method::GET,
-                "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/login",
-            )
+            .matches(&Method::GET, "/connect/app-code/cas/login")
             .unwrap();
         assert_eq!(
             variables.get(APP_CODE).map(String::as_str),
@@ -191,19 +188,13 @@ mod tests {
         );
         assert!(
             matcher
-                .matches(
-                    &Method::GET,
-                    "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/login",
-                )
+                .matches(&Method::GET, "/connect/app-code/cas/login",)
                 .is_some()
         );
         assert!(matcher.matches(&Method::PUT, CAS_LOGIN_PATTERN).is_none());
         assert!(
             matcher
-                .matches(
-                    &Method::GET,
-                    "/apis/brainid.tolim.cn/v1/authorize/cas/other/logout"
-                )
+                .matches(&Method::GET, "/connect/other/cas/logout")
                 .is_none()
         );
     }
@@ -212,10 +203,7 @@ mod tests {
     fn decodes_variable_segments_and_ignores_query() {
         let matcher = EndpointMatcher::get(CAS_LOGIN_PATTERN, true);
         let variables = matcher
-            .matches(
-                &Method::GET,
-                "/apis/brainid.tolim.cn/v1/authorize/cas/app%20code/login?x=1",
-            )
+            .matches(&Method::GET, "/connect/app%20code/cas/login?x=1")
             .unwrap();
         assert_eq!(
             variables.get(APP_CODE).map(String::as_str),
@@ -225,11 +213,8 @@ mod tests {
 
     #[test]
     fn matches_rest_suffix_with_and_without_trailing_segments() {
-        let matcher = EndpointMatcher::get(
-            "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/**",
-            false,
-        );
-        let base = "/apis/brainid.tolim.cn/v1/authorize/cas/app-code";
+        let matcher = EndpointMatcher::get("/connect/{appCode}/cas/**", false);
+        let base = "/connect/app-code/cas";
         assert!(matcher.matches(&Method::GET, base).is_some());
         assert!(
             matcher
@@ -244,10 +229,7 @@ mod tests {
         let strict = EndpointMatcher::get(CAS_LOGIN_PATTERN, true);
         assert!(
             strict
-                .matches(
-                    &Method::GET,
-                    "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/login/"
-                )
+                .matches(&Method::GET, "/connect/app-code/cas/login/")
                 .is_none()
         );
     }
@@ -255,13 +237,10 @@ mod tests {
     #[test]
     fn last_matching_endpoint_controls_access_and_variables() {
         let matchers = vec![
-            EndpointMatcher::get_post(
-                "/apis/brainid.tolim.cn/v1/authorize/cas/{appCode}/**",
-                false,
-            ),
+            EndpointMatcher::get_post("/connect/{appCode}/cas/**", false),
             EndpointMatcher::get_post(CAS_LOGIN_PATTERN, true),
         ];
-        let path = "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/login";
+        let path = "/connect/app-code/cas/login";
         let matched = match_endpoint(&matchers, &Method::POST, path).unwrap();
         assert_eq!(matched.index, 1);
         assert!(matched.access);

@@ -442,12 +442,10 @@ mod tests {
 
     const SERVICE: &str = "https://app.example.com/cas";
     const TARGET_SERVICE: &str = "https://target.example.com/app";
-    const P3_SERVICE_VALIDATE: &str =
-        "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/p3/serviceValidate";
-    const SERVICE_VALIDATE: &str =
-        "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/serviceValidate";
-    const PROXY_VALIDATE: &str = "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/proxyValidate";
-    const VALIDATE: &str = "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/validate";
+    const P3_SERVICE_VALIDATE: &str = "/connect/app-code/cas/p3/serviceValidate";
+    const SERVICE_VALIDATE: &str = "/connect/app-code/cas/serviceValidate";
+    const PROXY_VALIDATE: &str = "/connect/app-code/cas/proxyValidate";
+    const VALIDATE: &str = "/connect/app-code/cas/validate";
 
     #[derive(Default)]
     struct RecordingTicketService {
@@ -1100,18 +1098,13 @@ mod tests {
     #[test]
     fn endpoint_matchers_expose_login_access_and_validation_paths() {
         let matchers = endpoint_matchers();
-        let login = match_endpoint(
-            &matchers,
-            &Method::GET,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/login",
-        )
-        .unwrap();
+        let login = match_endpoint(&matchers, &Method::GET, "/connect/app-code/cas/login").unwrap();
         assert!(login.access);
         assert_eq!(login.variable("appCode"), Some("app-code"));
         let validation = match_endpoint(
             &matchers,
             &Method::POST,
-            "/apis/brainid.tolim.cn/v1/authorize/cas/app-code/p3/serviceValidate",
+            "/connect/app-code/cas/p3/serviceValidate",
         )
         .unwrap();
         assert!(!validation.access);

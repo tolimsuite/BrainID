@@ -170,7 +170,7 @@ mod tests {
             ("SAMLRequest".to_string(), vec!["abc+def".to_string()]),
             ("blank".to_string(), vec![" ".to_string()]),
         ];
-        let redirect = from_request("POST", "/authorize/saml/app/sso", None, &parameters);
+        let redirect = from_request("POST", "/connect/app/saml/sso", None, &parameters);
         let value = serde_json::to_value(&redirect).unwrap();
         assert_eq!(value["method"], "POST");
         assert_eq!(value["parameters"][0]["key"], "SAMLRequest");
