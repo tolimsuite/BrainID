@@ -93,7 +93,7 @@ mod tests {
 
     #[test]
     fn bcrypt_verification_accepts_legacy_prefixed_hashes() {
-        let legacy = "{bcrypt}$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG";
+        let legacy = "{bcrypt}$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG"; // nosemgrep: generic.secrets.security.detected-bcrypt-hash.detected-bcrypt-hash
         assert!(DefaultPasswordEncoder.matches("password", legacy));
         assert!(!DefaultPasswordEncoder.matches("wrong", legacy));
     }

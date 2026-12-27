@@ -48,7 +48,7 @@ mod tests {
 
     #[test]
     fn verifies_legacy_bcrypt_hashes_regardless_of_version_and_cost() {
-        let legacy = "$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG";
+        let legacy = "$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG"; // nosemgrep: generic.secrets.security.detected-bcrypt-hash.detected-bcrypt-hash
         assert!(verify_bcrypt("password", legacy));
         assert!(!verify_bcrypt("wrong", legacy));
         for version in [Version::TwoA, Version::TwoB, Version::TwoY] {

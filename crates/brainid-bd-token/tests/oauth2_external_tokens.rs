@@ -10,7 +10,7 @@ fn manager() -> OAuth2Manager {
 
 fn access_info() -> OAuth2TokenInfo {
     serde_json::from_value(json!({
-        "access_token": "eyJhbGciOiJSUzI1NiJ9.external-access.signature",
+        "access_token": "eyJhbGciOiJSUzI1NiJ9.external-access.signature", // nosemgrep: generic.secrets.security.detected-jwt-token.detected-jwt-token
         "client_id": "uc",
         "user_id": "user-1",
         "scope": ["openid", "profile"],
@@ -26,7 +26,7 @@ fn refresh_record() -> OAuth2RefreshRecord {
         "user_id": "user-1",
         "client_id": "uc",
         "scope": ["openid", "profile"],
-        "access_token": "eyJhbGciOiJSUzI1NiJ9.external-access.signature",
+        "access_token": "eyJhbGciOiJSUzI1NiJ9.external-access.signature", // nosemgrep: generic.secrets.security.detected-jwt-token.detected-jwt-token
         "created_at": "2026-12-25T00:00:00Z"
     }))
     .expect("refresh record")
@@ -41,7 +41,7 @@ async fn external_access_token_value_is_stored_and_verified_by_bd_token() {
         .await
         .expect("store access token");
     let verified = manager
-        .verify_access_token("eyJhbGciOiJSUzI1NiJ9.external-access.signature")
+        .verify_access_token("eyJhbGciOiJSUzI1NiJ9.external-access.signature") // nosemgrep: generic.secrets.security.detected-jwt-token.detected-jwt-token
         .await
         .expect("verify access token");
     assert_eq!(verified.client_id, "uc");
@@ -51,12 +51,12 @@ async fn external_access_token_value_is_stored_and_verified_by_bd_token() {
         vec!["openid".to_string(), "profile".to_string()]
     );
     manager
-        .delete_oauth2_access_token("eyJhbGciOiJSUzI1NiJ9.external-access.signature")
+        .delete_oauth2_access_token("eyJhbGciOiJSUzI1NiJ9.external-access.signature") // nosemgrep: generic.secrets.security.detected-jwt-token.detected-jwt-token
         .await
         .expect("delete access token");
     assert!(
         manager
-            .verify_access_token("eyJhbGciOiJSUzI1NiJ9.external-access.signature")
+            .verify_access_token("eyJhbGciOiJSUzI1NiJ9.external-access.signature") // nosemgrep: generic.secrets.security.detected-jwt-token.detected-jwt-token
             .await
             .is_err()
     );
