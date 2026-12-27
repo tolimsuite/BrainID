@@ -77,3 +77,19 @@ pub fn router() -> Router<AppState> {
         .merge(session::router())
         .merge(identity_source::router())
 }
+
+pub fn router_without_app_list() -> Router<AppState> {
+    Router::new()
+        .merge(setting::router())
+        .merge(storage_file::router())
+        .merge(account::router())
+        .merge(administrator::router())
+        .merge(organization::router())
+        .merge(authn::router())
+        .merge(app::router_without_app_list())
+        .merge(audit::router())
+        .merge(analysis::router())
+        .merge(profile::router())
+        .merge(session::router())
+        .merge(identity_source::router())
+}

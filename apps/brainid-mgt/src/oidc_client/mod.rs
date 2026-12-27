@@ -19,6 +19,7 @@ use base64::engine::general_purpose::STANDARD;
 use brainid_audit::entity::{GeoLocation, GeoLocationProvider};
 use brainid_communal::entity::account::UserEntity;
 use brainid_core::context::ServerProperties;
+use brainid_core::security::session::StoredSession;
 use brainid_core::web;
 use brainid_protocol_oidc::constants::{parameter_names, pkce, scopes};
 use brainid_protocol_oidc::validation::{code_challenge_s256, generate_code_verifier};
@@ -51,6 +52,7 @@ pub const OIDC_CALLBACK_PATH: &str = "/login/oauth2/code/mgt";
 pub const OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE: &str = "brainid.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository.AUTHORIZATION_REQUEST";
 const LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE: &str =
     "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest";
+pub const SSO_TICKET_LOGIN_ATTRIBUTE: &str = "brainid.bdtoken.sso.ticket_login";
 const OIDC_ID_TOKEN_ATTRIBUTE: &str = "brainid_oidc_id_token";
 const BRAINID_SECURITY_CONTEXT_ATTRIBUTE: &str = "BRAINID_SECURITY_CONTEXT";
 const BRAINID_SAVED_REQUEST_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REQUEST";
@@ -195,15 +197,23 @@ impl OidcClientSettings {
     }
 
     pub fn authorization_endpoint(&self) -> String {
-        format!("{}/oauth2/authorize", self.auth_base_url)
+        format!("{}/connect/mgt/authorize", self.auth_base_url)
     }
 
     pub fn token_endpoint(&self) -> String {
-        format!("{}/oauth2/token", self.auth_internal_base_url)
+        format!("{}/connect/mgt/token", self.auth_internal_base_url)
     }
 
     pub fn jwks_uri(&self) -> String {
-        format!("{}/oauth2/jwks", self.auth_internal_base_url)
+        format!("{}/connect/mgt/jwks", self.auth_internal_base_url)
+    }
+
+    pub fn issuer(&self) -> String {
+        format!("{}/connect/mgt", self.auth_base_url.trim_end_matches('/'))
+    }
+
+    pub fn logout_jwks_uri(&self) -> String {
+        format!("{}/connect/jwks", self.auth_internal_base_url)
     }
 
     pub fn logout_endpoint(&self) -> String {
@@ -271,7 +281,6 @@ pub enum TokenExchangeError {
     Internal(String),
 }
 
-// legacy Security's NimbusJwtDecoder disables Nimbus refresh-ahead and rate limiting.
 const JWKS_CACHE_LIFETIME: StdDuration = StdDuration::from_secs(300);
 const UNKNOWN_KID_REFRESH_INTERVAL: StdDuration = StdDuration::from_secs(30);
 
@@ -400,6 +409,13 @@ impl OidcHttpClient {
             fetched_at: std::time::Instant::now(),
         });
         Ok(keys)
+    }
+
+    pub async fn fetch_logout_jwks(
+        &self,
+        settings: &OidcClientSettings,
+    ) -> Result<JsonWebKeySet, String> {
+        self.fetch_jwks_remote(&settings.logout_jwks_uri()).await
     }
 
     pub async fn refresh_jwks_for_unknown_kid(
@@ -696,6 +712,41 @@ impl StoredAuthorizationRequest {
             client_id,
         })
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredSsoTicketLogin {
+    pub state: String,
+    pub redirect_uri: String,
+}
+
+impl StoredSsoTicketLogin {
+    pub fn to_session_value(&self) -> Value {
+        json!({ "state": self.state, "redirectUri": self.redirect_uri })
+    }
+
+    pub fn from_session_value(value: &Value) -> Option<Self> {
+        Some(Self {
+            state: value.get("state")?.as_str()?.to_string(),
+            redirect_uri: value.get("redirectUri")?.as_str()?.to_string(),
+        })
+    }
+}
+
+pub fn build_sso_ticket_login_redirect(
+    settings: &OidcClientSettings,
+    state: &str,
+) -> Result<String, String> {
+    let base = settings.auth_base_url.trim_end_matches('/');
+    if base.is_empty() {
+        return Err("OIDC client public base URL is missing".to_string());
+    }
+    let mut url = url::Url::parse(&format!("{base}/sso/login"))
+        .map_err(|error| format!("invalid SSO login endpoint: {error}"))?;
+    url.query_pairs_mut()
+        .append_pair("service", &settings.redirect_uri())
+        .append_pair("state", state);
+    Ok(url.to_string())
 }
 
 #[derive(Debug, Serialize)]
@@ -1365,11 +1416,12 @@ pub async fn authorize(State(state): State<AppState>, request: Request) -> Respo
         .as_ref()
         .map(|session| session.attributes.clone())
         .unwrap_or_default();
-    let stored_value = stored.to_session_value(settings);
     attributes.insert(
         OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE.to_string(),
-        stored_value,
+        stored.to_session_value(settings),
     );
+    attributes.remove(LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE);
+    attributes.remove(SSO_TICKET_LOGIN_ATTRIBUTE);
     let principal_username = existing_session
         .as_ref()
         .and_then(|session| session_admin_identity(&session.attributes, &session.id))
@@ -1454,6 +1506,18 @@ async fn handle_callback(
             "authorization_request_not_found".to_string(),
         ));
     };
+    if let Some(ticket) = query_value(params, "ticket").filter(|value| !value.trim().is_empty()) {
+        return handle_ticket_callback(
+            state,
+            headers,
+            remote_address,
+            &cookie_session_id,
+            &session,
+            params,
+            &ticket,
+        )
+        .await;
+    }
     let Some(stored_value) = session
         .attributes
         .get(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE)
@@ -1533,7 +1597,7 @@ async fn handle_callback(
     let claims = match validate_id_token(
         &id_token,
         &jwks,
-        &client.settings.auth_base_url,
+        &client.settings.issuer(),
         MGT_CLIENT_ID,
         &expected_nonce,
         Utc::now(),
@@ -1560,7 +1624,7 @@ async fn handle_callback(
             validate_id_token(
                 &id_token,
                 &refreshed,
-                &client.settings.auth_base_url,
+                &client.settings.issuer(),
                 MGT_CLIENT_ID,
                 &expected_nonce,
                 Utc::now(),
@@ -1673,6 +1737,170 @@ async fn handle_callback(
     Ok(response)
 }
 
+async fn handle_ticket_callback(
+    state: &AppState,
+    headers: &HeaderMap,
+    remote_address: &str,
+    cookie_session_id: &str,
+    session: &StoredSession,
+    params: &[(String, String)],
+    ticket: &str,
+) -> Result<Response, CallbackError> {
+    let client = &state.oidc_client;
+    let Some(stored_value) = session.attributes.get(SSO_TICKET_LOGIN_ATTRIBUTE) else {
+        return Err(CallbackError::Login(
+            "authorization_request_not_found".to_string(),
+        ));
+    };
+    let Some(stored) = StoredSsoTicketLogin::from_session_value(stored_value) else {
+        return Err(CallbackError::Login(
+            "authorization_request_not_found".to_string(),
+        ));
+    };
+    let Some(state_value) = query_value(params, parameter_names::STATE) else {
+        return Err(CallbackError::Login("invalid_state_parameter".to_string()));
+    };
+    if !constant_time_equals(state_value.as_bytes(), stored.state.as_bytes()) {
+        return Err(CallbackError::Login("invalid_state_parameter".to_string()));
+    }
+    if let Some(error) = query_value(params, parameter_names::ERROR) {
+        let description = query_value(params, parameter_names::ERROR_DESCRIPTION);
+        return Err(CallbackError::Login(failure_reason(
+            &error,
+            description.as_deref(),
+        )));
+    }
+    let provider_session_id = query_value(params, "provider_session_hash").filter(|value| {
+        value.len() == 43
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+    });
+    let service = client.settings.redirect_uri();
+    if stored.redirect_uri != service {
+        return Err(CallbackError::Login("invalid_ticket".to_string()));
+    }
+
+    let manager = brainid_bd_token::session::SessionStore::from_redis(state.redis.clone())
+        .manager()
+        .clone();
+    let server = brainid_bd_token::core::sso::SsoServer::new(manager);
+    let (login_id, ticket_device_id) =
+        match server.validate_ticket_with_device(ticket, &service).await {
+            Ok((login_id, device_id)) => (login_id, device_id),
+            Err(_) => return Err(CallbackError::Login("invalid_ticket".to_string())),
+        };
+    let provider_session_id = ticket_device_id.clone().or(provider_session_id);
+    let user = match client.users.find_user_details(&login_id).await? {
+        Some(user) if admin_is_eligible(&user) => user,
+        _ => {
+            client.store.delete_session(cookie_session_id).await?;
+            client
+                .store
+                .remove_registry_entry(cookie_session_id)
+                .await?;
+            return Err(CallbackError::Login("user_not_found".to_string()));
+        }
+    };
+    let saved_redirect = session
+        .attributes
+        .get(BRAINID_SECURITY_SAVED_REDIRECT)
+        .and_then(|value| serde_json::from_value::<SavedRedirect>(value.clone()).ok());
+    let resume = resume_after_login(saved_redirect.as_ref());
+    let new_session_id = uuid::Uuid::new_v4().to_string();
+    let authentication_time = Local::now().naive_local();
+    let ip = client_ip_for_request(headers, remote_address);
+    let user_agent_header = headers
+        .get(header::USER_AGENT)
+        .and_then(|value| value.to_str().ok());
+    let security_context = build_security_context(
+        &user,
+        &new_session_id,
+        remote_address,
+        &ip,
+        user_agent_header,
+        authentication_time,
+    );
+    let mut attributes = session.attributes.clone();
+    attributes.remove(SSO_TICKET_LOGIN_ATTRIBUTE);
+    attributes.remove(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE);
+    attributes.remove(LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE);
+    attributes.remove(BRAINID_SAVED_REQUEST_ATTRIBUTE);
+    attributes.remove(AUTHENTICATION_EXCEPTION_ATTRIBUTE);
+    attributes.remove(BRAINID_SECURITY_SAVED_REDIRECT);
+    attributes.remove(OIDC_ID_TOKEN_ATTRIBUTE);
+    attributes.insert(
+        BRAINID_SECURITY_CONTEXT_ATTRIBUTE.to_string(),
+        security_context,
+    );
+    let session_policy = client.session_policy.load().await?;
+    let max_inactive_interval_seconds = session_policy.valid_time_seconds;
+    client
+        .store
+        .remove_registry_entry(cookie_session_id)
+        .await?;
+    client.store.delete_session(cookie_session_id).await?;
+    let username = user.username.clone().unwrap_or_default();
+    let session_to_save = SessionToSave {
+        creation_time: session.creation_time,
+        last_accessed_time: Utc::now(),
+        max_inactive_interval_seconds,
+        attributes: &attributes,
+        principal_username: Some(&username),
+    };
+    client
+        .store
+        .save_session_with_device(
+            &new_session_id,
+            &session_to_save,
+            ticket_device_id.as_deref(),
+        )
+        .await?;
+    client
+        .store
+        .save_registry_entry(&OidcSessionEntry {
+            session_id: new_session_id.clone(),
+            authorities: BTreeMap::new(),
+            subject: Some(login_id.clone()),
+            issuer: Some(client.settings.issuer()),
+            audience: Some(vec![MGT_CLIENT_ID.to_string()]),
+            provider_session_id,
+        })
+        .await?;
+    enforce_session_maximum(
+        client.store.as_ref(),
+        &login_id,
+        &new_session_id,
+        session_policy.maximum,
+    )
+    .await?;
+    let user_id = user.base.id.clone().unwrap_or_default();
+    client
+        .users
+        .update_auth_succeed_info(&user_id, &ip, authentication_time)
+        .await?;
+    let geo = audit_geo_location(&ip);
+    auth_audit::publish_login_success(
+        state.audit.event_publish(),
+        &user_id,
+        &username,
+        Some("sso"),
+        &new_session_id,
+        user_agent_header,
+        Some(&geo),
+    );
+    let mut response = match resume {
+        LoginResume::Redirect(location) => redirect_response(&location),
+        LoginResume::Html(html) => html_response(html),
+    };
+    web::append_cookie(response.headers_mut(), clear_csrf_cookie_header());
+    web::append_cookie(response.headers_mut(), web::csrf_cookie_value());
+    response
+        .extensions_mut()
+        .insert(web::SessionCookie(new_session_id));
+    Ok(response)
+}
+
 fn forbidden_response(
     settings: &OidcClientSettings,
     id_token: Option<&str>,
@@ -1697,6 +1925,7 @@ pub async fn logout(State(state): State<AppState>, request: Request) -> Response
     let is_html = request_is_html(&headers);
     let session_id = cookies_session_id(&headers);
     let mut id_token = None;
+    let mut logout_username: Option<String> = None;
     if let Some(existing_session_id) = session_id.as_deref() {
         match state
             .oidc_client
@@ -1731,6 +1960,7 @@ pub async fn logout(State(state): State<AppState>, request: Request) -> Response
                     && let (Some(user_id), Some(username)) =
                         (identity.user_id.as_deref(), identity.username.as_deref())
                 {
+                    logout_username = identity.username.clone();
                     let geo = session_geo_location(&session.attributes);
                     let user_agent = headers
                         .get(header::USER_AGENT)
@@ -1748,6 +1978,31 @@ pub async fn logout(State(state): State<AppState>, request: Request) -> Response
             }
             Ok(None) => {}
             Err(error) => return internal_error_response(error.to_string(), is_html),
+        }
+    }
+    if id_token.is_none()
+        && let Some(username) = logout_username.as_deref()
+    {
+        let notifier = state
+            .rabbitmq
+            .as_ref()
+            .map(|factory| factory.session_revoked_notifier());
+        if let Err(error) = brainid_core::logout_notification::terminate_all_sessions_for_username(
+            &state.pool,
+            &state.redis,
+            username,
+            notifier.as_deref(),
+        )
+        .await
+        {
+            tracing::warn!(
+                %error,
+                "{}",
+                Messages::get(
+                    "log.uc.logout_notification.terminate_failed",
+                    &[error.to_string()]
+                )
+            );
         }
     }
     let logout_url = build_logout_url(&state.oidc_client.settings, id_token.as_deref());
@@ -1830,44 +2085,54 @@ pub async fn back_channel_logout(State(state): State<AppState>, request: Request
         Ok(bytes) => bytes,
         Err(_) => return backchannel_oauth2_error(None),
     };
-    let token = url::form_urlencoded::parse(&bytes)
-        .find(|(key, _)| key == "logout_token")
-        .map(|(_, value)| value.into_owned())
-        .or_else(|| query_value(&query_pairs(parts.uri.query()), "logout_token"))
-        .filter(|value| !value.trim().is_empty());
+    let content_type = parts
+        .headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    let raw_jwt = content_type
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .eq_ignore_ascii_case("application/jwt")
+        .then(|| std::str::from_utf8(&bytes).ok())
+        .flatten()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    let token = raw_jwt.or_else(|| {
+        url::form_urlencoded::parse(&bytes)
+            .find(|(key, _)| key == "logout_token")
+            .map(|(_, value)| value.into_owned())
+            .or_else(|| query_value(&query_pairs(parts.uri.query()), "logout_token"))
+            .filter(|value| !value.trim().is_empty())
+    });
     let Some(token) = token else {
         return backchannel_oauth2_error(None);
     };
     let client = &state.oidc_client;
-    let jwks = match client.http.fetch_jwks(&client.settings).await {
+    let jwks = match client.http.fetch_logout_jwks(&client.settings).await {
         Ok(jwks) => jwks,
         Err(message) => return backchannel_internal_error(&message),
     };
     let claims = match validate_logout_token(
         &token,
         &jwks,
-        &client.settings.auth_base_url,
+        &client.settings.issuer(),
         MGT_CLIENT_ID,
         Utc::now(),
     ) {
         Ok(claims) => claims,
         Err(JwtVerificationError::Key | JwtVerificationError::Signature) => {
-            let refreshed = match client
-                .http
-                .refresh_jwks_for_unknown_kid(&client.settings)
-                .await
-            {
-                Ok(Some(jwks)) => jwks,
-                Ok(None) => match client.http.fetch_jwks(&client.settings).await {
-                    Ok(jwks) => jwks,
-                    Err(message) => return backchannel_internal_error(&message),
-                },
+            let refreshed = match client.http.fetch_logout_jwks(&client.settings).await {
+                Ok(jwks) => jwks,
                 Err(message) => return backchannel_internal_error(&message),
             };
             match validate_logout_token(
                 &token,
                 &refreshed,
-                &client.settings.auth_base_url,
+                &client.settings.issuer(),
                 MGT_CLIENT_ID,
                 Utc::now(),
             ) {

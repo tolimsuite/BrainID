@@ -12,8 +12,8 @@ pub const FORM_LOGIN: &str = "/apis/brainid.tolim.cn/v1/login";
 pub const IDP_BIND_PROCESSING_URI: &str = "/apis/brainid.tolim.cn/v1/login/idp_bind_user";
 pub const LOGIN_SMS_SEND: &str = "/apis/brainid.tolim.cn/v1/login/sms/send";
 pub const LOGIN_MAIL_SEND: &str = "/apis/brainid.tolim.cn/v1/login/mail/send";
-pub const TOKEN_ENDPOINT: &str = "/apis/brainid.tolim.cn/v1/authorize/{appCode}/oauth2/token";
-pub const AUTHORIZE_PATH_PREFIX: &str = "/apis/brainid.tolim.cn/v1/authorize/";
+pub const TOKEN_ENDPOINT: &str = "/connect/{appCode}/token";
+pub const AUTHORIZE_PATH_PREFIX: &str = "/connect/";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RateLimitBucket {
@@ -168,13 +168,10 @@ pub fn classify_rate_limit(
 }
 
 pub fn is_token_endpoint(path: &str) -> bool {
-    if path == "/oauth2/token" {
-        return true;
-    }
     let Some(rest) = path.strip_prefix(AUTHORIZE_PATH_PREFIX) else {
         return false;
     };
-    let Some(app_code) = rest.strip_suffix("/oauth2/token") else {
+    let Some(app_code) = rest.strip_suffix("/token") else {
         return false;
     };
     !app_code.is_empty() && !app_code.contains('/')
@@ -225,14 +222,6 @@ mod tests {
         );
         assert_eq!(
             classify_rate_limit("POST", &token_path, Some("refresh_token")),
-            None
-        );
-        assert_eq!(
-            classify_rate_limit("POST", "/oauth2/token", Some("password")),
-            Some(RateLimitBucket::Login)
-        );
-        assert_eq!(
-            classify_rate_limit("POST", "/oauth2/token", Some("refresh_token")),
             None
         );
     }

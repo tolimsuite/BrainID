@@ -14,7 +14,9 @@ brainid-application-core = { workspace = true }
 brainid-application-oidc = { workspace = true }
 brainid-communal = { workspace = true }
 brainid-core = { workspace = true }
+brainid-bd-token = { workspace = true }
 brainid-protocol-oidc = { workspace = true }
+brainid-protocol-hosting = { workspace = true }
 brainid-rabbitmq = { workspace = true }
 brainid-support = { workspace = true }
 axum = { workspace = true, features = ["multipart"] }
@@ -39,6 +41,10 @@ rsa = { workspace = true, features = ["sha2"] }
 sha2 = { workspace = true }
 urlencoding = { workspace = true }
 http-body-util = { workspace = true }
+futures = { workspace = true }
+bd-token-adapter = { workspace = true }
+tower = { workspace = true, features = ["util"] }
 
 [dev-dependencies]
-tower = { workspace = true, features = ["util"] }
+bd-token-core = { workspace = true }
+bd-token-storage-memory = { workspace = true }

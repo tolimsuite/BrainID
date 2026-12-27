@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -105,11 +106,29 @@ impl UserSessionTerminator for MgtSessionTerminator {
             .await
             .map_err(|error| error.into_brain_id_exception())?;
         }
+        let already_notified: HashSet<String> = auth_session_ids.iter().cloned().collect();
+        let token_session_ids = crate::session_termination::revoke_auth_token_sessions(
+            &self.pool,
+            &self.redis,
+            username,
+            notifier.as_deref(),
+            &already_notified,
+        )
+        .await
+        .map_err(|error| error.0)?;
         terminate_indexed_sessions_for_username(&store, MGT_SESSION_NAMESPACE, username, now)
             .await
             .map_err(|error| error.into_brain_id_exception())?;
-        crate::session_termination::enqueue_logout_notifications(&self.pool, &auth_session_ids)
-            .await;
+        crate::session_termination::revoke_mgt_token_sessions(&self.redis, username)
+            .await
+            .map_err(|error| error.0)?;
+        crate::session_termination::revoke_uc_token_sessions(&self.redis, username)
+            .await
+            .map_err(|error| error.0)?;
+        let mut all_sessions: HashSet<String> = auth_session_ids.into_iter().collect();
+        all_sessions.extend(token_session_ids);
+        let all_sessions: Vec<String> = all_sessions.into_iter().collect();
+        crate::session_termination::enqueue_logout_notifications(&self.pool, &all_sessions).await;
         Ok(())
     }
 }

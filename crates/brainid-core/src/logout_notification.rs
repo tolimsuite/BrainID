@@ -1,12 +1,12 @@
+use std::collections::HashSet;
+
 use brainid_support::i18n::Messages;
-use chrono::Utc;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
 use crate::error::CoreError;
 use crate::security::session_termination::{
-    RedisSessionNamespaceStore, SessionRevokedNotifier, expire_session_with_notifier,
-    find_sessions_for_username, hash_session_id,
+    SessionRevokedNotifier, hash_session_id, notify_session_revoked,
 };
 
 pub const AUTH_SESSION_NAMESPACE: &str = "brainid:auth:session";
@@ -23,6 +23,7 @@ pub struct ClaimedLogoutNotification {
     pub id: String,
     pub jti: String,
     pub app_id: String,
+    pub app_code: String,
     pub client_id: Option<String>,
     pub logout_notification_url: Option<String>,
     pub session_hash: String,
@@ -129,22 +130,24 @@ pub async fn terminate_central_session(
     session_hash: &str,
     notifier: Option<&dyn SessionRevokedNotifier>,
 ) -> Result<usize, CoreError> {
-    let store = RedisSessionNamespaceStore::new(redis.clone());
-    let sessions =
-        find_sessions_for_username(&store, AUTH_SESSION_NAMESPACE, username, Utc::now()).await?;
+    let tokens = brainid_bd_token::session::SessionStore::from_redis(redis.clone());
+    let token_sessions: HashSet<String> = tokens
+        .active_sessions_for_username(username)
+        .await
+        .map_err(CoreError::dependency)?
+        .into_iter()
+        .map(|(session_id, _)| session_id)
+        .collect();
     let mut matched = 0usize;
-    for session_id in sessions {
+    for session_id in token_sessions {
         if hash_session_id(&session_id) != session_hash {
             continue;
         }
-        expire_session_with_notifier(
-            &store,
-            AUTH_SESSION_NAMESPACE,
-            username,
-            &session_id,
-            notifier,
-        )
-        .await?;
+        tokens
+            .delete_session(&session_id)
+            .await
+            .map_err(CoreError::dependency)?;
+        notify_session_revoked(notifier, &session_id);
         matched += 1;
         if let Err(error) = enqueue_logout_notifications(pool, &session_id).await {
             tracing::error!(
@@ -157,11 +160,47 @@ pub async fn terminate_central_session(
     Ok(matched)
 }
 
+pub async fn terminate_all_sessions_for_username(
+    pool: &PgPool,
+    redis: &redis::aio::ConnectionManager,
+    username: &str,
+    notifier: Option<&dyn SessionRevokedNotifier>,
+) -> Result<usize, CoreError> {
+    if username.trim().is_empty() {
+        return Ok(0);
+    }
+    let tokens = brainid_bd_token::session::SessionStore::from_redis(redis.clone());
+    let token_sessions: HashSet<String> = tokens
+        .active_sessions_for_username(username)
+        .await
+        .map_err(CoreError::dependency)?
+        .into_iter()
+        .map(|(session_id, _)| session_id)
+        .collect();
+    let mut revoked = 0usize;
+    for session_id in token_sessions {
+        tokens
+            .delete_session(&session_id)
+            .await
+            .map_err(CoreError::dependency)?;
+        notify_session_revoked(notifier, &session_id);
+        revoked += 1;
+        if let Err(error) = enqueue_logout_notifications(pool, &session_id).await {
+            tracing::error!(
+                %error,
+                "{}",
+                Messages::get0("log.core.logout_notification.enqueue_failed")
+            );
+        }
+    }
+    Ok(revoked)
+}
+
 pub async fn claim_due_logout_notification(
     connection: &mut PgConnection,
 ) -> Result<Option<ClaimedLogoutNotification>, sqlx::Error> {
     let row = sqlx::query(
-        "SELECT d.id_, d.jti, d.app_id, d.session_hash, d.user_id, d.attempts, a.client_id, a.logout_notification_url FROM brainid_logout_notification d LEFT JOIN brainid_app a ON a.id_ = d.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE d.status = $1 AND d.next_attempt_time <= CURRENT_TIMESTAMP ORDER BY d.next_attempt_time, d.id_ LIMIT 1 FOR UPDATE OF d SKIP LOCKED",
+        "SELECT d.id_, d.jti, d.app_id, d.session_hash, d.user_id, d.attempts, a.client_id, a.code_ AS app_code, a.logout_notification_url FROM brainid_logout_notification d LEFT JOIN brainid_app a ON a.id_ = d.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE d.status = $1 AND d.next_attempt_time <= CURRENT_TIMESTAMP ORDER BY d.next_attempt_time, d.id_ LIMIT 1 FOR UPDATE OF d SKIP LOCKED",
     )
     .bind(LOGOUT_NOTIFICATION_PENDING)
     .fetch_optional(&mut *connection)
@@ -171,6 +210,9 @@ pub async fn claim_due_logout_notification(
             id: row.try_get("id_")?,
             jti: row.try_get("jti")?,
             app_id: row.try_get("app_id")?,
+            app_code: row
+                .try_get::<Option<String>, _>("app_code")?
+                .unwrap_or_default(),
             client_id: row.try_get("client_id")?,
             logout_notification_url: row.try_get("logout_notification_url")?,
             session_hash: row.try_get("session_hash")?,
@@ -555,7 +597,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn terminate_central_session_expires_the_matching_session_and_enqueues() {
+    async fn terminate_central_session_revokes_matching_bd_token_session() {
         let Some((admin, pool, schema)) = test_environment().await else {
             return;
         };
@@ -567,85 +609,123 @@ mod tests {
         let redis = redis::aio::ConnectionManager::new(client)
             .await
             .expect("redis connection manager");
-        let username = format!("logout-user-{}", Uuid::new_v4().simple());
-        let session_id = format!("logout-session-{}", Uuid::new_v4().simple());
-        let other_session_id = format!("logout-session-{}", Uuid::new_v4().simple());
-        let document = serde_json::json!({
-            "attributes": {
-                "brainid.auth.authentication": {"authenticated": true, "username": username}
-            }
-        })
-        .to_string();
-        let key = format!("{AUTH_SESSION_NAMESPACE}:sessions:{session_id}");
-        let other_key = format!("{AUTH_SESSION_NAMESPACE}:sessions:{other_session_id}");
-        let mut connection = redis.clone();
-        for target in [&key, &other_key] {
-            redis::cmd("SET")
-                .arg(target)
-                .arg(&document)
-                .query_async::<()>(&mut connection)
+        let username = format!("logout-token-user-{}", Uuid::new_v4().simple());
+        let login_id = Uuid::new_v4().to_string();
+        sqlx::query(
+            "INSERT INTO brainid_user (id_, username_, password_, data_origin, create_by, update_by) VALUES ($1, $2, 'x', 'test', 'test', 'test')",
+        )
+        .bind(&login_id)
+        .bind(&username)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let tokens = brainid_bd_token::session::SessionStore::from_redis(redis.clone());
+        let session_id = Uuid::new_v4().to_string();
+        let other_session_id = Uuid::new_v4().to_string();
+        for target in [&session_id, &other_session_id] {
+            tokens
+                .establish_login(
+                    target,
+                    &login_id,
+                    Some(serde_json::json!({ "username": username.clone() })),
+                )
                 .await
                 .unwrap();
         }
+        let session_hash = hash_session_id(&session_id);
         seed_app(
             &pool,
-            "app-1",
+            "app-token",
             Some("https://app.example.com/logout"),
             false,
         )
         .await;
-        let session_hash = hash_session_id(&session_id);
-        register_session_application(&pool, &session_hash, "app-1", "user-1", "oidc")
+        register_session_application(&pool, &session_hash, "app-token", &login_id, "oidc")
             .await
             .unwrap();
-        register_session_application(
-            &pool,
-            &hash_session_id(&other_session_id),
-            "app-1",
-            "user-1",
-            "oidc",
-        )
-        .await
-        .unwrap();
 
         let matched = terminate_central_session(&pool, &redis, &username, &session_hash, None)
             .await
             .unwrap();
         assert_eq!(matched, 1);
-        let exists: i64 = redis::cmd("EXISTS")
-            .arg(&key)
-            .query_async(&mut connection)
-            .await
-            .unwrap();
-        assert_eq!(exists, 0);
-        let other_exists: i64 = redis::cmd("EXISTS")
-            .arg(&other_key)
-            .query_async(&mut connection)
-            .await
-            .unwrap();
-        assert_eq!(other_exists, 1);
-        let queued: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM brainid_logout_notification")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+        assert!(!tokens.is_logged_in(&session_id).await);
+        assert!(tokens.is_logged_in(&other_session_id).await);
+        let queued: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM brainid_logout_notification WHERE session_hash = $1",
+        )
+        .bind(&session_hash)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
         assert_eq!(queued, 1);
-        let queued_hash: String =
-            sqlx::query_scalar("SELECT session_hash FROM brainid_logout_notification")
-                .fetch_one(&pool)
+        tokens.delete_session(&other_session_id).await.unwrap();
+        drop_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn terminate_all_sessions_revokes_every_auth_and_client_session() {
+        let Some((admin, pool, schema)) = test_environment().await else {
+            return;
+        };
+        let Ok(redis_url) = std::env::var("BRAINID_TEST_REDIS_URL") else {
+            drop_schema(&admin, &schema).await;
+            return;
+        };
+        let client = redis::Client::open(redis_url).expect("valid redis url");
+        let redis = redis::aio::ConnectionManager::new(client)
+            .await
+            .expect("redis connection manager");
+        let username = format!("logout-all-user-{}", Uuid::new_v4().simple());
+        let login_id = Uuid::new_v4().to_string();
+        sqlx::query(
+            "INSERT INTO brainid_user (id_, username_, password_, data_origin, create_by, update_by) VALUES ($1, $2, 'x', 'test', 'test', 'test')",
+        )
+        .bind(&login_id)
+        .bind(&username)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let auth_tokens = brainid_bd_token::session::SessionStore::from_redis(redis.clone());
+        let auth_sessions = [Uuid::new_v4().to_string(), Uuid::new_v4().to_string()];
+        for session_id in &auth_sessions {
+            auth_tokens
+                .establish_login(
+                    session_id,
+                    &login_id,
+                    Some(serde_json::json!({ "username": username.clone() })),
+                )
                 .await
                 .unwrap();
-        assert_eq!(queued_hash, session_hash);
-        assert_eq!(
-            terminate_central_session(&pool, &redis, &username, &session_hash, None)
-                .await
-                .unwrap(),
-            0
+        }
+        let client_tokens = brainid_bd_token::session::SessionStore::from_redis_for_login_type(
+            redis.clone(),
+            brainid_bd_token::session::CLIENT_LOGIN_TYPE,
         );
-        redis::cmd("DEL")
-            .arg(&other_key)
-            .query_async::<()>(&mut connection)
+        let client_sessions = [Uuid::new_v4().to_string(), Uuid::new_v4().to_string()];
+        for (session_id, service) in client_sessions.iter().zip(["uc", "mgt"]) {
+            client_tokens
+                .establish_login(
+                    session_id,
+                    &login_id,
+                    Some(serde_json::json!({
+                        "username": username.clone(),
+                        "service": service
+                    })),
+                )
+                .await
+                .unwrap();
+        }
+
+        let revoked = terminate_all_sessions_for_username(&pool, &redis, &username, None)
             .await
             .unwrap();
+        assert_eq!(revoked, 4);
+        for session_id in &auth_sessions {
+            assert!(!auth_tokens.is_logged_in(session_id).await);
+        }
+        for session_id in &client_sessions {
+            assert!(!client_tokens.is_logged_in(session_id).await);
+        }
         drop_schema(&admin, &schema).await;
     }
 

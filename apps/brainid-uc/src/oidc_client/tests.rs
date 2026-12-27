@@ -181,7 +181,7 @@ impl FakeOidcServer {
             .expect("bind fake auth");
         let base_url = format!("http://{}", listener.local_addr().unwrap());
         let shared = Arc::new(FakeOidc {
-            issuer: base_url.clone(),
+            issuer: format!("{}/connect/uc", base_url),
             kid: "test-key".to_string(),
             private,
             public,
@@ -200,8 +200,9 @@ impl FakeOidcServer {
             }),
         });
         let app = Router::new()
-            .route("/oauth2/token", post(fake_token))
-            .route("/oauth2/jwks", get(fake_jwks))
+            .route("/connect/uc/token", post(fake_token))
+            .route("/connect/uc/jwks", get(fake_jwks))
+            .route("/connect/jwks", get(fake_jwks))
             .with_state(shared.clone());
         let task = tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
@@ -376,19 +377,31 @@ fn build_app(
     let redis = client
         .get_connection_manager_lazy(redis::aio::ConnectionManagerConfig::new())
         .expect("lazy redis");
-    let protocol_session_limiter = Arc::new(crate::protocol_support::AnonymousSessionLimiter::new(
-        redis.clone(),
-    ));
     let state = AppState {
         audit: brainid_audit::runtime::AuditRuntime::from_env(pool.clone()),
         pool,
         redis,
-        saml_replay: Arc::new(crate::saml_hosting::RedisSamlReplayCache::new(
-            "redis://127.0.0.1:1",
-        )),
         oidc_client: OidcClientState::new(settings, store, users),
         rabbitmq: None,
-        protocol_session_limiter,
+    };
+    crate::router(state)
+}
+
+fn build_app_with_redis(
+    settings: OidcClientSettings,
+    store: Arc<MemoryOidcClientStore>,
+    users: Arc<FakeUsers>,
+    redis: redis::aio::ConnectionManager,
+) -> Router {
+    let pool = PgPoolOptions::new()
+        .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
+        .expect("lazy pool");
+    let state = AppState {
+        audit: brainid_audit::runtime::AuditRuntime::from_env(pool.clone()),
+        pool,
+        redis,
+        oidc_client: OidcClientState::new(settings, store, users),
+        rabbitmq: None,
     };
     crate::router(state)
 }
@@ -458,7 +471,7 @@ async fn begin_authorization(
     server: &FakeOidcServer,
     code: &str,
 ) -> AuthorizationStart {
-    let response = send(app, get_request("/oauth2/authorization/uc")).await;
+    let response = send(app, get_request("/oauth2/authorization/uc?mode=oidc")).await;
     assert_eq!(response.status(), StatusCode::FOUND);
     let location = response
         .headers()
@@ -484,6 +497,31 @@ fn callback_request(cookie: &str, code: &str, state: &str) -> Request {
         .append_pair("code", code)
         .append_pair("state", state)
         .finish();
+    Request::builder()
+        .method("GET")
+        .uri(format!("/login/oauth2/code/uc?{query}"))
+        .header(header::COOKIE, cookie)
+        .body(Body::empty())
+        .unwrap()
+}
+
+fn ticket_callback_request(cookie: &str, ticket: &str, state: &str) -> Request {
+    ticket_callback_request_with_provider_session_hash(cookie, ticket, state, None)
+}
+
+fn ticket_callback_request_with_provider_session_hash(
+    cookie: &str,
+    ticket: &str,
+    state: &str,
+    provider_session_hash: Option<&str>,
+) -> Request {
+    let mut serializer = url::form_urlencoded::Serializer::new(String::new());
+    serializer.append_pair("ticket", ticket);
+    serializer.append_pair("state", state);
+    if let Some(provider_session_hash) = provider_session_hash {
+        serializer.append_pair("provider_session_hash", provider_session_hash);
+    }
+    let query = serializer.finish();
     Request::builder()
         .method("GET")
         .uri(format!("/login/oauth2/code/uc?{query}"))
@@ -587,7 +625,7 @@ fn remapped_public_port_uses_internal_auth_base_for_server_calls() {
     .with_internal_auth_base_url("http://127.0.0.1:1990/");
     assert_eq!(
         settings.authorization_endpoint(),
-        "http://127.0.0.1:2090/oauth2/authorize"
+        "http://127.0.0.1:2090/connect/uc/authorize"
     );
     assert_eq!(
         settings.logout_endpoint(),
@@ -599,9 +637,9 @@ fn remapped_public_port_uses_internal_auth_base_for_server_calls() {
     );
     assert_eq!(
         settings.token_endpoint(),
-        "http://127.0.0.1:1990/oauth2/token"
+        "http://127.0.0.1:1990/connect/uc/token"
     );
-    assert_eq!(settings.jwks_uri(), "http://127.0.0.1:1990/oauth2/jwks");
+    assert_eq!(settings.jwks_uri(), "http://127.0.0.1:1990/connect/uc/jwks");
 }
 
 #[tokio::test]
@@ -655,7 +693,7 @@ async fn authorization_request_redirects_with_state_nonce_pkce_and_session() {
         &app,
         Request::builder()
             .method("GET")
-            .uri("/oauth2/authorization/uc")
+            .uri("/oauth2/authorization/uc?mode=oidc")
             .header(header::COOKIE, &start.cookie)
             .body(Body::empty())
             .unwrap(),
@@ -738,7 +776,10 @@ async fn callback_exchanges_code_verifies_id_token_and_creates_uc_session() {
         .registry_entry(&new_session_id)
         .expect("registry entry");
     assert_eq!(registry.subject.as_deref(), Some("user-1"));
-    assert_eq!(registry.issuer.as_deref(), Some(server.base_url.as_str()));
+    assert_eq!(
+        registry.issuer.as_deref(),
+        Some(format!("{}/connect/uc", server.base_url).as_str())
+    );
     assert_eq!(registry.audience, Some(vec!["uc".to_string()]));
     assert_eq!(registry.provider_session_id.as_deref(), Some("sid-1"));
     let updates = users.updates();
@@ -846,7 +887,7 @@ async fn callback_resumes_saved_post_redirect_with_matching_csrf_token() {
     attributes.insert(
         BRAINID_SECURITY_SAVED_REDIRECT.to_string(),
         serde_json::to_value(SavedRedirect {
-            action: Some("/apis/brainid.tolim.cn/v1/authorize/saml/app-comment/sso".to_string()),
+            action: Some("/connect/app-comment/saml/sso".to_string()),
             raw_query: None,
             method: "POST".to_string(),
             parameters: vec![
@@ -1245,7 +1286,11 @@ async fn back_channel_logout_invalidates_matching_uc_session_and_registry() {
     let app = build_app(settings, store.clone(), users);
     let login = complete_login(&app, &server).await;
     assert_eq!(login.response.status(), StatusCode::FOUND);
-    let token = logout_token(&server.base_url, Some("sid-1"), Some("user-1"));
+    let token = logout_token(
+        &format!("{}/connect/uc", server.base_url),
+        Some("sid-1"),
+        Some("user-1"),
+    );
     let response = send(
         &app,
         post_request(
@@ -1261,7 +1306,11 @@ async fn back_channel_logout_invalidates_matching_uc_session_and_registry() {
     assert!(store.index_members("alice").is_empty());
 
     let login = complete_login(&app, &server).await;
-    let token = logout_token(&server.base_url, None, Some("user-1"));
+    let token = logout_token(
+        &format!("{}/connect/uc", server.base_url),
+        None,
+        Some("user-1"),
+    );
     let response = send(
         &app,
         post_request(
@@ -1305,6 +1354,33 @@ async fn back_channel_logout_invalidates_matching_uc_session_and_registry() {
     assert_eq!(body["error"], json!("invalid_request"));
     assert!(body.get("error_description").is_none());
     assert!(body.get("error_uri").is_none());
+}
+
+#[tokio::test]
+async fn back_channel_logout_accepts_application_jwt_body() {
+    let server = FakeOidcServer::start().await;
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let users = FakeUsers::with_user(active_user());
+    let settings = OidcClientSettings::new(&server.base_url, "https://uc.example.com", "secret");
+    let app = build_app(settings, store.clone(), users);
+    let login = complete_login(&app, &server).await;
+    assert_eq!(login.response.status(), StatusCode::FOUND);
+    let token = logout_token(
+        &format!("{}/connect/uc", server.base_url),
+        Some("sid-1"),
+        Some("user-1"),
+    );
+    let request = Request::builder()
+        .method("POST")
+        .uri("/logout/connect/back-channel/uc")
+        .header(header::CONTENT_TYPE, "application/jwt")
+        .body(Body::from(token))
+        .unwrap();
+    let response = send(&app, request).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(store.saved_session(&login.session_id).is_none());
+    assert!(store.registry_entry(&login.session_id).is_none());
+    assert!(store.index_members("alice").is_empty());
 }
 
 #[tokio::test]
@@ -1367,7 +1443,11 @@ async fn backchannel_refresh_is_cooldown_limited_and_does_not_pollute_login_jwks
             "e": URL_SAFE_NO_PAD.encode(crypto::rsa_public_key_exponent_bytes(&other_public)),
         }]
     }));
-    let invalid = tampered_logout_token(&server.base_url, Some("sid-1"), Some("user-1"));
+    let invalid = tampered_logout_token(
+        &format!("{}/connect/uc", server.base_url),
+        Some("sid-1"),
+        Some("user-1"),
+    );
     let first = send(
         &app,
         post_request(
@@ -1378,7 +1458,7 @@ async fn backchannel_refresh_is_cooldown_limited_and_does_not_pollute_login_jwks
     )
     .await;
     assert_eq!(first.status(), StatusCode::BAD_REQUEST);
-    assert_eq!(server.jwks_requests(), 2);
+    assert_eq!(server.jwks_requests(), 3);
     assert!(store.saved_session(&login.session_id).is_some());
     let second = send(
         &app,
@@ -1390,11 +1470,11 @@ async fn backchannel_refresh_is_cooldown_limited_and_does_not_pollute_login_jwks
     )
     .await;
     assert_eq!(second.status(), StatusCode::BAD_REQUEST);
-    assert_eq!(server.jwks_requests(), 2);
+    assert_eq!(server.jwks_requests(), 3);
     assert!(store.saved_session(&login.session_id).is_some());
     let next_login = complete_login(&app, &server).await;
     assert_eq!(next_login.response.status(), StatusCode::FOUND);
-    assert_eq!(server.jwks_requests(), 2);
+    assert_eq!(server.jwks_requests(), 3);
 }
 
 #[tokio::test]
@@ -1827,7 +1907,7 @@ fn authorization_redirect_uses_configured_endpoints_and_pkce_challenge() {
         url.origin().ascii_serialization(),
         "https://auth.example.com"
     );
-    assert_eq!(url.path(), "/oauth2/authorize");
+    assert_eq!(url.path(), "/connect/uc/authorize");
     let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
     assert_eq!(params.get("client_id").map(String::as_str), Some("uc"));
     assert_eq!(
@@ -1889,14 +1969,14 @@ fn authorization_request_session_value_uses_native_shape() {
     );
     assert_eq!(
         value["authorizationUri"],
-        "https://auth.example.com/oauth2/authorize"
+        "https://auth.example.com/connect/uc/authorize"
     );
     assert_eq!(value["clientId"], "uc");
     assert!(
         value["authorizationRequestUri"]
             .as_str()
             .unwrap()
-            .starts_with("https://auth.example.com/oauth2/authorize?response_type=code")
+            .starts_with("https://auth.example.com/connect/uc/authorize?response_type=code")
     );
     let parsed = StoredAuthorizationRequest::from_session_value(&value).unwrap();
     assert_eq!(parsed, stored);
@@ -1941,4 +2021,180 @@ fn logout_url_is_omitted_without_an_id_token() {
 fn api_rest_result_shape_is_unchanged_by_logout_result() {
     let value = serde_json::to_value(ApiRestResult::ok(LogoutResult { logout_url: None })).unwrap();
     assert_eq!(value["result"], json!({}));
+}
+
+#[tokio::test]
+async fn default_authorization_starts_oidc_and_stores_state() {
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let users = FakeUsers::with_user(active_user());
+    let settings = OidcClientSettings::new(
+        "https://auth.example.com",
+        "https://uc.example.com",
+        "secret",
+    );
+    let app = build_app(settings.clone(), store.clone(), users);
+    let response = send(&app, get_request("/oauth2/authorization/uc")).await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let location = response
+        .headers()
+        .get(header::LOCATION)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    let url = url::Url::parse(&location).unwrap();
+    assert_eq!(
+        url.origin().ascii_serialization(),
+        "https://auth.example.com"
+    );
+    assert_eq!(url.path(), "/connect/uc/authorize");
+    let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
+    assert_eq!(
+        params.get("response_type").map(String::as_str),
+        Some("code")
+    );
+    assert_eq!(params.get("client_id").map(String::as_str), Some("uc"));
+    assert_eq!(
+        params.get("redirect_uri").map(String::as_str),
+        Some(settings.redirect_uri().as_str())
+    );
+    let state = params.get("state").unwrap();
+    assert_eq!(state.len(), 44);
+    let cookie = session_cookie_pair(&response);
+    let session_id = cookie_session_id(&cookie);
+    let session = store.load_session(&session_id).await.unwrap().unwrap();
+    let stored = StoredAuthorizationRequest::from_session_value(
+        session
+            .attributes
+            .get(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE)
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(&stored.state, state);
+    assert!(!session.attributes.contains_key(SSO_TICKET_LOGIN_ATTRIBUTE));
+}
+
+#[tokio::test]
+async fn ticket_callback_rejects_a_mismatched_state_before_consuming_the_ticket() {
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let settings = OidcClientSettings::new(
+        "https://auth.example.com",
+        "https://uc.example.com",
+        "secret",
+    );
+    let app = build_app(settings, store, FakeUsers::with_user(active_user()));
+    let response = send(&app, get_request("/oauth2/authorization/uc")).await;
+    let cookie = session_cookie_pair(&response);
+    let response = send(
+        &app,
+        ticket_callback_request(&cookie, "a-ticket", "wrong-state"),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn ticket_callback_consumes_the_ticket_and_creates_a_uc_session() {
+    let Ok(redis_url) = std::env::var("BRAINID_TEST_REDIS_URL") else {
+        return;
+    };
+    let client = redis::Client::open(redis_url).expect("redis url");
+    let redis = redis::aio::ConnectionManager::new(client)
+        .await
+        .expect("redis manager");
+    let login_id = format!("ticket-user-{}", uuid::Uuid::new_v4());
+    let mut user = active_user();
+    user.id = login_id.clone();
+    user.username = "ticket-user".to_string();
+    let users = FakeUsers::with_user(user);
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let settings = OidcClientSettings::new(
+        "https://auth.example.com",
+        "https://uc.example.com",
+        "secret",
+    );
+    let service = settings.redirect_uri();
+    let app = build_app_with_redis(settings, store.clone(), users.clone(), redis.clone());
+    let manager = brainid_bd_token::session::SessionStore::from_redis(redis.clone())
+        .manager()
+        .clone();
+    let server = brainid_bd_token::core::sso::SsoServer::new(manager.clone());
+    let device_id = brainid_core::security::session_termination::hash_session_id(&format!(
+        "auth-session-{}",
+        uuid::Uuid::new_v4()
+    ));
+    let login = server
+        .login_with_token_and_device(login_id.clone(), service.clone(), device_id.clone())
+        .await
+        .expect("sso login");
+    let ticket = login.ticket.ticket_id.clone();
+    assert!(
+        server
+            .validate_ticket(&ticket, "https://other.example.com/login/oauth2/code/uc")
+            .await
+            .is_err()
+    );
+
+    let response = send(&app, get_request("/oauth2/authorization/uc")).await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let location = response
+        .headers()
+        .get(header::LOCATION)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    let url = url::Url::parse(&location).unwrap();
+    let params: HashMap<String, String> = url.query_pairs().into_owned().collect();
+    let state = params.get("state").unwrap().clone();
+    let unrelated_provider_hash = brainid_core::security::session_termination::hash_session_id(
+        &format!("other-auth-session-{}", uuid::Uuid::new_v4()),
+    );
+    let cookie = session_cookie_pair(&response);
+    let old_session_id = cookie_session_id(&cookie);
+    let wrong_state = send(
+        &app,
+        ticket_callback_request(&cookie, &ticket, "wrong-state"),
+    )
+    .await;
+    assert_eq!(wrong_state.status(), StatusCode::UNAUTHORIZED);
+
+    let response = send(
+        &app,
+        ticket_callback_request_with_provider_session_hash(
+            &cookie,
+            &ticket,
+            &state,
+            Some(&unrelated_provider_hash),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let new_cookie = session_cookie_pair(&response);
+    let new_session_id = cookie_session_id(&new_cookie);
+    assert_ne!(new_session_id, old_session_id);
+    assert!(store.load_session(&old_session_id).await.unwrap().is_none());
+    let session = store.load_session(&new_session_id).await.unwrap().unwrap();
+    match crate::session::session_view(&session) {
+        Some(crate::session::ParsedAuthentication::User(view)) => {
+            assert_eq!(view.username, "ticket-user");
+        }
+        _ => panic!("expected an authenticated ticket session view"),
+    }
+    assert!(session.attributes.contains_key("BRAINID_SECURITY_CONTEXT"));
+    assert!(!session.attributes.contains_key(OIDC_ID_TOKEN_ATTRIBUTE));
+    let entry = store
+        .get_registry_entry(&new_session_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(entry.subject.as_deref(), Some(login_id.as_str()));
+    assert_eq!(
+        entry.provider_session_id.as_deref(),
+        Some(device_id.as_str())
+    );
+    assert_eq!(users.updates().len(), 1);
+
+    assert!(server.validate_ticket(&ticket, &service).await.is_err());
+    let _ = server.logout(&login_id).await;
 }

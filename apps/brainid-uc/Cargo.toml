@@ -17,12 +17,9 @@ brainid-application-saml = { workspace = true }
 brainid-audit = { workspace = true }
 brainid-communal = { workspace = true }
 brainid-core = { workspace = true }
-brainid-protocol-cas = { workspace = true }
+brainid-bd-token = { workspace = true }
 brainid-protocol-core = { workspace = true }
-brainid-protocol-form = { workspace = true }
-brainid-protocol-jwt = { workspace = true }
 brainid-protocol-oidc = { workspace = true }
-brainid-protocol-saml = { workspace = true }
 brainid-support = { workspace = true }
 argon2 = { workspace = true }
 async-trait = { workspace = true }

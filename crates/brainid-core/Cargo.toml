@@ -10,6 +10,8 @@ workspace = true
 
 [dependencies]
 brainid-communal = { workspace = true }
+brainid-bd-token = { workspace = true }
+bd-token-cookie-envelope = { workspace = true }
 brainid-rabbitmq = { workspace = true }
 brainid-support = { workspace = true }
 lettre = { workspace = true }
@@ -35,3 +37,5 @@ futures = { workspace = true }
 tempfile = { workspace = true }
 tracing-subscriber = { workspace = true }
 tower = { workspace = true, features = ["util"] }
+bd-token-adapter = { workspace = true }
+bd-token-storage-memory = { workspace = true }

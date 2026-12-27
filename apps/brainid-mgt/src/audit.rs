@@ -12,13 +12,13 @@ use brainid_audit::event::authentication::{Authentication, AuthenticationDetails
 use brainid_audit::event::publish::AuditPublishContext;
 use brainid_audit::event::types::EventType;
 use brainid_audit::request::{geo_location_for_ip, parse_user_agent, resolve_client_ip};
+use brainid_core::user_group::GROUP_TYPE_DYNAMIC;
 use brainid_core::web::API_PREFIX;
 use brainid_support::constant::DEFAULT_ADMIN_USERNAME;
 use brainid_support::exception::{BrainIdException, CONSTRAINT_VIOLATION_EXCEPTION};
 use brainid_support::i18n::Messages;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::trace;
-use brainid_user_group::GROUP_TYPE_DYNAMIC;
 use serde_json::{Map, Value};
 use sqlx::PgPool;
 
@@ -985,7 +985,6 @@ fn content_suffix(spec: &AuditSpec, targets: &Option<Vec<Target>>) -> Option<Str
     None
 }
 
-/// Reproduces legacy's `AuditContext.setContent` values set on service failure paths.
 async fn failure_content_suffix(
     pool: &PgPool,
     spec: &AuditSpec,

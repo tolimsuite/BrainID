@@ -3,9 +3,7 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use brainid_core::security::session::StoredSession;
-use brainid_core::security::session_termination::{
-    principal_index_key, principal_index_member, session_key,
-};
+use brainid_core::security::session_termination::principal_index_key;
 use chrono::{DateTime, Utc};
 use redis::aio::ConnectionManager;
 use serde::{Deserialize, Serialize};
@@ -58,6 +56,14 @@ pub trait OidcClientStore: Send + Sync {
         session_id: &str,
         session: &SessionToSave<'_>,
     ) -> Result<(), OidcClientError>;
+    async fn save_session_with_device(
+        &self,
+        session_id: &str,
+        session: &SessionToSave<'_>,
+        _device_id: Option<&str>,
+    ) -> Result<(), OidcClientError> {
+        self.save_session(session_id, session).await
+    }
     async fn delete_session(&self, session_id: &str) -> Result<(), OidcClientError>;
     async fn get_registry_entry(
         &self,
@@ -88,6 +94,19 @@ fn sid_index_key(sid: &str) -> String {
 
 fn subject_index_key(subject: &str) -> String {
     format!("{OIDC_SESSION_REGISTRY_PREFIX}:{SUBJECT_INDEX_PREFIX}{subject}")
+}
+
+fn mgt_service_url() -> String {
+    let server = brainid_core::context::ServerProperties::from_env();
+    if server.mgt_public_base_url.trim().is_empty() {
+        "http://localhost:1898".to_string()
+    } else {
+        server
+            .mgt_public_base_url
+            .trim()
+            .trim_end_matches('/')
+            .to_string()
+    }
 }
 
 fn parse_session_username(session: &StoredSession) -> Option<String> {
@@ -198,27 +217,9 @@ impl OidcClientStore for RedisOidcClientStore {
         session_id: &str,
     ) -> Result<Option<StoredSession>, OidcClientError> {
         let mut redis = self.redis.clone();
-        let raw: BTreeMap<String, String> = redis::cmd("HGETALL")
-            .arg(session_key(MGT_SESSION_NAMESPACE, session_id))
-            .query_async(&mut redis)
-            .await?;
-        if raw.is_empty() {
-            return Ok(None);
-        }
-        let entries: BTreeMap<String, Value> = raw
-            .into_iter()
-            .map(|(key, value)| {
-                let parsed = serde_json::from_str(&value).unwrap_or(Value::String(value));
-                (key, parsed)
-            })
-            .collect();
-        let Some(session) = StoredSession::from_redis_hash(session_id, &entries) else {
-            return Ok(None);
-        };
-        if session.is_expired_at(Utc::now()) {
-            return Ok(None);
-        }
-        Ok(Some(session))
+        brainid_core::security::client_session::load_session(&mut redis, session_id, "mgt")
+            .await
+            .map_err(|error| OidcClientError::Internal(Box::new(error)))
     }
 
     async fn save_session(
@@ -227,66 +228,64 @@ impl OidcClientStore for RedisOidcClientStore {
         session: &SessionToSave<'_>,
     ) -> Result<(), OidcClientError> {
         let mut redis = self.redis.clone();
-        let key = session_key(MGT_SESSION_NAMESPACE, session_id);
-        let _: i64 = redis::cmd("DEL").arg(&key).query_async(&mut redis).await?;
-        let mut write = redis::cmd("HSET");
-        write.arg(&key);
-        write
-            .arg("creationTime")
-            .arg(session.creation_time.timestamp_millis());
-        write
-            .arg("lastAccessedTime")
-            .arg(session.last_accessed_time.timestamp_millis());
-        write
-            .arg("maxInactiveInterval")
-            .arg(session.max_inactive_interval_seconds);
-        for (name, value) in session.attributes {
-            write
-                .arg(format!("sessionAttr:{name}"))
-                .arg(value.to_string());
-        }
-        let _: i64 = write.query_async(&mut redis).await?;
-        let ttl = session.max_inactive_interval_seconds.max(1);
-        let _: i64 = redis::cmd("EXPIRE")
-            .arg(&key)
-            .arg(ttl)
-            .query_async(&mut redis)
-            .await?;
-        if let Some(username) = session
-            .principal_username
-            .filter(|value| !value.trim().is_empty())
-        {
-            let index_key = principal_index_key(MGT_SESSION_NAMESPACE, username);
-            let _: i64 = redis::cmd("SADD")
-                .arg(&index_key)
-                .arg(principal_index_member(session_id))
-                .query_async(&mut redis)
-                .await?;
-            let _: i64 = redis::cmd("EXPIRE")
-                .arg(&index_key)
-                .arg(ttl)
-                .query_async(&mut redis)
-                .await?;
-        }
-        Ok(())
+        let stored = StoredSession {
+            id: session_id.to_string(),
+            creation_time: session.creation_time,
+            last_accessed_time: session.last_accessed_time,
+            max_inactive_interval_seconds: session.max_inactive_interval_seconds,
+            attributes: session.attributes.clone(),
+        };
+        let service_url = mgt_service_url();
+        brainid_core::security::client_session::save_session(
+            &mut redis,
+            &stored,
+            session.principal_username,
+            "mgt",
+            &service_url,
+        )
+        .await
+        .map_err(|error| OidcClientError::Internal(Box::new(error)))
+    }
+
+    async fn save_session_with_device(
+        &self,
+        session_id: &str,
+        session: &SessionToSave<'_>,
+        device_id: Option<&str>,
+    ) -> Result<(), OidcClientError> {
+        let mut redis = self.redis.clone();
+        let stored = StoredSession {
+            id: session_id.to_string(),
+            creation_time: session.creation_time,
+            last_accessed_time: session.last_accessed_time,
+            max_inactive_interval_seconds: session.max_inactive_interval_seconds,
+            attributes: session.attributes.clone(),
+        };
+        let service_url = mgt_service_url();
+        brainid_core::security::client_session::save_session_with_device(
+            &mut redis,
+            &stored,
+            session.principal_username,
+            "mgt",
+            &service_url,
+            device_id,
+        )
+        .await
+        .map_err(|error| OidcClientError::Internal(Box::new(error)))
     }
 
     async fn delete_session(&self, session_id: &str) -> Result<(), OidcClientError> {
         let mut redis = self.redis.clone();
-        if let Some(session) = self.load_session(session_id).await?
-            && let Some(username) = parse_session_username(&session)
-        {
-            let _: i64 = redis::cmd("SREM")
-                .arg(principal_index_key(MGT_SESSION_NAMESPACE, &username))
-                .arg(principal_index_member(session_id))
-                .query_async(&mut redis)
-                .await?;
-        }
-        let _: i64 = redis::cmd("DEL")
-            .arg(session_key(MGT_SESSION_NAMESPACE, session_id))
-            .query_async(&mut redis)
-            .await?;
-        Ok(())
+        let username =
+            brainid_core::security::client_session::load_session(&mut redis, session_id, "mgt")
+                .await
+                .ok()
+                .flatten()
+                .and_then(|session| parse_session_username(&session))
+                .unwrap_or_default();
+        brainid_core::security::client_session::delete_session(&mut redis, session_id, &username)
+            .await
+            .map_err(|error| OidcClientError::Internal(Box::new(error)))
     }
 
     async fn get_registry_entry(
@@ -557,5 +556,120 @@ impl OidcClientStore for MemoryOidcClientStore {
             .flat_map(|members| members.iter())
             .filter_map(|session_id| state.registry.get(session_id).cloned())
             .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use brainid_bd_token::session::SessionStore;
+
+    #[tokio::test]
+    async fn redis_store_persists_mgt_sso_client_sessions_and_rejects_other_services() {
+        let Ok(url) = std::env::var("BRAINID_TEST_REDIS_URL") else {
+            return;
+        };
+        let client = redis::Client::open(url).expect("redis url");
+        let connection = redis::aio::ConnectionManager::new(client)
+            .await
+            .expect("redis connection");
+        let store = RedisOidcClientStore::new(connection.clone());
+        let session_id = uuid::Uuid::new_v4().to_string();
+        let login_id = format!("mgt-login-{}", uuid::Uuid::new_v4());
+        let username = format!("mgt-user-{}", uuid::Uuid::new_v4());
+        let now = Utc::now();
+        let context = serde_json::json!({
+            "authentication": {
+                "authenticated": true,
+                "principal": {
+                    "id": login_id,
+                    "username": username,
+                    "userType": "admin"
+                },
+                "details": {
+                    "authenticationTime": "2026-12-25 12:00:00"
+                }
+            }
+        });
+        let attributes =
+            BTreeMap::from([(BRAINID_SECURITY_CONTEXT_ATTRIBUTE.to_string(), context)]);
+        let session = SessionToSave {
+            creation_time: now,
+            last_accessed_time: now,
+            max_inactive_interval_seconds: 3600,
+            attributes: &attributes,
+            principal_username: Some(&username),
+        };
+        store
+            .save_session(&session_id, &session)
+            .await
+            .expect("save session");
+        let loaded = store
+            .load_session(&session_id)
+            .await
+            .expect("load session")
+            .expect("stored session");
+        assert_eq!(loaded.id, session_id);
+        assert!(
+            loaded
+                .attributes
+                .contains_key(BRAINID_SECURITY_CONTEXT_ATTRIBUTE)
+        );
+        let mut redis = connection.clone();
+        let ids = brainid_core::security::client_session::load_session_ids_for_username(
+            &mut redis, &username, "mgt",
+        )
+        .await
+        .expect("mgt session ids");
+        assert!(ids.contains(&session_id));
+        let scanned =
+            brainid_core::security::client_session::scan_service_session_ids(&mut redis, "mgt")
+                .await
+                .expect("scan mgt sessions");
+        assert!(scanned.contains(&session_id));
+        let scanned_uc =
+            brainid_core::security::client_session::scan_service_session_ids(&mut redis, "uc")
+                .await
+                .expect("scan uc sessions");
+        assert!(!scanned_uc.contains(&session_id));
+        assert!(
+            brainid_core::security::client_session::load_session(&mut redis, &session_id, "uc")
+                .await
+                .expect("cross-service load")
+                .is_none()
+        );
+        let client_store = SessionStore::from_redis_for_login_type_with_timeout(
+            connection.clone(),
+            brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+            3600,
+        );
+        let info = client_store
+            .manager()
+            .get_token_info(&brainid_bd_token::core::TokenValue::new(&session_id))
+            .await
+            .expect("token info");
+        assert_eq!(info.login_id.as_ref(), login_id.as_str());
+        assert_eq!(info.login_type.as_ref(), "sso_client");
+        let extra = info.extra_data.as_ref().expect("extra data");
+        assert_eq!(extra.get("service").and_then(Value::as_str), Some("mgt"));
+        assert!(extra.get("service_url").and_then(Value::as_str).is_some());
+        store
+            .delete_session(&session_id)
+            .await
+            .expect("delete session");
+        assert!(
+            store
+                .load_session(&session_id)
+                .await
+                .expect("load after delete")
+                .is_none()
+        );
+        assert!(!client_store.is_logged_in(&session_id).await);
+        let ids = brainid_core::security::client_session::load_session_ids_for_username(
+            &mut redis, &username, "mgt",
+        )
+        .await
+        .expect("mgt session ids after delete");
+        assert!(ids.is_empty());
     }
 }

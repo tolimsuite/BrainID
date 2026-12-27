@@ -11,6 +11,7 @@ pub mod migrations;
 pub mod openapi_tags;
 pub mod security;
 pub mod setting;
+pub mod user_group;
 pub mod web;
 
 pub use error::CoreError;

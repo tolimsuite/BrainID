@@ -5,6 +5,7 @@ use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use axum::middleware::Next;
 use axum::response::Response;
+use bd_token_cookie_envelope::{CookieEnvelope, CookieEnvelopeOptions};
 use brainid_support::i18n::{Locale, with_locale};
 use brainid_support::trace;
 
@@ -12,7 +13,7 @@ pub const REQUEST_ID_HEADER: &str = "request-id";
 pub const CSRF_COOKIE_NAME: &str = "__Host-Csrf-Cookie-9gw1t3s3";
 pub const VISIT_ID_COOKIE_NAME: &str = "Visit-Id-o8x5anc1";
 pub const LOCALE_COOKIE_NAME: &str = "Locale-x122avmn";
-pub const SESSION_COOKIE_NAME: &str = "__Secure-Session-Cookie-44wiygwj";
+pub use bd_token_cookie_envelope::SESSION_COOKIE_NAME;
 pub const API_PREFIX: &str = "/apis/brainid.tolim.cn/v1";
 
 pub const CSP: &str = "default-src 'self' data:; frame-src 'self' login.dingtalk.com passport.feishu.cn data:; frame-ancestors 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com  https://joeschmoe.io https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' https://storage.googleapis.com blob:;";
@@ -99,80 +100,56 @@ pub fn is_api_path(path: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
+fn cookie_envelope() -> CookieEnvelope {
+    let options = options();
+    CookieEnvelope::new(CookieEnvelopeOptions {
+        cookie_slot: options.cookie_slot.clone(),
+        cookie_secure: options.cookie_secure,
+        cookie_domain: options.cookie_domain.clone(),
+        cookie_same_site: options.cookie_same_site.clone(),
+    })
+}
+
+#[cfg(test)]
+fn cookie_envelope_for_slot(cookie_slot: &str) -> CookieEnvelope {
+    let mut options = cookie_envelope().options().clone();
+    options.cookie_slot = cookie_slot.to_string();
+    CookieEnvelope::new(options)
+}
+
 pub fn session_cookie_value(session_id: &str) -> String {
-    use base64::Engine;
-    let raw = format!("{}={session_id}", options().cookie_slot);
-    let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(raw.as_bytes());
-    format!("v1.{encoded}")
+    cookie_envelope().value(session_id)
 }
 
+#[cfg(test)]
 fn decode_session_cookie_slots(value: &str) -> Option<Vec<(String, String)>> {
-    use base64::Engine;
-    let rest = value.strip_prefix("v1.")?;
-    let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(rest)
-        .ok()?;
-    let text = String::from_utf8(decoded).ok()?;
-    let mut slots: Vec<(String, String)> = Vec::new();
-    for entry in text.split('&') {
-        let (slot, session_id) = entry.split_once('=')?;
-        if slot.is_empty() || session_id.is_empty() {
-            return None;
-        }
-        match slots.iter_mut().find(|(name, _)| name == slot) {
-            Some(existing) => existing.1 = session_id.to_string(),
-            None => slots.push((slot.to_string(), session_id.to_string())),
-        }
-    }
-    Some(slots)
+    bd_token_cookie_envelope::decode_slots(value)
 }
 
+#[cfg(test)]
 fn encode_session_cookie_slots(slots: &[(String, String)]) -> String {
-    use base64::Engine;
-    let raw = slots
-        .iter()
-        .map(|(slot, session_id)| format!("{slot}={session_id}"))
-        .collect::<Vec<_>>()
-        .join("&");
-    format!(
-        "v1.{}",
-        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(raw.as_bytes())
-    )
+    bd_token_cookie_envelope::encode_slots(slots)
 }
 
 pub fn parse_session_cookie(value: &str) -> Option<String> {
-    parse_session_cookie_for_slot(value, &options().cookie_slot)
+    cookie_envelope().parse(value)
 }
 
+#[cfg(test)]
 fn parse_session_cookie_for_slot(value: &str, slot: &str) -> Option<String> {
     parse_session_cookie_slot(value, slot).or_else(|| {
         legacy_cookie_slot(slot).and_then(|legacy| parse_session_cookie_slot(value, legacy))
     })
 }
 
+#[cfg(test)]
 fn parse_session_cookie_slot(value: &str, slot: &str) -> Option<String> {
-    use base64::Engine;
-    let rest = value.strip_prefix("v1.")?;
-    let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(rest)
-        .ok()?;
-    let text = String::from_utf8(decoded).ok()?;
-    for entry in text.split('&') {
-        if let Some((entry_slot, session_id)) = entry.split_once('=')
-            && entry_slot == slot
-            && !session_id.is_empty()
-        {
-            return Some(session_id.to_string());
-        }
-    }
-    None
+    bd_token_cookie_envelope::parse_slot(value, slot)
 }
 
+#[cfg(test)]
 fn legacy_cookie_slot(slot: &str) -> Option<&'static str> {
-    match slot {
-        "uc" => Some("portal"),
-        _ => None,
-    }
+    bd_token_cookie_envelope::legacy_slot(slot)
 }
 
 pub fn append_cookie(headers: &mut HeaderMap, value: String) {
@@ -198,53 +175,16 @@ pub fn visit_id_cookie_value() -> String {
 }
 
 pub fn session_cookie_header(cookie_header: &str, session_id: &str) -> String {
-    let options = options();
-    let slots = session_cookie_slots(cookie_header, session_id, &options.cookie_slot);
-    let cookie_value = if slots.is_empty() {
-        String::new()
-    } else {
-        encode_session_cookie_slots(&slots)
-    };
-    let mut value = format!("{SESSION_COOKIE_NAME}={cookie_value}; Path=/");
-    if slots.is_empty() {
-        value.push_str("; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT");
-    }
-    if let Some(domain) = &options.cookie_domain {
-        value.push_str(&format!("; Domain={domain}"));
-    }
-    if options.cookie_secure {
-        value.push_str("; Secure");
-    }
-    value.push_str(&format!(
-        "; HttpOnly; SameSite={}",
-        options.cookie_same_site
-    ));
-    value
+    cookie_envelope().header(cookie_header, session_id)
 }
 
+#[cfg(test)]
 fn session_cookie_slots(
     cookie_header: &str,
     session_id: &str,
     cookie_slot: &str,
 ) -> Vec<(String, String)> {
-    let mut slots = match cookie_value(cookie_header, SESSION_COOKIE_NAME) {
-        Some(value) if value.starts_with("v1.") => {
-            decode_session_cookie_slots(&value).unwrap_or_default()
-        }
-        Some(value) if !value.is_empty() => vec![(cookie_slot.to_string(), value)],
-        _ => Vec::new(),
-    };
-    if let Some(legacy) = legacy_cookie_slot(cookie_slot) {
-        slots.retain(|(slot, _)| slot != legacy);
-    }
-    if session_id.is_empty() {
-        slots.retain(|(slot, _)| slot != cookie_slot);
-    } else if let Some(existing) = slots.iter_mut().find(|(slot, _)| slot == cookie_slot) {
-        existing.1 = session_id.to_string();
-    } else {
-        slots.push((cookie_slot.to_string(), session_id.to_string()));
-    }
-    slots
+    cookie_envelope_for_slot(cookie_slot).slots(cookie_header, session_id)
 }
 
 #[derive(Clone, Debug)]
@@ -297,7 +237,7 @@ fn add_security_headers(
     if let Ok(value) = HeaderValue::from_str(content_security_policy) {
         headers.insert(HeaderName::from_static("content-security-policy"), value);
     }
-    // Legacy switched Vary at 1024 bytes; unknown stream sizes keep the broader Vary.
+
     let vary = vary_override.unwrap_or(match body_size {
         Some(size) if size < VARY_BODY_THRESHOLD => VARY_API,
         _ => VARY_OPENID,
@@ -691,12 +631,8 @@ mod tests {
             "/apis/brainid.tolim.cn/v1/account/change_info"
         ));
         assert!(should_issue_visit_id("/actuator/health"));
-        assert!(!should_issue_visit_id(
-            "/apis/brainid.tolim.cn/v1/authorize/jwt/app/sso"
-        ));
-        assert!(!should_issue_visit_id(
-            "/apis/brainid.tolim.cn/v1/authorize/cas/app/login"
-        ));
+        assert!(!should_issue_visit_id("/connect/app/jwt/sso"));
+        assert!(!should_issue_visit_id("/connect/app/cas/login"));
         assert!(!should_issue_visit_id("/oauth2/authorization/uc"));
         assert!(!should_issue_visit_id("/login"));
     }

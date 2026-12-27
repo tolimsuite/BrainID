@@ -1,15 +1,12 @@
 use axum::http::{HeaderMap, header};
 use brainid_audit::entity::Target;
-use brainid_audit::enums::TargetType;
 use brainid_audit::event::authentication::{Authentication, AuthenticationDetails};
 use brainid_audit::event::publish::AuditPublishContext;
 use brainid_audit::request::{geo_location_for_ip, parse_user_agent, resolve_client_ip};
-use brainid_core::security::session_termination::hash_session_id;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::trace;
 
 use crate::AppState;
-use crate::cas_hosting::ProtocolSessionUser;
 
 pub(crate) struct ProtocolAuditActor<'a> {
     pub user_id: &'a str,
@@ -17,22 +14,6 @@ pub(crate) struct ProtocolAuditActor<'a> {
     pub user_type: UserType,
     pub provider_type: Option<&'a str>,
     pub session_id: Option<String>,
-}
-
-pub(crate) fn actor_from_session_user(
-    session_user: &ProtocolSessionUser,
-) -> ProtocolAuditActor<'_> {
-    ProtocolAuditActor {
-        user_id: &session_user.user.id,
-        username: &session_user.user.username,
-        user_type: session_user.user_type.clone(),
-        provider_type: session_user.authentication_provider.as_deref(),
-        session_id: Some(hash_session_id(&session_user.session_id)),
-    }
-}
-
-pub(crate) fn application_target(app_id: &str, app_name: &str) -> Target {
-    Target::new(app_id, app_name, TargetType::Application)
 }
 
 pub(crate) fn build_protocol_audit_context(
@@ -136,22 +117,17 @@ pub(crate) fn user_type_from_session_attributes(
 mod tests {
     use super::*;
     use brainid_audit::event::authentication::AuthenticationPrincipal;
+    use brainid_core::security::session_termination::hash_session_id;
 
     #[test]
-    fn builds_protocol_audit_actor_and_context_from_session_user() {
-        let session_user = ProtocolSessionUser {
-            user: brainid_protocol_core::ProtocolUser {
-                id: "user-1".to_string(),
-                username: "alice".to_string(),
-                ..brainid_protocol_core::ProtocolUser::default()
-            },
+    fn builds_protocol_audit_context_from_actor() {
+        let actor = ProtocolAuditActor {
+            user_id: "user-1",
+            username: "alice",
             user_type: UserType::user(),
-            session_id: "session-1".to_string(),
-            username: "alice".to_string(),
-            authentication_provider: Some("oidc".to_string()),
-            login_time: None,
+            provider_type: Some("oidc"),
+            session_id: Some(hash_session_id("session-1")),
         };
-        let actor = actor_from_session_user(&session_user);
         let mut headers = HeaderMap::new();
         headers.insert(header::USER_AGENT, header::HeaderValue::from_static("node"));
         headers.insert(
@@ -187,19 +163,13 @@ mod tests {
 
     #[test]
     fn protocol_audit_context_ignores_forwarded_for_without_a_peer_address() {
-        let session_user = ProtocolSessionUser {
-            user: brainid_protocol_core::ProtocolUser {
-                id: "user-1".to_string(),
-                username: "alice".to_string(),
-                ..brainid_protocol_core::ProtocolUser::default()
-            },
+        let actor = ProtocolAuditActor {
+            user_id: "user-1",
+            username: "alice",
             user_type: UserType::user(),
-            session_id: "session-1".to_string(),
-            username: "alice".to_string(),
-            authentication_provider: None,
-            login_time: None,
+            provider_type: None,
+            session_id: None,
         };
-        let actor = actor_from_session_user(&session_user);
         let mut headers = HeaderMap::new();
         headers.insert(
             "x-forwarded-for",
@@ -207,13 +177,5 @@ mod tests {
         );
         let (_, context) = build_protocol_audit_context(&headers, &actor, None);
         assert!(context.geo_location.is_none());
-    }
-
-    #[test]
-    fn application_target_uses_the_application_target_type() {
-        let target = application_target("app-1", "App");
-        assert_eq!(target.id, "app-1");
-        assert_eq!(target.name.as_deref(), Some("App"));
-        assert_eq!(target.r#type, TargetType::Application);
     }
 }

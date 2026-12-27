@@ -8,6 +8,9 @@ use brainid_core::logout_notification::{
     logout_notification_retry_delay_seconds, mark_logout_notification_delivered,
     mark_logout_notification_failed, mark_logout_notification_retry,
 };
+use brainid_core::message::rabbitmq::RabbitMqPublisherFactory;
+use brainid_rabbitmq::constant::LOGOUT_NOTIFICATION_ROUTING_KEY;
+use brainid_rabbitmq::message::LogoutNotificationMessage;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use chrono::{DateTime, Utc};
@@ -98,6 +101,7 @@ async fn send_logout_notification(
     issuer: &str,
     jwk_source: &InternalJwkSource,
     http: &dyn LogoutNotificationHttp,
+    rabbitmq: Option<&RabbitMqPublisherFactory>,
     delivery: &ClaimedLogoutNotification,
 ) -> Result<(), String> {
     let (Some(client_id), Some(url)) = (
@@ -115,9 +119,35 @@ async fn send_logout_notification(
         .signing_key()
         .await
         .map_err(|error| error.to_string())?;
-    let token = create_logout_notification_token(issuer, delivery, client_id, Utc::now(), &jwk)
-        .map_err(|error| error.to_string())?;
-    http.post_logout_notification(url, &token).await
+    let app_issuer = format!(
+        "{}/connect/{}",
+        issuer.trim_end_matches('/'),
+        delivery.app_code
+    );
+    let token =
+        create_logout_notification_token(&app_issuer, delivery, client_id, Utc::now(), &jwk)
+            .map_err(|error| error.to_string())?;
+    let http_result = http.post_logout_notification(url, &token).await;
+    let mq_result = if let Some(factory) = rabbitmq {
+        let jwks_uri = format!("{}/connect/jwks", issuer.trim_end_matches('/'));
+        let message =
+            LogoutNotificationMessage::new(delivery.app_id.clone(), client_id, token, jwks_uri);
+        serde_json::to_string(&message)
+            .map_err(|error| error.to_string())
+            .and_then(|payload| {
+                factory
+                    .message_publisher()
+                    .publish_json(LOGOUT_NOTIFICATION_ROUTING_KEY, &payload)
+                    .map_err(|error| error.to_string())
+            })
+    } else {
+        Ok(())
+    };
+    match (http_result, mq_result) {
+        (Ok(()), Ok(())) => Ok(()),
+        (Err(error), _) => Err(error),
+        (Ok(()), Err(error)) => Err(error),
+    }
 }
 
 pub async fn process_due_logout_notifications(
@@ -125,6 +155,7 @@ pub async fn process_due_logout_notifications(
     issuer: &str,
     jwk_source: &InternalJwkSource,
     http: &dyn LogoutNotificationHttp,
+    rabbitmq: Option<&RabbitMqPublisherFactory>,
 ) -> Result<usize, sqlx::Error> {
     let mut processed = 0usize;
     loop {
@@ -133,7 +164,7 @@ pub async fn process_due_logout_notifications(
             transaction.commit().await?;
             break;
         };
-        let outcome = send_logout_notification(issuer, jwk_source, http, &delivery).await;
+        let outcome = send_logout_notification(issuer, jwk_source, http, rabbitmq, &delivery).await;
         match outcome {
             Ok(()) => {
                 mark_logout_notification_delivered(&mut transaction, &delivery.id).await?;
@@ -249,6 +280,7 @@ pub fn spawn_logout_notification_worker(
     pool: PgPool,
     issuer: String,
     jwk_source: Arc<InternalJwkSource>,
+    rabbitmq: Option<RabbitMqPublisherFactory>,
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
         let http = ReqwestLogoutNotificationHttp::new();
@@ -256,8 +288,14 @@ pub fn spawn_logout_notification_worker(
         interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
         loop {
             interval.tick().await;
-            if let Err(error) =
-                process_due_logout_notifications(&pool, &issuer, &jwk_source, &http).await
+            if let Err(error) = process_due_logout_notifications(
+                &pool,
+                &issuer,
+                &jwk_source,
+                &http,
+                rabbitmq.as_ref(),
+            )
+            .await
             {
                 tracing::error!(
                     %error,
@@ -329,6 +367,7 @@ mod tests {
             id: "delivery-1".to_string(),
             jti: "jti-1".to_string(),
             app_id: "app-1".to_string(),
+            app_code: "app-code".to_string(),
             client_id: Some("client-1".to_string()),
             logout_notification_url: Some("https://app.example.com/logout".to_string()),
             session_hash: "sid-hash".to_string(),
@@ -507,7 +546,7 @@ mod tests {
         let issuer = "https://auth.example.com";
 
         assert_eq!(
-            process_due_logout_notifications(&pool, issuer, &source, &http)
+            process_due_logout_notifications(&pool, issuer, &source, &http, None)
                 .await
                 .unwrap(),
             1
@@ -528,7 +567,7 @@ mod tests {
         assert!(row.get::<bool, _>("undelivered"));
         assert!(row.get::<bool, _>("scheduled"));
         assert_eq!(
-            process_due_logout_notifications(&pool, issuer, &source, &http)
+            process_due_logout_notifications(&pool, issuer, &source, &http, None)
                 .await
                 .unwrap(),
             0
@@ -541,7 +580,7 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(
-            process_due_logout_notifications(&pool, issuer, &source, &http)
+            process_due_logout_notifications(&pool, issuer, &source, &http, None)
                 .await
                 .unwrap(),
             1
@@ -570,6 +609,8 @@ mod tests {
             assert_eq!(first["jti"], second["jti"]);
             assert_eq!(first["jti"], Value::String(jti));
             assert_eq!(first["aud"], json!(["app-1", "app-1"]));
+            assert_eq!(first["iss"], "https://auth.example.com/connect/app-1");
+            assert_eq!(second["iss"], "https://auth.example.com/connect/app-1");
             assert_eq!(
                 second["sid"],
                 brainid_core::security::session_termination::hash_session_id("raw-session")
@@ -594,7 +635,7 @@ mod tests {
         let issuer = "https://auth.example.com";
 
         assert_eq!(
-            process_due_logout_notifications(&pool, issuer, &source, &http)
+            process_due_logout_notifications(&pool, issuer, &source, &http, None)
                 .await
                 .unwrap(),
             2
@@ -622,7 +663,7 @@ mod tests {
             .await
             .unwrap();
             assert_eq!(
-                process_due_logout_notifications(&pool, issuer, &source, &http)
+                process_due_logout_notifications(&pool, issuer, &source, &http, None)
                     .await
                     .unwrap(),
                 1
@@ -650,7 +691,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            process_due_logout_notifications(&pool, issuer, &source, &http)
+            process_due_logout_notifications(&pool, issuer, &source, &http, None)
                 .await
                 .unwrap(),
             0

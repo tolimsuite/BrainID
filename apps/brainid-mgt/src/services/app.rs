@@ -159,7 +159,12 @@ pub fn normalize_logout_notification_url(raw: &str) -> Result<Option<String>, Br
     let parsed = url::Url::parse(value).map_err(|_| {
         logout_notification_url_violation("validation.mgt.app.logout_notification_url.invalid")
     })?;
-    let loopback = matches!(parsed.host_str(), Some("localhost" | "127.0.0.1"));
+    let loopback = parsed.host_str().is_some_and(|host| {
+        matches!(host, "localhost" | "127.0.0.1")
+            || host
+                .strip_suffix(".localhost")
+                .is_some_and(|label| !label.is_empty())
+    });
     let allowed = parsed.scheme() == "https" || (parsed.scheme() == "http" && loopback);
     if !allowed {
         return Err(logout_notification_url_violation(
@@ -416,6 +421,14 @@ mod tests {
             normalize_logout_notification_url("http://127.0.0.1/logout").unwrap(),
             Some("http://127.0.0.1/logout".to_string())
         );
+        assert_eq!(
+            normalize_logout_notification_url("http://mgt.localhost:8080/logout").unwrap(),
+            Some("http://mgt.localhost:8080/logout".to_string())
+        );
+        assert_eq!(
+            normalize_logout_notification_url("http://uc.localhost/logout").unwrap(),
+            Some("http://uc.localhost/logout".to_string())
+        );
         assert_eq!(normalize_logout_notification_url("  ").unwrap(), None);
     }
 
@@ -424,6 +437,7 @@ mod tests {
         for value in [
             "http://example.com/logout",
             "http://localhost.example.com/logout",
+            "http://.localhost/logout",
             "ftp://example.com/logout",
             "javascript:alert(1)",
             "not a url",

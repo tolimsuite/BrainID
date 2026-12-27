@@ -53,8 +53,6 @@ pub const IPADDRESS_SETTING_NAME: &str =
 pub const MAXMIND_PROVIDER: &str = "maxmind";
 pub const DEFAULT_GEOIP_PROVIDER: &str = "default";
 
-/// Loads the same settings the legacy `ContentSecurityPolicyFilter` resolved:
-/// the configured CSP plus the object-storage domain added to `img-src`.
 pub async fn load_content_security_policy(pool: &sqlx::PgPool) -> Result<String, BrainIdException> {
     let values = crate::handlers::db::load_settings_map(
         pool,
@@ -546,7 +544,7 @@ pub fn mail_provider_config_result(
     let mut config: MailProviderConfig =
         serde_json::from_str(entity.value.as_deref().unwrap_or("{}"))
             .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.mail.parse_failed")))?;
-    // legacy's ContextService decrypts the stored provider secret on read.
+
     if let (Some(cipher), Some(secret)) = (config.secret.as_deref(), aes_secret)
         && !cipher.trim().is_empty()
     {
@@ -736,7 +734,6 @@ pub fn sms_provider_config_result(
     let mut config: StoredSmsConfig = serde_json::from_str(entity.value.as_deref().unwrap_or("{}"))
         .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.common.operation_failed")))?;
     if let Some(detail) = config.config.as_mut() {
-        // legacy's ContextService decrypts the stored provider secret on read.
         let cipher = match config.provider {
             Some(SmsProvider::Aliyun) => detail.access_key_secret.clone(),
             _ => detail.secret_key.clone(),
@@ -1057,24 +1054,24 @@ pub fn apply_email_template_update(
 pub fn read_email_content(mail_type: MailType, language: Language) -> String {
     let path = mail_type.content(Some(language));
     match path.as_str() {
-        "mail/content/bind-mail-content_zh.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/bind-mail-content_zh.html"),
-        "mail/content/bind-mail-content_en.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/bind-mail-content_en.html"),
-        "mail/content/login-content_zh.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/login-content_zh.html"),
-        "mail/content/login-content_en.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/login-content_en.html"),
-        "mail/content/mfa-content_zh.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/mfa-content_zh.html"),
-        "mail/content/mfa-content_en.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/mfa-content_en.html"),
-        "mail/content/password-soon-expired-content_zh.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/password-soon-expired-content_zh.html"),
-        "mail/content/password-soon-expired-content_en.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/password-soon-expired-content_en.html"),
-        "mail/content/reset-password-confirm-content_zh.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/reset-password-confirm-content_zh.html"),
-        "mail/content/reset-password-confirm-content_en.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/reset-password-confirm-content_en.html"),
-        "mail/content/reset-password-content_zh.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/reset-password-content_zh.html"),
-        "mail/content/reset-password-content_en.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/reset-password-content_en.html"),
-        "mail/content/update-bind-mail-content_zh.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/update-bind-mail-content_zh.html"),
-        "mail/content/update-bind-mail-content_en.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/update-bind-mail-content_en.html"),
-        "mail/content/update-password-content_zh.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/update-password-content_zh.html"),
-        "mail/content/update-password-content_en.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/update-password-content_en.html"),
-        "mail/content/welcome-mail-content_zh.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/welcome-mail-content_zh.html"),
-        "mail/content/welcome-mail-content_en.html" => include_str!("../../../../crates/brainid-communal/resources/mail/content/welcome-mail-content_en.html"),
+        "mail/content/bind-mail-content_zh.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/bind-mail-content_zh.html"),
+        "mail/content/bind-mail-content_en.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/bind-mail-content_en.html"),
+        "mail/content/login-content_zh.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/login-content_zh.html"),
+        "mail/content/login-content_en.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/login-content_en.html"),
+        "mail/content/mfa-content_zh.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/mfa-content_zh.html"),
+        "mail/content/mfa-content_en.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/mfa-content_en.html"),
+        "mail/content/password-soon-expired-content_zh.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/password-soon-expired-content_zh.html"),
+        "mail/content/password-soon-expired-content_en.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/password-soon-expired-content_en.html"),
+        "mail/content/reset-password-confirm-content_zh.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/reset-password-confirm-content_zh.html"),
+        "mail/content/reset-password-confirm-content_en.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/reset-password-confirm-content_en.html"),
+        "mail/content/reset-password-content_zh.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/reset-password-content_zh.html"),
+        "mail/content/reset-password-content_en.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/reset-password-content_en.html"),
+        "mail/content/update-bind-mail-content_zh.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/update-bind-mail-content_zh.html"),
+        "mail/content/update-bind-mail-content_en.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/update-bind-mail-content_en.html"),
+        "mail/content/update-password-content_zh.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/update-password-content_zh.html"),
+        "mail/content/update-password-content_en.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/update-password-content_en.html"),
+        "mail/content/welcome-mail-content_zh.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/welcome-mail-content_zh.html"),
+        "mail/content/welcome-mail-content_en.html" => include_str!("../../../../crates/brainid-communal/assets/mail/content/welcome-mail-content_en.html"),
         _ => "",
     }
     .to_string()
@@ -1321,10 +1318,10 @@ pub fn validate_security_basic_save(
 }
 
 const SMS_TEMPLATE_ZH: &str = include_str!(
-    "../../../../crates/brainid-communal/resources/sms/template/sms-template_zh.properties"
+    "../../../../crates/brainid-communal/assets/sms/template/sms-template_zh.properties"
 );
 const SMS_TEMPLATE_EN: &str = include_str!(
-    "../../../../crates/brainid-communal/resources/sms/template/sms-template_en.properties"
+    "../../../../crates/brainid-communal/assets/sms/template/sms-template_en.properties"
 );
 
 fn decode_properties_escapes(value: &str) -> String {

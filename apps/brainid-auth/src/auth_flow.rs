@@ -83,7 +83,6 @@ pub enum LoginSuccessStep {
     EvaluatePolicy,
 }
 
-/// First half of `SsoAuthenticationSuccessHandler.onAuthenticationSuccess`.
 pub fn login_success_before_policy(
     authentication: &LoginAuthentication,
     context: &LoginContext,
@@ -111,7 +110,6 @@ pub fn login_success_before_policy(
     LoginSuccessStep::EvaluatePolicy
 }
 
-/// Second half of `SsoAuthenticationSuccessHandler.onAuthenticationSuccess` after policy evaluation.
 pub fn login_success_after_policy(
     context: &LoginContext,
     decision: &AuthenticationPolicyDecision,
@@ -147,12 +145,10 @@ pub fn login_success_after_policy(
     }
 }
 
-/// Cleanup required when policy evaluation fails (the legacy handler rethrows after cleanup).
 pub fn login_success_policy_error_cleanup() -> (bool, bool) {
     (true, true)
 }
 
-/// Mirrors legacy's `remember-me` parameter handling.
 pub fn remember_me_requested(value: Option<&str>) -> bool {
     value.is_some_and(|value| {
         value.eq_ignore_ascii_case("true")
@@ -162,27 +158,15 @@ pub fn remember_me_requested(value: Option<&str>) -> bool {
     })
 }
 
-pub const INTERNAL_AUTHORIZE_PATH: &str = "/oauth2/authorize";
-pub const INTERNAL_DEVICE_AUTHORIZATION_PATH: &str = "/oauth2/device_authorization";
-pub const INTERNAL_DEVICE_VERIFICATION_PATH: &str = "/oauth2/device_verification";
-pub const OAUTH2_AUTHORIZATION_SUFFIX: &str = "/oauth2/auth";
-pub const DEVICE_AUTHORIZATION_SUFFIX: &str = "/oauth2/device_authorization";
-pub const DEVICE_VERIFICATION_SUFFIX: &str = "/oauth2/device_verification";
-pub const AUTHORIZE_PATH_PREFIX: &str = "/apis/brainid.tolim.cn/v1/authorize/";
+pub const AUTHORIZATION_SUFFIX: &str = "/authorize";
+pub const DEVICE_AUTHORIZATION_SUFFIX: &str = "/device_authorization";
+pub const DEVICE_VERIFICATION_SUFFIX: &str = "/device_verification";
+pub const AUTHORIZE_PATH_PREFIX: &str = "/connect/";
 
 pub fn is_authorize_request(method: &str, path: &str) -> bool {
     let method = method.to_ascii_uppercase();
     let exact = |expected: &str| method == expected;
-    if (exact("GET") || exact("POST")) && path == INTERNAL_AUTHORIZE_PATH {
-        return true;
-    }
-    if exact("POST") && path == INTERNAL_DEVICE_AUTHORIZATION_PATH {
-        return true;
-    }
-    if (exact("GET") || exact("POST")) && path == INTERNAL_DEVICE_VERIFICATION_PATH {
-        return true;
-    }
-    if app_route_matches(path, OAUTH2_AUTHORIZATION_SUFFIX) && (exact("GET") || exact("POST")) {
+    if app_route_matches(path, AUTHORIZATION_SUFFIX) && (exact("GET") || exact("POST")) {
         return true;
     }
     if app_route_matches(path, DEVICE_AUTHORIZATION_SUFFIX) && exact("POST") {
@@ -209,7 +193,6 @@ pub fn should_redirect_to_reset_password(
     need_change_password && is_authorize_request(method, path)
 }
 
-/// Rebuilds legacy's `SavedRequest.getRedirectUrl()` from the Rust saved-redirect model.
 pub fn saved_redirect_url(saved: &SavedRedirect) -> Option<String> {
     let action = saved
         .action
@@ -233,7 +216,6 @@ pub fn saved_redirect_url(saved: &SavedRedirect) -> Option<String> {
     Some(with_continue_marker(url))
 }
 
-/// legacy Security's `DefaultSavedRequest` appends its `continue` matching parameter to the redirect.
 fn with_continue_marker(url: String) -> String {
     let has_continue = url.split_once('?').is_some_and(|(_, query)| {
         query
@@ -269,7 +251,6 @@ fn encode_query_component(value: &str) -> String {
     encoded
 }
 
-/// Port of `LoginContinueController.continueLogin` without servlet IO.
 pub fn continue_redirect(
     saved: Option<&SavedRedirect>,
     uc_public_base_url: &str,
@@ -417,12 +398,12 @@ mod tests {
     fn redirects_authorize_requests_when_password_reset_is_required() {
         assert!(should_redirect_to_reset_password(
             "GET",
-            "/oauth2/authorize",
+            "/connect/app/authorize",
             true
         ));
         assert!(!should_redirect_to_reset_password(
             "GET",
-            "/oauth2/authorize",
+            "/connect/app/authorize",
             false
         ));
         assert!(!should_redirect_to_reset_password(
@@ -435,29 +416,11 @@ mod tests {
     #[test]
     fn redirects_all_internal_and_device_authorization_paths() {
         let cases = [
-            ("POST", "/oauth2/device_authorization"),
-            ("GET", "/oauth2/device_verification"),
-            ("POST", "/oauth2/device_verification"),
-            (
-                "POST",
-                "/apis/brainid.tolim.cn/v1/authorize/app/oauth2/device_authorization",
-            ),
-            (
-                "GET",
-                "/apis/brainid.tolim.cn/v1/authorize/app/oauth2/device_verification",
-            ),
-            (
-                "POST",
-                "/apis/brainid.tolim.cn/v1/authorize/app/oauth2/device_verification",
-            ),
-            (
-                "GET",
-                "/apis/brainid.tolim.cn/v1/authorize/sample-app/oauth2/auth",
-            ),
-            (
-                "POST",
-                "/apis/brainid.tolim.cn/v1/authorize/sample-app/oauth2/auth",
-            ),
+            ("POST", "/connect/app/device_authorization"),
+            ("GET", "/connect/app/device_verification"),
+            ("POST", "/connect/app/device_verification"),
+            ("GET", "/connect/sample-app/authorize"),
+            ("POST", "/connect/sample-app/authorize"),
         ];
         for (method, path) in cases {
             assert!(

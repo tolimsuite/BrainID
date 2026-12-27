@@ -7,13 +7,13 @@ use axum::{Json, Router};
 use brainid_communal::entity::account::row::UserRow;
 use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
 use brainid_communal::enums::{CheckValidityType, UserStatus};
+use brainid_core::user_group::{DynamicGroupError, GROUP_TYPE_DYNAMIC, GROUP_TYPE_STATIC};
 use brainid_core::web::API_PREFIX;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::repository::page::{Page, PageModel, Pagination};
 use brainid_support::util::email::is_email_validate;
 use brainid_support::util::phone::{get_phone_area_code, get_phone_number, is_phone_validate};
-use brainid_user_group::{DynamicGroupError, GROUP_TYPE_DYNAMIC, GROUP_TYPE_STATIC};
 use sqlx::{PgPool, Postgres, QueryBuilder, Row};
 
 use crate::admin_guard::AdminIdentity;
@@ -145,10 +145,10 @@ fn dynamic_group_error(error: DynamicGroupError) -> ApiError {
 
 fn parse_user_group_rule(
     filter_rule: &serde_json::Value,
-) -> ApiResult<brainid_user_group::GroupRule> {
-    let rule =
-        brainid_user_group::parse_rule(&filter_rule.to_string()).map_err(dynamic_group_error)?;
-    brainid_user_group::validate_rule(&rule).map_err(dynamic_group_error)?;
+) -> ApiResult<brainid_core::user_group::GroupRule> {
+    let rule = brainid_core::user_group::parse_rule(&filter_rule.to_string())
+        .map_err(dynamic_group_error)?;
+    brainid_core::user_group::validate_rule(&rule).map_err(dynamic_group_error)?;
     Ok(rule)
 }
 
@@ -207,7 +207,7 @@ async fn ensure_dynamic_user_group(pool: &PgPool, id: &str) -> ApiResult<()> {
     Ok(())
 }
 
-fn preview_user_result(user: &brainid_user_group::PreviewUser) -> UserGroupMemberListResult {
+fn preview_user_result(user: &brainid_core::user_group::PreviewUser) -> UserGroupMemberListResult {
     UserGroupMemberListResult {
         id: Some(user.id.clone()),
         username: user.username.clone(),
@@ -625,8 +625,7 @@ async fn change_user_status(
         ))));
     }
     let _ = identity;
-    // legacy's UserRepository.updateUserStatus is a bulk JPQL update of status only;
-    // it does not run JPA auditing, so updateTime/updateBy stay untouched.
+
     let updated = sqlx::query(
         "UPDATE brainid_user SET status_ = $1 WHERE id_ = $2 AND (is_deleted IS NULL OR is_deleted = FALSE)",
     )
@@ -973,7 +972,7 @@ async fn user_group_create(
     let id = uuid::Uuid::new_v4().to_string();
     let mut tx = state.pool.begin().await?;
     if let Some((rule, _)) = &dynamic_rule {
-        brainid_user_group::validate_rule_references(&mut tx, Some(&id), rule)
+        brainid_core::user_group::validate_rule_references(&mut tx, Some(&id), rule)
             .await
             .map_err(dynamic_group_error)?;
     }
@@ -999,7 +998,7 @@ async fn user_group_create(
         .bind(&actor)
         .execute(&mut *tx)
         .await?;
-        brainid_user_group::request_group_refresh_in_transaction(&mut tx, &id)
+        brainid_core::user_group::request_group_refresh_in_transaction(&mut tx, &id)
             .await
             .map_err(dynamic_group_error)?;
     }
@@ -1284,7 +1283,7 @@ async fn user_group_update_rule(
         ])));
     };
     let rule = parse_user_group_rule(filter_rule)?;
-    brainid_user_group::validate_rule_references(&mut tx, Some(&id), &rule)
+    brainid_core::user_group::validate_rule_references(&mut tx, Some(&id), &rule)
         .await
         .map_err(dynamic_group_error)?;
     let actor = actor(&identity);
@@ -1313,7 +1312,7 @@ async fn user_group_update_rule(
     .execute(&mut *tx)
     .await?;
     let refresh_status = if enabled {
-        brainid_user_group::request_group_refresh_in_transaction(&mut tx, &id)
+        brainid_core::user_group::request_group_refresh_in_transaction(&mut tx, &id)
             .await
             .map_err(dynamic_group_error)?;
         sqlx::query_scalar("SELECT refresh_status FROM brainid_user_group WHERE id_ = $1")
@@ -1321,7 +1320,7 @@ async fn user_group_update_rule(
             .fetch_one(&mut *tx)
             .await?
     } else {
-        brainid_user_group::REFRESH_STATUS_IDLE.to_string()
+        brainid_core::user_group::REFRESH_STATUS_IDLE.to_string()
     };
     tx.commit().await?;
     Ok(ok_response(UserGroupRefreshResult { refresh_status }))
@@ -1337,7 +1336,7 @@ async fn user_group_preview_rule(
         ])));
     };
     let rule = parse_user_group_rule(filter_rule)?;
-    let preview = brainid_user_group::preview_rule(&state.pool, &rule)
+    let preview = brainid_core::user_group::preview_rule(&state.pool, &rule)
         .await
         .map_err(dynamic_group_error)?;
     let users = preview.users.iter().map(preview_user_result).collect();
@@ -1362,7 +1361,7 @@ async fn user_group_refresh(
     if !group.enabled {
         return Err(dynamic_group_error(DynamicGroupError::Disabled(id.clone())));
     }
-    brainid_user_group::request_group_refresh(&state.pool, &id)
+    brainid_core::user_group::request_group_refresh(&state.pool, &id)
         .await
         .map_err(dynamic_group_error)?;
     let refresh_status: String =
@@ -1402,7 +1401,7 @@ async fn user_group_enable(
     .bind(&actor)
     .execute(&mut *tx)
     .await?;
-    brainid_user_group::request_group_refresh_in_transaction(&mut tx, &id)
+    brainid_core::user_group::request_group_refresh_in_transaction(&mut tx, &id)
         .await
         .map_err(dynamic_group_error)?;
     tx.commit().await?;
@@ -1590,7 +1589,7 @@ async fn user_group_exception_add(
         changed |= result.rows_affected() > 0;
     }
     if changed {
-        brainid_user_group::request_group_refresh_in_transaction(&mut tx, &id)
+        brainid_core::user_group::request_group_refresh_in_transaction(&mut tx, &id)
             .await
             .map_err(dynamic_group_error)?;
     }
@@ -1623,7 +1622,7 @@ async fn user_group_exception_remove(
     .execute(&mut *tx)
     .await?;
     if result.rows_affected() > 0 {
-        brainid_user_group::request_group_refresh_in_transaction(&mut tx, &id)
+        brainid_core::user_group::request_group_refresh_in_transaction(&mut tx, &id)
             .await
             .map_err(dynamic_group_error)?;
     }

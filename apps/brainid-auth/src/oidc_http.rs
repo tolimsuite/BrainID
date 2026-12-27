@@ -58,7 +58,7 @@ use serde_json::Value;
 use crate::oidc::{InternalJwkSource, LogoutTokenDispatch};
 use crate::oidc_device::DeviceAuthorizationStore;
 use crate::password::Argon2PasswordEncoder;
-use crate::ports::PasswordEncoder;
+use crate::ports::{PasswordEncoder, SessionRevocation};
 use crate::token_generator::JwtTokenGenerator;
 
 pub const SESSION_AUTHENTICATION_ATTRIBUTE: &str = "brainid.auth.authentication";
@@ -76,10 +76,6 @@ pub struct SessionAuthentication {
 }
 
 impl SessionAuthentication {
-    /// Factor authorities stored on the session authentication (legacy `FactorGrantedAuthority`
-    /// strings such as `FACTOR_PASSWORD` or `FACTOR_remember_me`). Sessions written before the
-    /// authorities were serialized fall back to the password factor the previous loader always
-    /// synthesized.
     pub fn factor_authorities(&self, issued_at: DateTime<Utc>) -> Vec<FactorAuthority> {
         let authorities: Vec<FactorAuthority> = self
             .authorities
@@ -123,8 +119,6 @@ pub trait OidcUserLookup: Send + Sync {
     ) -> Result<Option<UserPrincipal>, BrainIdException>;
 }
 
-/// Password authentication for the resource owner password grant. The lookup is async so the
-/// HTTP handler can use the same PostgreSQL user repository as the interactive login.
 #[async_trait]
 pub trait OidcPasswordAuthenticator: Send + Sync {
     async fn authenticate_password(
@@ -149,21 +143,23 @@ pub struct OidcState {
     pub back_channel_logout: Option<Arc<dyn LogoutTokenDispatch>>,
     pub session_revoked:
         Option<Arc<dyn brainid_core::security::session_termination::SessionRevokedNotifier>>,
-    /// Absolute authorization endpoint URL used for saved requests and consent form actions.
+
     pub authorization_endpoint: String,
     pub password_authenticator: Option<Arc<dyn OidcPasswordAuthenticator>>,
-    /// RFC 8628 device authorization storage (shared by the internal and app-scoped endpoints).
+
     pub device_authorizations: Option<Arc<dyn DeviceAuthorizationStore>>,
-    /// Absolute end-user verification URI used for the device authorization response.
+
     pub device_verification_uri: String,
-    /// App-scoped clients use legacy's NoOp client-secret encoder; internal clients use Argon2.
+
     pub app_scoped: bool,
-    /// App-scoped ID token lifetime (`idTokenTimeToLive`); internal tokens keep the 30 minute default.
+
     pub id_token_time_to_live: Option<chrono::Duration>,
-    /// App-scoped OIDC configuration; internal authorization servers keep `None`.
+
     pub app_config: Option<brainid_application_oidc::OidcProtocolConfig>,
-    // Used to record session applications and enqueue logout notifications.
+
     pub pool: Option<sqlx::PgPool>,
+
+    pub redis: Option<redis::aio::ConnectionManager>,
 }
 
 #[derive(Debug, Clone)]
@@ -2527,6 +2523,9 @@ async fn logout_inner(
         Ok(value) => value,
         Err(()) => return internal_error_response(),
     };
+    let username = loaded
+        .as_ref()
+        .map(|(authentication, _)| authentication.username.clone());
     let principal = loaded.map(|(_, principal)| principal);
     let request = LogoutRequest {
         id_token_hint: Some(id_token_hint),
@@ -2566,6 +2565,23 @@ async fn logout_inner(
         response
             .extensions_mut()
             .insert(web::SessionCookie(String::new()));
+        if let Some(username) = username.as_deref()
+            && let (Some(pool), Some(redis)) = (state.pool.as_ref(), state.redis.as_ref())
+        {
+            let revocation = crate::session_termination::PgSessionRevocation::new(
+                redis.clone(),
+                state.back_channel_logout.clone(),
+                state.session_revoked.clone(),
+                pool.clone(),
+            );
+            if revocation
+                .revoke_and_expire_sessions(username, None)
+                .await
+                .is_err()
+            {
+                return internal_error_response();
+            }
+        }
     }
     response
 }
@@ -2980,6 +2996,7 @@ mod tests {
             id_token_time_to_live: None,
             app_config,
             pool,
+            redis: None,
         };
         let app = app_for(state.clone());
         Fixture {

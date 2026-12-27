@@ -137,6 +137,37 @@ impl RedisLocalSessionRegistry {
     }
 }
 
+fn remove_bd_token_session(url: &str, session_id: &str) -> Result<(), RabbitMqError> {
+    let url = url.to_string();
+    let session_id = session_id.to_string();
+    let result = std::thread::Builder::new()
+        .name("brainid-bd-token-revocation".to_string())
+        .spawn(move || -> Result<(), String> {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|error| error.to_string())?;
+            runtime.block_on(async move {
+                let client = redis::Client::open(url).map_err(|error| error.to_string())?;
+                let connection = redis::aio::ConnectionManager::new(client)
+                    .await
+                    .map_err(|error| error.to_string())?;
+                let store = brainid_bd_token::session::SessionStore::from_redis_for_login_type(
+                    connection,
+                    brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+                );
+                store
+                    .delete_session(&session_id)
+                    .await
+                    .map_err(|error| error.to_string())
+            })
+        })
+        .map_err(transport)?
+        .join()
+        .map_err(|_| RabbitMqError::Transport("bd-token revocation thread panicked".to_string()))?;
+    result.map_err(RabbitMqError::Transport)
+}
+
 impl SessionRegistry for RedisLocalSessionRegistry {
     fn remove_session_information(&self, session_id: &str) -> Result<(), RabbitMqError> {
         if session_id.trim().is_empty() {
@@ -161,6 +192,17 @@ impl SessionRegistry for RedisLocalSessionRegistry {
                 .arg(session_id)
                 .query(&mut connection)
                 .map_err(transport)?;
+        }
+        let token_key = format!(
+            "{}token:{session_id}",
+            brainid_bd_token::session::STORAGE_KEY_PREFIX
+        );
+        let exists: bool = redis::cmd("EXISTS")
+            .arg(&token_key)
+            .query(&mut connection)
+            .map_err(transport)?;
+        if exists {
+            remove_bd_token_session(&self.url, session_id)?;
         }
         Ok(())
     }
@@ -295,5 +337,33 @@ mod tests {
             registry.subject_index_key("subject-1"),
             "brainid:oidc:client-session:mgt:subject:subject-1"
         );
+    }
+
+    #[tokio::test]
+    async fn local_session_registry_revokes_bd_token_sso_client_sessions() {
+        let Ok(url) = std::env::var("BRAINID_TEST_REDIS_URL") else {
+            return;
+        };
+        let client = redis::Client::open(url.clone()).expect("redis url");
+        let connection = redis::aio::ConnectionManager::new(client)
+            .await
+            .expect("redis connection");
+        let store = brainid_bd_token::session::SessionStore::from_redis_for_login_type(
+            connection,
+            brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+        );
+        let session_id = uuid::Uuid::new_v4().to_string();
+        store
+            .establish_login(&session_id, "user-core-revoke", None)
+            .await
+            .expect("establish login");
+        assert!(store.is_logged_in(&session_id).await);
+        use brainid_rabbitmq::listener::SessionRegistry;
+
+        let registry = super::RedisLocalSessionRegistry::new(url, "brainid:session");
+        registry
+            .remove_session_information(&session_id)
+            .expect("remove session information");
+        assert!(!store.is_logged_in(&session_id).await);
     }
 }

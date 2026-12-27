@@ -14,11 +14,11 @@ brainid-audit = { workspace = true }
 brainid-authentication-all = { workspace = true }
 brainid-communal = { workspace = true }
 brainid-core = { workspace = true }
+brainid-bd-token = { workspace = true }
 brainid-identity-source-all = { workspace = true }
 brainid-protocol-oidc = { workspace = true }
 brainid-support = { workspace = true }
 brainid-synchronizer = { workspace = true }
-brainid-user-group = { workspace = true }
 axum = { workspace = true, features = ["multipart"] }
 tokio = { workspace = true }
 tracing = { workspace = true }

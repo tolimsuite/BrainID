@@ -109,30 +109,37 @@ enum SessionState {
     Admin(AdminIdentity),
 }
 
+fn security_context_value(value: &Value) -> Option<Value> {
+    let value = match value {
+        Value::String(text) => serde_json::from_str::<Value>(text).ok()?,
+        other => other.clone(),
+    };
+    match value {
+        Value::String(text) => serde_json::from_str(&text).ok(),
+        other => Some(other),
+    }
+}
+
 async fn session_state(state: &AppState, headers: &header::HeaderMap) -> SessionState {
     let Some(session_id) = cookies_session_id(headers) else {
         return SessionState::Missing;
     };
-    let mut redis = state.redis.clone();
-    let entries: HashMap<String, String> = match redis::cmd("HGETALL")
-        .arg(format!("{SESSION_NAMESPACE}{session_id}"))
-        .query_async(&mut redis)
-        .await
-    {
-        Ok(entries) => entries,
+    let session = match state.oidc_client.store.load_session(&session_id).await {
+        Ok(Some(session)) => session,
+        Ok(None) => return SessionState::Missing,
         Err(error) => {
-            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.mgt.session.read_failed"));
+            tracing::error!(
+                %error,
+                "{}",
+                brainid_support::i18n::Messages::get0("log.mgt.session.read_failed")
+            );
             return SessionState::Missing;
         }
     };
-    if entries.is_empty() {
-        return SessionState::Missing;
-    }
-    let now = chrono::Utc::now().timestamp_millis();
-    if session_expired(&entries, now) {
-        return SessionState::Missing;
-    }
-    let Some(context) = parse_security_context(&entries) else {
+    let Some(context) = session.attributes.get(BRAINID_SECURITY_CONTEXT) else {
+        return SessionState::Existing;
+    };
+    let Some(context) = security_context_value(context) else {
         return SessionState::Existing;
     };
     match admin_identity_from_context(&context, &session_id) {

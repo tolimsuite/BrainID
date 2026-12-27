@@ -25,14 +25,24 @@ pub struct CsrfRejection {
 }
 
 pub async fn enforce(
-    mut request: Request,
+    request: Request,
     next: Next,
     ignored: fn(&Method, &str) -> bool,
     failure_mode: CsrfFailureMode,
 ) -> Response {
+    enforce_in_scope(request, next, ignored, failure_mode, web::is_api_path).await
+}
+
+pub async fn enforce_in_scope(
+    mut request: Request,
+    next: Next,
+    ignored: fn(&Method, &str) -> bool,
+    failure_mode: CsrfFailureMode,
+    in_scope: fn(&str) -> bool,
+) -> Response {
     let method = request.method().clone();
     let path = request.uri().path().to_string();
-    if !web::is_api_path(&path) || is_safe_method(&method) || ignored(&method, &path) {
+    if !in_scope(&path) || is_safe_method(&method) || ignored(&method, &path) {
         return next.run(request).await;
     }
     if has_valid_token(&mut request).await {
