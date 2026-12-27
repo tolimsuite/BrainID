@@ -1,4 +1,4 @@
-use brainid_user_group::{
+use brainid_core::user_group::{
     DynamicGroupError, GROUP_TYPE_DYNAMIC, GROUP_TYPE_STATIC, GroupRule, preview_rule,
     process_pending_refresh, refresh_all_dynamic_groups, refresh_group,
     refresh_group_in_transaction, request_group_refresh, request_group_refresh_in_transaction,
@@ -11,8 +11,8 @@ use sqlx::{PgPool, Row};
 const SUBTREE_RULE: &str = r#"{"match":"all","conditions":[{"field":"organization","operator":"in_subtree","value":["org-root"]}]}"#;
 
 fn rule(raw: &str) -> GroupRule {
-    let parsed = brainid_user_group::parse_rule(raw).expect("valid rule JSON");
-    brainid_user_group::validate_rule(&parsed).expect("valid rule");
+    let parsed = brainid_core::user_group::parse_rule(raw).expect("valid rule JSON");
+    brainid_core::user_group::validate_rule(&parsed).expect("valid rule");
     parsed
 }
 
@@ -349,7 +349,7 @@ async fn refresh_group_with_rule(
     pool: &PgPool,
     group_id: &str,
     raw_rule: &str,
-) -> brainid_user_group::RefreshResult {
+) -> brainid_core::user_group::RefreshResult {
     sqlx::query("UPDATE brainid_user_group SET filter_rule = $1 WHERE id_ = $2")
         .bind(raw_rule)
         .bind(group_id)
@@ -537,8 +537,8 @@ fn user_group_rule(ids: &[&str]) -> GroupRule {
         "match": "all",
         "conditions": [{"field": "userGroup", "operator": "in", "value": ids}],
     });
-    let parsed = brainid_user_group::parse_rule(&value.to_string()).expect("valid rule JSON");
-    brainid_user_group::validate_rule(&parsed).expect("valid rule");
+    let parsed = brainid_core::user_group::parse_rule(&value.to_string()).expect("valid rule JSON");
+    brainid_core::user_group::validate_rule(&parsed).expect("valid rule");
     parsed
 }
 

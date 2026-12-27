@@ -1,12 +1,12 @@
 use chrono::Utc;
 use sqlx::{PgConnection, PgPool, Row};
 
-use crate::GROUP_TYPE_DYNAMIC;
-use crate::error::DynamicGroupError;
-use crate::references::collect_references;
-use crate::rule::parse_rule;
-use crate::service::refresh_group;
-use crate::time::utc_to_shanghai_naive;
+use crate::user_group::GROUP_TYPE_DYNAMIC;
+use crate::user_group::error::DynamicGroupError;
+use crate::user_group::references::collect_references;
+use crate::user_group::rule::parse_rule;
+use crate::user_group::service::refresh_group;
+use crate::user_group::time::utc_to_shanghai_naive;
 
 pub const REFRESH_STATUS_IDLE: &str = "idle";
 pub const REFRESH_STATUS_PENDING: &str = "pending";

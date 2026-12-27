@@ -3,10 +3,10 @@ use std::collections::HashSet;
 use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeDelta, Utc};
 use serde_json::Value;
 
-use crate::rule::{
+use crate::user_group::rule::{
     GroupRule, MAX_WITHIN_DAYS, RuleCondition, RuleField, RuleMatch, RuleNode, RuleOperator,
 };
-use crate::time::{date_shanghai_to_utc, naive_shanghai_to_utc, parse_rule_time};
+use crate::user_group::time::{date_shanghai_to_utc, naive_shanghai_to_utc, parse_rule_time};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UserCandidate {
@@ -364,8 +364,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::rule::{parse_rule, validate_rule};
-    use crate::time::utc_to_shanghai_naive;
+    use crate::user_group::rule::{parse_rule, validate_rule};
+    use crate::user_group::time::utc_to_shanghai_naive;
 
     fn now() -> DateTime<Utc> {
         DateTime::parse_from_rfc3339("2026-06-01T00:00:00Z")
