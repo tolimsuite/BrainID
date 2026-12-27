@@ -54,31 +54,24 @@ fn parse_jwt_subject_type(raw: &str) -> Option<JwtIdTokenSubjectType> {
     })
 }
 
-/// legacy's Redis template prepends the configured cache key prefix (`brainid:`).
 const PROTOCOL_CACHE_KEY_PREFIX: &str = "brainid:";
 
-/// Hibernate stores `legacy.time.Duration` columns as nanoseconds; legacy exposes
-/// `Duration.toSeconds()` as a string in `JwtProtocolConfig.idTokenTimeToLive`.
 fn jwt_duration_seconds_from_db(value: Option<i64>) -> Option<String> {
     value.map(|nanos| (nanos / 1_000_000_000).to_string())
 }
 
-/// legacy's RedisTemplate prefixes the Redis key but its value serializer writes the
-/// correlation set members without the cache prefix.
 fn member_without_cache_prefix(key: &str) -> String {
     key.strip_prefix(PROTOCOL_CACHE_KEY_PREFIX)
         .unwrap_or(key)
         .to_string()
 }
 
-/// Loads the JWT protocol configuration plus the `jwt_encrypt` app certificate,
-/// mirroring `JwtApplicationServiceBase.getProtocolConfig`.
 pub async fn load_jwt_config(
     pool: &PgPool,
     app_code: &str,
 ) -> Result<Option<JwtProtocolConfig>, ApiError> {
     let row = sqlx::query(
-        "SELECT a.id_, a.name_, a.code_, a.client_id, a.client_secret, a.template_, a.is_configured, jc.redirect_url, jc.target_link_url, jc.binding_type, jc.id_token_subject_type, jc.id_token_time_to_live, jc.post_logout_redirect_uri FROM brainid_app a JOIN brainid_app_jwt_config jc ON jc.app_id = a.id_ AND (jc.is_deleted IS NULL OR jc.is_deleted = FALSE) WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LIMIT 1",
+        "SELECT a.id_, a.name_, a.code_, a.client_id, a.client_secret, a.template_, a.is_configured, a.logout_notification_url, jc.redirect_url, jc.target_link_url, jc.binding_type, jc.id_token_subject_type, jc.id_token_time_to_live, jc.post_logout_redirect_uri FROM brainid_app a JOIN brainid_app_jwt_config jc ON jc.app_id = a.id_ AND (jc.is_deleted IS NULL OR jc.is_deleted = FALSE) WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LIMIT 1",
     )
     .bind(app_code)
     .fetch_optional(pool)
@@ -86,6 +79,10 @@ pub async fn load_jwt_config(
     let Some(row) = row else {
         return Ok(None);
     };
+    let logout_notification_url: Option<String> = row.try_get("logout_notification_url")?;
+    if !logout_notification_url.is_some_and(|value| !value.trim().is_empty()) {
+        return Err(ApiError::from(app_not_config_exception()));
+    }
     let app_id: String = row.try_get("id_")?;
     let cert = sqlx::query(
         "SELECT private_key, public_key FROM brainid_app_cert WHERE app_id = $1 AND using_type = 'jwt_encrypt' AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
@@ -135,8 +132,6 @@ pub async fn load_jwt_config(
     Ok(Some(config))
 }
 
-/// Synchronous adapter around the already-loaded default app account. Persistence of
-/// the issued authorization is performed asynchronously after the provider succeeds.
 struct StaticJwtAuthorizationService {
     account: Option<JwtLoginAccount>,
 }
@@ -193,7 +188,6 @@ fn jwt_subject(
     }
 }
 
-/// Redis keys used by `RedisJwtAuthorizationService` for a stored authorization.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JwtRedisKeys {
     pub cid_to_authorizations: String,
@@ -220,7 +214,6 @@ pub fn jwt_redis_keys(client_id: &str, authorization_id: &str) -> JwtRedisKeys {
     }
 }
 
-/// Saves the authorization using the key layout of the legacy `RedisJwtAuthorizationService`.
 pub async fn save_jwt_authorization(
     redis: &mut ConnectionManager,
     authorization: &JwtAuthentication,
@@ -278,7 +271,6 @@ pub async fn save_jwt_authorization(
     Ok(())
 }
 
-/// Entry point for `/authorize/jwt/{appCode}/sso` and `/initiator` (GET or POST).
 pub async fn jwt_sso_dispatch(
     State(state): State<AppState>,
     Path(app_code): Path<String>,
@@ -304,7 +296,8 @@ async fn jwt_sso_inner(
     }
     let session_user = crate::cas_hosting::optional_protocol_user(state, &request.headers).await?;
     if let Some(session_user) = session_user.as_ref()
-        && !session_user.user.has_application(app_code)
+        && !crate::cas_hosting::has_application_access(state, &session_user.user.id, app_code)
+            .await?
     {
         return Err(ApiError::forbidden(Messages::get0(
             "error.communal.app.access_denied",
@@ -358,7 +351,7 @@ async fn jwt_sso_inner(
     };
     let session_id = session_user.session_id.clone();
     let provider = JwtLoginAuthenticationTokenProvider::new(&authorization_service);
-    match provider.authenticate(token, &crate::uc_public_base_url(), &session_id) {
+    match provider.authenticate(token, &crate::auth_public_base_url(), &session_id) {
         Err(error) => {
             crate::protocol_audit::publish_protocol_authentication(
                 state,
@@ -392,7 +385,7 @@ async fn jwt_sso_inner(
             };
             let issuer = format!(
                 "{}{}",
-                crate::uc_public_base_url(),
+                crate::auth_public_base_url(),
                 JWT_SSO_PATH.replace(APP_CODE_VARIABLE, &config.app_code)
             );
             let stored = JwtAuthentication::new(
@@ -455,7 +448,6 @@ async fn jwt_sso_inner(
     }
 }
 
-/// Entry point for `/authorize/jwt/{appCode}/slo` (GET or POST).
 pub async fn jwt_slo_dispatch(
     State(state): State<AppState>,
     Path(app_code): Path<String>,
@@ -530,15 +522,13 @@ async fn jwt_slo_inner(
             if token.requires_session_logout()
                 && let Some(session_user) = session_user.as_ref()
             {
-                let mut redis = state.redis.clone();
                 crate::logout_notification::terminate_central_session(
                     state,
                     &session_user.session_id,
                     &session_user.username,
                 )
                 .await;
-                delete_session(&mut redis, &session_user.session_id, &session_user.username)
-                    .await?;
+                delete_session(state, &session_user.session_id, &session_user.username).await?;
             }
             Ok(crate::protocol_support::logout_redirect_response(
                 token.post_logout_redirect_uri.unwrap_or_default(),

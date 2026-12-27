@@ -122,7 +122,7 @@ mod tests {
                 .protocol_endpoint
                 .expect("endpoint is set")
                 .idp_sso_endpoint,
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/jwt/jwt-app/sso"
+            "https://uc.example.com/connect/jwt-app/jwt/sso"
         );
     }
 

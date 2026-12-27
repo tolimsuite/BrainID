@@ -615,7 +615,7 @@ mod tests {
         assert_eq!(value["idTokenTimeToLive"], "600");
         assert_eq!(
             value["protocolEndpoint"]["idpSsoEndpoint"],
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/jwt/jwt-app/sso"
+            "https://uc.example.com/connect/jwt-app/jwt/sso"
         );
     }
 

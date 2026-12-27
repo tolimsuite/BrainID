@@ -34,7 +34,7 @@ use chrono::{Local, TimeZone, Utc};
 use sqlx::{PgPool, Row};
 
 use crate::AppState;
-use crate::authentication::uc_login_url;
+use crate::authentication::auth_login_url;
 use crate::cas_hosting::redirect_response;
 use crate::error::ApiError;
 use crate::protocol_support::{
@@ -43,8 +43,6 @@ use crate::protocol_support::{
 };
 use crate::session::delete_session;
 
-/// Redis-backed SAML replay cache (`protocol:saml:replay:<sha256(appId:requestId)>`,
-/// 300 second TTL), falling back to the in-process cache if Redis is unreachable.
 pub struct RedisSamlReplayCache {
     redis_url: String,
     fallback: InMemorySamlReplayCache,
@@ -66,7 +64,6 @@ pub fn saml_replay_key(app_id: &str, request_id: &str) -> String {
     )
 }
 
-/// Hibernate stores `legacy.time.Duration` columns as nanoseconds.
 fn saml_duration_from_db(value: Option<i64>) -> Option<chrono::Duration> {
     value.map(chrono::Duration::nanoseconds)
 }
@@ -124,14 +121,12 @@ fn parse_saml_name_id_value_type(raw: &str) -> Option<SamlNameIdValueType> {
     })
 }
 
-/// Loads the SAML protocol configuration plus the `saml_signing` app certificate,
-/// mirroring `SamlApplicationServiceBase.getProtocolConfig`.
 pub async fn load_saml_config(
     pool: &PgPool,
     app_code: &str,
 ) -> Result<Option<SamlProtocolConfig>, ApiError> {
     let row = sqlx::query(
-        "SELECT a.id_, a.name_, a.code_, a.client_id, a.client_secret, a.template_, a.is_configured, sc.sp_entity_id, sc.acs_url, sc.name_id_format, sc.name_id_value_type, sc.assertion_time_to_live, sc.sign_assertion, sc.slo_url, sc.sp_signing_certificate, sc.require_signed_requests, sc.encrypt_assertion, sc.sp_encryption_certificate FROM brainid_app a JOIN brainid_app_saml_config sc ON sc.app_id = a.id_ AND (sc.is_deleted IS NULL OR sc.is_deleted = FALSE) WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LIMIT 1",
+        "SELECT a.id_, a.name_, a.code_, a.client_id, a.client_secret, a.template_, a.is_configured, a.logout_notification_url, sc.sp_entity_id, sc.acs_url, sc.name_id_format, sc.name_id_value_type, sc.assertion_time_to_live, sc.sign_assertion, sc.slo_url, sc.sp_signing_certificate, sc.require_signed_requests, sc.encrypt_assertion, sc.sp_encryption_certificate FROM brainid_app a JOIN brainid_app_saml_config sc ON sc.app_id = a.id_ AND (sc.is_deleted IS NULL OR sc.is_deleted = FALSE) WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LIMIT 1",
     )
     .bind(app_code)
     .fetch_optional(pool)
@@ -139,6 +134,10 @@ pub async fn load_saml_config(
     let Some(row) = row else {
         return Ok(None);
     };
+    let logout_notification_url: Option<String> = row.try_get("logout_notification_url")?;
+    if !logout_notification_url.is_some_and(|value| !value.trim().is_empty()) {
+        return Err(ApiError::from(app_not_config_exception()));
+    }
     let app_id: String = row.try_get("id_")?;
     let cert = sqlx::query(
         "SELECT private_key, cert_ FROM brainid_app_cert WHERE app_id = $1 AND using_type = 'saml_signing' AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
@@ -331,7 +330,6 @@ fn saml_http_request(request: &ProtocolRequest) -> SamlHttpRequest {
     )
 }
 
-/// GET `/authorize/saml/{appCode}/metadata`.
 pub async fn saml_metadata_dispatch(
     State(state): State<AppState>,
     Path(app_code): Path<String>,
@@ -349,7 +347,7 @@ async fn saml_metadata_inner(state: &AppState, app_code: &str) -> Result<Respons
     if config.configured != Some(true) {
         return Err(ApiError::from(app_not_config_exception()));
     }
-    let urls = SamlEndpointUrls::new(crate::uc_public_base_url());
+    let urls = SamlEndpointUrls::new(crate::auth_public_base_url());
     match SamlMetadataGenerator.generate(&config, &urls) {
         Ok(metadata) => Ok(response_with_content_type(
             StatusCode::OK,
@@ -360,7 +358,6 @@ async fn saml_metadata_inner(state: &AppState, app_code: &str) -> Result<Respons
     }
 }
 
-/// GET/POST `/authorize/saml/{appCode}/sso`.
 pub async fn saml_sso_dispatch(
     State(state): State<AppState>,
     Path(app_code): Path<String>,
@@ -386,14 +383,15 @@ async fn saml_sso_inner(
     }
     let session_user = crate::cas_hosting::optional_protocol_user(state, &request.headers).await?;
     if let Some(session_user) = session_user.as_ref()
-        && !session_user.user.has_application(app_code)
+        && !crate::cas_hosting::has_application_access(state, &session_user.user.id, app_code)
+            .await?
     {
         return Err(ApiError::forbidden(Messages::get0(
             "error.communal.app.access_denied",
         )));
     }
     let audit_target = crate::protocol_audit::application_target(&config.app_id, &config.app_name);
-    let urls = SamlEndpointUrls::new(crate::uc_public_base_url());
+    let urls = SamlEndpointUrls::new(crate::auth_public_base_url());
     let http_request = saml_http_request(&request);
     let idp_initiated =
         request.method == Method::GET && !has_text(request.parameter("SAMLRequest"));
@@ -544,7 +542,6 @@ async fn saml_sso_inner(
     Ok(html_response(html))
 }
 
-/// GET/POST `/authorize/saml/{appCode}/slo`.
 pub async fn saml_slo_dispatch(
     State(state): State<AppState>,
     Path(app_code): Path<String>,
@@ -569,7 +566,7 @@ async fn saml_slo_inner(
         return Err(ApiError::from(app_not_config_exception()));
     }
     let http_request = saml_http_request(&request);
-    let urls = SamlEndpointUrls::new(crate::uc_public_base_url());
+    let urls = SamlEndpointUrls::new(crate::auth_public_base_url());
     if has_text(request.parameter("SAMLResponse")) {
         let decoder = SamlLogoutMessageDecoder::new(state.saml_replay.clone());
         return match decoder.decode_logout_response(&http_request, &config, &urls) {
@@ -581,9 +578,9 @@ async fn saml_slo_inner(
                         std::slice::from_ref(&logout_response.issuer),
                     )
                 );
-                Ok(redirect_response(
-                    uc_login_url(&crate::uc_public_base_url()),
-                ))
+                Ok(redirect_response(auth_login_url(
+                    &crate::auth_public_base_url(),
+                )))
             }
             Err(error) => {
                 log_saml_error("log.protocol.saml.logout_request_failed", &error);
@@ -657,14 +654,13 @@ async fn saml_slo_inner(
             crate::protocol_audit::application_target(&config.app_id, &config.app_name),
             &crate::protocol_audit::actor_from_session_user(session_user),
         );
-        let mut redis = state.redis.clone();
         crate::logout_notification::terminate_central_session(
             state,
             &session_user.session_id,
             &session_user.username,
         )
         .await;
-        delete_session(&mut redis, &session_user.session_id, &session_user.username).await?;
+        delete_session(state, &session_user.session_id, &session_user.username).await?;
     }
     Ok(crate::protocol_support::logout_redirect_response(
         redirect_url,
@@ -672,7 +668,6 @@ async fn saml_slo_inner(
     ))
 }
 
-/// GET `/authorize/saml/{appCode}/slo/init`.
 pub async fn saml_slo_init_dispatch(
     State(state): State<AppState>,
     Path(app_code): Path<String>,
@@ -705,7 +700,8 @@ async fn saml_slo_init_inner(
     }
     let session_user = crate::cas_hosting::optional_protocol_user(state, &request.headers).await?;
     if let Some(session_user) = session_user.as_ref()
-        && !session_user.user.has_application(app_code)
+        && !crate::cas_hosting::has_application_access(state, &session_user.user.id, app_code)
+            .await?
     {
         return Err(ApiError::forbidden(Messages::get0(
             "error.communal.app.access_denied",
@@ -718,7 +714,7 @@ async fn saml_slo_init_inner(
             request.is_html(),
         ));
     };
-    let urls = SamlEndpointUrls::new(crate::uc_public_base_url());
+    let urls = SamlEndpointUrls::new(crate::auth_public_base_url());
     let saml_user = saml_user_from_protocol_user(&session_user.user);
     let request_xml =
         match SamlLogoutMessageGenerator.generate_logout_request(&config, &saml_user, &urls) {
@@ -757,14 +753,13 @@ async fn saml_slo_init_inner(
             crate::protocol_audit::application_target(&config.app_id, &config.app_name),
             &crate::protocol_audit::actor_from_session_user(&session_user),
         );
-        let mut redis = state.redis.clone();
         crate::logout_notification::terminate_central_session(
             state,
             &session_user.session_id,
             &session_user.username,
         )
         .await;
-        delete_session(&mut redis, &session_user.session_id, &session_user.username).await?;
+        delete_session(state, &session_user.session_id, &session_user.username).await?;
     }
     Ok(crate::protocol_support::logout_redirect_response(
         redirect_url,
@@ -1102,7 +1097,7 @@ mod tests {
         );
         let request = ProtocolRequest {
             method: Method::POST,
-            path: "/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso".to_string(),
+            path: "/connect/app-code/saml/sso".to_string(),
             query: None,
             headers,
             body: axum::body::Bytes::new(),

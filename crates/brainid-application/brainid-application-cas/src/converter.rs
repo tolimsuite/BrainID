@@ -121,11 +121,11 @@ mod tests {
         let endpoint = result.protocol_endpoint.expect("endpoint is set");
         assert_eq!(
             endpoint.idp_login_endpoint,
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/cas/cas-app/login"
+            "https://uc.example.com/connect/cas-app/cas/login"
         );
         assert_eq!(
             endpoint.idp_p3_proxy_validate_endpoint,
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/cas/cas-app/p3/proxyValidate"
+            "https://uc.example.com/connect/cas-app/cas/p3/proxyValidate"
         );
     }
 

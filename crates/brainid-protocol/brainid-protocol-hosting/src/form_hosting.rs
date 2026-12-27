@@ -49,14 +49,12 @@ fn parse_form_submit_type(raw: &str) -> Option<FormSubmitType> {
     })
 }
 
-/// Loads the form protocol configuration for an app code from the application and
-/// `brainid_app_form_config` tables, mirroring `AppFormConfigRepository.findByAppCode`.
 pub async fn load_form_config(
     pool: &PgPool,
     app_code: &str,
 ) -> Result<Option<FormProtocolConfig>, ApiError> {
     let row = sqlx::query(
-        "SELECT a.id_, a.name_, a.code_, a.client_id, a.client_secret, a.template_, a.is_configured, fc.login_url, fc.username_field, fc.password_field, fc.password_encrypt_type, fc.password_encrypt_key, fc.username_encrypt_type, fc.username_encrypt_key, fc.submit_type, fc.other_field::text AS other_field FROM brainid_app a JOIN brainid_app_form_config fc ON fc.app_id = a.id_ AND (fc.is_deleted IS NULL OR fc.is_deleted = FALSE) WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LIMIT 1",
+        "SELECT a.id_, a.name_, a.code_, a.client_id, a.client_secret, a.template_, a.is_configured, a.logout_notification_url, fc.login_url, fc.username_field, fc.password_field, fc.password_encrypt_type, fc.password_encrypt_key, fc.username_encrypt_type, fc.username_encrypt_key, fc.submit_type, fc.other_field::text AS other_field FROM brainid_app a JOIN brainid_app_form_config fc ON fc.app_id = a.id_ AND (fc.is_deleted IS NULL OR fc.is_deleted = FALSE) WHERE a.code_ = $1 AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LIMIT 1",
     )
     .bind(app_code)
     .fetch_optional(pool)
@@ -64,6 +62,10 @@ pub async fn load_form_config(
     let Some(row) = row else {
         return Ok(None);
     };
+    let logout_notification_url: Option<String> = row.try_get("logout_notification_url")?;
+    if !logout_notification_url.is_some_and(|value| !value.trim().is_empty()) {
+        return Err(ApiError::from(app_not_config_exception()));
+    }
     let other_field_text: Option<String> = row.try_get("other_field")?;
     let other_field: Vec<OtherField> = other_field_text
         .as_deref()
@@ -107,7 +109,6 @@ pub async fn load_form_config(
     Ok(Some(config))
 }
 
-/// Form authorization backed by the default app account stored for the current user.
 struct UcFormAuthorizationService {
     store: PostgresAppAccountStore,
 }
@@ -164,7 +165,6 @@ fn form_server_error(is_html: bool) -> Response {
     form_error_response_to_http(&error, is_html)
 }
 
-/// Entry point for both `/authorize/form/{appCode}/sso` and `/initiator` (GET or POST).
 pub async fn form_dispatch(
     State(state): State<AppState>,
     Path(app_code): Path<String>,
@@ -190,7 +190,8 @@ async fn form_dispatch_inner(
     }
     let session_user = crate::cas_hosting::optional_protocol_user(state, &request.headers).await?;
     if let Some(session_user) = session_user.as_ref()
-        && !session_user.user.has_application(app_code)
+        && !crate::cas_hosting::has_application_access(state, &session_user.user.id, app_code)
+            .await?
     {
         return Err(ApiError::forbidden(Messages::get0(
             "error.communal.app.access_denied",

@@ -512,7 +512,7 @@ mod tests {
         assert_eq!(value["ticketTimeToLive"], "90");
         assert_eq!(
             value["protocolEndpoint"]["idpLoginEndpoint"],
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/cas/cas-app/login"
+            "https://uc.example.com/connect/cas-app/cas/login"
         );
     }
 

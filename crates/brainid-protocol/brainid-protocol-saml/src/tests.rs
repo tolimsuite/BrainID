@@ -338,7 +338,7 @@ fn generates_logout_request_and_response_messages() {
     let now = Utc::now();
     let request = generator
         .generate_logout_request_at(
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            "https://uc.example.com/connect/app-code/saml",
             Some("https://sp.example.com/slo"),
             "alice",
             SamlNameIdFormat::Unspecified.uri(),
@@ -358,7 +358,7 @@ fn generates_logout_request_and_response_messages() {
     );
     let response = generator
         .generate_logout_response_at(
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            "https://uc.example.com/connect/app-code/saml",
             Some("https://sp.example.com/slo"),
             Some("_logout1"),
             now,
@@ -840,9 +840,9 @@ fn xml_signature_accepts_exc_c14n_with_comments_canonicalization_method() {
 fn metadata_contains_entity_endpoints_certificate_and_name_formats() {
     let metadata = SamlMetadataGenerator
         .generate_with_values(
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso",
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/slo",
+            "https://uc.example.com/connect/app-code/saml",
+            "https://uc.example.com/connect/app-code/saml/sso",
+            "https://uc.example.com/connect/app-code/saml/slo",
             Some(&idp().certificate_pem),
             true,
         )
@@ -852,7 +852,7 @@ fn metadata_contains_entity_endpoints_certificate_and_name_formats() {
     assert_eq!(root.tag_name().namespace(), Some(SAML_METADATA_NS));
     assert_eq!(
         root.attribute("entityID"),
-        Some("https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code")
+        Some("https://uc.example.com/connect/app-code/saml")
     );
     assert!(metadata.contains("<ds:X509Certificate>"));
     assert!(metadata.contains(REDIRECT_BINDING));
@@ -926,7 +926,7 @@ fn response_generator_signs_assertion_with_name_id_and_attributes() {
             &sample_user(),
             &sample_authn_request(),
             "session-id",
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            "https://uc.example.com/connect/app-code/saml",
             Utc::now(),
         )
         .expect("response generated");
@@ -1002,7 +1002,7 @@ fn response_generator_signs_response_and_supports_idp_initiated_sso() {
             &sample_user(),
             &request,
             "",
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            "https://uc.example.com/connect/app-code/saml",
             Utc::now(),
         )
         .expect("response generated");
@@ -1118,7 +1118,7 @@ fn response_generator_encrypts_signed_assertion_for_sp() {
             &sample_user(),
             &sample_authn_request(),
             "session-id",
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code",
+            "https://uc.example.com/connect/app-code/saml",
             Utc::now(),
         )
         .expect("response generated");
@@ -1269,23 +1269,23 @@ fn protocol_config_drives_metadata_and_response_generation() {
     let urls = SamlEndpointUrls::new("https://uc.example.com");
     assert_eq!(
         urls.entity_id("app-code"),
-        "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code"
+        "https://uc.example.com/connect/app-code/saml"
     );
     assert_eq!(
         urls.metadata_url("app-code"),
-        "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/metadata"
+        "https://uc.example.com/connect/app-code/saml/metadata"
     );
     assert_eq!(
         urls.sso_url("app-code"),
-        "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/sso"
+        "https://uc.example.com/connect/app-code/saml/sso"
     );
     assert_eq!(
         urls.slo_url("app-code"),
-        "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/slo"
+        "https://uc.example.com/connect/app-code/saml/slo"
     );
     assert_eq!(
         urls.slo_init_url("app-code"),
-        "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/app-code/slo/init"
+        "https://uc.example.com/connect/app-code/saml/slo/init"
     );
 
     let metadata = SamlMetadataGenerator

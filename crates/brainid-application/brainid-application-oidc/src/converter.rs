@@ -242,17 +242,14 @@ mod tests {
             Some(AuthorizationType::Authorization)
         );
         let endpoint = result.protocol_endpoint.expect("endpoint is set");
-        assert_eq!(
-            endpoint.issuer,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-code/oidc"
-        );
+        assert_eq!(endpoint.issuer, "https://auth.example.com/connect/app-code");
         assert_eq!(
             endpoint.token_endpoint,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-code/oauth2/token"
+            "https://auth.example.com/connect/app-code/token"
         );
         assert_eq!(
             endpoint.discovery_endpoint,
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/app-code/oidc/.well-known/openid-configuration"
+            "https://auth.example.com/connect/app-code/.well-known/openid-configuration"
         );
     }
 

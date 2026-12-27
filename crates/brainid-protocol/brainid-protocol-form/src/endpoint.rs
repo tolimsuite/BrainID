@@ -451,7 +451,7 @@ mod tests {
     #[test]
     fn context_access_allows_granted_application_and_rejects_unknown() {
         let matcher = EndpointMatcher::get(FORM_SSO_PATH, true);
-        let path = "/apis/brainid.tolim.cn/v1/authorize/form/app-code/sso";
+        let path = "/connect/app-code/form/sso";
         let denied = authorize_form_request(
             std::slice::from_ref(&matcher),
             &Method::GET,
@@ -493,8 +493,8 @@ mod tests {
     fn endpoint_matchers_cover_form_sso_and_initiator_paths() {
         let matchers = endpoint_matchers();
         for path in [
-            "/apis/brainid.tolim.cn/v1/authorize/form/app-code/sso",
-            "/apis/brainid.tolim.cn/v1/authorize/form/app-code/initiator",
+            "/connect/app-code/form/sso",
+            "/connect/app-code/form/initiator",
         ] {
             let allowed = authorize_form_request(&matchers, &Method::POST, path, None);
             assert_eq!(

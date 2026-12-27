@@ -527,7 +527,7 @@ mod tests {
         assert_eq!(value["loginUrl"], "https://login.example.com");
         assert_eq!(
             value["protocolEndpoint"]["idpSsoEndpoint"],
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/form/form-app/sso"
+            "https://uc.example.com/connect/form-app/form/sso"
         );
     }
 

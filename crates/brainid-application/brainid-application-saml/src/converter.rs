@@ -132,19 +132,19 @@ mod tests {
         let endpoint = result.protocol_endpoint.expect("endpoint is set");
         assert_eq!(
             endpoint.idp_entity_id,
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/saml-app"
+            "https://uc.example.com/connect/saml-app/saml"
         );
         assert_eq!(
             endpoint.idp_metadata_endpoint,
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/saml-app/metadata"
+            "https://uc.example.com/connect/saml-app/saml/metadata"
         );
         assert_eq!(
             endpoint.idp_sso_endpoint,
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/saml-app/sso"
+            "https://uc.example.com/connect/saml-app/saml/sso"
         );
         assert_eq!(
             endpoint.idp_slo_endpoint,
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/saml/saml-app/slo"
+            "https://uc.example.com/connect/saml-app/saml/slo"
         );
     }
 

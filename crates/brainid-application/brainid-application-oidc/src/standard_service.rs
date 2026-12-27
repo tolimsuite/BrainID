@@ -137,7 +137,7 @@ impl ApplicationService for OidcStandardApplicationService {
             .await?;
         let entity = AppOidcConfigEntity {
             app_id: app_id.clone(),
-            // Match legacy HashSet iteration order produced by Sets.newHashSet(...).
+
             client_auth_methods: vec![
                 "client_secret_post".to_string(),
                 "client_secret_basic".to_string(),
@@ -708,7 +708,7 @@ mod tests {
         assert_eq!(value["requireAuthConsent"], true);
         assert_eq!(
             value["protocolEndpoint"]["issuer"],
-            "https://auth.example.com/apis/brainid.tolim.cn/v1/authorize/oidc-app/oidc"
+            "https://auth.example.com/connect/oidc-app"
         );
     }
 

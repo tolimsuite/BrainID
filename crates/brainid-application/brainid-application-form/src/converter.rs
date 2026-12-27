@@ -127,7 +127,7 @@ mod tests {
                 .protocol_endpoint
                 .expect("endpoint is set")
                 .idp_sso_endpoint,
-            "https://uc.example.com/apis/brainid.tolim.cn/v1/authorize/form/form-app/sso"
+            "https://uc.example.com/connect/form-app/form/sso"
         );
     }
 
