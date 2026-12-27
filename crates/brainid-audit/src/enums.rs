@@ -156,7 +156,6 @@ impl TargetType {
     }
 
     pub fn from_code(code: &str) -> Option<Self> {
-        // 0.1.7 published the UC target as "portal"; keep reading those stored documents.
         if code == "portal" {
             return Some(Self::Uc);
         }

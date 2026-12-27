@@ -6,7 +6,7 @@ export default {
   'components.right_content.change-password': '修改密码',
   'components.right_content.logout': '退出登录',
 
-  // excel import component
+
   'component.excel.import.input': '导入',
   'component.excel.import.success': '导入成功',
   'component.excel.import.fail': '导入失败',

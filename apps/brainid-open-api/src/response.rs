@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::status::{OpenApiException, OpenApiStatus};
 
-/// Open API response envelope: `{code, msg, result?, requestId?}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenApiResponse<T> {

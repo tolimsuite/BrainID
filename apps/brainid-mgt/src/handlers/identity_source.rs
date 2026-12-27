@@ -296,7 +296,7 @@ async fn identity_source_create(
         .bind(uuid::Uuid::new_v4().simple().to_string())
         .bind(param.provider.map(|value| value.code_str()))
         .bind(&actor)
-        // legacy's createParamConverterToEntity never copies createParam.remark.
+
         .bind(None::<&str>)
         .execute(&state.pool)
         .await?;

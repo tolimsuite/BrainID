@@ -29,7 +29,7 @@ async function postForm<T = unknown>(
     });
     return data;
   } catch (reason) {
-    // Form login failures answer with a 4xx status and a result envelope.
+
     const envelope = readErrorEnvelope<T>(reason);
     if (envelope) {
       return envelope;

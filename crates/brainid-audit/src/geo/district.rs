@@ -1,5 +1,3 @@
-// Generated from brainid-communal legacy District tables (province and city code mappings).
-
 use pinyin::ToPinyin;
 
 fn match_table(table: &[(&str, &str)], value: &str) -> Option<String> {

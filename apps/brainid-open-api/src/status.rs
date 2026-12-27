@@ -2,9 +2,6 @@ use std::fmt;
 
 use brainid_support::i18n::Messages;
 
-/// Error catalogue of the Open API application.
-///
-/// Codes and message keys form the Open API error contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OpenApiStatus {
     Success,

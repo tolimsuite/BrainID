@@ -51,9 +51,6 @@ impl<L: IdentitySourceEventListener + 'static> IdentitySourceEventListenerRunner
         }
     }
 
-    /// Matches legacy Data Redis's `RedisMessageListenerContainer`, which dispatches
-    /// each channel message to its task executor instead of running the listener
-    /// callback inline. Messages for one source run in order without blocking other sources.
     pub fn dispatch_detached(self: &Arc<Self>, body: String) {
         let source_key = serde_json::from_str::<IdentitySourceEvent>(&body)
             .ok()

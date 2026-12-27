@@ -74,7 +74,7 @@ export const Storage = (): ReactElement => {
       })
       .catch(() => undefined)
       .finally(() => setLoading(false));
-    // The configuration is loaded once when the page opens.
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form]);
 

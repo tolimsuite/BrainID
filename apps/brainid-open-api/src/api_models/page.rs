@@ -1,8 +1,6 @@
 use brainid_support::repository::page::Pagination;
 use serde::{Deserialize, Serialize};
 
-/// legacy `Page` serialises omitted fields for an empty legacy Data page because the
-/// application enables Jackson `NON_NULL`. The optional fields preserve that shape.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenApiPage<T> {
     #[serde(skip_serializing_if = "Option::is_none", default)]

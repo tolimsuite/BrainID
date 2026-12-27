@@ -41,7 +41,7 @@ export const BindIdp = ({ onBack, onRequireMfa }: BindIdpProps): ReactElement =>
       }
       message.error(result.message ?? t('pages.login.error-message'));
     } catch {
-      // Transport failures (502/network) carry no envelope; show a friendly copy instead.
+
       message.error(t('pages.login.network-error'));
     } finally {
       setSubmitting(false);

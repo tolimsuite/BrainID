@@ -9,7 +9,6 @@ use brainid_support::i18n::Messages;
 
 use crate::ports::PasswordEncoder;
 
-/// legacy Security's default Argon2PasswordEncoder parameters.
 pub const ARGON2_MEMORY_KIB: u32 = 1 << 14;
 pub const ARGON2_ITERATIONS: u32 = 2;
 pub const ARGON2_PARALLELISM: u32 = 1;
@@ -90,7 +89,7 @@ mod tests {
     #[test]
     fn verifies_legacy_bcrypt_and_pbkdf2_prefixed_hashes() {
         let encoder = Argon2PasswordEncoder;
-        let bcrypt = "{bcrypt}$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG"; // nosemgrep: generic.secrets.security.detected-bcrypt-hash.detected-bcrypt-hash
+        let bcrypt = "{bcrypt}$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG";
         assert!(encoder.matches("password", bcrypt));
         assert!(!encoder.matches("wrong", bcrypt));
         let pbkdf2 = "{pbkdf2}00112233445566778899aabbccddeeffc03c3f259d236b79a41e1ab1be2e0c4896e75bf997c0bad685ca85fb135a0a4d";

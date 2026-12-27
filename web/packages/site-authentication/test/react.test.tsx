@@ -146,8 +146,8 @@ describe('AuthProvider', () => {
       expect(onLogout).toHaveBeenCalledTimes(1);
     });
     expect(service.logout).toHaveBeenCalledTimes(1);
-    // Route guards watch this state: clearing it before window.location.replace lets them
-    // start a new OIDC authorization request instead of following the logout URL.
+
+
     expect(screen.getByTestId('user').textContent).toBe('admin');
     expect(screen.getByTestId('auth').textContent).toBe('true');
   });

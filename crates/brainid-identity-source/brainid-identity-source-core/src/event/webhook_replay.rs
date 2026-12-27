@@ -5,12 +5,8 @@ use brainid_support::crypto::sha256_hex;
 use brainid_support::exception::BrainIdException;
 use chrono::{DateTime, Utc};
 
-/// Feishu retries at 15s, 5min, 1h and 6h (ordered events can delay retries
-/// even further), so a one-hour window rejects legitimate provider retries.
-/// 24h covers the documented retry cycle and matches the replay-dedupe horizon.
 pub const WEBHOOK_TIMESTAMP_TOLERANCE_MILLIS: i64 = 24 * 60 * 60 * 1000;
-/// Must outlive the acceptance window: an event accepted at the edge of the
-/// window is still deduplicated for the whole time it could be replayed.
+
 pub const WEBHOOK_EVENT_REPLAY_TTL_SECONDS: u64 = 25 * 60 * 60;
 
 pub fn now_millis() -> i64 {
@@ -35,9 +31,6 @@ pub fn parse_provider_timestamp_millis(value: &str) -> Option<i64> {
     }
 }
 
-/// Provider timestamps appear as seconds (including fractional values in v1
-/// Feishu events), milliseconds, and occasionally microseconds (some Feishu
-/// docs/examples). Normalise all three to Unix milliseconds.
 fn normalize_timestamp(timestamp: i64) -> Option<i64> {
     if timestamp >= 1_000_000_000_000_000 {
         Some(timestamp / 1000)
@@ -145,8 +138,7 @@ mod tests {
             Some(1_700_000_000_123)
         );
         assert_eq!(parse_provider_timestamp_millis("not-a-number"), None);
-        // Feishu v1 ts may carry a fractional second; v2/most docs use millis;
-        // some examples use a 16-digit microsecond value.
+
         assert_eq!(
             parse_provider_timestamp_millis("1502199207.7171419"),
             Some(1_502_199_207_717)

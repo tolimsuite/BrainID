@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-/// Access token persisted in Redis and returned by the token endpoint.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct AccessToken {

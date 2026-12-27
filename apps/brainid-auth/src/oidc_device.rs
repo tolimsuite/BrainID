@@ -37,7 +37,6 @@ const DEVICE_ERROR_URI: &str = "https://datatracker.ietf.org/doc/html/rfc8628#se
 const DEVICE_CONSENT_SUCCESS_REDIRECT: &str = "/?success";
 const USER_CODE_ALPHABET: &[u8] = b"BCDFGHJKLMNPQRSTVWXZ";
 
-/// The stored state of an RFC 8628 device authorization session.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DeviceAuthorizationState {
@@ -88,8 +87,6 @@ fn user_code_key(user_code: &str) -> String {
     format!("protocol:oidc:device_user_code:{}", generate_key(user_code))
 }
 
-/// Redis-backed device authorization storage. Keys live under the shared
-/// `brainid:` cache prefix (the passed store is already prefixed).
 pub struct RedisDeviceAuthorizationStore {
     store: std::sync::Arc<dyn KeyValueStore>,
 }
@@ -180,7 +177,6 @@ impl DeviceAuthorizationStore for RedisDeviceAuthorizationStore {
     }
 }
 
-/// In-memory device authorization storage used by route tests.
 #[derive(Default)]
 pub struct MemoryDeviceAuthorizationStore {
     authorizations: Mutex<BTreeMap<String, DeviceAuthorizationState>>,
@@ -716,7 +712,6 @@ fn generated_refresh_token(
     }
 }
 
-/// Handles `grant_type=urn:ietf:params:oauth:grant-type:device_code` at the token endpoint.
 pub fn device_code_token(
     state: &OidcState,
     client_principal: &ClientPrincipal,

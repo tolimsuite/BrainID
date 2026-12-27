@@ -90,7 +90,7 @@ export function AuthProvider({
     if (initialCurrentUser !== undefined) {
       return;
     }
-    // Route guards redirect anonymous visitors and render a retry state for transport failures.
+
     void refresh().catch(() => undefined);
   }, [initialCurrentUser, refresh]);
 
@@ -105,7 +105,7 @@ export function AuthProvider({
       try {
         await loadSession(false, true);
       } catch {
-        // loadSession records transport failures without discarding the current user.
+
         return;
       }
     };
@@ -130,8 +130,8 @@ export function AuthProvider({
     if (!logoutUrl) {
       throw new Error('Logout did not return a redirect URL');
     }
-    // Callers immediately navigate to the SSO logout URL. Do not clear the user state here:
-    // a lower loading state would make the route guard start a fresh login before that navigation.
+
+
     await onLogout?.();
     return logoutUrl;
   }, [onLogout, service]);

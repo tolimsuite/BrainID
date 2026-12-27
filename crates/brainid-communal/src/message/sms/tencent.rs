@@ -341,10 +341,6 @@ impl SmsProviderSend for TencentSmsProviderSend {
             .send_status_set
             .and_then(|statuses| statuses.into_iter().next())
         else {
-            // legacy does `res.getSendStatusSet()[0]` without a null/empty check, so a
-            // response without send statuses throws ArrayIndexOutOfBoundsException /
-            // NullPointerException, which is not caught by `catch (TencentCloudSDKException)`
-            // and aborts delivery (no SmsResponse, no send record).
             Self::log_failure("", &Messages::get0("error.communal.sms.send_failed"));
             return None;
         };

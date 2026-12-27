@@ -15,9 +15,6 @@ fn parse_failed() -> BrainIdException {
     BrainIdException::new(Messages::get0("error.mgt.identity_source.parse_failed"))
 }
 
-/// Mirrors Java's `@JsonPropertyEncrypt` deserialization on stored identity-source configs.
-/// Current Rust releases stored these fields as plaintext, so values that do not decrypt are
-/// kept unchanged and will be encrypted on the next save.
 pub fn decrypt_json(
     provider: Option<IdentitySourceProvider>,
     value: &mut Value,
@@ -43,7 +40,6 @@ pub fn decrypt_json(
     Ok(())
 }
 
-/// Mirrors Java's `@JsonPropertyEncrypt` serialization when persisting identity-source configs.
 pub fn encrypt_json(
     provider: Option<IdentitySourceProvider>,
     value: &mut Value,

@@ -80,7 +80,7 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
           setIdps(list);
         }
       })
-      // The config only adds IdP shortcuts; password login must work without it.
+
       .catch(() => undefined);
     return () => {
       active = false;
@@ -129,7 +129,7 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
         };
         result = await authService.login(credentials);
         if (!result.success && result.status === RESULT_STATE.EX900005) {
-          // Signature verification fails once the cached secret goes stale; retry with a fresh one.
+
           result = await authService.login(credentials);
         }
       }
@@ -158,7 +158,7 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
       }
       message.error(result.message ?? t('pages.login.error-message'));
     } catch (reason) {
-      // Transport failures (502/network) carry no envelope; show a friendly copy instead.
+
       message.error(readErrorMessage(reason) ?? t('pages.login.network-error'));
     } finally {
       setSubmitting(false);

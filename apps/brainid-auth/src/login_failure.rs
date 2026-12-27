@@ -19,8 +19,6 @@ pub trait LoginFailureRecorder: Send + Sync {
     async fn record(&self, keyword: &str, context: LoginFailureContext);
 }
 
-/// Request data the legacy `SsoAuthenticationFailureEventListener` reads from the servlet
-/// context when it publishes the `LOGIN_UC` failure audit record.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LoginFailureContext {
     pub session_id: Option<String>,
@@ -28,9 +26,6 @@ pub struct LoginFailureContext {
     pub user_agent: Option<String>,
 }
 
-/// Mirrors `SecurityUtils.getFailureMessage` for the failure events the auth service emits.
-/// The Rust password authenticator collapses the legacy Security exception subclasses into one
-/// `EX000101`, so the account status picks the same message legacy's failure event would carry.
 pub fn failure_message_key(user: &UserEntity) -> &'static str {
     if user.is_disabled() {
         "error.core.authentication.account_disabled"
@@ -51,7 +46,6 @@ pub trait LoginFailureUserStore: Send + Sync {
     ) -> Result<(), BrainIdException>;
 }
 
-/// Port of `SsoAuthenticationFailureEventListener.updateLoginFailCount`.
 pub async fn record_login_failure(
     users: &Arc<dyn LoginFailureUserStore>,
     counter: &Arc<dyn AttemptCounter>,
@@ -256,7 +250,7 @@ mod tests {
             counter.deleted.lock().unwrap().as_slice(),
             ["brainid:auth:login_failure:user-1"]
         );
-        // expiry is only set on the first increment
+
         assert_eq!(counter.expired.lock().unwrap().len(), 1);
     }
 
@@ -293,7 +287,7 @@ mod tests {
             Some(&3)
         );
         assert!(users.locked.lock().unwrap().is_empty());
-        // the 4th failure exceeds the default count 3
+
         record_login_failure(&users_store, &failure_counter, "alice", &settings, now())
             .await
             .unwrap();

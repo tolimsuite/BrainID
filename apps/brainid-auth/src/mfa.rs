@@ -31,7 +31,7 @@ pub const MAX_FAILED_ATTEMPTS: i64 = 5;
 pub struct MfaAuthenticationSnapshot {
     pub user_id: String,
     pub username: String,
-    /// Authentication type of the primary factor (`mail`, `sms`, ...); `None` for password.
+
     pub primary_factor_type: Option<String>,
 }
 
@@ -1351,11 +1351,6 @@ mod tests {
 
     #[tokio::test]
     async fn mfa_completion_keeps_the_original_authentication_without_reevaluating_policy() {
-        // Mirrors legacy SsoAuthenticationSuccessHandlerTest
-        // `completesTheOriginalAuthenticationAfterMfaWithoutReevaluatingThePolicy`: the
-        // completion carries the authentication snapshot captured when the challenge started;
-        // the verify handler never re-runs the authentication policy (and therefore not the geo
-        // region check) for the completing request.
         let fixture = fixture();
         let original = MfaAuthenticationSnapshot::new("user-1", "alice", Some("username_password"));
         fixture

@@ -1,15 +1,7 @@
-//! Failure result text stored by legacy's `AuditAspect`.
-//!
-//! When an audited controller throws, the legacy aspect stores
-//! `JsonUtils.writeValueAsString(exception)` (or the message of a
-//! `ConstraintViolationException`) instead of the HTTP response body. The
-//! helpers render the same Jackson shape for the exceptions this port throws.
-
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
-/// Jackson serialization of a legacy `BrainIdException` (and its subclasses).
 pub fn brain_id_exception(
     error_code: &str,
     description: &str,
@@ -69,7 +61,6 @@ fn summary(error_code: &str, description: &str, additional: &BTreeMap<String, St
     builder
 }
 
-/// Jackson serialization of a legacy `OpenApiException`.
 pub fn open_api_exception(code: &str, message: &str) -> String {
     let mut value = Map::new();
     value.insert("cause".to_string(), Value::Null);
@@ -84,7 +75,6 @@ pub fn open_api_exception(code: &str, message: &str) -> String {
     Value::Object(value).to_string()
 }
 
-/// `HttpStatus.toString()` from legacy: value, a space and the enum name.
 pub fn http_status_name(status: u16) -> String {
     let name = match status {
         200 => "OK",

@@ -36,7 +36,6 @@ impl OapiV1UserListQuery {
     }
 }
 
-/// Query parameters accepted by `GET /account/user/list`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UserListQueryParams {

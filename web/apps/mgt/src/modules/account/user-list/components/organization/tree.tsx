@@ -89,7 +89,7 @@ export const OrganizationTree = ({ onSelect }: OrgTreeProps): ReactElement => {
     return () => {
       active = false;
     };
-    // The tree loads once; further refreshes run through the node actions.
+
   }, []);
 
   const loadData = async (node: TreeDataNode): Promise<void> => {

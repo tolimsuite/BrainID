@@ -56,7 +56,7 @@ export const AppDetail = (): ReactElement => {
     }
     setTabActiveKey(type);
     setTypeParam(type);
-    // The page initializes its tab once from the current URL.
+
   }, []);
 
   useEffect(() => {

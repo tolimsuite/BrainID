@@ -1,9 +1,3 @@
-//! `GET /apis/brainid.tolim.cn/v1/public_secret` (the shared `PublicSecretEndpoint` bean from
-//! brainid-core).
-//!
-//! UC exposes the same endpoint as legacy; the SPA reads a fresh AES login secret before
-//! submitting a password (site-authentication / Playwright api.spec).
-
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};

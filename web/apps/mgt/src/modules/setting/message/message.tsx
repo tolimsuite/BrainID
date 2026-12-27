@@ -27,7 +27,7 @@ export const Message = (): ReactElement => {
       return;
     }
     setActiveKey(type);
-    // The page initializes its tab once from the current URL.
+
   }, []);
 
   return (

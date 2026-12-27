@@ -9,7 +9,7 @@ export default defineConfig({
   title: 'BrainID Auth',
   hash: true,
   esbuildMinifyIIFE: true,
-  // Workspace packages are consumed as source; MFSU's dependency cache goes stale on their edits.
+
   mfsu: false,
   antd: {},
   routes,

@@ -71,8 +71,8 @@ export async function getAppAccountList(
 }
 
 export async function createAccount(params: AppAccountRequest): Promise<ApiRestResultBoolean> {
-  // The mgt and uc app-account endpoints share the same path; the merged
-  // contract only exposes the uc body, while the mgt backend expects userId.
+
+
   const { data } = await apiClient.appAccount.ucAppAccountCreateAppAccount({
     appAccountRequest: params as never
   });

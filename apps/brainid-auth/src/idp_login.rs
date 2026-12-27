@@ -298,7 +298,7 @@ fn parse_stored_authorization_request(value: &Value) -> Option<StoredAuthorizati
     {
         return Some(stored);
     }
-    // Fallback for the legacy `OAuth2AuthorizationRequest` shape stored in a legacy session.
+
     let object = match value {
         Value::Array(items) if items.len() == 2 => items.get(1)?,
         Value::Object(_) => value,
@@ -962,10 +962,6 @@ pub async fn bind_handler(
         .await
 }
 
-// ---------------------------------------------------------------------------
-// reqwest OAuth clients (injectable through IdpOAuthClient)
-// ---------------------------------------------------------------------------
-
 pub struct ReqwestIdpOAuthClient {
     client: reqwest::Client,
 }
@@ -1516,7 +1512,6 @@ mod tests {
         serde_json::from_slice(&bytes).unwrap()
     }
 
-    // session_cookie_value("session-1") for the default auth slot
     fn session_cookie_value() -> String {
         use base64::Engine;
         format!(
@@ -1654,7 +1649,7 @@ mod tests {
                 .clone();
             assert_eq!(stored["providerType"], provider_type);
             assert_eq!(stored["providerCode"], "provider-code");
-            // new session cookie is attached via the SessionCookie response extension
+
             assert!(response.extensions().get::<web::SessionCookie>().is_some());
         }
     }
@@ -1686,7 +1681,6 @@ mod tests {
         let body = response_json(response).await;
         assert_eq!(body["status"], "EX000101");
 
-        // state mismatch
         fixture.sessions.values.lock().unwrap().insert(
             ("session-1".into(), OAUTH2_AUTHORIZATION_REQUEST_ATTRIBUTE.into()),
             serde_json::json!({

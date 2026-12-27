@@ -54,7 +54,7 @@ export const MailTemplateConfig = ({
         .catch(() => undefined)
         .finally(() => setLoading(false));
     }
-    // Reload whenever the drawer opens for a template.
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, visible]);
 
@@ -116,7 +116,7 @@ export const MailTemplateConfig = ({
                 onSubmit?.();
               }
             } catch {
-              // The form stays open so the admin can retry.
+
             } finally {
               setSubmitLoading(false);
             }

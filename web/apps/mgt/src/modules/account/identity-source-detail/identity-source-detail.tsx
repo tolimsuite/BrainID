@@ -80,7 +80,7 @@ export const IdentitySourceDetail = (): ReactElement => {
       return;
     }
     setTabActiveKey(type);
-    // The page initializes its tab once from the current URL.
+
   }, []);
 
   useEffect(() => {

@@ -25,7 +25,6 @@ pub trait OtpPort: Send + Sync {
     ) -> Result<bool, BrainIdException>;
 }
 
-/// Password hashing abstraction matching legacy Security's delegating encoder.
 pub trait PasswordEncoder: Send + Sync {
     fn matches(&self, raw_password: &str, encoded_password: &str) -> bool;
     fn encode(&self, raw_password: &str) -> Result<String, BrainIdException>;
@@ -42,7 +41,6 @@ pub trait PasswordResetUserRepository: Send + Sync {
     async fn find_by_phone(&self, phone: &str) -> Result<Option<UserEntity>, BrainIdException>;
     async fn find_by_id(&self, user_id: &str) -> Result<Option<UserEntity>, BrainIdException>;
 
-    /// Atomically replaces the password, clears the forced-change flag and records history.
     async fn apply_password_change(
         &self,
         user_id: &str,
@@ -77,7 +75,6 @@ pub trait PasswordResetTokenStore: Send + Sync {
 
 #[async_trait]
 pub trait SessionRevocation: Send + Sync {
-    /// Sends back-channel logout to every session and expires all except `retained_session_id`.
     async fn revoke_and_expire_sessions(
         &self,
         username: &str,

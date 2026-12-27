@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::validation_exception;
 
-/// `PrepareForgetPasswordRequest` from the legacy auth module.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct PrepareForgetPasswordRequest {
@@ -27,7 +26,6 @@ impl PrepareForgetPasswordRequest {
     }
 }
 
-/// `ForgetPasswordRequest` from the legacy auth module.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ForgetPasswordRequest {
@@ -43,7 +41,6 @@ impl ForgetPasswordRequest {
     }
 }
 
-/// `ResetPasswordRequest` from the legacy auth module.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ResetPasswordRequest {
@@ -115,7 +112,6 @@ pub struct MfaTotpSetupResult {
     pub otpauth_uri: Option<String>,
 }
 
-/// Response used when an MFA challenge is required by a matched policy.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginStatusResult {

@@ -35,7 +35,7 @@ describe('Banner', () => {
     );
 
     expect(container.querySelector('.rfm-marquee-container')).not.toBeNull();
-    // Marquee renders the content twice for a seamless loop.
+
     expect(getAllByText('Announcement').length).toBeGreaterThan(0);
   });
 
