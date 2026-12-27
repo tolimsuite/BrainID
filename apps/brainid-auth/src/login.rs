@@ -7,12 +7,10 @@ use brainid_support::i18n::Messages;
 use crate::identity::{SsoUserDetails, SsoUserLookup};
 use crate::ports::PasswordEncoder;
 
-/// The failure handler always answers with EX000101 (username or password error).
 pub fn login_failed() -> BrainIdException {
     BrainIdException::detailed("EX000101", Messages::get0("error.status.ex000101"), 400)
 }
 
-/// Port of the password login authentication path (SsoUserDetailsService + PasswordEncoder).
 pub struct PasswordLoginService {
     users: Arc<dyn SsoUserLookup>,
     encoder: Arc<dyn PasswordEncoder>,
@@ -47,7 +45,6 @@ impl PasswordLoginService {
         Err(login_failed())
     }
 
-    /// Builds the account-status message used by `AccountStatusChecker` callers.
     pub fn status_error(user_status: Option<UserStatus>) -> Option<BrainIdException> {
         match user_status {
             Some(UserStatus::Disabled) => Some(BrainIdException::with_status(
@@ -69,7 +66,6 @@ impl PasswordLoginService {
     }
 }
 
-/// `LoginPasswordDecryptingFilter`: AES-GCM decrypt with the session login secret.
 pub fn decrypt_submitted_password(submitted: &str, secret: &str) -> Option<String> {
     brainid_support::crypto::aes_gcm_decrypt(submitted, secret).ok()
 }

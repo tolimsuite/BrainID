@@ -65,7 +65,7 @@ export const OidcProtocolConfig = ({ app }: OidcProtocolConfigProps): ReactEleme
     return () => {
       active = false;
     };
-    // The configuration loads once for this application.
+
   }, [id, form]);
 
   return (

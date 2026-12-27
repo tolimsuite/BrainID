@@ -23,8 +23,6 @@ pub fn strip_nulls(value: Value) -> Value {
 }
 
 pub fn ok_response<T: Serialize>(data: T) -> axum::response::Response {
-    // legacy's RestResultBuilder replaces the success message with
-    // `unknown_exception` whenever a successful endpoint returns Boolean.FALSE.
     let value = if serde_json::to_value(&data).ok() == Some(Value::Bool(false)) {
         serde_json::to_value(ApiRestResult::ok(data).message(DEFAULT_EXCEPTION))
     } else {
@@ -34,8 +32,6 @@ pub fn ok_response<T: Serialize>(data: T) -> axum::response::Response {
     web::json_response(&strip_nulls(value))
 }
 
-/// Mirrors `ApiRestResult.ok(data)`: the static factory keeps the success message
-/// even when the payload is `false` (unlike `RestResultBuilder`).
 pub fn ok_factory_response<T: Serialize>(data: T) -> axum::response::Response {
     let value = serde_json::to_value(ApiRestResult::ok(data)).unwrap_or(Value::Null);
     web::json_response(&strip_nulls(value))

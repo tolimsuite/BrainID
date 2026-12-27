@@ -13,7 +13,7 @@ export function useLocale(): Locale {
   );
 }
 
-// Runs after hydration so the server-resolved locale stays stable during SSR and hydration.
+
 export function useClientLocaleSync(): void {
   const i18n = useI18n();
 

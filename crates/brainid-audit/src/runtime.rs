@@ -131,8 +131,6 @@ impl AuditRuntime {
         }))
     }
 
-    /// Writes the audit record to the relational store and then to the daily
-    /// Elasticsearch index, mirroring the legacy `AuditEventListener`.
     pub async fn record(&self, audit_event: &mut AuditEvent) -> AuditEventListenerOutcome {
         Self::write_audit_event(&self.state.pool, &self.state.elasticsearch, audit_event).await
     }
@@ -241,8 +239,6 @@ impl AuditRuntime {
         }
     }
 
-    /// Schedules the same write in the background. The legacy listener runs on the
-    /// application event executor; an audit failure never fails the business request.
     pub fn publish(&self, audit_event: AuditEvent) {
         let Some(worker) = self.ensure_worker() else {
             self.state

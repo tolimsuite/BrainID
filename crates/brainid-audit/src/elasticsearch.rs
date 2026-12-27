@@ -18,8 +18,7 @@ pub const SEARCH_PATTERN: &str = AuditIndex::SEARCH_PATTERN;
 const ELASTICSEARCH_DEFAULT_URL: &str = "http://localhost:9200";
 const ENV_USERNAME: &str = "BRAINID_ELASTICSEARCH_USERNAME";
 const ENV_PASSWORD: &str = "BRAINID_ELASTICSEARCH_PASSWORD";
-// Legacy Spring Data Elasticsearch defaults (`spring.elasticsearch.connection-timeout`
-// and `spring.elasticsearch.socket-timeout`) are 10s and 30s in every service.
+
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -567,7 +566,6 @@ mod tests {
 
     #[test]
     fn elasticsearch_timeouts_match_the_legacy_spring_defaults() {
-        // legacy: spring.elasticsearch.connection-timeout=10s, socket-timeout=30s.
         assert_eq!(CONNECT_TIMEOUT, Duration::from_secs(10));
         assert_eq!(REQUEST_TIMEOUT, Duration::from_secs(30));
     }

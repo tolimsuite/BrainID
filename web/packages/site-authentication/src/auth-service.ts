@@ -80,7 +80,7 @@ export class AuthService implements AuthServiceLike {
       });
       return response.data;
     } catch (reason) {
-      // Login failures answer with a 4xx status and a result envelope; surface it to the caller.
+
       const envelope = readErrorEnvelope(reason);
       if (envelope) {
         return envelope;

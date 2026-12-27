@@ -6,8 +6,6 @@ use crate::handlers::ApiError;
 use crate::lock_specs::LOCK_SPECS;
 use crate::state::AppState;
 
-/// legacy controller-level `@Lock` aspect: acquire the Redis lease for annotated
-/// routes before the handler and release it afterwards.
 pub async fn lock_middleware(
     State(state): State<AppState>,
     request: Request,

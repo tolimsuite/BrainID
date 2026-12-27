@@ -311,7 +311,7 @@ export const IdentityProvider = (): ReactElement => {
       return;
     }
     setTabActiveKey(type);
-    // The page initializes its tab once from the current URL.
+
   }, []);
 
   return (

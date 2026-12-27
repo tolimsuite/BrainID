@@ -50,7 +50,7 @@ export const JwtProtocolConfig = ({ app }: JwtProtocolConfigProps): ReactElement
 
   useEffect(() => {
     void getConfig();
-    // The configuration loads once for this application.
+
   }, []);
 
   return (

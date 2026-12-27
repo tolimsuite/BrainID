@@ -81,10 +81,6 @@ impl IdentitySourceBeanRegistry {
         Ok(())
     }
 
-    /// Looks up a registered source by identity source id, mirroring the legacy
-    /// `ApplicationContext.getBean(IdentitySourceBeanUtils.getSourceBeanName(id))` lookup
-    /// used by the event receive endpoint. The registry owns the source instance (and its
-    /// client token caches) so event requests reuse it instead of building a new one.
     pub fn source(&self, id: &str) -> Option<Arc<dyn crate::configuration::IdentitySourceHandle>> {
         self.container.get(&get_source_bean_name(id))
     }

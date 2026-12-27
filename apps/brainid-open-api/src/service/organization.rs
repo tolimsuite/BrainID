@@ -273,7 +273,6 @@ fn legacy_split_path(value: &str) -> Vec<&str> {
     parts
 }
 
-/// Mirrors the original display-path behavior, including map ordering.
 pub fn get_new_display_path(id: &str, name: &str, path: &str, display_path: &str) -> String {
     let path_ids = legacy_split_path(path);
     let path_names = legacy_split_path(display_path);

@@ -18,7 +18,6 @@ const JAVA_AUTHORIZATION_REQUEST_ATTRIBUTE: &str =
     "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest";
 const JAVA_PRINCIPAL_ATTRIBUTE: &str = "java.security.Principal";
 
-/// Detects the Spring Authorization Server JSON document written by the Java 0.1.7 service.
 pub(crate) fn is_legacy_authorization(value: &Value) -> bool {
     value
         .get("@class")

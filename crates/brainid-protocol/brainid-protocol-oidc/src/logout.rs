@@ -232,7 +232,7 @@ impl LogoutProvider {
                 return Err(logout_error(INVALID_TOKEN, "sub").into());
             }
         }
-        // Re-login rotates the session ID, so an older id_token_hint still identifies this same user.
+
         Ok(LogoutAuthentication {
             id_token,
             registered_client,

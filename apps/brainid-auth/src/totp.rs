@@ -7,13 +7,11 @@ pub const PERIOD_SECONDS: i64 = 30;
 pub const ISSUER: &str = "BrainID";
 pub const VERIFY_WINDOW: i64 = 1;
 
-/// Generates a 20-byte Base32 secret (32 characters, no padding).
 pub fn generate_secret() -> String {
     let bytes = crypto::random_bytes(SECRET_BYTES);
     data_encoding::BASE32_NOPAD.encode(&bytes)
 }
 
-/// Builds the `otpauth://` enrollment URI with SHA-256, 6 digits and 30 second period.
 pub fn build_otp_auth_uri(username: &str, secret: &str) -> String {
     let label = encode_component(&format!("{ISSUER}:{username}"));
     format!(
@@ -27,7 +25,6 @@ pub fn current_step(epoch_second: i64) -> i64 {
     epoch_second.div_euclid(PERIOD_SECONDS)
 }
 
-/// Verifies a six digit TOTP against the previous, current and next step.
 pub fn verify(secret: &str, code: &str, current_step: i64) -> Option<i64> {
     if secret.trim().is_empty() || !is_six_digits(code) {
         return None;
@@ -53,7 +50,6 @@ pub fn verify_at(secret: &str, code: &str, now: DateTime<Utc>) -> Option<i64> {
     verify(secret, code, current_step(now.timestamp()))
 }
 
-/// Exposes the deterministic code generator for tests and enrollment verification.
 pub fn generate_code_for_step(secret: &str, step: i64) -> Option<String> {
     let key = data_encoding::BASE32_NOPAD
         .decode(secret.trim().to_ascii_uppercase().as_bytes())

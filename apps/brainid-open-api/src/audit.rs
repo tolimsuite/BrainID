@@ -186,8 +186,6 @@ pub fn build_parameters(
     parameters
 }
 
-/// Open API's `UserCreateParam.PasswordInitializeConfig` declares
-/// `Boolean enableNotice = false`; the mgt DTO leaves it null.
 fn fill_nested_body_fields(path: &str, object: &mut Map<String, Value>) {
     if path != "/account/user/create" {
         return;
@@ -424,7 +422,6 @@ async fn resolve_targets(
             .flatten();
             let mut targets = vec![Target::new(id, username, TargetType::User)];
             if let Some(detail_id) = detail_id {
-                // legacy's Open API updateUser sets only the detail id (name stays null).
                 targets.push(Target::without_name(detail_id, TargetType::UserDetail));
             }
             targets

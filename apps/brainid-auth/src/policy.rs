@@ -71,7 +71,6 @@ pub trait AuthenticationPolicyRepository: Send + Sync {
     -> Result<Vec<String>, BrainIdException>;
 }
 
-/// Preloaded policy graph used by the production evaluator and unit tests.
 #[derive(Debug, Clone, Default)]
 pub struct PolicySnapshot {
     pub policies: Vec<AuthenticationPolicyEntity>,

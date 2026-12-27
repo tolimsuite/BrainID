@@ -5,18 +5,13 @@ use brainid_support::crypto::sha256_hex;
 use redis::aio::ConnectionManager;
 
 pub const ACCESS_TOKEN_WINDOW: Duration = Duration::from_secs(60);
-/// The 0.1.7 endpoint had no rate limit, so keep a generous default window and
-/// expose it as a setting: 60 attempts per minute per (IP, client_id).
+
 pub const ACCESS_TOKEN_LIMIT: u64 = 60;
 pub const FAILURE_THRESHOLD: u64 = 5;
 pub const FAILURE_BACKOFF_BASE_SECONDS: u64 = 30;
 pub const FAILURE_BACKOFF_MAX_SECONDS: u64 = 300;
 const FAILURE_TTL_SECONDS: u64 = 3600;
 
-/// Tunable policy for the /auth/access_token endpoint.
-///
-/// Zero or unparseable overrides fall back to the defaults; set the limit very
-/// high (or the failure threshold very high) to disable one protection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AccessTokenRateLimitSettings {
     pub limit: u64,

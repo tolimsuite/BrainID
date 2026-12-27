@@ -126,9 +126,7 @@ impl FieShuIdentitySource {
                 }
                 webhook_event_time(timestamp_millis).ok_or_else(invalid_callback)?
             }
-            // Older v1 payloads and some event types omit ts/create_time. 0.1.7
-            // used the receipt time, so accept them and rely on the event id or
-            // content-hash dedupe claim below for replay protection.
+
             None => webhook_event_time(now).ok_or_else(invalid_callback)?,
         };
         let event_key = metadata
@@ -288,9 +286,6 @@ struct FeishuEventMetadata {
     timestamp_millis: Option<i64>,
 }
 
-/// Extract the optional v2 header or v1 top-level replay metadata. Missing or
-/// unparseable metadata is not a callback error: 0.1.7 accepted those payloads,
-/// and the caller falls back to a content hash and the receipt time.
 fn get_event_metadata(params: &Value) -> FeishuEventMetadata {
     let header = params.get(HEADER);
     let event_id = header

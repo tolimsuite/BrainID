@@ -17,18 +17,15 @@ use sqlx::PgPool;
 
 use crate::error::{ServiceError, ServiceResult};
 
-/// Password policy validation applied before a user is created.
 #[async_trait]
 pub trait PasswordPolicy: Send + Sync {
     async fn validate(&self, user: &UserEntity, password: &str) -> ServiceResult<()>;
 }
 
-/// Mirrors the legacy `PasswordEncoder` bean used by the legacy converter.
 pub trait PasswordEncoder: Send + Sync {
     fn encode(&self, raw_password: &str) -> Result<String, String>;
 }
 
-/// Argon2id encoder with `Argon2PasswordEncoder.defaultsForExtendedSecurity_v5_8()` parameters.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Argon2PasswordEncoder;
 
@@ -102,7 +99,6 @@ impl UserHistoryPasswordRepository for NoopHistoryRepository {
     }
 }
 
-/// Applies the shared password policy manager to a newly created user.
 pub struct CorePasswordPolicy<'a> {
     pub pool: &'a PgPool,
 }

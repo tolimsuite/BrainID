@@ -236,7 +236,7 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
         .catch(() => undefined)
         .finally(() => setLoading(false));
     }
-    // The configuration is reloaded every time the tab becomes visible.
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 

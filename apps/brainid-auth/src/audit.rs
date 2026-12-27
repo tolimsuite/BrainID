@@ -10,7 +10,6 @@ use brainid_support::i18n::Messages;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::trace;
 
-/// Mirrors `AuditEventPublish.publish(EventType, Authentication, EventStatus, List<Target>)`.
 pub const UC_AUDIT_TARGET_TYPE: TargetType = TargetType::Uc;
 
 pub fn user_agent_header(headers: &HeaderMap) -> Option<String> {
@@ -32,8 +31,6 @@ pub struct SessionAuthIdentity {
     pub provider_type: Option<String>,
 }
 
-/// Reads the identity fields the Rust session authentication JSON (or the mapped legacy
-/// `BRAINID_SECURITY_CONTEXT` value) stores for a logged-in user.
 pub fn session_auth_identity(value: &serde_json::Value) -> Option<SessionAuthIdentity> {
     if value
         .get("authenticated")
@@ -65,8 +62,6 @@ pub fn session_auth_identity(value: &serde_json::Value) -> Option<SessionAuthIde
     })
 }
 
-/// Builds the `Authentication`/`AuditPublishContext` pair used by the legacy login/logout
-/// audit listeners from the values the auth handlers already resolved.
 pub fn authentication_context(
     user_id: &str,
     username: &str,
@@ -111,8 +106,6 @@ pub fn request_audit_context(
     }
 }
 
-/// Publishes `LOGIN_UC` `SUCCESS`/`FAIL` with the authentication content, actor and UC target,
-/// cloning `AuditEventPublish.publish(EventType, Authentication, EventStatus, List<Target>)`.
 #[allow(clippy::too_many_arguments)]
 pub fn publish_login_authentication<S: AuditEventSink>(
     publisher: AuditEventPublish<S>,
@@ -143,7 +136,6 @@ pub fn publish_login_authentication<S: AuditEventSink>(
     );
 }
 
-/// Publishes `LOGIN_UC` `SUCCESS` (legacy `SsoAuthenticationSuccessHandler.completeAuthentication`).
 #[allow(clippy::too_many_arguments)]
 pub fn publish_login_success<S: AuditEventSink>(
     publisher: AuditEventPublish<S>,
@@ -168,8 +160,6 @@ pub fn publish_login_success<S: AuditEventSink>(
     );
 }
 
-/// Publishes `LOGIN_UC` `FAIL` (legacy `SsoAuthenticationSuccessHandler.onAuthenticationSuccess`
-/// policy denial and `SsoAuthenticationFailureEventListener`).
 #[allow(clippy::too_many_arguments)]
 pub fn publish_login_denied<S: AuditEventSink>(
     publisher: AuditEventPublish<S>,
@@ -194,8 +184,6 @@ pub fn publish_login_denied<S: AuditEventSink>(
     );
 }
 
-/// Publishes `LOGIN_UC` `FAIL` from the authentication failure listener: content is
-/// `<failure message>: <username>`, actor is the resolved user without an auth type or targets.
 pub fn publish_login_failure<S: AuditEventSink>(
     publisher: AuditEventPublish<S>,
     user_id: &str,
@@ -217,8 +205,6 @@ pub fn publish_login_failure<S: AuditEventSink>(
     );
 }
 
-/// Publishes `LOGOUT_UC_UC` `SUCCESS` with the UC target
-/// (legacy `SsoLogoutSuccessEventListener`).
 #[allow(clippy::too_many_arguments)]
 pub fn publish_logout_success<S: AuditEventSink>(
     publisher: AuditEventPublish<S>,

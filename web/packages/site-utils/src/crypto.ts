@@ -24,7 +24,7 @@ async function importAesKey(base64Key: string, usage: 'encrypt' | 'decrypt'): Pr
   ]);
 }
 
-// Wire format matches the server CryptoFacade: base64(iv[12] || ciphertext+tag).
+
 export async function aesGcmEncrypt(plaintext: string, base64Key: string): Promise<string> {
   const key = await importAesKey(base64Key, 'encrypt');
   const iv = crypto.getRandomValues(new Uint8Array(GCM_IV_BYTES));

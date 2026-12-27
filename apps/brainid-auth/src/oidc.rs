@@ -46,7 +46,6 @@ pub fn prefixed_key(cache_prefix: &str, key: &str) -> String {
     }
 }
 
-/// Port of `LoginConfigConverter.toLoginConfigList`.
 pub fn to_login_config(entities: &[IdentityProviderEntity]) -> LoginConfigResult {
     LoginConfigResult {
         idps: entities

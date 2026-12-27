@@ -46,7 +46,7 @@ export const Basic = (): ReactElement => {
           let data = values;
           setSpinning(true);
           setSubmitLoading(true);
-          // 并发数为 0 时按 1 提交
+
           if (Math.sign((values.sessionMaximum as number) ?? 0) === 0) {
             data = { ...data, sessionMaximum: 1 };
             form.setFieldValue('sessionMaximum', 1);

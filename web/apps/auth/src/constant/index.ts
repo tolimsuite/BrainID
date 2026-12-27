@@ -1,7 +1,7 @@
 export enum RESULT_STATE {
-  // Digital signature verification failed
+
   EX900005 = 'EX900005',
-  // Invalid verification code
+
   EX000102 = 'EX000102',
   SUCCESS = '200'
 }

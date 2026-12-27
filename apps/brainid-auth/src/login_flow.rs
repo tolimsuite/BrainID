@@ -15,10 +15,6 @@ use crate::identity::SsoUserDetails;
 pub const REQUIRE_USER_BIND: &str = "require_user_bind";
 pub const PASSWORD_PROVIDER: &str = "username_password";
 
-/// Maps an interactive login provider to the legacy Security `FactorGrantedAuthority` the
-/// legacy authentication carries (password provider adds `FACTOR_PASSWORD`; OTP and identity
-/// provider authentications prefix the upper-cased type; remember-me uses lower-case
-/// `remember_me` exactly like `AuthRememberMeConfiguration`).
 pub fn factor_authorities_for_provider(provider_type: Option<&str>) -> Vec<String> {
     let Some(provider_type) = provider_type
         .map(str::trim)
@@ -36,7 +32,6 @@ pub fn factor_authorities_for_provider(provider_type: Option<&str>) -> Vec<Strin
     vec![factor]
 }
 
-/// Equivalent of `ServletContextService.isHtmlRequest` (highest-q concrete media type is text/html).
 pub fn is_html_request(headers: &HeaderMap) -> bool {
     let Some(accept) = headers
         .get(axum::http::header::ACCEPT)
@@ -95,7 +90,6 @@ fn js_string_escape(value: &str) -> String {
     escaped
 }
 
-/// Renders the legacy `bind_redirect.ftlh` popup page.
 pub fn bind_redirect_html(result_json: &str) -> String {
     let nonce = Utc::now().timestamp_millis();
     let escaped = js_string_escape(result_json);
@@ -244,8 +238,6 @@ pub fn response_ok_json() -> Response {
     filter_json_response(&ApiRestResult::<()>::ok_empty())
 }
 
-/// Mirrors `HttpResponseUtils.flushResponseJson`: legacy serializes `ApiRestResult` with Jackson's
-/// default mapper (a null `result` stays present) and replies with `application/json;charset=UTF-8`.
 pub fn filter_json_response<T: Serialize>(result: &ApiRestResult<T>) -> Response {
     let mut value = serde_json::to_value(result).unwrap_or_else(|_| serde_json::json!({}));
     if let Some(object) = value.as_object_mut() {
@@ -270,8 +262,6 @@ pub fn csrf_clear_cookie_header() -> String {
     )
 }
 
-/// legacy Security's CsrfAuthenticationStrategy clears the previous token and issues a new one
-/// after a successful interactive login.
 pub fn append_csrf_rotation(response: &mut Response) {
     web::append_cookie(response.headers_mut(), csrf_clear_cookie_header());
     web::append_cookie(response.headers_mut(), web::csrf_cookie_value());

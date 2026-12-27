@@ -41,7 +41,7 @@ export const MailTemplate = ({ visible }: MailTemplateProps): ReactElement => {
     if (visible) {
       void getList();
     }
-    // The list is refreshed every time the tab becomes visible.
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 

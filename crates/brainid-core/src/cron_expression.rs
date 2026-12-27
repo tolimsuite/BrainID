@@ -1,9 +1,3 @@
-//! Port of legacy Framework's `CronExpression` (six-field cron with the Quartz
-//! day-of-month / day-of-week extensions `L`, `W` and `#`), used for identity
-//! source job schedules. legacy accepts arbitrary legacy cron expressions in
-//! `CronExpression.parse`; the `cron` crate only understands plain fields, so
-//! the scheduling semantics live here.
-
 use chrono::{Datelike, Duration, Months, NaiveDate, NaiveDateTime, NaiveTime, Timelike};
 
 const MAX_ATTEMPTS: usize = 366;
@@ -74,8 +68,6 @@ impl FieldType {
         }
     }
 
-    /// legacy's `Type.rollForward`: move to the next higher order and reset this
-    /// field to its minimum, keeping lower order fields untouched.
     fn roll_forward(self, t: NaiveDateTime) -> Option<NaiveDateTime> {
         match self {
             FieldType::Second => {
@@ -111,7 +103,6 @@ impl FieldType {
         }
     }
 
-    /// legacy's `Type.reset`: reset this field's lower order fields to their minimum.
     fn reset_lower(self, t: NaiveDateTime) -> Option<NaiveDateTime> {
         match self {
             FieldType::Second => t.with_nanosecond(0),
@@ -173,7 +164,6 @@ fn add_base_unit(t: NaiveDateTime, ty: FieldType, amount: u32) -> Option<NaiveDa
     }
 }
 
-/// legacy's `CronField.Type.elapseUntil`.
 fn elapse_until(t: NaiveDateTime, ty: FieldType, goal: u32) -> Option<NaiveDateTime> {
     let current = ty.get(t);
     let max = if ty == FieldType::DayOfMonth {
@@ -625,7 +615,6 @@ fn dow_next_or_same(quartz: &DowQuartz, t: NaiveDateTime) -> Option<NaiveDateTim
     Some(result)
 }
 
-/// A parsed legacy cron expression.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CronExpression {
     seconds: BitsField,
@@ -673,7 +662,6 @@ impl CronExpression {
         t.with_nanosecond(0)
     }
 
-    /// legacy's `nextOrSame` (matching at or after the given instant).
     pub fn next_or_same(&self, t: NaiveDateTime) -> Option<NaiveDateTime> {
         let mut temporal = t;
         for _ in 0..MAX_ATTEMPTS {
@@ -686,7 +674,6 @@ impl CronExpression {
         None
     }
 
-    /// The first matching whole second strictly after `after`.
     pub fn next_after(&self, after: NaiveDateTime) -> Option<NaiveDateTime> {
         let base = after
             .with_nanosecond(0)?
@@ -760,17 +747,16 @@ mod tests {
 
     #[test]
     fn nearest_weekday_forms() {
-        // 2025-11-15 is a Saturday -> Friday the 14th.
         assert_eq!(
             next("0 0 0 15W * *", at(2025, 11, 1, 0, 0, 0)),
             at(2025, 11, 14, 0, 0, 0)
         );
-        // 2025-06-15 is a Sunday -> Monday the 16th.
+
         assert_eq!(
             next("0 0 0 15W * *", at(2025, 6, 1, 0, 0, 0)),
             at(2025, 6, 16, 0, 0, 0)
         );
-        // 2025-03-01 is a Saturday -> Monday the 3rd (1W exception).
+
         assert_eq!(
             next("0 0 0 1W * *", at(2025, 3, 1, 0, 0, 0)),
             at(2025, 3, 3, 0, 0, 0)
@@ -783,17 +769,16 @@ mod tests {
 
     #[test]
     fn nth_and_last_weekday_forms() {
-        // Second Friday of December 2026 is the 11th.
         assert_eq!(
             next("0 0 0 ? * 5#2", at(2026, 12, 1, 0, 0, 0)),
             at(2026, 12, 11, 0, 0, 0)
         );
-        // December 2026 only has four Fridays -> the fifth Friday is January 29, 2027.
+
         assert_eq!(
             next("0 0 0 ? * 5#5", at(2026, 12, 1, 0, 0, 0)),
             at(2027, 1, 29, 0, 0, 0)
         );
-        // Last Friday of December 2026 is the 25th.
+
         assert_eq!(
             next("0 0 0 * * 5L", at(2026, 12, 1, 0, 0, 0)),
             at(2026, 12, 25, 0, 0, 0)
@@ -859,7 +844,6 @@ mod tests {
 
     #[test]
     fn weekday_seven_as_a_range_start_means_sunday() {
-        // legacy rewrites 7-x to 0-x, so 7-1 is Sunday-Monday and 7-7 is Sunday.
         assert_eq!(
             next("0 0 0 ? * 7-7", at(2026, 12, 21, 0, 0, 0)),
             at(2026, 12, 27, 0, 0, 0)

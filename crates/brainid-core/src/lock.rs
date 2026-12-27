@@ -1,11 +1,3 @@
-//! Distributed locks: port of legacy `BrainIdLockException`, `LockAspect` and `RedisLock`.
-//!
-//! The legacy `@Lock` aspect runs around controller methods. Rust applies the same
-//! per-method + argument key from route metadata (`HttpLockSpec`) in an HTTP
-//! middleware: the key suffix is `sha256(declaringType + "#" + methodName + argsJson)`
-//! with the `brainid:lock:keys:` prefix and an optional namespace. The lease is
-//! renewed at one third of its TTL and released with a compare-and-delete script.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -21,10 +13,10 @@ use uuid::Uuid;
 
 pub const LOCK_KEY_PREFIX: &str = "brainid:lock:keys";
 pub const DEFAULT_LOCK_CACHE_PREFIX: &str = "brainid";
-/// `LockAspect.DEFAULT_LEASE` is used when `time` is not positive.
+
 pub const DEFAULT_LEASE: Duration = Duration::from_secs(30);
 pub const DEFAULT_LEASE_SECONDS: u64 = 1800;
-// Matches axum's default extractor limit so locked routes keep accepting the same payloads.
+
 pub const LOCK_BODY_LIMIT: usize = 2 * 1024 * 1024;
 
 const RELEASE_SCRIPT: &str = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
@@ -222,7 +214,6 @@ fn redis_error(error: redis::RedisError) -> BrainIdException {
     BrainIdException::new(error.to_string())
 }
 
-/// One legacy controller method argument, in declaration order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LockArg {
     Body,
@@ -233,7 +224,6 @@ pub enum LockArg {
     Unknown,
 }
 
-/// Controller-level `@Lock` metadata.
 #[derive(Clone, Copy, Debug)]
 pub struct HttpLockSpec {
     pub http_method: &'static str,
@@ -368,8 +358,6 @@ fn percent_decode(segment: &str) -> String {
     String::from_utf8(decoded).unwrap_or_else(|_| segment.to_string())
 }
 
-/// Computes the legacy-compatible lock key, reads the request body only when a lock argument
-/// needs it, and acquires the lease for annotated routes. The returned request keeps its body.
 pub async fn acquire_request_lock(
     redis: &ConnectionManager,
     specs: &'static [HttpLockSpec],
@@ -409,7 +397,6 @@ fn request_body_too_large() -> BrainIdException {
     )
 }
 
-/// Acquires the lease for one annotated route once its arguments are known.
 pub async fn acquire_for_spec(
     redis: &ConnectionManager,
     spec: &HttpLockSpec,
@@ -472,7 +459,6 @@ mod tests {
 
     #[test]
     fn default_suffix_is_sha256_of_type_method_and_jackson_arguments() {
-        // legacy: LockAspect.defaultSuffix -> CryptoFacade.sha256Hex(declaringType + "#" + method + argsJson).
         let suffix = default_suffix("com.example.ExampleController", "delete", "[\"abc\"]");
         assert_eq!(
             suffix,

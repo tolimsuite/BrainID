@@ -4,7 +4,6 @@ use thiserror::Error;
 use crate::access_token::AccessTokenStoreError;
 use crate::status::{OpenApiException, OpenApiStatus};
 
-/// Application error translated into an Open API response by the HTTP boundary.
 #[derive(Debug, Error)]
 pub enum ServiceError {
     #[error(transparent)]

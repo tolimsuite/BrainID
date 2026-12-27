@@ -36,8 +36,8 @@ export function randomString(length: number): string {
   return randomFromAlphabet(length, RANDOM_STRING_ALPHABET);
 }
 
-// Ensures at least one character from every class before shuffling, so the result
-// satisfies every password complexity rule while still being uniformly shuffled.
+
+
 export function randomPassword(length = 12): string {
   if (length < 4) {
     throw new RangeError('Password length must be at least 4');

@@ -1,6 +1,3 @@
-//! `GET /apis/brainid.tolim.cn/v1/public_secret` (shared `PublicSecretEndpoint` bean from
-//! brainid-core). legacy exposes it on mgt as well; the Rust mgt port previously missed it.
-
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};

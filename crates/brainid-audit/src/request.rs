@@ -7,7 +7,6 @@ use crate::event::publish::AuditPublishContext;
 const DEFAULT_PROVIDER: &str = "default";
 const DEFAULT_PROVIDER_NAME: &str = "ip2region";
 
-/// Parses a request `User-Agent` header with the ported browscap ruleset.
 pub fn parse_user_agent(header: Option<&str>) -> UserAgent {
     crate::user_agent::parse(header)
 }

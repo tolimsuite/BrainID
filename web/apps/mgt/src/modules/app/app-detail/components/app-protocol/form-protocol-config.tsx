@@ -72,7 +72,7 @@ export const FormProtocolConfig = ({ app }: FormProtocolConfigProps): ReactEleme
 
   useEffect(() => {
     void getConfig();
-    // The configuration loads once for this application.
+
   }, []);
 
   return (

@@ -10,7 +10,6 @@ use crate::error::ServiceError;
 use crate::error::ServiceResult;
 use crate::status::OpenApiStatus;
 
-/// App loaded by the access-token authentication middleware and attached to the request.
 #[derive(Debug, Clone)]
 pub struct AuthenticatedApp(pub AppEntity);
 

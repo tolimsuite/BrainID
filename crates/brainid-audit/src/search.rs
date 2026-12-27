@@ -551,9 +551,6 @@ fn add_range_filter(
     start: Option<NaiveDateTime>,
     end: Option<NaiveDateTime>,
 ) -> Result<(), AuditError> {
-    // Legacy `AuditQueryFactory.addRangeFilter` only adds a filter when both
-    // bounds are present. A reversed range is still sent to Elasticsearch and
-    // naturally matches no documents instead of being rejected.
     let (Some(start), Some(end)) = (start, end) else {
         return Ok(());
     };

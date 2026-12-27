@@ -4,7 +4,7 @@ export async function copyText(text: string): Promise<boolean> {
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
-      // Clipboard permissions can be denied; fall back to the textarea path below.
+
     }
   }
   if (typeof document === 'undefined') {

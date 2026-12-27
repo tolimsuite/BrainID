@@ -1,6 +1,3 @@
-//! Controller-level `@Lock` metadata ported from the legacy endpoint annotations (method,
-//! path, declaring class and argument order drive the Redis lock key suffix).
-
 use brainid_core::lock::{HttpLockSpec, LockArg};
 
 pub static LOCK_SPECS: &[HttpLockSpec] = &[

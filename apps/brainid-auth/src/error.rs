@@ -5,7 +5,6 @@ use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::result::ApiRestResult;
 
-/// Turns a typed domain failure into the application's JSON error boundary.
 pub fn exception_response(exception: &BrainIdException) -> Response {
     let status =
         StatusCode::from_u16(exception.http_status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);

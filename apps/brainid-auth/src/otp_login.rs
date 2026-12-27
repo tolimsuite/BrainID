@@ -105,7 +105,6 @@ fn is_otp_send_too_frequent(error: &BrainIdException) -> bool {
 }
 
 impl OtpLoginState {
-    /// Port of `SendMailOtpFilter.sendOtp`.
     pub async fn send_mail(&self, recipient: Option<&str>) -> Result<(), BrainIdException> {
         let Some(recipient) = recipient.filter(|value| !value.trim().is_empty()) else {
             return Ok(());
@@ -131,7 +130,6 @@ impl OtpLoginState {
         }
     }
 
-    /// Port of `SendSmsOtpFilter.sendOtp`.
     pub async fn send_sms(
         &self,
         recipient: Option<&str>,
@@ -164,7 +162,6 @@ impl OtpLoginState {
         }
     }
 
-    /// Port of `MailOtpAuthenticationFilter.attemptAuthentication` / `SmsOtpAuthenticationFilter`.
     pub async fn authenticate(
         &self,
         channel: OtpChannel,
@@ -640,7 +637,7 @@ mod tests {
         assert_eq!(requests[0].provider_type, "mail");
         assert!(requests[0].remember_me);
         assert_eq!(requests[0].details.id, "user-1");
-        // a new session cookie header (envelope) is attached on first login
+
         assert!(response.headers().contains_key("set-cookie"));
     }
 

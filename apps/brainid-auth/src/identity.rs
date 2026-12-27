@@ -31,7 +31,6 @@ pub struct IdentityProviderUserDetails {
     pub additional_info: BTreeMap<String, String>,
 }
 
-/// Port of `ThirdPartyUserConverter.toThirdPartyUser`.
 pub fn to_third_party_user(
     details: &IdentityProviderUserDetails,
     current_user_id: Option<&str>,
@@ -65,8 +64,6 @@ pub fn to_third_party_user(
 
 const DUMMY_PASSWORD_HASH: &str = "{argon2}$argon2id$v=19$m=16384,t=2,p=1$e/9WsFzHoWKGXLSVeqDZLw$ox1mAkXY+cBQ+47MHO6KG5FiI5IjJEjF/rAJGtmcqtk";
 
-/// Resource owner password grant authenticator backed by the same user lookup and password encoder
-/// as the interactive login.
 pub struct PasswordGrantAuthenticator {
     users: Arc<dyn SsoUserLookup>,
     encoder: Arc<dyn PasswordEncoder>,
@@ -163,7 +160,6 @@ impl PasswordGrantAuthenticator {
     }
 }
 
-/// The profile shape produced by `UserEntity.toUserDetails` for the auth module.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SsoUserDetails {
     pub id: String,

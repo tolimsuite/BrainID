@@ -56,7 +56,6 @@ fn parse_security_context(value: &Value) -> Option<(bool, Option<String>)> {
     Some((authenticated, username))
 }
 
-/// Parses this app's JSON session document (attributes map) into the registry view.
 pub fn parse_document_session(session_id: &str, raw: &str) -> Option<ConcurrentSessionInfo> {
     let _ = session_id;
     let document: Value = serde_json::from_str(raw).ok()?;
@@ -91,7 +90,6 @@ pub fn parse_document_session(session_id: &str, raw: &str) -> Option<ConcurrentS
     })
 }
 
-/// Parses a Redis hash session.
 pub fn parse_hash_session(
     session_id: &str,
     entries: &BTreeMap<String, String>,
@@ -132,9 +130,6 @@ pub fn parse_hash_session(
     })
 }
 
-/// Port of `ConcurrentSessionControlAuthenticationStrategy.allowableSessionsExceeded`: when the
-/// user already holds at least `maximum_sessions` unexpired sessions, the least recently used
-/// sessions are marked expired so adding the current session keeps the total at the maximum.
 pub async fn enforce_concurrent_session_limit<S: ConcurrentSessionStore + ?Sized>(
     store: &S,
     username: &str,

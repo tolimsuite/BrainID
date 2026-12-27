@@ -105,7 +105,7 @@ pub fn user_list_result(po: &UserRow) -> UserListResult {
         data_origin: user.data_origin.clone(),
         last_auth_time: user.last_auth_time,
         org_display_path: po.org_display_path.clone(),
-        // legacy's UserRow copy constructor does not copy lastUpdatePasswordTime, so list rows omit it.
+
         last_update_password_time: None,
     }
 }

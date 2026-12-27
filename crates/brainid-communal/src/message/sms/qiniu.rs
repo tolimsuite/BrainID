@@ -14,7 +14,7 @@ use crate::message::sms::{
 use crate::validation::{ValidationViolation, finish, require_not_empty};
 
 pub const QINIU_SMS_ENDPOINT: &str = "https://sms.qiniuapi.com";
-/// `com.qiniu.http.Client.userAgent()` prefix for the pinned qiniu-legacy-sdk 7.19.0.
+
 pub const QINIU_SMS_USER_AGENT: &str = "Qiniulegacy/7.19.0";
 const ACCESS_KEY_REQUIRED: &str = "validation.communal.qiniu_sms.access_key.required";
 const SECRET_KEY_REQUIRED: &str = "validation.communal.qiniu_sms.secret_key.required";
@@ -184,8 +184,6 @@ impl SmsProviderSend for QiNiuSmsProviderSend {
             Err(error) => return Some(self.request_failure(&error)),
         };
         if !status.is_success() {
-            // The Qiniu SDK throws QiniuException for any response with status >= 300;
-            // the legacy provider catches it, logs it and returns a failed SmsResponse.
             return Some(self.failure(format!("code: {}, body: {text}", status.as_u16())));
         }
         let success = serde_json::from_str::<QiNiuSendSmsResponse>(&text)

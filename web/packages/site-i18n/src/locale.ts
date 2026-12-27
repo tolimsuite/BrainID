@@ -52,7 +52,7 @@ export function persistLocale(locale: string): void {
     window.localStorage.removeItem('BRAINID-locale');
     window.localStorage.removeItem('brainid.locale');
   } catch {
-    // Private or embedded contexts may deny storage; the cookie still reaches the server.
+
   }
   if (typeof document !== 'undefined') {
     const secure = window.location.protocol === 'https:' ? '; secure' : '';
@@ -103,7 +103,7 @@ export function resolveInitialLocale(
   supportedLocales: readonly string[],
   fallback: string
 ): string {
-  // The cookie is shared with server rendering, so it wins over client-only storage.
+
   const cookie = readCookieLocale();
   if (cookie && supportedLocales.includes(cookie)) {
     return cookie;
