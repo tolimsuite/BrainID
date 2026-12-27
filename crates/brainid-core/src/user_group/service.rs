@@ -5,11 +5,11 @@ use serde::Serialize;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
-use crate::GROUP_TYPE_DYNAMIC;
-use crate::error::DynamicGroupError;
-use crate::evaluation::{CandidateOrganization, UserCandidate, evaluate_rule};
-use crate::rule::{GroupRule, parse_rule, validate_rule};
-use crate::time::utc_to_shanghai_naive;
+use crate::user_group::GROUP_TYPE_DYNAMIC;
+use crate::user_group::error::DynamicGroupError;
+use crate::user_group::evaluation::{CandidateOrganization, UserCandidate, evaluate_rule};
+use crate::user_group::rule::{GroupRule, parse_rule, validate_rule};
+use crate::user_group::time::utc_to_shanghai_naive;
 
 const SYSTEM_ACTOR: &str = "SYSTEM";
 const PREVIEW_LIMIT: usize = 20;

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::error::DynamicGroupError;
-use crate::time::parse_rule_time;
+use crate::user_group::error::DynamicGroupError;
+use crate::user_group::time::parse_rule_time;
 
 pub const MAX_CONDITIONS: usize = 50;
 pub const MAX_NESTING_DEPTH: usize = 5;

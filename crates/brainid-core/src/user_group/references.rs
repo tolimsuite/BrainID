@@ -2,9 +2,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 use sqlx::{PgConnection, Row};
 
-use crate::GROUP_TYPE_DYNAMIC;
-use crate::error::DynamicGroupError;
-use crate::rule::{GroupRule, RuleField, RuleNode, parse_rule};
+use crate::user_group::GROUP_TYPE_DYNAMIC;
+use crate::user_group::error::DynamicGroupError;
+use crate::user_group::rule::{GroupRule, RuleField, RuleNode, parse_rule};
 
 const RULE_REFERENCE_LOCK_KEY: i64 = 0x0042_5241_494e_4732;
 
@@ -135,7 +135,7 @@ fn detect_cycle(graph: &BTreeMap<String, BTreeSet<String>>) -> Option<Vec<String
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rule::parse_rule;
+    use crate::user_group::rule::parse_rule;
 
     fn parse(raw: &str) -> GroupRule {
         parse_rule(raw).expect("valid rule fixture")
