@@ -12,6 +12,7 @@ deploy/certs
 deploy/.env
 
 target
+vendor/bd-token/target
 logs
 .idea
 .vscode

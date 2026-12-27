@@ -29,15 +29,17 @@ members = [
     "crates/brainid-protocol/brainid-protocol-jwt",
     "crates/brainid-protocol/brainid-protocol-oidc",
     "crates/brainid-protocol/brainid-protocol-saml",
+    "crates/brainid-protocol/brainid-protocol-hosting",
     "crates/brainid-protocol/brainid-protocol-all",
     "crates/brainid-synchronizer",
-    "crates/brainid-user-group",
+    "crates/brainid-bd-token",
     "apps/brainid-auth",
     "apps/brainid-uc",
     "apps/brainid-mgt",
     "apps/brainid-open-api",
     "tools/openapi-client-check",
 ]
+exclude = ["vendor/bd-token"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -82,9 +84,16 @@ brainid-protocol-form = { path = "crates/brainid-protocol/brainid-protocol-form"
 brainid-protocol-jwt = { path = "crates/brainid-protocol/brainid-protocol-jwt" }
 brainid-protocol-oidc = { path = "crates/brainid-protocol/brainid-protocol-oidc" }
 brainid-protocol-saml = { path = "crates/brainid-protocol/brainid-protocol-saml" }
+brainid-protocol-hosting = { path = "crates/brainid-protocol/brainid-protocol-hosting" }
 brainid-protocol-all = { path = "crates/brainid-protocol/brainid-protocol-all" }
 brainid-synchronizer = { path = "crates/brainid-synchronizer" }
-brainid-user-group = { path = "crates/brainid-user-group" }
+brainid-bd-token = { path = "crates/brainid-bd-token" }
+bd-token-core = { path = "vendor/bd-token/bd-token-core" }
+bd-token-adapter = { path = "vendor/bd-token/bd-token-adapter" }
+bd-token-cookie-envelope = { path = "vendor/bd-token/bd-token-cookie-envelope" }
+bd-token-storage-redis = { path = "vendor/bd-token/bd-token-storage-redis" }
+bd-token-storage-memory = { path = "vendor/bd-token/bd-token-storage-memory" }
+bd-token-plugin-axum = { path = "vendor/bd-token/bd-token-plugin-axum" }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "matched-path", "query", "tokio"] }
 axum-extra = { version = "0.10", default-features = false, features = ["cookie"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync", "fs"] }
@@ -119,6 +128,7 @@ lettre = { version = "0.11", default-features = false, features = ["builder", "s
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+fluent-bundle = "0.16"
 regex = "1"
 url = "2"
 urlencoding = "2"

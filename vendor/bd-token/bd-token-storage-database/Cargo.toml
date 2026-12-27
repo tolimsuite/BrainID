@@ -1,0 +1,30 @@
+[package]
+name = "bd-token-storage-database"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Database storage implementation for bd-token (sqlx + PostgreSQL)"
+
+[features]
+default = ["postgres"]
+postgres = ["sqlx/postgres"]
+mysql = ["sqlx/mysql"]
+
+[dependencies]
+bd-token-adapter = { workspace = true }
+tokio = { workspace = true }
+async-trait = { workspace = true }
+thiserror = { workspace = true }
+chrono = { workspace = true }
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "macros", "chrono"] }
+
+[dev-dependencies]
+bd-token-core = { workspace = true }
+
+[package.metadata.docs.rs]
+features = ["postgres"]
+no-default-features = false
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints]
+workspace = true

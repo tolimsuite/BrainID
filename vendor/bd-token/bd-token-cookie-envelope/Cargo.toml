@@ -1,0 +1,17 @@
+[package]
+name = "bd-token-cookie-envelope"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Slot-preserving session cookie envelope for bd-token applications sharing one cookie"
+
+[dependencies]
+base64 = { workspace = true }
+bd-token-adapter = { workspace = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

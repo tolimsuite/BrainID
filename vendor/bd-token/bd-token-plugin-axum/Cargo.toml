@@ -1,0 +1,43 @@
+[package]
+name = "bd-token-plugin-axum"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Axum framework integration for bd-token - All-in-one package"
+
+[dependencies]
+bd-token-core = { workspace = true }
+bd-token-adapter = { workspace = true }
+bd-token-macro = { workspace = true }
+bd-token-plugin-common = { workspace = true }
+
+bd-token-storage-memory = { workspace = true, optional = true }
+bd-token-storage-redis = { workspace = true, optional = true }
+bd-token-storage-database = { workspace = true, optional = true }
+
+tokio = { workspace = true }
+async-trait = { workspace = true }
+
+axum-08 = { package = "axum", version = "0.8.9", optional = true, default-features = false, features = ["json"] }
+tower-08 = { package = "tower", version = "0.5.3", optional = true }
+
+http = { workspace = true }
+http-body = "1.0.1"
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+
+[features]
+default = ["axum-08", "memory"]
+axum-08 = ["dep:axum-08", "dep:tower-08"]
+memory = ["dep:bd-token-storage-memory"]
+redis = ["dep:bd-token-storage-redis"]
+database = ["dep:bd-token-storage-database"]
+full = ["memory", "redis", "database"]
+
+[package.metadata.docs.rs]
+features = ["memory", "redis", "database"]
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints]
+workspace = true

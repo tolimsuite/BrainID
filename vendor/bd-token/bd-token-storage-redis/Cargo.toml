@@ -1,0 +1,21 @@
+[package]
+name = "bd-token-storage-redis"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Redis storage implementation for bd-token"
+
+[dependencies]
+bd-token-adapter = { workspace = true }
+tokio = { workspace = true }
+async-trait = { workspace = true }
+redis = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints]
+workspace = true

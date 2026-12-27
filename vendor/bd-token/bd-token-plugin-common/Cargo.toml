@@ -1,0 +1,17 @@
+[package]
+name = "bd-token-plugin-common"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Shared plugin primitives for bd-token framework bindings"
+
+[dependencies]
+bd-token-core = { workspace = true }
+bd-token-adapter = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+http = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

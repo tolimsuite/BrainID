@@ -1,0 +1,20 @@
+[package]
+name = "bd-token-storage-memory"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "In-memory storage implementation for bd-token"
+
+[dependencies]
+bd-token-adapter = { workspace = true }
+tokio = { workspace = true }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+regex = { workspace = true }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lints]
+workspace = true
