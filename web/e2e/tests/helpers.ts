@@ -17,7 +17,8 @@ export const STORAGE_STATE = {
 };
 
 const IGNORED_CONSOLE_ERRORS = [
-  /^Warning:/
+  /^Warning:/,
+  /^Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed/
 ];
 const UNAUTHORIZED_CONSOLE_ERROR =
   /Failed to load resource: the server responded with a status of 401/;
