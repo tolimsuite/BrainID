@@ -10,7 +10,7 @@
 
 <p align="center">
   Self-hosted enterprise SSO, identity management, and user account center.<br>
-  Four Rust services, three React frontends, one identity platform.
+  Four Rust services, three React frontends, three official SDKs, one identity platform.
 </p>
 
 <p align="center">
@@ -19,6 +19,7 @@
   <img alt="axum 0.8" src="https://img.shields.io/badge/axum-0.8-000000.svg">
   <img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-4169E1.svg">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg">
+  <img alt="SDK Python, Java, Rust" src="https://img.shields.io/badge/SDK-Python%20%7C%20Java%20%7C%20Rust-4E60D4.svg">
 </p>
 
 <p align="center">
@@ -28,6 +29,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#architecture">Architecture</a> ·
+  <a href="#platform-sdks">Platform SDKs</a> ·
   <a href="#build-and-verify">Build and verify</a> ·
   <a href="AGENTS.md">Contributing</a> ·
   <a href="#security">Security</a> ·
@@ -39,34 +41,46 @@
 BrainID is a self-hosted identity and access management platform for teams that need one account
 system across their internal tools and business applications. Rust is the only backend
 implementation: a Cargo workspace with four axum services on Tokio, shared protocol and domain
-crates, and the Liquibase-managed PostgreSQL schema.
+crates, the in-house BD-Token authentication kernel, and the Liquibase-managed PostgreSQL schema.
 
-- **Single sign-on and unified logout.** The auth service is the only protocol provider and owns
-  the login chain. User Center (UC), the administration console, and every business application
-  are ordinary application records that complete SSO through app-scoped OIDC
-  (`/connect/{appCode}/...`). The single logout entry is `/connect/logout`: it revokes every
-  session of the account and sends a signed logout notification to every participating application
-  (HTTP POST plus RabbitMQ `brainid.logout.notification`).
-- **Login and MFA.** Password, email OTP, SMS OTP, DingTalk, Feishu, and identity binding share one
-  flow and its risk controls. Administrators can enable TOTP, SMS, and email as a second factor.
-- **Authentication policies.** Policies can target users, user groups, organizations, time ranges,
-  and province-level sign-in regions. They decide allow or deny and can require MFA.
-- **Accounts and applications.** Manage users, the organization tree, user groups, applications,
-  application groups, credentials, scopes, and permissions from one console.
+- **Single sign-on and unified logout.** `brainid-auth` is the only protocol provider and owns the
+  login chain. User Center (UC), the administration console and every business application are
+  ordinary application records that complete SSO through app-scoped protocol endpoints under
+  `/connect/{appCode}/...` (OIDC, SAML 2.0, CAS, JWT and Form). The unified login entry is
+  `/connect/{appCode}/login` and the single logout entry is `/connect/logout`: ending a central
+  session revokes every session and grant of the account across all devices and applications, then
+  sends a signed RS256 `logout+jwt` to every participating application over HTTP POST and
+  RabbitMQ `brainid.logout.notification`. Every application must register a logout notification
+  URL.
+- **Login and MFA.** Password, email OTP, SMS OTP, DingTalk, Feishu and identity binding share one
+  flow and its risk controls. Administrators can require TOTP, SMS code or email code as a second
+  factor.
+- **Authentication policies.** Policies target users, user groups and organizations (with
+  exclusions), and can combine a UTC time range, province-level sign-in regions, allow or deny
+  decisions and a mandatory MFA challenge. Enabled policies run in priority order and the first
+  match decides; unmatched sign-in is allowed.
+- **Accounts, organizations and dynamic groups.** Manage users, the organization tree, user groups
+  (including rule-based dynamic groups over attributes, account status, time, departments, linked
+  identities and nested groups, with asynchronous recalculation, exceptions and change history),
+  applications, application groups, credentials, scopes and permissions.
 - **Identity source sync.** Departments and users are pulled from DingTalk and Feishu and
-  reconciled by origin, source, and external identity.
-- **Protocol hosting.** In addition to OIDC, BrainID hosts SAML, CAS, JWT, and form-based
-  application protocols under the single `/connect/{appCode}/...` namespace; every application
-  must configure a logout notification URL before it can be enabled or used to log in. The
-  unified login entry is `/connect/{appCode}/login`, and `/connect/logout` is the single logout
-  entry.
-- **Business Open API.** Users, organizations, user groups, applications, authentication and
-  identity sources, sessions, audit statistics, system settings, storage, signed webhook
-  subscriptions, read-only SCIM 2.0 synchronization, and directory exports are exposed. Management
-  routes use explicit scopes; user self-service routes require user OIDC access tokens verified
-  through auth introspection. Endpoints and schemas are defined in `api-docs/openapi/v3_0/`.
-- **Security and audit.** Password policy, login lockout, per-IP and per-account rate limits,
-  session monitoring, GeoIP, sensitive-operation audit, and login analytics are built in.
+  reconciled by origin, source and external identity.
+- **Business Open API and integration.** The committed OpenAPI contract under
+  `api-docs/openapi/v3_0/` covers management, self-service and integration operations: users,
+  organizations, user groups, applications and protocol configuration, authentication
+  policies/MFA/identity providers, identity sources, sessions and tokens, audit and statistics,
+  settings and storage, administrators, signed webhook subscriptions, read-only SCIM 2.0
+  synchronization and directory export. Management routes require explicit Open API scopes; user
+  self-service routes require a user OIDC JWT access token verified through auth introspection.
+- **Official platform SDKs.** Python, Java and Rust SDKs under `platform/` bring business systems
+  onto the same identity platform. Each SDK implements unified login for all five protocols,
+  back-channel logout receiving and verification, L1 challenge-response and L2 session-check
+  go-live validation, local logout handoff, stateless bearer protection with revocation checks, an
+  optional RabbitMQ logout consumer, an Open API client and framework adapters.
+- **Security and audit.** The BD-Token kernel stores application sessions, OAuth2/OIDC tokens,
+  cookie slot envelopes and SSO/SLO state under `brainid:bdtoken:v1:`. Password policy, login
+  lockout, per-IP and per-account rate limits, session monitoring, GeoIP, sensitive-operation
+  audit and login analytics are built in.
 
 ## Architecture
 
@@ -77,38 +91,97 @@ crates, and the Liquibase-managed PostgreSQL schema.
 The repository root is a Rust workspace. Four applications run on [axum](https://github.com/tokio-rs/axum)
 and Tokio:
 
-- `apps/brainid-auth` — login service, OIDC provider, and the sign-in SPA;
-- `apps/brainid-uc` — User Center (UC), an ordinary OIDC client;
+- `apps/brainid-auth` — login service, the only protocol provider (OIDC, SAML 2.0, CAS, JWT and
+  Form) and the sign-in SPA backend;
+- `apps/brainid-uc` — User Center (UC), an ordinary OIDC client for self-service account
+  management;
 - `apps/brainid-mgt` — administration console API and OIDC client;
-- `apps/brainid-open-api` — Open API for business systems.
+- `apps/brainid-open-api` — business Open API, token management, signed webhooks, SCIM and export
+  endpoints, and the background workers for identity-source sync, dynamic user-group refresh and
+  webhook delivery.
 
-Shared crates under `crates/` cover core HTTP, security and session concerns, storage, audit,
-application protocols, identity sources, messaging, and synchronization. PostgreSQL stores accounts
-and configuration using the Liquibase-managed schema in `migrations/`; Redis holds sessions, caches,
-and protocol state; Elasticsearch indexes audit events; RabbitMQ carries configuration refresh,
-session revocation, and mail/SMS delivery. The deployment image runs the four Rust binaries and
-nginx under supervisord.
+Shared crates under `crates/` cover core HTTP, security, sessions and scheduling, storage, audit,
+application protocols, identity sources, messaging and synchronization; `brainid-bd-token`
+integrates the in-house BD-Token kernel under `vendor/bd-token`. PostgreSQL stores accounts,
+configuration and integration data using the Liquibase-managed schema in `migrations/` (each
+service applies pending migrations automatically at startup). Redis holds BD-Token sessions,
+caches, protocol state, rate-limit counters and distributed locks. RabbitMQ carries configuration
+refresh, session revocation, logout notifications and mail/SMS delivery. Elasticsearch indexes
+audit events. The deployment image runs the four Rust binaries, three frontend builds and nginx
+under supervisord.
 
 The web frontends in `web/` are a Bun workspace of React 19 and Ant Design applications: the login
 SPA (`@brainid/auth`), the user center (`@brainid/uc`), and the administration console
-(`@brainid/mgt`), plus shared UI, i18n, authentication, and generated API-client packages.
+(`@brainid/mgt`), plus shared UI, i18n, authentication and generated API-client packages.
+
+The official SDKs in `platform/` let business systems integrate without implementing protocol and
+logout details themselves. They share one behavior contract and test fixtures, and each provides
+framework adapters for its ecosystem.
+
+## Platform SDKs
+
+Business applications should not hand-roll OIDC/SAML/CAS/JWT/Form flows or logout verification.
+`platform/` contains three SDKs that implement the same contract defined in
+[`platform/SDK_CONTRACT.md`](platform/SDK_CONTRACT.md):
+
+| SDK | Directory | Requirements | Framework integration |
+| --- | --- | --- | --- |
+| Python | [`platform/oapi-sdk-python/`](platform/oapi-sdk-python/) | Python ≥ 3.10; zero third-party core dependencies | WSGI, ASGI and standard-library `http.server`; optional RabbitMQ consumer uses `pika` |
+| Java | [`platform/oapi-sdk-java/`](platform/oapi-sdk-java/) | Java 17+; pure JDK core | JDK `HttpServer`, Jakarta Servlet 6 and Spring Boot 3.5 auto-configuration; RabbitMQ consumer uses `amqp-client` |
+| Rust | [`platform/oapi-sdk-rust/`](platform/oapi-sdk-rust/) | Rust 2021; independent Cargo package | Optional `axum` router, extractors and middleware; optional `rabbitmq` feature uses `lapin` |
+
+Every SDK implements:
+
+- **Five-protocol unified login** — OIDC authorization code + PKCE (S256), SAML 2.0 (Redirect
+  AuthnRequest, POST Response XML DSig verification and EncryptedAssertion decryption), CAS
+  `p3/serviceValidate`, JWT `id_token` RS256 verification and Form login. All protocols establish
+  a local session and maintain a `sid -> local session` mapping.
+- **Unified logout receiving endpoint** — accepts the BrainID `application/jwt` bare JWT and the
+  standard `logout_token` form, verifies signatures with `/connect/jwks`, validates all claims and
+  returns idempotent 200. Local logout clears the local session and redirects (302) to
+  `/connect/logout` with the complete RP-initiated logout parameters.
+- **Go-live verification** — L1 challenge-response (`HMAC-SHA256(client_secret, jti)`) proves the
+  endpoint is real; L2 `session_check` reflects the actual local session state and must return 401
+  after logout or revocation.
+- **Bearer protection** — stateless JWT validation with `sid`/`sub`/`jti` revocation blacklists
+  and optional mandatory introspection.
+- **Optional RabbitMQ logout consumer** — consumes `brainid.events` with routing key
+  `brainid.logout.notification`, filtered by `clientId`/`appId`.
+- **Open API client** — application access-token fetch, cache, 401 auto-refresh, introspection,
+  revocation and rotation, plus general authenticated requests.
+
+`platform/contract-fixtures/` holds shared test-only key material, tokens and SAML responses used
+by all three SDK suites (never use them in production). Run the complete SDK verification with:
+
+```bash
+bash platform/verify.sh
+
+# Individual suites
+cd platform/oapi-sdk-python && python3 -m unittest discover -s tests
+cd platform/oapi-sdk-java   && ./gradlew test
+cd platform/oapi-sdk-rust   && cargo test --all-features
+```
+
+Configuration fields and language-specific integration examples live in each SDK's `README.md`.
 
 ## Repository layout
 
 | Path | Purpose |
 | --- | --- |
 | `apps/` | Rust applications: `brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api` |
-| `crates/` | Shared Rust crates (core, communal, support, protocols, authentication, application, identity source, audit, messaging, synchronizer) |
-| `web/` | Bun workspace with the React SPAs, shared packages, and the Playwright E2E suite |
+| `crates/` | Shared Rust crates (core, communal, support, protocol, authentication, application, identity source, audit, messaging, synchronizer, BD-Token integration) |
+| `vendor/bd-token` | In-house BD-Token authentication and authorization kernel |
+| `platform/` | Official Python, Java and Rust SDKs, shared SDK contract and conformance fixtures |
+| `web/` | Bun workspace with the React SPAs, shared packages and the Playwright E2E suite |
 | `config/` | Default runtime configuration loaded at startup |
 | `migrations/` | Liquibase changelogs for the PostgreSQL schema |
-| `scripts/` | Database migration, verification, E2E, and maintenance scripts |
-| `deploy/` | Compose files, nginx templates, supervisord, runtime scripts, and `.env.example` |
+| `scripts/` | Database migration, verification, E2E and maintenance scripts |
+| `deploy/` | Compose files, nginx templates, supervisord, runtime scripts and `.env.example` |
 | `api-docs/` | Committed OpenAPI contract under `openapi/v3_0/` |
 
 ## Quick start
 
-Requirements: Docker with Compose v2, and reachable PostgreSQL 17, Redis 7, RabbitMQ 3.13, and
+Requirements: Docker with Compose v2, and reachable PostgreSQL 17, Redis 7, RabbitMQ 3.13 and
 Elasticsearch 9.5. The image is published for `linux/amd64` and `linux/arm64`.
 
 ### 1. Database schema
@@ -168,48 +241,17 @@ generic compose file serves plain HTTP on port `8080` by default. For TLS, put `
 reverse proxy: copy `deploy/.env.example` to `deploy/.env`, fill in every empty secret, set
 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`, and start it with
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`. Rotate any
-credential that ever appeared in an earlier public revision.
-
-### Upgrading from 0.1.9
-
-Version 0.1.10 no longer consumes the shared RabbitMQ queues `brainid.config.refresh`,
-`brainid.session.revoked`, and `brainid.config.refresh.retry`; it uses per-instance durable
-broadcast queues and `brainid.config.refresh.retry.broadcast` instead. The legacy queues remain
-bound to `brainid.events` and keep accumulating messages after the upgrade. Do not delete them
-during a rolling upgrade: 0.1.9 instances still consume them, and their retries still use the old
-retry queue.
-
-Stop every 0.1.9 instance and wait until rollback to 0.1.9 is no longer needed, then run the
-cleanup example from a checkout with the same `BRAINID_RABBITMQ_*` settings as the applications.
-It defaults to a dry run and changes nothing:
-
-```bash
-cargo run -p brainid-rabbitmq --example prune_legacy_queues
-```
-
-The report lists each legacy queue's `messages` and `consumers` from a passive `queue_declare`.
-After reviewing it, delete only queues with no consumers:
-
-```bash
-cargo run -p brainid-rabbitmq --example prune_legacy_queues -- --apply
-```
-
-The command skips any queue that reports consumers. For a zero-consumer queue it calls RabbitMQ
-`queue.delete` with `if_unused=true`, so a consumer connecting after the check still prevents the
-deletion. Removed legacy queues discard their queued messages and absent queues are ignored.
-With `--apply`, the command exits non-zero if a queue is kept because of consumers or an AMQP
-operation fails.
-After it succeeds, re-run the dry run: all three legacy queues should report `absent`. Only these
-three legacy queues are touched; 0.1.10 per-instance queues, dead-letter queues, and
-`brainid.config.refresh.retry.broadcast` are never deleted. The cleanup is never run
-automatically on application startup.
+credential that ever appeared in an earlier public revision. Upgrade steps and breaking-change
+notes (including mandatory logout notification onboarding and legacy RabbitMQ queue cleanup) are
+recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ### Run from source
 
 Requirements: Rust 1.95 (edition 2024), Node.js 24, Bun 1.5.0, and reachable PostgreSQL and Redis.
-RabbitMQ and Elasticsearch are needed for mail/SMS delivery, session revocation, and audit queries.
-Start a loopback-only development middleware stack (PostgreSQL, Redis, RabbitMQ, and
-Elasticsearch) with [deploy/docker-compose.local.yml](deploy/docker-compose.local.yml):
+RabbitMQ and Elasticsearch are needed for mail/SMS delivery, logout notifications, session
+revocation, and audit queries. Start a loopback-only development middleware stack (PostgreSQL,
+Redis, RabbitMQ and Elasticsearch) with
+[deploy/docker-compose.local.yml](deploy/docker-compose.local.yml):
 
 ```bash
 docker compose -f deploy/docker-compose.local.yml up -d
@@ -271,7 +313,8 @@ All BrainID-specific settings use environment variables with the `BRAINID_` pref
 runtime variables `RUST_LOG` and `TZ` apply as well. At startup each service loads defaults from
 `config/default.toml` (override the path with `BRAINID_CONFIG_FILE`); every environment variable
 overrides the matching `[env]` entry in that file. The Compose files pass the following settings
-through; `deploy/.env.example` lists the complete set.
+through; `deploy/.env.example` lists the complete set. SDK configuration is documented in the
+individual `platform/oapi-sdk-*/README.md` files.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -317,6 +360,12 @@ workspace separately:
 
 ```bash
 cargo build --workspace --locked
+```
+
+Verify all three platform SDKs independently:
+
+```bash
+bash platform/verify.sh
 ```
 
 Web checks run from `web/` (Umi, Vitest, and Playwright run on Node.js 24; Bun is the package

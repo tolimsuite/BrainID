@@ -2,6 +2,19 @@
 
 BrainID 的重要变更记录在此。
 
+## [Unreleased]
+
+### 新增功能
+
+- 新增官方 BrainID 平台 SDK，位于 `platform/`：Python（`oapi-sdk-python`，Python 3.10+，核心零第三方依赖）、Java（`oapi-sdk-java`，Java 17+，纯 JDK 核心）与 Rust（`oapi-sdk-rust`，独立 Cargo package）。三套 SDK 均遵循同一行为契约，完整实现 OIDC（授权码 + PKCE S256）、SAML 2.0、CAS、JWT 与表单五种协议的统一登录；本地会话与 `sid -> 会话` 映射；通过 `/connect/jwks` 验签并校验完整 claims 的退出通知接收端点；L1 挑战应答与 L2 会话检查上线验证；本地退出接管并携带完整参数 302 跳转到 `/connect/logout`；带 `sid`/`sub`/`jti` 吊销检查及可选 introspection 的无状态 Bearer 校验；可选的 RabbitMQ 退出通知消费者；以及支持令牌获取、缓存、401 自动刷新、自省、吊销与轮换的 Open API 客户端。
+- 为 SDK 提供框架适配：Python 支持 WSGI、ASGI 与标准库 HTTP 服务器；Java 支持 JDK HttpServer、Jakarta Servlet 与 Spring Boot 3.5 自动配置；Rust 通过 feature 提供 axum 路由、提取器与中间件。
+- 新增跨语言 SDK 行为契约 `platform/SDK_CONTRACT.md` 与共享一致性测试夹具 `platform/contract-fixtures/`（仅用于测试的密钥、令牌与 SAML 响应），并提供 `platform/verify.sh` 一键运行三套 SDK 测试。
+
+### 其他变更
+
+- 重写中英文 README 与架构图，覆盖四个 Rust 服务、统一 `/connect` 协议接入面、BD-Token 会话内核、动态用户组、认证策略 / 多因素验证、Open API 集成能力以及官方 Python / Java / Rust SDK。
+- 将 SDK 测试夹具加入密钥扫描白名单，修复 SDK 测试中的 Semgrep 问题，并移除仓库中已下线的内部设计文档。
+
 ## [0.1.12-ga] - 2026-12-28
 
 ### 新增功能
