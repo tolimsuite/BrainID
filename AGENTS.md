@@ -177,8 +177,8 @@ These instructions apply to the entire repository.
   with an explicit Open API scope; user self-service routes require a user OIDC JWT access token
   verified through auth introspection. Integration endpoints under `/integration/` add signed
   webhook subscriptions, read-only SCIM 2.0 synchronization and directory export. Details live in
-  `docs/open-api.md`; database changes require a new changelog file and registry entry in
-  `crates/brainid-core/src/migrations.rs`.
+  the committed OpenAPI contract; database changes require a new changelog file and registry entry
+  in `crates/brainid-core/src/migrations.rs`.
 
 ## Internationalization
 

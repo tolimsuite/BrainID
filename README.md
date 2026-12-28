@@ -64,7 +64,7 @@ crates, and the Liquibase-managed PostgreSQL schema.
   identity sources, sessions, audit statistics, system settings, storage, signed webhook
   subscriptions, read-only SCIM 2.0 synchronization, and directory exports are exposed. Management
   routes use explicit scopes; user self-service routes require user OIDC access tokens verified
-  through auth introspection. See [Open API capabilities](docs/open-api.md).
+  through auth introspection. Endpoints and schemas are defined in `api-docs/openapi/v3_0/`.
 - **Security and audit.** Password policy, login lockout, per-IP and per-account rate limits,
   session monitoring, GeoIP, sensitive-operation audit, and login analytics are built in.
 

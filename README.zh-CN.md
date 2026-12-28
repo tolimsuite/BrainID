@@ -56,8 +56,8 @@ BrainID 是面向企业内部系统与业务应用的自建身份与访问管理
   唯一登出入口为 `/connect/logout`；每个应用必须配置退出通知 URL 才能启用和登录。
 - **业务系统 Open API。** 开放用户、组织、用户组、应用、认证与身份源、会话、审计统计、
   系统设置、存储，以及 Webhook 事件订阅、SCIM 2.0 增量同步和批量导出能力；管理接口按显式
-  scope 授权，用户自助接口使用 auth introspection 校验的用户 OIDC 访问令牌，详见
-  [Open API 能力说明](docs/open-api.md)。
+  scope 授权，用户自助接口使用 auth introspection 校验的用户 OIDC 访问令牌，接口与模型定义见
+  `api-docs/openapi/v3_0/`。
 - **安全与审计。** 内置密码策略、登录锁定、按 IP 与账号的限流、会话监控、IP 归属地、
   敏感操作审计与登录分析。
 
