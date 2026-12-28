@@ -252,7 +252,7 @@ async fn declare_exchange(channel: &Channel, exchange: &Exchange) -> Result<(), 
     };
     channel
         .exchange_declare(
-            exchange.name,
+            ShortString::from(exchange.name),
             kind,
             ExchangeDeclareOptions {
                 passive: false,
@@ -271,7 +271,7 @@ async fn declare_exchange(channel: &Channel, exchange: &Exchange) -> Result<(), 
 async fn declare_queue(channel: &Channel, queue: &Queue) -> Result<String, RabbitMqError> {
     let declared = channel
         .queue_declare(
-            queue.name.as_deref().unwrap_or(""),
+            ShortString::from(queue.name.as_deref().unwrap_or("")),
             QueueDeclareOptions {
                 passive: false,
                 durable: queue.durable,
@@ -295,9 +295,9 @@ async fn declare_binding(channel: &Channel, binding: &Binding) -> Result<(), Rab
     })?;
     channel
         .queue_bind(
-            destination,
-            binding.exchange,
-            binding.routing_key,
+            ShortString::from(destination),
+            ShortString::from(binding.exchange),
+            ShortString::from(binding.routing_key),
             QueueBindOptions::default(),
             FieldTable::default(),
         )
@@ -537,8 +537,8 @@ async fn run_session(
     for spec in consumer_specs(declared, handler) {
         let consumer = channel
             .basic_consume(
-                &spec.queue_name,
-                spec.consumer_tag,
+                ShortString::from(spec.queue_name.as_str()),
+                ShortString::from(spec.consumer_tag),
                 BasicConsumeOptions::default(),
                 FieldTable::default(),
             )
@@ -563,24 +563,30 @@ async fn run_session(
             ),
         };
         match action {
-            DeliveryAction::Ack => delivery
-                .ack(BasicAckOptions::default())
-                .await
-                .map_err(transport_error)?,
-            DeliveryAction::Reject => delivery
-                .nack(BasicNackOptions {
-                    multiple: false,
-                    requeue: false,
-                })
-                .await
-                .map_err(transport_error)?,
-            DeliveryAction::Requeue => delivery
-                .nack(BasicNackOptions {
-                    multiple: false,
-                    requeue: true,
-                })
-                .await
-                .map_err(transport_error)?,
+            DeliveryAction::Ack => {
+                delivery
+                    .ack(BasicAckOptions::default())
+                    .await
+                    .map_err(transport_error)?;
+            }
+            DeliveryAction::Reject => {
+                delivery
+                    .nack(BasicNackOptions {
+                        multiple: false,
+                        requeue: false,
+                    })
+                    .await
+                    .map_err(transport_error)?;
+            }
+            DeliveryAction::Requeue => {
+                delivery
+                    .nack(BasicNackOptions {
+                        multiple: false,
+                        requeue: true,
+                    })
+                    .await
+                    .map_err(transport_error)?;
+            }
         }
     }
     Err(RabbitMqError::Transport(

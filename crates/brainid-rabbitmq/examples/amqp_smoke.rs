@@ -8,7 +8,7 @@ use lapin::options::{
     BasicAckOptions, BasicGetOptions, ExchangeDeclareOptions, QueueBindOptions,
     QueueDeclareOptions, QueueDeleteOptions,
 };
-use lapin::types::FieldTable;
+use lapin::types::{FieldTable, ShortString};
 use lapin::{Connection, ConnectionProperties, ExchangeKind};
 
 #[tokio::main(flavor = "current_thread")]
@@ -22,7 +22,7 @@ async fn main() {
     let channel = connection.create_channel().await.expect("RabbitMQ channel");
     channel
         .exchange_declare(
-            EVENTS_EXCHANGE,
+            ShortString::from(EVENTS_EXCHANGE),
             ExchangeKind::Topic,
             ExchangeDeclareOptions {
                 durable: true,
@@ -36,7 +36,7 @@ async fn main() {
     let queue_name = format!("brainid.smoke.queue.{}", std::process::id());
     channel
         .queue_declare(
-            &queue_name,
+            ShortString::from(queue_name.as_str()),
             QueueDeclareOptions {
                 exclusive: true,
                 auto_delete: true,
@@ -48,9 +48,9 @@ async fn main() {
         .expect("declare smoke queue");
     channel
         .queue_bind(
-            &queue_name,
-            EVENTS_EXCHANGE,
-            &routing_key,
+            ShortString::from(queue_name.as_str()),
+            ShortString::from(EVENTS_EXCHANGE),
+            ShortString::from(routing_key.as_str()),
             QueueBindOptions::default(),
             FieldTable::default(),
         )
@@ -70,7 +70,10 @@ async fn main() {
     let delivery = tokio::time::timeout(Duration::from_secs(5), async {
         loop {
             if let Some(message) = channel
-                .basic_get(&queue_name, BasicGetOptions::default())
+                .basic_get(
+                    ShortString::from(queue_name.as_str()),
+                    BasicGetOptions::default(),
+                )
                 .await
                 .expect("basic_get smoke message")
             {
@@ -95,7 +98,10 @@ async fn main() {
         .await
         .expect("ack smoke message");
     channel
-        .queue_delete(&queue_name, QueueDeleteOptions::default())
+        .queue_delete(
+            ShortString::from(queue_name.as_str()),
+            QueueDeleteOptions::default(),
+        )
         .await
         .expect("delete smoke queue");
     println!(
