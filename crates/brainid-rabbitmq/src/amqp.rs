@@ -26,6 +26,7 @@ enum Command {
         exchange: String,
         routing_key: String,
         message: Message,
+        mandatory: bool,
         reply: SyncSender<PublishResult>,
     },
 }
@@ -52,9 +53,12 @@ impl AmqpRabbitTemplate {
                             exchange,
                             routing_key,
                             message,
+                            mandatory,
                             reply,
                         } = command;
-                        let result = worker.publish(&exchange, &routing_key, &message).await;
+                        let result = worker
+                            .publish(&exchange, &routing_key, &message, mandatory)
+                            .await;
                         let _ = reply.send(result);
                     }
                 });
@@ -62,14 +66,13 @@ impl AmqpRabbitTemplate {
             .map_err(|error| RabbitMqError::Transport(format!("rabbitmq worker: {error}")))?;
         Ok(Self { sender })
     }
-}
 
-impl RabbitTemplate for AmqpRabbitTemplate {
-    fn convert_and_send(
+    fn convert_and_send_with_mandatory(
         &self,
         exchange: &str,
         routing_key: &str,
         payload: &str,
+        mandatory: bool,
     ) -> Result<(), RabbitMqError> {
         let message = Message::new(
             payload.as_bytes().to_vec(),
@@ -78,14 +81,15 @@ impl RabbitTemplate for AmqpRabbitTemplate {
                 ..MessageProperties::default()
             },
         );
-        self.send(exchange, routing_key, &message)
+        self.send_with_mandatory(exchange, routing_key, &message, mandatory)
     }
 
-    fn send(
+    fn send_with_mandatory(
         &self,
         exchange: &str,
         routing_key: &str,
         message: &Message,
+        mandatory: bool,
     ) -> Result<(), RabbitMqError> {
         let (reply, response) = mpsc::sync_channel(1);
         self.sender
@@ -93,6 +97,7 @@ impl RabbitTemplate for AmqpRabbitTemplate {
                 exchange: exchange.to_string(),
                 routing_key: routing_key.to_string(),
                 message: message.clone(),
+                mandatory,
                 reply,
             })
             .map_err(|_| RabbitMqError::Transport("rabbitmq worker is unavailable".to_string()))?;
@@ -106,6 +111,35 @@ impl RabbitTemplate for AmqpRabbitTemplate {
                     RabbitMqError::Transport("rabbitmq worker stopped".to_string())
                 }
             })?
+    }
+}
+
+impl RabbitTemplate for AmqpRabbitTemplate {
+    fn convert_and_send(
+        &self,
+        exchange: &str,
+        routing_key: &str,
+        payload: &str,
+    ) -> Result<(), RabbitMqError> {
+        self.convert_and_send_with_mandatory(exchange, routing_key, payload, true)
+    }
+
+    fn convert_and_send_event(
+        &self,
+        exchange: &str,
+        routing_key: &str,
+        payload: &str,
+    ) -> Result<(), RabbitMqError> {
+        self.convert_and_send_with_mandatory(exchange, routing_key, payload, false)
+    }
+
+    fn send(
+        &self,
+        exchange: &str,
+        routing_key: &str,
+        message: &Message,
+    ) -> Result<(), RabbitMqError> {
+        self.send_with_mandatory(exchange, routing_key, message, true)
     }
 }
 
@@ -187,6 +221,7 @@ impl Worker {
         exchange: &str,
         routing_key: &str,
         message: &Message,
+        mandatory: bool,
     ) -> Result<(), RabbitMqError> {
         let channel = self.ready_channel().await?;
         let properties = basic_properties(&message.properties);
@@ -195,7 +230,7 @@ impl Worker {
                 .basic_publish(
                     ShortString::from(exchange),
                     ShortString::from(routing_key),
-                    publish_options(),
+                    publish_options(mandatory),
                     &message.body,
                     properties,
                 )
@@ -246,9 +281,9 @@ fn basic_properties(properties: &MessageProperties) -> BasicProperties {
     basic
 }
 
-fn publish_options() -> BasicPublishOptions {
+fn publish_options(mandatory: bool) -> BasicPublishOptions {
     BasicPublishOptions {
-        mandatory: true,
+        mandatory,
         ..BasicPublishOptions::default()
     }
 }
@@ -335,8 +370,13 @@ mod tests {
     }
 
     #[test]
-    fn publishes_with_mandatory_routing_enabled() {
-        assert!(publish_options().mandatory);
+    fn internal_publishes_require_mandatory_routing() {
+        assert!(publish_options(true).mandatory);
+    }
+
+    #[test]
+    fn event_publishes_allow_unroutable_messages() {
+        assert!(!publish_options(false).mandatory);
     }
 
     #[test]

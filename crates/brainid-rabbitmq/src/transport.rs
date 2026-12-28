@@ -46,6 +46,15 @@ pub trait RabbitTemplate {
         payload: &str,
     ) -> Result<(), RabbitMqError>;
 
+    fn convert_and_send_event(
+        &self,
+        exchange: &str,
+        routing_key: &str,
+        payload: &str,
+    ) -> Result<(), RabbitMqError> {
+        self.convert_and_send(exchange, routing_key, payload)
+    }
+
     fn send(
         &self,
         exchange: &str,
@@ -61,6 +70,15 @@ impl<T: RabbitTemplate + ?Sized> RabbitTemplate for &T {
         payload: &str,
     ) -> Result<(), RabbitMqError> {
         (**self).convert_and_send(exchange, routing_key, payload)
+    }
+
+    fn convert_and_send_event(
+        &self,
+        exchange: &str,
+        routing_key: &str,
+        payload: &str,
+    ) -> Result<(), RabbitMqError> {
+        (**self).convert_and_send_event(exchange, routing_key, payload)
     }
 
     fn send(
