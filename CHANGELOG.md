@@ -2,6 +2,19 @@
 
 All notable changes to BrainID are documented here.
 
+## [Unreleased]
+
+### New Features
+
+- Add the official BrainID platform SDKs under `platform/`: Python (`oapi-sdk-python`, Python 3.10+, zero third-party core dependencies), Java (`oapi-sdk-java`, Java 17+, pure JDK core) and Rust (`oapi-sdk-rust`, independent Cargo package). All three implement one shared contract and cover unified login for OIDC (authorization code + PKCE S256), SAML 2.0, CAS, JWT and Form; local sessions and a `sid -> session` mapping; the back-channel logout endpoint with `/connect/jwks` signature and claim validation; L1 challenge-response and L2 session-check go-live verification; local logout handoff to `/connect/logout`; stateless bearer validation with `sid`/`sub`/`jti` revocation and optional introspection; an optional RabbitMQ logout-notification consumer; and an Open API client with token fetch, cache, 401 auto-refresh, introspection, revocation and rotation.
+- Add framework adapters for the SDKs: WSGI, ASGI and the standard-library HTTP server for Python; JDK HttpServer, Jakarta Servlet and Spring Boot 3.5 auto-configuration for Java; and an optional axum router, extractors and middleware for Rust.
+- Define the cross-language SDK behavior contract in `platform/SDK_CONTRACT.md` and shared conformance fixtures in `platform/contract-fixtures/` (test-only keys, tokens and SAML responses), with `platform/verify.sh` to run all three SDK test suites.
+
+### Chores
+
+- Rewrite the English and Chinese READMEs and architecture diagrams to cover the four Rust services, the unified `/connect` protocol surface, BD-Token session kernel, dynamic user groups, authentication policies/MFA, Open API integration capabilities and the official Python, Java and Rust SDKs.
+- Add SDK test fixtures to the secret-scanner allowlists, resolve Semgrep findings in SDK tests, and remove retired internal design documents from the repository.
+
 ## [0.1.12-ga] - 2026-12-28
 
 ### New Features

@@ -10,7 +10,7 @@
 
 <p align="center">
   自建企业统一身份认证、账号管理与单点登录平台。<br>
-  四个 Rust 服务与三个 React 前端，组成一个身份平台。
+  四个 Rust 服务、三个 React 前端与三套官方 SDK，组成一个身份平台。
 </p>
 
 <p align="center">
@@ -19,6 +19,7 @@
   <img alt="axum 0.8" src="https://img.shields.io/badge/axum-0.8-000000.svg">
   <img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-4169E1.svg">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg">
+  <img alt="SDK Python, Java, Rust" src="https://img.shields.io/badge/SDK-Python%20%7C%20Java%20%7C%20Rust-4E60D4.svg">
 </p>
 
 <p align="center">
@@ -28,6 +29,7 @@
 <p align="center">
   <a href="#快速开始">快速开始</a> ·
   <a href="#架构">架构</a> ·
+  <a href="#平台-sdk">平台 SDK</a> ·
   <a href="#构建与验证">构建与验证</a> ·
   <a href="AGENTS.md">参与贡献</a> ·
   <a href="#安全">安全</a> ·
@@ -36,30 +38,37 @@
 
 ## 平台简介
 
-BrainID 是面向企业内部系统与业务应用的自建身份与访问管理平台。后端唯一实现为 Rust：
-根目录的 Cargo workspace 包含四个基于 axum 与 Tokio 的服务、共享的协议与领域 crate，
-以及由 Liquibase 管理的 PostgreSQL 表结构。
+BrainID 是面向企业内部系统与业务应用的自建身份与访问管理平台。后端唯一实现为 Rust：根目录
+的 Cargo workspace 包含四个基于 axum 与 Tokio 的服务、共享协议与领域 crate、自研 BD-Token
+认证内核，以及由 Liquibase 管理的 PostgreSQL 表结构。
 
-- **单点登录与统一退出。** auth 服务是唯一的协议提供方并负责完整登录链路；用户中心（UC）、
-  管理控制台与所有业务应用都是普通应用记录，通过 app-scoped OIDC（`/connect/{appCode}/...`）
-  完成 SSO。唯一登出入口是 `/connect/logout`：一次退出撤销该账号全部会话，并向所有参与应用
-  发送签名退出通知（HTTP POST + RabbitMQ `brainid.logout.notification`）。
-- **登录与多因素验证。** 密码、邮箱验证码、短信验证码、钉钉、飞书与身份绑定共享同一条
-  登录链和风控；管理员可启用 TOTP、短信或邮箱作为二次认证方式。
-- **认证策略。** 可按用户、用户组、组织机构、时间范围与省级登录区域配置策略，决定允许或
-  拒绝登录，并可要求二次认证。
-- **账号与应用管理。** 在同一个控制台管理用户、组织树、用户组、应用、应用分组、凭证、
-  Scope 与权限。
-- **身份源同步。** 从钉钉、飞书拉取部门与用户，并按来源、身份源与外部标识对账落库。
-- **协议托管。** 除 OIDC 外，还托管 SAML、CAS、JWT 与表单类应用协议，全部收敛在
-  `/connect/{appCode}/...` 统一命名空间。业务系统统一登录入口为 `/connect/{appCode}/login`，
-  唯一登出入口为 `/connect/logout`；每个应用必须配置退出通知 URL 才能启用和登录。
-- **业务系统 Open API。** 开放用户、组织、用户组、应用、认证与身份源、会话、审计统计、
-  系统设置、存储，以及 Webhook 事件订阅、SCIM 2.0 增量同步和批量导出能力；管理接口按显式
-  scope 授权，用户自助接口使用 auth introspection 校验的用户 OIDC 访问令牌，接口与模型定义见
-  `api-docs/openapi/v3_0/`。
-- **安全与审计。** 内置密码策略、登录锁定、按 IP 与账号的限流、会话监控、IP 归属地、
-  敏感操作审计与登录分析。
+- **单点登录与统一退出。** `brainid-auth` 是唯一的协议提供方并负责完整登录链路；用户中心
+  （UC）、管理控制台与所有业务应用都是普通应用记录，通过 `/connect/{appCode}/...` 下按应用
+  隔离的协议端点（OIDC、SAML 2.0、CAS、JWT 与表单）完成 SSO。统一登录入口是
+  `/connect/{appCode}/login`，唯一登出入口是 `/connect/logout`：结束中央会话时撤销该账号
+  全部设备与全部应用的会话和授权，再通过 HTTP POST 与 RabbitMQ `brainid.logout.notification`
+  向每个参与应用发送 RS256 签名的 `logout+jwt`。所有应用都必须登记退出通知 URL。
+- **登录与多因素验证。** 密码、邮箱验证码、短信验证码、钉钉、飞书与身份绑定共享同一条登录链
+  和风控；管理员可要求 TOTP、短信验证码或邮箱验证码作为二次认证方式。
+- **认证策略。** 策略可作用于用户、用户组与组织机构（支持排除项），并组合 UTC 时间范围、
+  省级登录区域、允许或拒绝决策以及强制二次认证；启用的策略按优先级匹配、首条命中生效，
+  未命中时默认允许登录。
+- **账号、组织与动态用户组。** 统一管理用户、组织树、用户组（含按属性、账号状态、时间、
+  部门、第三方身份与嵌套用户组筛选的动态用户组，支持异步重算、例外名单与变更历史）、应用、
+  应用分组、凭证、Scope 与权限。
+- **身份源同步。** 从钉钉、飞书拉取部门与用户，并按来源、身份源与外部身份标识对账落库。
+- **业务系统 Open API 与集成能力。** 已提交的 OpenAPI 契约位于 `api-docs/openapi/v3_0/`，
+  覆盖管理、自助与集成接口：用户、组织、用户组、应用与协议配置、认证策略 / MFA / 身份提供方、
+  身份源、会话与令牌、审计与统计、设置与存储、管理员、签名 Webhook 订阅、只读 SCIM 2.0 同步
+  以及目录导出。管理接口要求显式 Open API scope 授权；用户自助接口要求用户 OIDC JWT 访问
+  令牌，并由 auth introspection 校验。
+- **官方平台 SDK。** `platform/` 下的 Python、Java 与 Rust SDK 帮助业务系统接入同一身份平台。
+  三套 SDK 均实现五种协议的统一登录、Back-Channel Logout 接收与校验、L1 挑战应答与 L2 会话
+  检查上线验证、本地退出接管、带吊销检查的无状态 Bearer 防护、可选的 RabbitMQ 退出通知消费、
+  Open API 客户端以及框架适配。
+- **安全与审计。** BD-Token 内核在 `brainid:bdtoken:v1:` 前缀下统一存储应用会话、
+  OAuth2/OIDC 令牌、Cookie 槽位信封与 SSO/SLO 状态。内置密码策略、登录锁定、按 IP 与账号的
+  限流、会话监控、IP 归属地、敏感操作审计与登录分析。
 
 ## 架构
 
@@ -67,28 +76,80 @@ BrainID 是面向企业内部系统与业务应用的自建身份与访问管理
   <img src="assets/brainid-architecture.zh-CN.svg" alt="BrainID 系统架构" width="100%">
 </p>
 
-仓库根目录是 Rust workspace，四个应用运行在 [axum](https://github.com/tokio-rs/axum) 与 Tokio 上：
+仓库根目录是 Rust workspace，四个应用运行在 [axum](https://github.com/tokio-rs/axum) 与 Tokio
+上：
 
-- `apps/brainid-auth` —— 登录服务、OIDC Provider 与登录 SPA；
-- `apps/brainid-uc` —— 用户中心（UC），普通 OIDC Client；
-- `apps/brainid-mgt` —— 管理控制台 API 与 OIDC Client；
-- `apps/brainid-open-api` —— 面向业务系统的 Open API。
+- `apps/brainid-auth` —— 登录服务、唯一协议提供方（OIDC、SAML 2.0、CAS、JWT 与表单）与登录
+  SPA 后端；
+- `apps/brainid-uc` —— 用户中心（UC），账号自助管理的普通 OIDC 客户端；
+- `apps/brainid-mgt` —— 管理控制台 API 与 OIDC 客户端；
+- `apps/brainid-open-api` —— 业务系统 Open API、令牌管理、签名 Webhook、SCIM 与导出接口，
+  以及身份源同步、动态用户组重算与 Webhook 投递后台 worker。
 
-`crates/` 下的共享库覆盖通用 HTTP、安全与会话、存储、审计、应用协议、身份源、消息与同步。
-PostgreSQL 使用 `migrations/` 中由 Liquibase 管理的表结构保存账号与配置数据；Redis 承载
-会话、缓存与协议状态；Elasticsearch 索引审计事件；RabbitMQ 负责配置刷新、会话撤销、
-邮件 / 短信投递与退出通知广播。部署镜像由 supervisord 托管四个 Rust 二进制与 nginx。
+`crates/` 下的共享库覆盖通用 HTTP、安全、会话与调度、存储、审计、应用协议、身份源、消息与
+同步；`brainid-bd-token` 对接 `vendor/bd-token` 中的自研 BD-Token 内核。PostgreSQL 使用
+`migrations/` 中由 Liquibase 管理的表结构保存账号、配置与集成数据（每个服务启动时自动应用
+待执行迁移）。Redis 承载 BD-Token 会话、缓存、协议状态、限流计数与分布式锁；RabbitMQ 负责
+配置刷新、会话撤销、退出通知以及邮件 / 短信投递；Elasticsearch 索引审计事件。部署镜像由
+supervisord 托管四个 Rust 二进制、三个前端构建产物与 nginx。
 
 `web/` 中的前端是 React 19 与 Ant Design 的 Bun workspace：登录 SPA（`@brainid/auth`）、
-用户中心（`@brainid/uc`）、管理控制台（`@brainid/mgt`），以及共享 UI、国际化、认证与
-已提交的 API 客户端包。
+用户中心（`@brainid/uc`）、管理控制台（`@brainid/mgt`），以及共享 UI、国际化、认证与已提交的
+API 客户端包。
+
+`platform/` 中的官方 SDK 让业务系统无需自行实现协议与退出细节即可接入 BrainID。它们共享同一
+行为契约与测试夹具，并分别为各自生态提供框架适配。
+
+## 平台 SDK
+
+业务应用不应自行拼装 OIDC / SAML / CAS / JWT / 表单流程或退出通知校验。`platform/` 下的三套
+SDK 实现 [`platform/SDK_CONTRACT.md`](platform/SDK_CONTRACT.md) 定义的同一份契约：
+
+| SDK | 目录 | 环境要求 | 框架集成 |
+| --- | --- | --- | --- |
+| Python | [`platform/oapi-sdk-python/`](platform/oapi-sdk-python/) | Python ≥ 3.10；核心零第三方依赖 | WSGI、ASGI 与标准库 `http.server`；RabbitMQ 消费可选依赖 `pika` |
+| Java | [`platform/oapi-sdk-java/`](platform/oapi-sdk-java/) | Java 17+；纯 JDK 核心 | JDK `HttpServer`、Jakarta Servlet 6 与 Spring Boot 3.5 自动配置；RabbitMQ 消费使用 `amqp-client` |
+| Rust | [`platform/oapi-sdk-rust/`](platform/oapi-sdk-rust/) | Rust 2021；独立 Cargo package | 可选 `axum` 路由、提取器与中间件；可选 `rabbitmq` feature 使用 `lapin` |
+
+每套 SDK 都实现：
+
+- **五种协议统一登录** —— OIDC 授权码 + PKCE（S256）、SAML 2.0（Redirect AuthnRequest、POST
+  Response XML DSig 验签与 EncryptedAssertion 解密）、CAS `p3/serviceValidate`、JWT `id_token`
+  RS256 验签与表单登录。所有协议统一建立本地会话并维护 `sid -> 本地会话` 映射。
+- **统一登出接收端点** —— 兼容 BrainID 的 `application/jwt` 裸 JWT 与标准 `logout_token` 表单，
+  使用 `/connect/jwks` 验签、校验完整 claims 并幂等返回 200。本地退出会清理本地会话，并携带
+  完整 RP-initiated logout 参数 302 跳转到 `/connect/logout`。
+- **上线验证** —— L1 挑战应答（`HMAC-SHA256(client_secret, jti)`）证明端点真实接入；L2
+  `session_check` 真实反映本地会话状态，退出或吊销后必须返回 401。
+- **Bearer 防护** —— 无状态 JWT 校验内置 `sid`/`sub`/`jti` 吊销黑名单，并可选择强制
+  introspection。
+- **可选 RabbitMQ 退出通知消费** —— 消费 `brainid.events` 中 routing key 为
+  `brainid.logout.notification` 的消息，并按 `clientId`/`appId` 过滤。
+- **Open API 客户端** —— 应用 access token 的获取、缓存、401 自动刷新、自省、吊销与轮换，
+  以及通用鉴权请求。
+
+`platform/contract-fixtures/` 提供三套 SDK 共用的测试专用密钥、令牌与 SAML 响应夹具（不可用于
+生产）。运行完整 SDK 验证：
+
+```bash
+bash platform/verify.sh
+
+# 单独运行
+cd platform/oapi-sdk-python && python3 -m unittest discover -s tests
+cd platform/oapi-sdk-java   && ./gradlew test
+cd platform/oapi-sdk-rust   && cargo test --all-features
+```
+
+各语言配置字段与接入示例见对应 SDK 的 `README.md`。
 
 ## 仓库结构
 
 | 路径 | 用途 |
 | --- | --- |
 | `apps/` | Rust 应用：`brainid-auth`、`brainid-uc`、`brainid-mgt`、`brainid-open-api` |
-| `crates/` | 共享 Rust crate（core、communal、support、protocol、authentication、application、identity source、audit、messaging、synchronizer） |
+| `crates/` | 共享 Rust crate（core、communal、support、protocol、authentication、application、identity source、audit、messaging、synchronizer、BD-Token 集成） |
+| `vendor/bd-token` | 自研 BD-Token 认证授权内核 |
+| `platform/` | 官方 Python、Java、Rust SDK，共享 SDK 契约与一致性测试夹具 |
 | `web/` | Bun workspace：React SPA、共享包与 Playwright E2E 套件 |
 | `config/` | 启动时加载的默认运行配置 |
 | `migrations/` | PostgreSQL 的 Liquibase changelog |
@@ -152,42 +213,15 @@ PostgreSQL、Redis、RabbitMQ 与 Elasticsearch 指向 `host.docker.internal`。
 1Panel compose 文件是位于外部 TLS 反向代理之后的私有部署：复制 `deploy/.env.example` 为
 `deploy/.env`、填写所有空白的密钥值、设置 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`，然后运行
 `docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`。任何曾出现在
-旧公开版本中的凭证都应轮换。
-
-### 从 0.1.9 升级
-
-0.1.10 不再消费 RabbitMQ 共享队列 `brainid.config.refresh`、`brainid.session.revoked` 与旧重试队列
-`brainid.config.refresh.retry`，改用每实例独立的持久广播队列与
-`brainid.config.refresh.retry.broadcast`。旧队列仍绑定在 `brainid.events` 上，升级后会继续堆积
-消息。不要在滚动升级期间删除它们：0.1.9 实例仍在消费，其重试也仍使用旧重试队列。
-
-等所有 0.1.9 实例停止且不再需要回退到 0.1.9 后，在代码检出目录使用与应用相同的
-`BRAINID_RABBITMQ_*` 配置运行清理示例。默认是只读检查，不会改动任何队列：
-
-```bash
-cargo run -p brainid-rabbitmq --example prune_legacy_queues
-```
-
-报告通过被动 `queue_declare` 列出每个旧队列的 `messages` 与 `consumers`。确认后再删除无消费者
-的队列：
-
-```bash
-cargo run -p brainid-rabbitmq --example prune_legacy_queues -- --apply
-```
-
-命令会跳过仍报告有消费者的队列。对零消费者队列，它调用 RabbitMQ `queue.delete` 并设置
-`if_unused=true`，因此检查之后才接入的消费者仍会阻止删除。删除旧队列会丢弃其中的存量消息，
-不存在的队列会被忽略。执行 `--apply` 时，若有队列因消费者被保留，或 AMQP 操作失败，命令以
-非零状态退出。成功后重新运行只读检查，三个旧队列都应显示 `absent`。该工具只处理这三个旧队列，
-不会删除 0.1.10 的每实例队列、死信队列和 `brainid.config.refresh.retry.broadcast`；应用启动时
-也不会自动执行该清理。
+旧公开版本中的凭证都应轮换。升级步骤与破坏性变更说明（包括强制退出通知接入与旧 RabbitMQ
+队列清理）记录在 [CHANGELOG.zh.md](CHANGELOG.zh.md)。
 
 ### 从源码运行
 
 环境要求：Rust 1.95（edition 2024）、Node.js 24、Bun 1.5.0，以及可访问的 PostgreSQL 与
-Redis。邮件 / 短信投递、会话撤销与审计查询需要 RabbitMQ 与 Elasticsearch。本地开发可用
-[deploy/docker-compose.local.yml](deploy/docker-compose.local.yml) 启动一套仅绑定 `127.0.0.1` 的
-中间件（PostgreSQL、Redis、RabbitMQ 与 Elasticsearch）：
+Redis。邮件 / 短信投递、退出通知、会话撤销与审计查询需要 RabbitMQ 与 Elasticsearch。本地
+开发可用 [deploy/docker-compose.local.yml](deploy/docker-compose.local.yml) 启动一套仅绑定
+`127.0.0.1` 的中间件（PostgreSQL、Redis、RabbitMQ 与 Elasticsearch）：
 
 ```bash
 docker compose -f deploy/docker-compose.local.yml up -d
@@ -245,7 +279,7 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 所有 BrainID 专属设置都是带 `BRAINID_` 前缀的环境变量，标准运行时变量 `RUST_LOG` 与 `TZ`
 同样生效。每个服务启动时会先加载 `config/default.toml` 中的默认值（可用 `BRAINID_CONFIG_FILE`
 指定其他路径），同名环境变量优先于文件里的 `[env]` 项。Compose 文件会传递下表设置；
-`deploy/.env.example` 列出完整配置。
+`deploy/.env.example` 列出完整配置。SDK 配置见各 `platform/oapi-sdk-*/README.md`。
 
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
@@ -290,6 +324,12 @@ bash scripts/verify-all.sh
 
 ```bash
 cargo build --workspace --locked
+```
+
+独立验证三套平台 SDK：
+
+```bash
+bash platform/verify.sh
 ```
 
 前端检查在 `web/` 下执行（Umi、Vitest 与 Playwright 由 Node.js 24 运行；Bun 是包管理器与任务
