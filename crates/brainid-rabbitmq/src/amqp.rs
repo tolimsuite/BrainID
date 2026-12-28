@@ -39,6 +39,9 @@ pub struct AmqpRabbitTemplate {
 impl AmqpRabbitTemplate {
     pub fn connect(config: RabbitMqConfig) -> Result<Self, RabbitMqError> {
         let (sender, receiver) = mpsc::sync_channel(COMMAND_QUEUE_CAPACITY);
+        let mut async_receiver = bridge_commands(receiver).map_err(|error| {
+            RabbitMqError::Transport(format!("rabbitmq command bridge: {error}"))
+        })?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -48,7 +51,7 @@ impl AmqpRabbitTemplate {
             .spawn(move || {
                 runtime.block_on(async move {
                     let mut worker = Worker::new(config);
-                    while let Ok(command) = receiver.recv() {
+                    while let Some(command) = async_receiver.recv().await {
                         let Command::Publish {
                             exchange,
                             routing_key,
@@ -112,6 +115,23 @@ impl AmqpRabbitTemplate {
                 }
             })?
     }
+}
+
+fn bridge_commands(
+    receiver: mpsc::Receiver<Command>,
+) -> std::io::Result<tokio::sync::mpsc::Receiver<Command>> {
+    let (sender, async_receiver) = tokio::sync::mpsc::channel(COMMAND_QUEUE_CAPACITY);
+    // Keep blocking channel receives off the lapin runtime so IO and heartbeat tasks run while idle.
+    std::thread::Builder::new()
+        .name("brainid-rabbitmq-commands".to_string())
+        .spawn(move || {
+            while let Ok(command) = receiver.recv() {
+                if sender.blocking_send(command).is_err() {
+                    break;
+                }
+            }
+        })?;
+    Ok(async_receiver)
 }
 
 impl RabbitTemplate for AmqpRabbitTemplate {
@@ -334,7 +354,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{amqp_value, basic_properties, publish_options};
+    use super::{amqp_value, basic_properties, bridge_commands, publish_options};
     use crate::transport::{CONTENT_TYPE_APPLICATION_JSON, DeliveryMode, MessageProperties};
     use lapin::types::AMQPValue;
 
@@ -377,6 +397,28 @@ mod tests {
     #[test]
     fn event_publishes_allow_unroutable_messages() {
         assert!(!publish_options(false).mandatory);
+    }
+
+    #[test]
+    fn command_bridge_does_not_block_the_worker_runtime_when_idle() {
+        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+        let mut async_receiver = bridge_commands(receiver).expect("command bridge");
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+        runtime.block_on(async move {
+            let (ready, ready_receiver) = tokio::sync::oneshot::channel();
+            tokio::spawn(async move {
+                tokio::task::yield_now().await;
+                let _ = ready.send(());
+            });
+            tokio::select! {
+                command = async_receiver.recv() => panic!("unexpected command: {}", command.is_some()),
+                result = ready_receiver => result.expect("runtime task should run"),
+            }
+        });
+        drop(sender);
     }
 
     #[test]
