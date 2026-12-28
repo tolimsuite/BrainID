@@ -2,7 +2,7 @@
 
 All notable changes to BrainID are documented here.
 
-## [Unreleased]
+## [0.1.12-ga] - 2026-12-28
 
 ### New Features
 
@@ -18,6 +18,11 @@ All notable changes to BrainID are documented here.
 - Add unified single logout: `/connect/logout` is the only logout entry; ending a central session revokes all sessions and grants for the account across every device and application, then sends an RS256-signed `logout+jwt` to every participating application through the unified session-application registry. Logout notifications are delivered both by HTTP POST to the application `logout_notification_url` and by RabbitMQ `brainid.logout.notification`, with timeout, retry, idempotency and per-application issuer/audience validation.
 - Make logout notification onboarding mandatory: every application (including UC and MGT) must configure a logout notification URL, or admin updates/enabling and OIDC, SAML, CAS, JWT and Form logins are rejected. UC and MGT are seeded as ordinary application records by the initializer and follow the same logout contract, with no internal client or dedicated `/sso/slo` receiver.
 
+### Bug Fixes
+
+- Fix logout notifications failing when no RabbitMQ consumer is bound to `brainid.logout.notification`: the event copy is now published without mandatory routing, while HTTP delivery status is no longer marked failed by an absent subscriber.
+- Fix RabbitMQ publisher connections disconnecting after 60 seconds of idle time by moving blocking command waits off the lapin runtime, keeping heartbeat and IO tasks running.
+
 ### Chores
 
 - Add group type, filter rule, enabled state and last refresh time to user groups (1.6.0 database migration).
@@ -29,6 +34,8 @@ All notable changes to BrainID are documented here.
 - Remove built-in UC/MGT OIDC client registrations, signed S2S SLO push and `/sso/slo` receivers; update deployment compose files, nginx templates, e2e scripts, fixture seeds and the migration contract document for unified routes, mandatory logout notifications and RabbitMQ logout events.
 - Update unit tests, integration tests, the OpenAPI client check and deployment regression tests for unified `/connect` routes, mandatory logout notification onboarding and delivery, MQ message format and the merged `brainid_core::user_group` module.
 - Extend the OpenAPI contract and `@brainid/api-client` to 228 operations, adding integration and token management endpoints, security declarations and Open API capability documentation; add open-api router construction, authorization mapping and integration unit tests.
+- Stabilize the sliding-session-expiry assertion to remove a CI timing flake, and refresh `Cargo.lock` after the dependency merges.
+- Update workspace and web dependencies, including lapin 4, rand 0.10, getrandom 0.4, p256 0.14, x509-parser 0.18, roxmltree 0.21, toml 1.2, num-bigint 0.5, antd, @umijs/max, axios and rimraf.
 
 ## [0.1.11-ga] - 2026-12-24
 

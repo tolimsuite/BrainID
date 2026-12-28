@@ -165,7 +165,7 @@ pub async fn refresh_all_dynamic_groups(pool: &sqlx::PgPool) -> Result<(), Dynam
 ## 八、写作用域（防冲突）
 
 - T1：`migrations/db/1.6.0-changelog.xml`、`migrations/db/brainid-changelog-master.xml`、`crates/brainid-core/src/migrations.rs`、`crates/brainid-core/src/user_group/**`、根 `Cargo.toml`、`Cargo.lock`，以及 mgt / open-api 的 `Cargo.toml` 新增依赖。
-- T2：`apps/brainid-mgt/src/{handlers, models, services, handlers/db.rs, audit.rs, lock_specs.rs, csrf_policy.rs, main.rs}` 与 `crates/brainid-communal/src/entity/account.rs`、两套 i18n messages、`api-docs/openapi/v3_0/apis_api_0.1.11-ga.json`。
+- T2：`apps/brainid-mgt/src/{handlers, models, services, handlers/db.rs, audit.rs, lock_specs.rs, csrf_policy.rs, main.rs}` 与 `crates/brainid-communal/src/entity/account.rs`、两套 i18n messages、`api-docs/openapi/v3_0/apis_api_0.1.12-ga.json`。
 - T3：`web/apps/mgt/**`、`web/packages/api-client/**`。
 - T4：`apps/brainid-auth/src/**`、`apps/brainid-uc/src/**`、`apps/brainid-open-api/**`、`crates/brainid-synchronizer/**`（只在必要处改）。
 - 不重叠。若确实需要改他人文件，先发消息给 lead，由 lead 协调。

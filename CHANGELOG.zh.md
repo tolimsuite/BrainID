@@ -2,7 +2,7 @@
 
 BrainID 的重要变更记录在此。
 
-## [Unreleased]
+## [0.1.12-ga] - 2026-12-28
 
 ### 新增功能
 
@@ -18,6 +18,11 @@ BrainID 的重要变更记录在此。
 - 新增统一单点退出：`/connect/logout` 是唯一登出入口，结束中央会话时撤销该账号全部设备、全部应用的会话与授权，并按统一的会话-应用登记向所有参与应用发送 RS256 签名的 `logout+jwt`；退出通知同时通过应用 `logout_notification_url` 的 HTTP POST 与 RabbitMQ `brainid.logout.notification` 发布，支持超时、重试、幂等与逐应用 issuer/audience 校验。
 - 新增强制退出通知接入：所有应用（含 UC、MGT）必须配置退出通知 URL，缺失时管理台更新/启用和 OIDC、SAML、CAS、JWT、表单协议登录均被拒绝；UC 与 MGT 由初始化器登记为普通应用记录并接受同一退出契约，不再有内部客户端或专用 `/sso/slo` 接收器。
 
+### 问题修复
+
+- 修复 RabbitMQ 中未绑定 `brainid.logout.notification` 订阅队列时退出通知被误判为失败的问题：事件副本改为非强制路由发布，HTTP 投递状态不再因无订阅者而标为失败。
+- 修复 RabbitMQ 发布连接空闲 60 秒后因心跳超时断开的问题：将阻塞的命令等待移出 lapin 运行时，保持心跳与 IO 任务正常运行。
+
 ### 其他变更
 
 - 用户组新增类型、筛选规则、启用状态和最近刷新时间字段（1.6.0 数据库迁移）。
@@ -29,6 +34,8 @@ BrainID 的重要变更记录在此。
 - 移除 UC/MGT 内置 OIDC 客户端注册、签名 S2S SLO 推送与 `/sso/slo` 接收端，更新部署 compose、nginx 模板、e2e 脚本、fixture seed 与迁移契约文档以匹配统一协议路由、强制退出通知和 MQ 退出事件。
 - 更新单元测试、集成测试、OpenAPI 客户端校验与部署回归测试，覆盖统一 `/connect` 路由、强制退出通知门槛与投递、MQ 消息格式以及合并后的 `brainid_core::user_group` 模块。
 - OpenAPI 契约与 `@brainid/api-client` 同步扩展至 228 个操作，补充集成接口、令牌管理接口、鉴权声明及 Open API 能力说明文档；open-api 增加路由器构建、权限映射与集成能力单元测试。
+- 稳定滑动会话过期时间断言以消除 CI 时序抖动，并在依赖合并后同步 `Cargo.lock`。
+- 升级工作区与 Web 依赖，包括 lapin 4、rand 0.10、getrandom 0.4、p256 0.14、x509-parser 0.18、roxmltree 0.21、toml 1.2、num-bigint 0.5、antd、@umijs/max、axios 与 rimraf。
 
 ## [0.1.11-ga] - 2026-12-24
 
