@@ -2,7 +2,7 @@ use axum::http::{HeaderMap, Method, header};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use brainid_core::web::{self, is_api_path};
-use rand::RngCore;
+use rand::Rng;
 
 pub fn ignored(method: &Method, path: &str) -> bool {
     if !is_api_path(path) {

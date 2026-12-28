@@ -4,7 +4,7 @@ use std::sync::Arc;
 use brainid_communal::enums::TriggerType;
 use brainid_support::exception::BrainIdException;
 use chrono::Utc;
-use rand::Rng;
+use rand::RngExt;
 use rand::distr::Alphanumeric;
 
 use crate::client::IdentitySourceClient;

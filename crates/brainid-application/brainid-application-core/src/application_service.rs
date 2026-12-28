@@ -203,7 +203,7 @@ fn random_app_code() -> String {
     let mut rng = rand::rng();
     (0..32)
         .map(|_| {
-            let index = rand::Rng::random_range(&mut rng, 0..ALPHABET.len());
+            let index = rand::RngExt::random_range(&mut rng, 0..ALPHABET.len());
             ALPHABET[index] as char
         })
         .collect()

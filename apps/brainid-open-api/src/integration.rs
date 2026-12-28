@@ -13,7 +13,7 @@ use brainid_support::i18n::Messages;
 use brainid_support::result::ApiRestResult;
 use chrono::{DateTime, NaiveDateTime, SecondsFormat, Utc};
 use hmac::{Hmac, Mac};
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::Sha256;

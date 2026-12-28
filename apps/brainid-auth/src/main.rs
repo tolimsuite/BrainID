@@ -104,7 +104,7 @@ use brainid_support::security::savedredirect::SavedRedirect;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::security::web::ClientIpResolver;
 use chrono::{Local, Utc};
-use rand::RngCore;
+use rand::Rng;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
