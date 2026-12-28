@@ -1,7 +1,7 @@
 use crate::error::{BdTokenError, BdTokenResult};
 
 pub(super) fn fill_bytes(buf: &mut [u8]) -> BdTokenResult<()> {
-    getrandom::getrandom(buf)
+    getrandom::fill(buf)
         .map_err(|e| BdTokenError::InternalError(format!("CSPRNG unavailable: {e}")))
 }
 
