@@ -147,7 +147,8 @@ class ConfigTests(unittest.TestCase):
     def test_invalid_urls(self):
         bad_values = {
             "auth_base_url": ["ftp://auth.example.com", "auth.example.com", "https://", "http://", "https://a b.com"],
-            "auth_internal_base_url": ["not-a-url", "ws://internal.example.com"],
+            # ws:// is intentionally invalid test input.
+            "auth_internal_base_url": ["not-a-url", "ws://internal.example.com"],  # nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
             "redirect_uri": ["/relative/callback", "not a url", "http://"],
             "post_logout_redirect_uri": ["relative", "://bad"],
             "logout_jwks_uri": ["ftp://x/y", "missing"],
