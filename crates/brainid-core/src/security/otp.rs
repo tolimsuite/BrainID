@@ -5,7 +5,7 @@ use brainid_communal::enums::{MailType, MessageNoticeChannel, SmsType};
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use chrono::{TimeDelta, Utc};
-use rand::Rng;
+use rand::RngExt;
 
 use crate::context;
 use crate::error::CoreError;

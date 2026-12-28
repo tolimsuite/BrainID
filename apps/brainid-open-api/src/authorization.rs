@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use base64::Engine;
 use brainid_communal::entity::app::AppEntity;
 use brainid_support::i18n::Messages;
-use rand::RngCore;
+use rand::Rng;
 use subtle::ConstantTimeEq;
 
 use crate::access_token::{ACCESS_TOKEN_EXPIRES_IN, AccessTokenStore};

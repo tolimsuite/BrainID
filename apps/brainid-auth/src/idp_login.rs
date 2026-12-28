@@ -16,7 +16,7 @@ use brainid_support::i18n::Messages;
 use brainid_support::result::ApiRestResult;
 use brainid_support::util::http_url;
 use chrono::Local;
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

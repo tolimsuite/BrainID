@@ -2,7 +2,7 @@ use argon2::password_hash::{PasswordHasher, SaltString};
 use argon2::{Algorithm, Argon2, Params, Version};
 use async_trait::async_trait;
 use brainid_communal::entity::account::UserEntity;
-use rand::RngCore;
+use rand::Rng;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

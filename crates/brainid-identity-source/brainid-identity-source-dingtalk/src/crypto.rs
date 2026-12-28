@@ -6,7 +6,7 @@ use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
 use brainid_support::crypto as crypto_facade;
 use brainid_support::i18n::Messages;
 use chrono::Utc;
-use rand::Rng;
+use rand::RngExt;
 use rand::distr::Alphanumeric;
 
 const AES_ENCODE_KEY_LENGTH: usize = 43;

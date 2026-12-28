@@ -23,7 +23,7 @@ use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::repository::base::BaseEntity;
 use chrono::{DateTime, Utc};
-use rand::Rng;
+use rand::RngExt;
 use rand::distr::Alphanumeric;
 use uuid::Uuid;
 
