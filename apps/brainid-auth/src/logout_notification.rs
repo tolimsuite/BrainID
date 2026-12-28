@@ -137,7 +137,7 @@ async fn send_logout_notification(
             .and_then(|payload| {
                 factory
                     .message_publisher()
-                    .publish_json(LOGOUT_NOTIFICATION_ROUTING_KEY, &payload)
+                    .publish_event_json(LOGOUT_NOTIFICATION_ROUTING_KEY, &payload)
                     .map_err(|error| error.to_string())
             })
     } else {
