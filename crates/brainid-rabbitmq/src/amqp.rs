@@ -3,9 +3,8 @@ use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::time::Duration;
 
 use lapin::options::{BasicPublishOptions, ConfirmSelectOptions, ExchangeDeclareOptions};
-use lapin::publisher_confirm::Confirmation;
 use lapin::types::{AMQPValue, FieldArray, FieldTable, ShortString};
-use lapin::{BasicProperties, Connection, ConnectionProperties, ExchangeKind};
+use lapin::{BasicProperties, Confirmation, Connection, ConnectionProperties, ExchangeKind};
 use serde_json::Value;
 
 use crate::config::RabbitMqConfig;
@@ -137,7 +136,7 @@ impl Worker {
             let channel = connection.create_channel().await?;
             channel
                 .exchange_declare(
-                    EVENTS_EXCHANGE,
+                    ShortString::from(EVENTS_EXCHANGE),
                     ExchangeKind::Topic,
                     ExchangeDeclareOptions {
                         durable: true,
@@ -194,8 +193,8 @@ impl Worker {
         let confirmed = tokio::time::timeout(PUBLISH_TIMEOUT, async {
             let confirm = channel
                 .basic_publish(
-                    exchange,
-                    routing_key,
+                    ShortString::from(exchange),
+                    ShortString::from(routing_key),
                     publish_options(),
                     &message.body,
                     properties,

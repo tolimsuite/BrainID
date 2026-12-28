@@ -1,7 +1,7 @@
 use lapin::options::{QueueDeclareOptions, QueueDeleteOptions};
 use lapin::protocol::{AMQPErrorKind, AMQPSoftError};
-use lapin::types::FieldTable;
-use lapin::{Connection, Error as LapinError};
+use lapin::types::{FieldTable, ShortString};
+use lapin::{Connection, Error as LapinError, ErrorKind};
 
 use crate::constant::{CONFIG_REFRESH_QUEUE, SESSION_REVOKED_QUEUE};
 use crate::error::RabbitMqError;
@@ -66,7 +66,7 @@ pub async fn inspect_legacy_queue(
     let channel = connection.create_channel().await.map_err(transport_error)?;
     match channel
         .queue_declare(
-            queue.name(),
+            ShortString::from(queue.name()),
             QueueDeclareOptions {
                 passive: true,
                 ..QueueDeclareOptions::default()
@@ -93,7 +93,7 @@ pub async fn delete_legacy_queue_if_unused(
     let channel = connection.create_channel().await.map_err(transport_error)?;
     match channel
         .queue_delete(
-            queue.name(),
+            ShortString::from(queue.name()),
             QueueDeleteOptions {
                 if_unused: true,
                 if_empty: false,
@@ -115,11 +115,11 @@ pub async fn delete_legacy_queue_if_unused(
 
 fn is_amqp_soft_error(error: &LapinError, expected: &AMQPSoftError) -> bool {
     matches!(
-        error,
-        LapinError::ProtocolError(protocol_error)
+        error.kind(),
+        ErrorKind::ProtocolError(protocol_error)
             if matches!(
                 protocol_error.kind(),
-                AMQPErrorKind::Soft(kind) if kind == expected
+                AMQPErrorKind::Soft(kind) if *kind == *expected
             )
     )
 }
@@ -131,6 +131,7 @@ fn transport_error(error: impl std::fmt::Display) -> RabbitMqError {
 #[cfg(test)]
 mod tests {
     use lapin::Error as LapinError;
+    use lapin::ErrorKind;
     use lapin::protocol::{AMQPError, AMQPErrorKind, AMQPSoftError};
     use lapin::types::ShortString;
 
@@ -182,10 +183,10 @@ mod tests {
     }
 
     fn protocol_error(kind: AMQPSoftError) -> LapinError {
-        LapinError::ProtocolError(AMQPError::new(
+        LapinError::from(ErrorKind::ProtocolError(AMQPError::new(
             AMQPErrorKind::Soft(kind),
             ShortString::from("test"),
-        ))
+        )))
     }
 
     #[test]
@@ -203,7 +204,7 @@ mod tests {
         ));
         assert!(!is_amqp_soft_error(&in_use, &AMQPSoftError::NOTFOUND));
         assert!(!is_amqp_soft_error(
-            &LapinError::ChannelsLimitReached,
+            &LapinError::from(ErrorKind::ChannelsLimitReached),
             &AMQPSoftError::NOTFOUND
         ));
     }
