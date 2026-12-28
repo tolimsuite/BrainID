@@ -5,3 +5,11 @@ description = "public GeoJSON metadata"
 paths = [
   '''web/apps/mgt/src/modules/dashboard/components/authn-zone/china\.json'''
 ]
+
+[[allowlists]]
+description = "test-only RSA keys and signed fixture tokens for SDK protocol tests, never used in production"
+paths = [
+  '''platform/contract-fixtures/.*''',
+  '''platform/oapi-sdk-java/src/test/resources/.*''',
+  '''platform/oapi-sdk-python/tests/.*'''
+]
