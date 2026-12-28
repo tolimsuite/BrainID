@@ -193,6 +193,9 @@ async fn touch_extends_sliding_expiry_and_updates_last_active_time() {
         .unwrap();
     let key = manager.keys().token_info(&session_id);
     let before_ttl = manager.dao().ttl(&key).await.unwrap().unwrap();
+    let timeout =
+        std::time::Duration::from_secs(brainid_bd_token::session::SESSION_TIMEOUT_SECONDS as u64);
+    assert!(before_ttl <= timeout);
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     store.touch_last_access(&session_id).await.unwrap();
     let after = manager
@@ -202,7 +205,8 @@ async fn touch_extends_sliding_expiry_and_updates_last_active_time() {
     assert!(after.last_active_time > before.last_active_time);
     assert!(after.expire_time > before.expire_time);
     let after_ttl = manager.dao().ttl(&key).await.unwrap().unwrap();
-    assert!(after_ttl >= before_ttl);
+    assert!(after_ttl <= timeout);
+    assert!(after_ttl >= timeout - std::time::Duration::from_secs(5));
 }
 
 #[tokio::test]
