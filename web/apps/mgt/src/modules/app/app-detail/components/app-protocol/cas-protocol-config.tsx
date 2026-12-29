@@ -109,7 +109,23 @@ export const CasProtocolConfig = ({ app }: CasProtocolConfigProps): ReactElement
           headerBordered
         >
           <ProFormText name="appId" hidden />
-          <Form.List name="serviceUrls">
+          <Form.List
+            name="serviceUrls"
+            rules={[
+              {
+                validator: async (_, value) => {
+                  if (value && value.length > 0) {
+                    return null;
+                  }
+                  return Promise.reject(
+                    new Error(
+                      t('pages.app.config.detail.protocol_config.cas.service_urls.rule.0.message')
+                    )
+                  );
+                }
+              }
+            ]}
+          >
             {(fields, { add, remove }, { errors }) => (
               <>
                 {fields.map(({ key, name, ...restField }, index) => (
