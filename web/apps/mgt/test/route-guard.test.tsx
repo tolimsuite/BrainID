@@ -177,6 +177,36 @@ describe('RouteGuard', () => {
     expect(screen.queryByText('protected page')).toBeNull();
   });
 
+  it('keeps the protected page mounted while rechecking after a route change', async () => {
+    mocks.pathname = '/account';
+    let resolveSecond: (value: { status: string }) => void = () => undefined;
+    mocks.fetchSessionStatus
+      .mockResolvedValueOnce({ status: 'normal' })
+      .mockReturnValueOnce(
+        new Promise<{ status: string }>((resolve) => {
+          resolveSecond = resolve;
+        })
+      );
+
+    render(guardElement());
+    expect(await screen.findByText('protected page')).toBeDefined();
+
+    mocks.pathname = '/account/user';
+    await act(async () => {
+      for (const listener of mocks.listeners) {
+        listener();
+      }
+    });
+
+    expect(screen.getByText('protected page')).toBeDefined();
+    expect(mocks.fetchSessionStatus).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolveSecond({ status: 'normal' });
+    });
+    expect(screen.getByText('protected page')).toBeDefined();
+  });
+
   it('shows a retry state after a failed status check and retries when asked', async () => {
     mocks.fetchSessionStatus
       .mockRejectedValueOnce(new Error('status unavailable'))

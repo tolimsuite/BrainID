@@ -296,6 +296,10 @@ error-mgt-identity_source-validator_unsupported = 该提供商不支持连通性
 
 error-mgt-initialization-failed = 系统初始化失败
 
+error-mgt-oidc-authorization_request_expired = 登录请求已失效，请重新登录。
+
+error-mgt-oidc-retry_login = 重新登录
+
 error-mgt-initializer-initial_password_missing = 未指定初始管理员密码
 
 error-mgt-mail-parse_failed = 解析邮件提供商配置失败
@@ -427,6 +431,10 @@ error-uc-account-email_in_use = 邮箱 [{ $arg0 }] 已被使用
 error-uc-account-invalid_recipient = 请输入有效的手机号或邮箱地址
 
 error-uc-account-phone_in_use = 手机号 [{ $arg0 }] 已被使用
+
+error-uc-oidc-authorization_request_expired = 登录请求已失效，请重新登录。
+
+error-uc-oidc-retry_login = 重新登录
 
 error-uc-authentication-unsupported_type = 不支持的认证类型
 
@@ -2637,3 +2645,18 @@ log-core-logout_notification-enqueue_failed = 登记退出通知失败
 
 validation-mgt-user_group-exception_users-not_found = 部分例外用户不存在或已删除
 log-core-sso_slo-notify_failed = 推送签名 SSO 单点登出通知失败：{ $arg0 }
+
+validation-mgt-system_name-required = 系统名称不能为空
+validation-mgt-system_name-too_long = 系统名称不能超过 50 个字符
+validation-mgt-system_name-invalid = 系统名称不能包含 HTML 标签或控制字符
+validation-mgt-system_icon-required = 请选择要上传的系统图标
+validation-mgt-system_icon-too_large = 系统图标大小不能超过 2MB
+validation-mgt-system_icon-unsupported = 仅支持 PNG、JPG、SVG、ICO 格式的系统图标
+log-core-system_config-load_failed = 加载系统配置失败
+log-core-system_config-icon_load_failed = 加载系统图标失败
+log-core-system_config-refresh_publish_failed = 发布系统配置刷新消息失败
+display-audit-event-setting-update_system_name = 修改系统名称
+display-audit-event-setting-upload_system_icon = 上传系统图标
+display-audit-event-setting-restore_system_defaults = 恢复系统默认配置
+display-audit-target_type-system_config = 系统配置
+display-audit-resource-system = 系统配置

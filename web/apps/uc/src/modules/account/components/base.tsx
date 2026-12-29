@@ -2,6 +2,7 @@ import { CameraOutlined, LoadingOutlined } from '@ant-design/icons';
 import { ProForm, ProFormText } from '@ant-design/pro-components';
 import type { CurrentUserResult } from '@brainid/api-client';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Stagger, StaggerItem } from '@brainid/site-motion';
 import { Avatar, Button, Col, Form, Row, Skeleton, Spin, Upload, message } from 'antd';
 import { createStyles } from 'antd-style';
 import ImgCrop from 'antd-img-crop';
@@ -137,8 +138,8 @@ export const BaseView = ({ user, onRefresh }: BaseViewProps): ReactElement => {
   };
 
   return (
-    <div className={styles.base}>
-      <div className={styles.left}>
+    <Stagger className={styles.base}>
+      <StaggerItem className={styles.left}>
         <Spin spinning={submitLoading}>
           <ProForm
             layout="horizontal"
@@ -205,8 +206,8 @@ export const BaseView = ({ user, onRefresh }: BaseViewProps): ReactElement => {
             </Button>
           </Col>
         </Row>
-      </div>
-      <div className={styles.right}>
+      </StaggerItem>
+      <StaggerItem className={styles.right}>
         <div className={styles.avatarTitle}>{t('page.account.base.avatar_title')}</div>
         <ImgCrop
           rotationSlider
@@ -256,8 +257,8 @@ export const BaseView = ({ user, onRefresh }: BaseViewProps): ReactElement => {
             </div>
           </Upload>
         </ImgCrop>
-      </div>
-    </div>
+      </StaggerItem>
+    </Stagger>
   );
 };
 

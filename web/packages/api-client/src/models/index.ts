@@ -251,3 +251,6 @@ export * from './user-merge-param';
 export * from './user-result';
 export * from './user-update-param';
 export * from './weak-password-lib-list-result';
+export * from './api-rest-result-system-config-result';
+export * from './system-config-result';
+export * from './system-config-save-param';

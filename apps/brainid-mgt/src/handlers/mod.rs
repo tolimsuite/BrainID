@@ -11,6 +11,7 @@ pub mod profile;
 pub mod session;
 pub mod setting;
 pub mod storage_file;
+pub mod system_config;
 
 use axum::Router;
 use axum::response::{IntoResponse, Response};
@@ -66,6 +67,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .merge(setting::router())
         .merge(storage_file::router())
+        .merge(system_config::admin_router())
         .merge(account::router())
         .merge(administrator::router())
         .merge(organization::router())
@@ -82,6 +84,7 @@ pub fn router_without_app_list() -> Router<AppState> {
     Router::new()
         .merge(setting::router())
         .merge(storage_file::router())
+        .merge(system_config::admin_router())
         .merge(account::router())
         .merge(administrator::router())
         .merge(organization::router())

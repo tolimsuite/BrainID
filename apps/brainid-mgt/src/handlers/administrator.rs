@@ -93,6 +93,14 @@ async fn administrator_list(
             .push(" AND username_ LIKE ")
             .push_bind(format!("%{username}%"));
     }
+    if let Some(full_name) = query
+        .get("fullName")
+        .filter(|value| !value.trim().is_empty())
+    {
+        list_builder
+            .push(" AND full_name LIKE ")
+            .push_bind(format!("%{full_name}%"));
+    }
     if let Some(phone) = query.get("phone").filter(|value| !value.trim().is_empty()) {
         list_builder
             .push(" AND phone_ LIKE ")
@@ -122,6 +130,14 @@ async fn administrator_list(
         count_builder
             .push(" AND username_ LIKE ")
             .push_bind(format!("%{username}%"));
+    }
+    if let Some(full_name) = query
+        .get("fullName")
+        .filter(|value| !value.trim().is_empty())
+    {
+        count_builder
+            .push(" AND full_name LIKE ")
+            .push_bind(format!("%{full_name}%"));
     }
     if let Some(phone) = query.get("phone").filter(|value| !value.trim().is_empty()) {
         count_builder
@@ -222,8 +238,9 @@ async fn administrator_update(
     let updated = svc::apply_administrator_update(&entity, &param)?;
     let actor = actor(&identity);
     sqlx::query(
-        "UPDATE brainid_user SET email_ = $1, email_verified = $2, phone_ = $3, phone_area_code = $4, phone_verified = $5, avatar_ = $6, remark_ = $7, update_by = $8, update_time = CURRENT_TIMESTAMP WHERE id_ = $9",
+        "UPDATE brainid_user SET full_name = $1, email_ = $2, email_verified = $3, phone_ = $4, phone_area_code = $5, phone_verified = $6, avatar_ = $7, remark_ = $8, update_by = $9, update_time = CURRENT_TIMESTAMP WHERE id_ = $10",
     )
+    .bind(updated.full_name.clone())
     .bind(updated.email.clone())
     .bind(updated.email_verified)
     .bind(updated.phone.clone())

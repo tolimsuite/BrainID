@@ -65,6 +65,9 @@ describe('site theme foundation', () => {
     expect(light.token?.colorBgLayout).toBe('#f9f8f4');
     expect(dark.token?.colorBgLayout).toBe('#141414');
     expect(light.token?.fontFamily).toContain('system-ui');
+    expect(light.components?.Button?.primaryColor).toBe('#ffffff');
+    expect(dark.components?.Button?.primaryColor).toBe('#ffffff');
+    expect(light.components?.Button?.solidTextColor).toBe('#ffffff');
   });
 
   it('applies the resolved system preference to the document', () => {

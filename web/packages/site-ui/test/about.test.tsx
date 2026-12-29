@@ -36,7 +36,7 @@ describe('About', () => {
     expect(screen.getByText('项目：BrainID')).toBeDefined();
     expect(screen.getByText('版本：1.2.3')).toBeDefined();
     expect(screen.getByText(/版权所有 © BrainID 2022-\d{4}[.。]\s*保留一切权利。/)).toBeDefined();
-    expect(screen.getByText(/BrainID 企业身份与访问管理平台/)).toBeDefined();
+    expect(screen.getByText(/BrainID企业身份与访问管理平台/)).toBeDefined();
   });
 
   it('renders the English copy for the en-US locale', () => {

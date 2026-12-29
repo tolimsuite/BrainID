@@ -6,7 +6,7 @@ import { FIXTURE as F } from './e2e-openapi-fixture.mjs';
 const API = '/apis/brainid.tolim.cn/v1';
 const SEED_SCRIPT = fileURLToPath(new URL('./e2e-openapi-seed.mjs', import.meta.url));
 const DEBUG = Boolean(process.env.BRAINID_E2E_OPENAPI_DEBUG);
-const PG_CONTAINER = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-local-middleware-postgres-1';
+const PG_CONTAINER = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-middleware-postgres';
 const PG_USER = process.env.BRAINID_E2E_PG_USER || 'brainid';
 const PG_DB = process.env.BRAINID_E2E_PG_DB || 'brainid';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

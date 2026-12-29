@@ -76,6 +76,14 @@ pub fn uc_public_base_url() -> String {
     }
 }
 
+async fn system_config(State(state): State<AppState>) -> axum::response::Response {
+    brainid_core::system_config::public_config_response(&state.pool).await
+}
+
+async fn system_icon(State(state): State<AppState>) -> axum::response::Response {
+    brainid_core::system_config::public_icon_response(&state.pool).await
+}
+
 async fn csrf_middleware(
     request: axum::extract::Request,
     next: axum::middleware::Next,
@@ -178,6 +186,8 @@ pub fn router(state: AppState) -> Router {
             &format!("{V1_API_PATH}/public_secret"),
             get(public_secret::public_secret),
         )
+        .route(&format!("{V1_API_PATH}/system/config"), get(system_config))
+        .route(&format!("{V1_API_PATH}/system/icon"), get(system_icon))
         .route(&format!("{V1_API_PATH}/logout"), post(oidc_client::logout))
         .route(
             "/logout/connect/back-channel/uc",
@@ -311,6 +321,15 @@ pub async fn build_state() -> AppState {
             .expect("valid rabbitmq configuration");
     if let Some(factory) = rabbitmq.as_ref() {
         let registry = Arc::new(brainid_core::message::rabbitmq::ConfigRefreshRegistry::new());
+        let system_config_refresh: brainid_core::message::rabbitmq::ConfigRefreshCallback =
+            Arc::new(|| {
+                brainid_core::system_config::invalidate_system_config_cache();
+                Ok(())
+            });
+        registry.register(
+            brainid_core::system_config::SYSTEM_CONFIG_BEAN_NAME,
+            system_config_refresh,
+        );
         let oidc_registry = Arc::new(
             brainid_core::security::session_revocation::RedisOidcClientSessionRegistry::new(
                 redis_url.clone(),

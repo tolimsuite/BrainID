@@ -2,6 +2,7 @@ name: brainid
 
 services:
   brainid:
+    container_name: brainid
     image: ccr.ccs.tencentyun.com/tolim/brainid:${BRAINID_VERSION:-latest}
     restart: unless-stopped
     init: true

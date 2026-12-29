@@ -49,8 +49,11 @@ use crate::user::{PostgresUserStore, UserDetails, UserService};
 
 pub const UC_CLIENT_ID: &str = "uc";
 pub const OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE: &str = "brainid.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository.AUTHORIZATION_REQUEST";
+const OIDC_AUTHORIZATION_REQUESTS_ATTRIBUTE: &str = "brainid.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository.AUTHORIZATION_REQUESTS";
+const MAX_PENDING_AUTHORIZATION_REQUESTS: usize = 8;
 const LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE: &str =
     "brainid.security.oauth2.core.endpoint.OAuth2AuthorizationRequest";
+const UC_AUTHORIZATION_PATH: &str = "/oauth2/authorization/uc";
 pub const SSO_TICKET_LOGIN_ATTRIBUTE: &str = "brainid.bdtoken.sso.ticket_login";
 pub const OIDC_ID_TOKEN_ATTRIBUTE: &str = "brainid_oidc_id_token";
 const BRAINID_SECURITY_CONTEXT_ATTRIBUTE: &str = "BRAINID_SECURITY_CONTEXT";
@@ -607,6 +610,105 @@ pub struct StoredSsoTicketLogin {
     pub redirect_uri: String,
 }
 
+fn pending_authorization_requests(
+    attributes: &BTreeMap<String, Value>,
+) -> Vec<StoredAuthorizationRequest> {
+    let mut requests = Vec::new();
+    if let Some(values) = attributes
+        .get(OIDC_AUTHORIZATION_REQUESTS_ATTRIBUTE)
+        .and_then(Value::as_array)
+    {
+        for value in values {
+            let Some(request) = StoredAuthorizationRequest::from_session_value(value) else {
+                continue;
+            };
+            if !requests
+                .iter()
+                .any(|existing: &StoredAuthorizationRequest| existing.state == request.state)
+            {
+                requests.push(request);
+            }
+        }
+    }
+    for attribute in [
+        OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE,
+        LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE,
+    ] {
+        let Some(request) = attributes
+            .get(attribute)
+            .and_then(StoredAuthorizationRequest::from_session_value)
+        else {
+            continue;
+        };
+        if !requests
+            .iter()
+            .any(|existing: &StoredAuthorizationRequest| existing.state == request.state)
+        {
+            requests.push(request);
+        }
+    }
+    requests
+}
+
+fn store_authorization_request(
+    attributes: &mut BTreeMap<String, Value>,
+    settings: &OidcClientSettings,
+    request: &StoredAuthorizationRequest,
+) {
+    let mut requests = pending_authorization_requests(attributes);
+    requests.push(request.clone());
+    let excess = requests
+        .len()
+        .saturating_sub(MAX_PENDING_AUTHORIZATION_REQUESTS);
+    if excess > 0 {
+        requests.drain(..excess);
+    }
+    let values = requests
+        .iter()
+        .map(|request| request.to_session_value(settings))
+        .collect();
+    attributes.insert(
+        OIDC_AUTHORIZATION_REQUESTS_ATTRIBUTE.to_string(),
+        Value::Array(values),
+    );
+    attributes.insert(
+        OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE.to_string(),
+        request.to_session_value(settings),
+    );
+    attributes.remove(LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE);
+}
+
+fn remove_authorization_request(
+    attributes: &mut BTreeMap<String, Value>,
+    settings: &OidcClientSettings,
+    state: &str,
+) {
+    let remaining: Vec<StoredAuthorizationRequest> = pending_authorization_requests(attributes)
+        .into_iter()
+        .filter(|request| request.state != state)
+        .collect();
+    attributes.remove(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE);
+    attributes.remove(LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE);
+    if remaining.is_empty() {
+        attributes.remove(OIDC_AUTHORIZATION_REQUESTS_ATTRIBUTE);
+    } else {
+        let values = remaining
+            .iter()
+            .map(|request| request.to_session_value(settings))
+            .collect();
+        attributes.insert(
+            OIDC_AUTHORIZATION_REQUESTS_ATTRIBUTE.to_string(),
+            Value::Array(values),
+        );
+    }
+}
+
+fn clear_authorization_requests(attributes: &mut BTreeMap<String, Value>) {
+    attributes.remove(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE);
+    attributes.remove(LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE);
+    attributes.remove(OIDC_AUTHORIZATION_REQUESTS_ATTRIBUTE);
+}
+
 impl StoredSsoTicketLogin {
     pub fn to_session_value(&self) -> Value {
         json!({ "state": self.state, "redirectUri": self.redirect_uri })
@@ -709,16 +811,49 @@ fn request_is_html(headers: &HeaderMap) -> bool {
     )
 }
 
-fn login_failure_response(reason: &str, headers: &HeaderMap) -> Response {
-    tracing::info!(
-        "{}",
-        Messages::get("log.uc.oidc.login_failed", &[reason.to_string()])
+fn retry_login_page() -> Response {
+    let message = crate::error::escape_html(&Messages::get0(
+        "error.uc.oidc.authorization_request_expired",
+    ));
+    let action = crate::error::escape_html(&Messages::get0("error.uc.oidc.retry_login"));
+    let body = format!(
+        "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{message}</title></head><body style=\"margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;background:#f7f5f2;color:#2b2620\"><main style=\"max-width:420px;padding:32px;text-align:center;background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.08)\"><h1 style=\"margin:0 0 24px;font-size:20px;font-weight:600\">{message}</h1><a href=\"{UC_AUTHORIZATION_PATH}\" style=\"display:inline-block;padding:10px 20px;border-radius:8px;background:#f97316;color:#fff;text-decoration:none\">{action}</a></main></body></html>"
     );
-    crate::error::send_error_response(
-        StatusCode::UNAUTHORIZED,
-        OIDC_CALLBACK_PATH,
-        request_is_html(headers),
-    )
+    let mut response = html_response(body);
+    *response.status_mut() = StatusCode::UNAUTHORIZED;
+    response
+}
+
+async fn recover_callback_login_failure(
+    state: &AppState,
+    headers: &HeaderMap,
+    reason: &str,
+    allow_recovery: bool,
+) -> Result<Option<Response>, ApiError> {
+    if !allow_recovery
+        || !request_is_html(headers)
+        || !matches!(
+            reason,
+            "authorization_request_not_found" | "invalid_state_parameter"
+        )
+    {
+        return Ok(None);
+    }
+    let Some(session_id) = session::cookies_session_id(headers) else {
+        return Ok(Some(retry_login_page()));
+    };
+    let Some(session) = state.oidc_client.store.load_session(&session_id).await? else {
+        return Ok(Some(retry_login_page()));
+    };
+    let authenticated = matches!(
+        session::session_view(&session),
+        Some(ParsedAuthentication::User(_))
+    );
+    Ok(Some(redirect_response(if authenticated {
+        "/"
+    } else {
+        UC_AUTHORIZATION_PATH
+    })))
 }
 
 pub fn build_authorization_redirect(
@@ -815,11 +950,7 @@ pub async fn authorize(State(state): State<AppState>, request: Request) -> Respo
         .as_ref()
         .map(|session| session.attributes.clone())
         .unwrap_or_default();
-    attributes.insert(
-        OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE.to_string(),
-        stored.to_session_value(settings),
-    );
-    attributes.remove(LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE);
+    store_authorization_request(&mut attributes, settings, &stored);
     attributes.remove(SSO_TICKET_LOGIN_ATTRIBUTE);
     let principal_username =
         existing_session
@@ -871,7 +1002,30 @@ pub async fn callback(State(state): State<AppState>, request: Request) -> Respon
     let pairs = query_pairs(request.uri().query());
     match handle_callback(&state, &headers, &remote_address, &pairs).await {
         Ok(response) => response,
-        Err(CallbackError::Login(reason)) => login_failure_response(&reason, &headers),
+        Err(CallbackError::Login(reason)) => {
+            tracing::info!(
+                "{}",
+                Messages::get("log.uc.oidc.login_failed", std::slice::from_ref(&reason))
+            );
+            let is_ticket =
+                query_value(&pairs, "ticket").is_some_and(|value| !value.trim().is_empty());
+            match recover_callback_login_failure(&state, &headers, &reason, !is_ticket).await {
+                Ok(Some(response)) => response,
+                Ok(None) => send_error_response(
+                    StatusCode::UNAUTHORIZED,
+                    OIDC_CALLBACK_PATH,
+                    request_is_html(&headers),
+                ),
+                Err(error) => {
+                    internal_callback_failure(&format!("{error:?}"));
+                    send_error_response(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        OIDC_CALLBACK_PATH,
+                        request_is_html(&headers),
+                    )
+                }
+            }
+        }
         Err(CallbackError::Forbidden(id_token)) => {
             forbidden_response(&state.oidc_client.settings, id_token.as_deref(), &headers)
         }
@@ -932,30 +1086,21 @@ async fn handle_callback(
         )
         .await;
     }
-    let Some(stored_value) = session
-        .attributes
-        .get(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE)
-        .or_else(|| {
-            session
-                .attributes
-                .get(LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE)
-        })
-    else {
+    let pending = pending_authorization_requests(&session.attributes);
+    if pending.is_empty() {
         return Err(CallbackError::Login(
             "authorization_request_not_found".to_string(),
         ));
-    };
-    let Some(stored) = StoredAuthorizationRequest::from_session_value(stored_value) else {
-        return Err(CallbackError::Login(
-            "authorization_request_not_found".to_string(),
-        ));
-    };
+    }
     let Some(state_value) = query_value(params, parameter_names::STATE) else {
         return Err(CallbackError::Login("invalid_state_parameter".to_string()));
     };
-    if !constant_time_equals(state_value.as_bytes(), stored.state.as_bytes()) {
+    let Some(stored) = pending
+        .into_iter()
+        .find(|request| constant_time_equals(state_value.as_bytes(), request.state.as_bytes()))
+    else {
         return Err(CallbackError::Login("invalid_state_parameter".to_string()));
-    }
+    };
     if let Some(error) = query_value(params, parameter_names::ERROR) {
         let description = query_value(params, parameter_names::ERROR_DESCRIPTION);
         return Err(CallbackError::Login(failure_reason(
@@ -1049,7 +1194,7 @@ async fn handle_callback(
         authentication_time,
     );
     let mut attributes = session.attributes.clone();
-    attributes.remove(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE);
+    remove_authorization_request(&mut attributes, &client.settings, &stored.state);
     attributes.remove(BRAINID_SECURITY_SAVED_REDIRECT);
     attributes.remove(BRAINID_SAVED_REQUEST_ATTRIBUTE);
     attributes.insert(
@@ -1211,8 +1356,7 @@ async fn handle_ticket_callback(
     );
     let mut attributes = session.attributes.clone();
     attributes.remove(SSO_TICKET_LOGIN_ATTRIBUTE);
-    attributes.remove(OIDC_AUTHORIZATION_REQUEST_ATTRIBUTE);
-    attributes.remove(LEGACY_AUTHORIZATION_REQUEST_ATTRIBUTE);
+    clear_authorization_requests(&mut attributes);
     attributes.remove(BRAINID_SECURITY_SAVED_REDIRECT);
     attributes.remove(BRAINID_SAVED_REQUEST_ATTRIBUTE);
     attributes.remove(OIDC_ID_TOKEN_ATTRIBUTE);

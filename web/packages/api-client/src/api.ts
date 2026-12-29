@@ -53,3 +53,4 @@ export * from './api/system-audit-api';
 export * from './api/user-group-api';
 export * from './api/user-management-api';
 export * from './api/user-profile-api';
+export * from './api/system-configuration-api';

@@ -1,6 +1,6 @@
 export default {
   'app.return': '返回',
-  'app.brand': 'BrainID 统一身份',
+  'app.brand': '{name}统一身份',
   'app.language.switch': '切换语言',
   'app.notice': '系统通知',
   'app.save': '保存',

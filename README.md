@@ -112,7 +112,7 @@ under supervisord.
 
 The web frontends in `web/` are a Bun workspace of React 19 and Ant Design applications: the login
 SPA (`@brainid/auth`), the user center (`@brainid/uc`), and the administration console
-(`@brainid/mgt`), plus shared UI, i18n, authentication and generated API-client packages.
+(`@brainid/mgt`), plus shared UI, motion, i18n, authentication and generated API-client packages.
 
 The official SDKs in `platform/` let business systems integrate without implementing protocol and
 logout details themselves. They share one behavior contract and test fixtures, and each provides

@@ -513,6 +513,9 @@ pub trait MailDataStore: Send + Sync {
         mail_type: MailType,
     ) -> Result<Option<MailTemplateEntity>, CoreError>;
     async fn save_mail_send_record(&self, record: &MailSendRecordEntity) -> Result<(), CoreError>;
+    async fn load_system_name(&self) -> Result<String, CoreError> {
+        Ok(crate::system_config::DEFAULT_SYSTEM_NAME.to_string())
+    }
 }
 
 #[derive(Clone)]
@@ -591,6 +594,17 @@ impl MailDataStore for DatabaseMailStore {
         }))
     }
 
+    async fn load_system_name(&self) -> Result<String, CoreError> {
+        let value: Option<Option<String>> = sqlx::query_scalar(
+            "SELECT value_ FROM brainid_setting WHERE name_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY update_time DESC NULLS LAST LIMIT 1",
+        )
+        .bind(crate::system_config::SYSTEM_NAME_KEY)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(CoreError::dependency)?;
+        Ok(crate::system_config::build_system_config(value.flatten().as_deref(), None).name)
+    }
+
     async fn save_mail_send_record(&self, record: &MailSendRecordEntity) -> Result<(), CoreError> {
         let id = record
             .base
@@ -622,6 +636,11 @@ pub async fn deliver_mail_event(
     store: &dyn MailDataStore,
     properties: &MailSendProperties,
 ) -> Result<(), CoreError> {
+    let mut event = event.clone();
+    let system_name = store.load_system_name().await?;
+    event
+        .parameter
+        .insert(CLIENT_NAME.to_string(), Value::String(system_name));
     let config = store.load_mail_provider_config().await?;
     let provider: Box<dyn MailProviderSend> = match config.as_ref() {
         Some(config) => build_mail_provider_send(config, properties)?,
@@ -649,7 +668,7 @@ pub async fn deliver_mail_event(
         Err(error) => outcome = Err(error),
     }
     if outcome.is_ok() {
-        match render_mail_parts(event, sender.clone(), &subject, &content) {
+        match render_mail_parts(&event, sender.clone(), &subject, &content) {
             Ok(rendered) => {
                 let request = SendMailRequest {
                     sender: rendered.sender,
@@ -1142,6 +1161,7 @@ mod tests {
         provider: Mutex<Option<MailProviderConfig>>,
         template: Mutex<Option<MailTemplateEntity>>,
         records: Mutex<Vec<MailSendRecordEntity>>,
+        system_name: Mutex<Option<String>>,
     }
 
     impl MemoryMailStore {
@@ -1150,12 +1170,21 @@ mod tests {
                 provider: Mutex::new(Some(config)),
                 template: Mutex::new(None),
                 records: Mutex::new(Vec::new()),
+                system_name: Mutex::new(None),
             }
         }
     }
 
     #[async_trait]
     impl MailDataStore for MemoryMailStore {
+        async fn load_system_name(&self) -> Result<String, CoreError> {
+            Ok(self
+                .system_name
+                .lock()
+                .unwrap()
+                .clone()
+                .unwrap_or_else(|| "BrainID".to_string()))
+        }
         async fn load_mail_provider_config(&self) -> Result<Option<MailProviderConfig>, CoreError> {
             Ok(self.provider.lock().unwrap().clone())
         }
@@ -1241,7 +1270,7 @@ mod tests {
         assert_eq!(
             records[0].subject.as_deref(),
             Some(
-                "You are signing in to BrainID. The verification code is ${verify_code} and expires in ${expire_time} minutes. Do not share it."
+                "You are signing in to ${client_name}. The verification code is ${verify_code} and expires in ${expire_time} minutes. Do not share it."
             )
         );
         assert!(
@@ -1252,6 +1281,27 @@ mod tests {
                 .contains("${verify_code}")
         );
         assert!(records[0].send_time.is_some());
+    }
+
+    #[tokio::test]
+    async fn deliver_mail_event_uses_the_configured_system_name() {
+        let (port, sink) = spawn_smtp_sink(Vec::new()).await;
+        let store = MemoryMailStore::with_provider(sink_config(port));
+        *store.system_name.lock().unwrap() = Some("Acme ID".to_string());
+        deliver_mail_event(&login_event(), &store, &zero_backoff())
+            .await
+            .unwrap();
+        let captured = sink.lock().unwrap().messages.clone();
+        let (headers, _) = captured[0].data.split_once("\r\n\r\n").unwrap();
+        assert_eq!(
+            header_value(headers, "Subject").as_deref(),
+            Some(
+                "You are signing in to Acme ID. The verification code is 123456 and expires in 5 minutes. Do not share it."
+            )
+        );
+        let body = decode_mail_body(&captured[0]);
+        assert!(body.contains("You are signing in to Acme ID."));
+        assert!(!body.contains("BrainID"));
     }
 
     #[tokio::test]

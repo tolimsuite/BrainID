@@ -60,14 +60,24 @@ These rules apply to every frontend application and shared UI package in the rep
   Design theme tokens. Do not add literal colours for theme-sensitive surfaces. Use
   `SITE_CHART_PALETTE` and `SITE_CHART_RAMP` for chart colours instead of local palettes.
 - Use `ThemeToggle` for the mode control and include it somewhere reachable in each app shell.
-  Use the shared `AmbientGlow`, `PageTransition` and `Reveal` components for the QwenPaw-inspired
-  motion language rather than importing `motion` directly in app code.
+  Use the shared `AmbientGlow`, `PageTransition`, `Reveal` and other primitives from
+  `@brainid/site-motion` for the QwenPaw-inspired motion language rather than importing `motion`
+  or `gsap` directly in app code.
 
 ## Motion
 
-- Use one animation engine across the frontend. Do not add a second animation library.
+- Use `@brainid/site-motion` as the only motion layer. Do not import `motion` or `gsap` directly in
+  app code.
+- Divide engines by responsibility: Motion (`motion/react`) in the package root handles declarative
+  React enter/exit, presence, stagger and hover/tap feedback; GSAP (`gsap` + `@gsap/react`) through
+  `@brainid/site-motion/gsap` handles timelines, scroll-driven effects, split text, number counters
+  and pointer interactions. Never animate the same element or property with both engines.
 - Animate transform and opacity only; do not animate layout properties.
-- Use tokens for durations and easing; do not scatter magic numbers across components.
+- Route-level page transitions belong to the app layouts (`basic-layout` in mgt and
+  `page-motion-layout` in UC/auth); `PageContainer` cascades page content, and tab or detail
+  panels use keyed `PageTransition` transitions. Do not duplicate route transitions in pages.
+- Use tokens from `@brainid/site-motion` for durations, distances, stagger and easing; do not
+  scatter magic numbers across components.
 - Every animation must respect the user's reduced-motion preference and land on the final state
   instantly when motion is reduced.
 - Do not run competing animations on the same element; clean up animations on unmount.
@@ -104,9 +114,17 @@ These rules apply to every frontend application and shared UI package in the rep
 - Keep API paths derived from `apiBasePath` exported by `@brainid/api-client`; do not hardcode
   the versioned `/apis/brainid.tolim.cn/v1` prefix or login/logout endpoints.
 
+## Build
+
+- Production frontend builds keep `BrainIdObfuscatorPlugin` from `web/config/obfuscation.ts` enabled
+  through each app's Umi `chainWebpack`. It must obfuscate application-owned chunks; do not remove or
+  bypass it in committed configuration or Docker builds. Leave `BRAINID_OBFUSCATION=false` to
+  temporary local debugging only.
+
 ## Review
 
 - Confirm no second component library, styling system, animation library, or charting library
-  appears in any package manifest.
+  appears in any package manifest, and that `motion` and `gsap` imports live only in
+  `@brainid/site-motion`.
 - Confirm new UI uses shared tokens, preserves keyboard and ARIA behavior, and honors reduced
   motion.

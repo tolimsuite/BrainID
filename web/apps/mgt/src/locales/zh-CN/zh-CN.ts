@@ -19,6 +19,7 @@ import administratorLocales from '../../modules/security/administrator/locales/z
 import messageSettingLocales from '../../modules/setting/message/locales/zh-CN';
 import geoIpLocales from '../../modules/setting/geoip/locales/zh-CN';
 import storageSettingLocales from '../../modules/setting/storage/locales/zh-CN';
+import systemSettingLocales from '../../modules/setting/system/locales/zh-CN';
 import userListLocales from '../../modules/account/user-list/locales/zh-CN';
 import resetPasswordLocales from '../../modules/reset-password/locales/zh-CN';
 
@@ -45,8 +46,9 @@ export default {
   ...messageSettingLocales,
   ...geoIpLocales,
   ...storageSettingLocales,
+  ...systemSettingLocales,
   ...resetPasswordLocales,
-  'app.brand': 'BrainID 统一身份',
+  'app.brand': '{name}统一身份',
   'app.brandShort': 'BrainID',
   'app.return': '返回',
   'app.language.switch': '切换语言',

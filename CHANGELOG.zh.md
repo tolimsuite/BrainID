@@ -6,15 +6,28 @@ BrainID 的重要变更记录在此。
 
 ### 新增功能
 
+- 新增可配置的系统名称与系统图标：管理员可修改部署的系统名称（1–50 个字符，拒绝 HTML 标签与控制字符），上传不超过 2MB 的 PNG/JPG/SVG/ICO 图标（SVG 会校验并拒绝脚本与外部引用）并预览、移除或恢复默认，并可刷新全局配置缓存；系统名称与图标将应用于浏览器标题、favicon、登录页与管理台品牌区、关于页面及邮件模板。auth、UC、MGT 提供公开配置与图标接口，修改接口仅限管理员访问，并记录包含修改前后值的审计日志。
 - 新增官方 BrainID 平台 SDK，位于 `platform/`：Python（`oapi-sdk-python`，Python 3.10+，核心零第三方依赖）、Java（`oapi-sdk-java`，Java 17+，纯 JDK 核心）与 Rust（`oapi-sdk-rust`，独立 Cargo package）。三套 SDK 均遵循同一行为契约，完整实现 OIDC（授权码 + PKCE S256）、SAML 2.0、CAS、JWT 与表单五种协议的统一登录；本地会话与 `sid -> 会话` 映射；通过 `/connect/jwks` 验签并校验完整 claims 的退出通知接收端点；L1 挑战应答与 L2 会话检查上线验证；本地退出接管并携带完整参数 302 跳转到 `/connect/logout`；带 `sid`/`sub`/`jti` 吊销检查及可选 introspection 的无状态 Bearer 校验；可选的 RabbitMQ 退出通知消费者；以及支持令牌获取、缓存、401 自动刷新、自省、吊销与轮换的 Open API 客户端。
 - 为 SDK 提供框架适配：Python 支持 WSGI、ASGI 与标准库 HTTP 服务器；Java 支持 JDK HttpServer、Jakarta Servlet 与 Spring Boot 3.5 自动配置；Rust 通过 feature 提供 axum 路由、提取器与中间件。
 - 新增跨语言 SDK 行为契约 `platform/SDK_CONTRACT.md` 与共享一致性测试夹具 `platform/contract-fixtures/`（仅用于测试的密钥、令牌与 SAML 响应），并提供 `platform/verify.sh` 一键运行三套 SDK 测试。
+
+### 体验优化
+
+- 系统配置页面改为与其他设置页面一致的卡片布局，调整表单列宽并保留页面顶部操作按钮。
+
+### 问题修复
+
+- 修复应用列表显示内置 UC / Console 应用且图标显示为 OIDC 模板图标的问题：管理台与用户中心的应用列表、概览应用数量不再计入内置应用，种子应用补齐 BrainID 默认图标。
+- 修复关闭 `BRAINID_SESSION_COOKIE_SECURE` 时 `__Secure-` 会话 Cookie 缺少 `Secure` 属性、导致浏览器丢弃登录会话并出现 `EX900005` 数字签名验证失败或重置密码 401 的问题；会话 Cookie 现在始终携带 `Secure`。
+- 修复 UC 与管理台 OIDC 登录仅保存单个待处理授权请求，导致多标签页、刷新旧回调或会话轮换后出现 `authorization_request_not_found` 与 Whitelabel 401 页面的问题：会话现在可同时保留多个待处理授权请求，过期回调在已登录时返回首页，未登录时重新发起登录或显示可重试页面。
+- 修复账户已锁定后继续尝试登录会累加失败次数并延长锁定时间的问题；输入正确密码的锁定或禁用账户现在会收到明确提示，错误密码仍返回通用登录失败信息。
 
 ### 其他变更
 
 - 重写中英文 README 与架构图，覆盖四个 Rust 服务、统一 `/connect` 协议接入面、BD-Token 会话内核、动态用户组、认证策略 / 多因素验证、Open API 集成能力以及官方 Python / Java / Rust SDK。
 - 将 SDK 测试夹具加入密钥扫描白名单，修复 SDK 测试中的 Semgrep 问题，并移除仓库中已下线的内部设计文档。
 - 更新 `AGENTS.md` 与 `.agents/rules/` 下的全部规则，补充官方平台 SDK、CodeGraph 使用方式与手动 `codegraph sync` 兜底规则、统一 `/connect` 协议接入面、BD-Token 会话模型、版本与验证约定，并修正变更日志、安全和前端规范说明。
+- 将本地中间件 Compose 项目重命名为 `brainid-middleware`，显式命名 `brainid-middleware-{postgres,redis,rabbitmq,elasticsearch}` 容器，应用容器命名为 `brainid`，并同步更新 E2E 辅助脚本默认容器名。
 
 ## [0.1.12-ga] - 2026-12-28
 

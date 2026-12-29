@@ -12,7 +12,6 @@ import { RESET_PASSWORD_PATH } from '../utils/redirect';
 
 interface SessionStatusCheck {
   currentUser: CurrentUserResult;
-  pathname: string;
   result: 'ok' | 'error';
   status?: string;
 }
@@ -41,17 +40,16 @@ export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): Rea
       return undefined;
     }
     let active = true;
-    setStatusCheck(undefined);
     void fetchSessionStatus()
       .then((status) => {
         if (!active) {
           return;
         }
         if (status === undefined) {
-          setStatusCheck({ currentUser, pathname, result: 'error' });
+          setStatusCheck({ currentUser, result: 'error' });
           return;
         }
-        setStatusCheck({ currentUser, pathname, result: 'ok', status: status.status });
+        setStatusCheck({ currentUser, result: 'ok', status: status.status });
         if (
           status.status === SESSION_STATUS.REQUIRE_RESET_PASSWORD &&
           pathname !== RESET_PASSWORD_PATH
@@ -61,7 +59,7 @@ export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): Rea
       })
       .catch(() => {
         if (active) {
-          setStatusCheck({ currentUser, pathname, result: 'error' });
+          setStatusCheck({ currentUser, result: 'error' });
         }
       });
     return () => {
@@ -98,10 +96,7 @@ export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): Rea
     return <PageLoading />;
   }
 
-  const currentStatusCheck =
-    statusCheck?.currentUser === currentUser && statusCheck?.pathname === pathname
-      ? statusCheck
-      : undefined;
+  const currentStatusCheck = statusCheck?.currentUser === currentUser ? statusCheck : undefined;
 
   if (currentStatusCheck === undefined) {
     return <PageLoading />;

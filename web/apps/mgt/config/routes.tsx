@@ -185,6 +185,11 @@ const routes: AppRoute[] = [
             path: '/setting/storage',
             name: 'menu.setting.storage',
             component: '@/modules/setting/storage'
+          },
+          {
+            path: '/setting/system',
+            name: 'menu.setting.system',
+            component: '@/modules/setting/system'
           }
         ]
       }

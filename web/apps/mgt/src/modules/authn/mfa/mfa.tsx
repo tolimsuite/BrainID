@@ -1,5 +1,6 @@
 import type { MfaConfigurationResult } from '@brainid/api-client';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Reveal } from '@brainid/site-motion';
 import { PageContainer } from '@brainid/site-ui';
 import { App, Card, Col, Row, Spin, Switch, Tag, theme, Typography } from 'antd';
 import { useEffect, useState } from 'react';
@@ -105,47 +106,49 @@ export const MfaPage = (): ReactElement => {
     <PageContainer content={t('pages.authn.mfa.description')}>
       <Spin spinning={loading}>
         <Row gutter={[32, 32]}>
-          {MFA_METHODS.map((method) => {
+          {MFA_METHODS.map((method, index) => {
             const meta = METHOD_META[method];
             const supported = supportedMethods.includes(method);
             const title = t(meta.titleKey);
             return (
               <Col key={method} xs={24} md={12}>
-                <Card
-                  className={styles.methodCard}
-                  styles={{
-                    body: {
-                      padding: `${token.paddingXL}px ${token.paddingXL + 8}px`
-                    }
-                  }}
-                >
-                  <div className={styles.methodContent}>
-                    <div className={styles.methodIcon} aria-hidden="true">
-                      <MethodIcon method={method} />
-                    </div>
-                    <div className={styles.methodBody}>
-                      <div className={styles.methodTitle}>
-                        <span>{title}</span>
-                        {!supported && (
-                          <Tag>{t('pages.authn.mfa.unsupported')}</Tag>
-                        )}
+                <Reveal delay={index * 0.04}>
+                  <Card
+                    className={styles.methodCard}
+                    styles={{
+                      body: {
+                        padding: `${token.paddingXL}px ${token.paddingXL + 8}px`
+                      }
+                    }}
+                  >
+                    <div className={styles.methodContent}>
+                      <div className={styles.methodIcon} aria-hidden="true">
+                        <MethodIcon method={method} />
                       </div>
-                      <Typography.Paragraph
-                        type="secondary"
-                        className={styles.methodDescription}
-                      >
-                        {t(meta.descriptionKey)}
-                      </Typography.Paragraph>
+                      <div className={styles.methodBody}>
+                        <div className={styles.methodTitle}>
+                          <span>{title}</span>
+                          {!supported && (
+                            <Tag>{t('pages.authn.mfa.unsupported')}</Tag>
+                          )}
+                        </div>
+                        <Typography.Paragraph
+                          type="secondary"
+                          className={styles.methodDescription}
+                        >
+                          {t(meta.descriptionKey)}
+                        </Typography.Paragraph>
+                      </div>
+                      <Switch
+                        aria-label={title}
+                        checked={supported && enabledMethods.includes(method)}
+                        disabled={!supported || Boolean(saving)}
+                        loading={saving === method}
+                        onChange={(checked) => void onToggle(method, checked)}
+                      />
                     </div>
-                    <Switch
-                      aria-label={title}
-                      checked={supported && enabledMethods.includes(method)}
-                      disabled={!supported || Boolean(saving)}
-                      loading={saving === method}
-                      onChange={(checked) => void onToggle(method, checked)}
-                    />
-                  </div>
-                </Card>
+                  </Card>
+                </Reveal>
               </Col>
             );
           })}

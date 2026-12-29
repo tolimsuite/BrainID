@@ -13,6 +13,7 @@ use brainid_audit::search::{
     STATUS_GROUP_AGGREGATION, ZONE_AGGREGATION,
 };
 use brainid_core::web::API_PREFIX;
+use brainid_support::constant::FIRST_PARTY_APP_ID_PREFIX;
 use brainid_support::i18n::Messages;
 use serde_json::Value;
 
@@ -45,8 +46,9 @@ fn audit_error(error: brainid_audit::error::AuditError) -> ApiError {
 
 async fn overview(State(state): State<AppState>) -> ApiResult<Response> {
     let app_count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM brainid_app WHERE (is_deleted IS NULL OR is_deleted = FALSE)",
+        "SELECT COUNT(*) FROM brainid_app WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND id_ NOT LIKE $1",
     )
+    .bind(format!("{FIRST_PARTY_APP_ID_PREFIX}%"))
     .fetch_one(&state.pool)
     .await?;
     let user_count: i64 = sqlx::query_scalar(

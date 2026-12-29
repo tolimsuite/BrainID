@@ -1,4 +1,5 @@
 import { useTranslation } from '@brainid/site-i18n/react';
+import { PageTransition } from '@brainid/site-motion';
 import { PageContainer } from '@brainid/site-ui';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
@@ -53,11 +54,13 @@ export const Message = (): ReactElement => {
         }
       ]}
     >
-      {activeKey === TabType.mail && <MailProvider visible={activeKey === TabType.mail} />}
-      {activeKey === TabType.mail_template && (
-        <MailTemplate visible={activeKey === TabType.mail_template} />
-      )}
-      {activeKey === TabType.sms && <SmsProvider visible={activeKey === TabType.sms} />}
+      <PageTransition transitionKey={activeKey ?? 'loading'}>
+        {activeKey === TabType.mail && <MailProvider visible={activeKey === TabType.mail} />}
+        {activeKey === TabType.mail_template && (
+          <MailTemplate visible={activeKey === TabType.mail_template} />
+        )}
+        {activeKey === TabType.sms && <SmsProvider visible={activeKey === TabType.sms} />}
+      </PageTransition>
     </PageContainer>
   );
 };

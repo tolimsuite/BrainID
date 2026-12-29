@@ -18,6 +18,7 @@
     "@brainid/api-client": "0.1.12-ga",
     "@brainid/site-authentication": "0.1.12-ga",
     "@brainid/site-i18n": "0.1.12-ga",
+    "@brainid/site-motion": "0.1.12-ga",
     "@brainid/site-ui": "0.1.12-ga",
     "@brainid/site-utils": "0.1.12-ga",
     "antd": "^6.7.5",

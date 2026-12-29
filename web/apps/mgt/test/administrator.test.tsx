@@ -37,6 +37,7 @@ const administratorsPage = {
     {
       id: 'admin-1',
       username: 'admin',
+      fullName: '张三',
       phone: '+8613800000000',
       phoneVerified: true,
       email: 'admin@brainid.cn',
@@ -51,6 +52,7 @@ const administratorsPage = {
     {
       id: 'admin-2',
       username: 'ops_admin',
+      fullName: '李四',
       phone: '+8613700000001',
       phoneVerified: true,
       email: 'ops@brainid.cn',
@@ -97,6 +99,8 @@ describe('AdministratorPage', () => {
 
     expect(await screen.findByText('admin')).toBeDefined();
     expect(await screen.findByText('ops_admin')).toBeDefined();
+    expect(screen.getByText('张三')).toBeDefined();
+    expect(screen.getByText('李四')).toBeDefined();
     expect(screen.getByText('系统初始化管理员')).toBeDefined();
     await waitFor(() => {
       expect(mocks.getAdministratorList).toHaveBeenCalledWith(
@@ -174,8 +178,10 @@ describe('AdministratorPage', () => {
     await screen.findByText('admin');
     fireEvent.click(screen.getAllByText('修改')[0]!);
     const dialog = await screen.findByRole('dialog');
+    const fullNameInput = await within(dialog).findByPlaceholderText('请输入用户姓名');
     const phoneInput = await within(dialog).findByPlaceholderText('请输入手机号');
     await waitFor(() => {
+      expect((fullNameInput as HTMLInputElement).value).toBe('张三');
       expect((phoneInput as HTMLInputElement).value).toBe('13800000000');
     });
     fireEvent.change(phoneInput, { target: { value: '' } });
@@ -187,7 +193,7 @@ describe('AdministratorPage', () => {
 
     await waitFor(() => {
       expect(mocks.updateAdministrator).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'admin-1', phone: '' })
+        expect.objectContaining({ id: 'admin-1', fullName: '张三', phone: '' })
       );
     });
   });

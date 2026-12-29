@@ -1,5 +1,6 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Reveal } from '@brainid/site-motion';
 import { ProFormField, ProFormText } from '@ant-design/pro-components';
 import { Input } from 'antd';
 import type { ReactElement } from 'react';
@@ -11,7 +12,7 @@ export const UsernamePassword = (): ReactElement => {
   const { styles } = useFieldStyles();
 
   return (
-    <div className={styles.field}>
+    <Reveal className={styles.field}>
       <ProFormText
         name="username"
         fieldProps={{
@@ -33,6 +34,6 @@ export const UsernamePassword = (): ReactElement => {
           placeholder={t('pages.login.password.placeholder')}
         />
       </ProFormField>
-    </div>
+    </Reveal>
   );
 };

@@ -1,4 +1,5 @@
 import { useTranslation } from '@brainid/site-i18n/react';
+import { PageTransition } from '@brainid/site-motion';
 import { PageContainer } from '@brainid/site-ui';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
@@ -34,9 +35,11 @@ export const Setting = (): ReactElement => {
         { key: TabType.authentication_policy, tab: t('pages.setting.security.authentication_policy') }
       ]}
     >
-      {tabActiveKey === TabType.basic && <Basic />}
-      {tabActiveKey === TabType.defense_policy && <DefensePolicy />}
-      {tabActiveKey === TabType.authentication_policy && <AuthenticationPolicyConfig />}
+      <PageTransition transitionKey={tabActiveKey}>
+        {tabActiveKey === TabType.basic && <Basic />}
+        {tabActiveKey === TabType.defense_policy && <DefensePolicy />}
+        {tabActiveKey === TabType.authentication_policy && <AuthenticationPolicyConfig />}
+      </PageTransition>
     </PageContainer>
   );
 };

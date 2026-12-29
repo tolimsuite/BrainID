@@ -276,9 +276,7 @@ pub fn clear_session_cookie_header() -> String {
     if let Some(domain) = &options.cookie_domain {
         value.push_str(&format!("; Domain={domain}"));
     }
-    if options.cookie_secure {
-        value.push_str("; Secure");
-    }
+    value.push_str("; Secure");
     value.push_str(&format!(
         "; HttpOnly; SameSite={}",
         options.cookie_same_site
@@ -417,6 +415,7 @@ mod tests {
         let session_clear = clear_session_cookie_header();
         assert!(session_clear.starts_with("__Secure-Session-Cookie-44wiygwj=; Path=/;"));
         assert!(session_clear.contains("Max-Age=0"));
+        assert!(session_clear.contains("; Secure"));
         assert!(session_clear.contains("HttpOnly"));
     }
 }

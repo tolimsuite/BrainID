@@ -228,6 +228,15 @@ async fn main() {
     if let Some(factory) = state.rabbitmq.as_ref() {
         let redis_url = config::redis_url();
         let registry = Arc::new(brainid_core::message::rabbitmq::ConfigRefreshRegistry::new());
+        let system_config_refresh: brainid_core::message::rabbitmq::ConfigRefreshCallback =
+            Arc::new(|| {
+                brainid_core::system_config::invalidate_system_config_cache();
+                Ok(())
+            });
+        registry.register(
+            brainid_core::system_config::SYSTEM_CONFIG_BEAN_NAME,
+            system_config_refresh,
+        );
         let oidc_registry = Arc::new(
             brainid_core::security::session_revocation::RedisOidcClientSessionRegistry::new(
                 redis_url.clone(),
@@ -310,6 +319,7 @@ async fn main() {
             get(brainid_mgt::public_secret::public_secret),
         )
         .merge(protected)
+        .merge(brainid_mgt::handlers::system_config::public_router())
         .merge(brainid_mgt::handlers::identity_source::public_router())
         .fallback(api_fallback)
         .layer(middleware::from_fn_with_state(

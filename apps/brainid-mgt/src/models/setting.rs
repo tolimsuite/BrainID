@@ -97,6 +97,7 @@ pub struct PasswordPolicyListQuery {
 pub struct AdministratorListResult {
     pub id: Option<String>,
     pub username: Option<String>,
+    pub full_name: Option<String>,
     pub email: Option<String>,
     pub phone: Option<String>,
     pub avatar: Option<String>,
@@ -118,6 +119,7 @@ pub struct AdministratorListResult {
 pub struct AdministratorResult {
     pub id: Option<String>,
     pub username: Option<String>,
+    pub full_name: Option<String>,
     pub email: Option<String>,
     pub phone: Option<String>,
     pub avatar: Option<String>,
@@ -135,6 +137,7 @@ pub struct AdministratorResult {
 #[serde(rename_all = "camelCase", default)]
 pub struct AdministratorListQuery {
     pub username: Option<String>,
+    pub full_name: Option<String>,
     pub phone: Option<String>,
     pub email: Option<String>,
 }
@@ -156,6 +159,7 @@ pub struct AdministratorResetPasswordParam {
 #[serde(rename_all = "camelCase", default)]
 pub struct AdministratorUpdateParam {
     pub id: Option<String>,
+    pub full_name: Option<String>,
     pub email: Option<String>,
     pub phone: Option<String>,
     pub avatar: Option<String>,

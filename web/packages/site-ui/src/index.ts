@@ -18,6 +18,7 @@ export * from './components/user-avatar';
 export * from './components/user-group-select';
 export * from './components/user-select';
 export * from './locales';
+export * from './system-config';
 export * from './theme/provider';
 export * from './theme/theme';
 export * from './theme/theme-toggle';

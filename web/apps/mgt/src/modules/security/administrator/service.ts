@@ -20,6 +20,7 @@ export async function getAdministratorList(
     current: query.current,
     pageSize: query.pageSize,
     username: query.username,
+    fullName: query.fullName,
     phone: query.phone,
     email: query.email
   });

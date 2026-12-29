@@ -1,3 +1,4 @@
+import { Reveal } from '@brainid/site-motion';
 import type { ReactElement } from 'react';
 
 import useFieldStyles from '../field-style';
@@ -8,9 +9,9 @@ export const OtpFields = (): ReactElement => {
   const { styles } = useFieldStyles();
 
   return (
-    <div className={styles.field}>
+    <Reveal className={styles.field}>
       <RecipientField />
       <CaptchaField />
-    </div>
+    </Reveal>
   );
 };

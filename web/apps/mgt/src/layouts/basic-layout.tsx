@@ -1,7 +1,7 @@
 import { MenuOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { useAuth } from '@brainid/site-authentication/react';
-import { AmbientGlow, PageLoading, PageTransition, ThemeToggle } from '@brainid/site-ui';
+import { About, AmbientGlow, PageLoading, PageTransition, ThemeToggle, useSystemConfig } from '@brainid/site-ui';
 import { ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { ProLayout } from '@ant-design/pro-components';
 import type { ProLayoutProps } from '@ant-design/pro-components';
@@ -68,6 +68,7 @@ export const BasicLayout = (): ReactElement => {
   const { styles, cx } = useStyles();
   const { message } = App.useApp();
   const { currentUser, loading, logout } = useAuth();
+  const { name: systemName, iconUrl: systemIconUrl } = useSystemConfig();
   const { pathname } = useLocation();
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const [scrollbarGutter, setScrollbarGutter] = useState(0);
@@ -118,8 +119,8 @@ export const BasicLayout = (): ReactElement => {
         className={cx('brainid-pro-layout', styles.layout)}
         layout="side"
         navTheme="light"
-        title={t('app.brand')}
-        logo="/ui-assets/BrainID.svg"
+        title={systemName}
+        logo={systemIconUrl}
         fixSiderbar
         fixedHeader
         siderWidth={240}
@@ -134,17 +135,17 @@ export const BasicLayout = (): ReactElement => {
           return (
             <div className={collapsed ? styles.siderHeaderCollapsed : styles.siderHeader}>
               {collapsed ? (
-                <img alt="BrainID" className={styles.brandMark} src="/ui-assets/BrainID.svg" />
+                <img alt={systemName} className={styles.brandMark} src={systemIconUrl} />
               ) : (
                 <span className={styles.siderBrand}>
                   <img
                     alt=""
                     className={styles.siderBrandLogo}
                     height={32}
-                    src="/ui-assets/BrainID.svg"
+                    src={systemIconUrl}
                     width={32}
                   />
-                  <span className={styles.siderBrandName}>{t('app.brandShort')}</span>
+                  <span className={styles.siderBrandName}>{systemName}</span>
                 </span>
               )}
               {!headerProps?.isMobile && (
@@ -184,10 +185,11 @@ export const BasicLayout = (): ReactElement => {
               <MenuOutlined aria-hidden="true" />
             </button>
             <span className={styles.mobileBrand}>
-              <img alt="" className={styles.mobileBrandLogo} height={28} src="/ui-assets/BrainID.svg" width={28} />
-              <span className={styles.mobileBrandName}>{t('app.brandShort')}</span>
+              <img alt="" className={styles.mobileBrandLogo} height={28} src={systemIconUrl} width={28} />
+              <span className={styles.mobileBrandName}>{systemName}</span>
             </span>
             <div className={styles.mobileHeaderActions}>
+              <About />
               <ThemeToggle />
               <LocaleSwitch inline compact />
               <UserMenu compact />
@@ -198,6 +200,7 @@ export const BasicLayout = (): ReactElement => {
           const collapsed = Boolean(footerProps?.collapsed);
           return (
             <div className={cx(styles.siderFooter, collapsed && styles.siderFooterCollapsed)}>
+              <About />
               <ThemeToggle />
               <LocaleSwitch inline compact />
               <div className={cx(styles.siderUser, collapsed && styles.siderUserCollapsed)}>

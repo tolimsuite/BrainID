@@ -1,7 +1,8 @@
 import { LinkOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { useAuth } from '@brainid/site-authentication/react';
-import { PageTransition, ThemeToggle } from '@brainid/site-ui';
+import { PageTransition, Reveal } from '@brainid/site-motion';
+import { ThemeToggle } from '@brainid/site-ui';
 import { Menu, Skeleton } from 'antd';
 import type { MenuProps } from 'antd';
 import { useEffect, useRef, useState } from 'react';
@@ -107,31 +108,33 @@ export const AccountPage = (): ReactElement => {
         </div>
       </header>
       <main className={styles.shell}>
-        <div className={styles.heading}>
+        <Reveal className={styles.heading}>
           <h1 className={styles.title}>{t('menu.account')}</h1>
           <p className={styles.description}>{t('page.account.description')}</p>
-        </div>
+        </Reveal>
         <div className={styles.main} ref={dom}>
           <aside className={styles.navPanel}>
-            <Menu
-              className={styles.navMenu}
-              style={{ borderInlineEnd: 0 }}
-              mode={mode}
-              disabledOverflow={mode === 'horizontal'}
-              selectedKeys={[selectKey]}
-              onClick={({ key }) => {
-                setSelectKey(key as AccountSettingsStateKey);
-                window.history.replaceState(null, '', `?type=${key}`);
-              }}
-              items={menu}
-            />
+            <Reveal delay={0.04}>
+              <Menu
+                className={styles.navMenu}
+                style={{ borderInlineEnd: 0 }}
+                mode={mode}
+                disabledOverflow={mode === 'horizontal'}
+                selectedKeys={[selectKey]}
+                onClick={({ key }) => {
+                  setSelectKey(key as AccountSettingsStateKey);
+                  window.history.replaceState(null, '', `?type=${key}`);
+                }}
+                items={menu}
+              />
+            </Reveal>
           </aside>
           <section className={styles.contentPanel} aria-labelledby="account-section-title">
-            <div className={styles.contentHeader}>
+            <Reveal className={styles.contentHeader} delay={0.06}>
               <h2 className={styles.sectionTitle} id="account-section-title">
                 {currentLabel}
               </h2>
-            </div>
+            </Reveal>
             <PageTransition className={styles.contentBody} transitionKey={selectKey}>
               {renderChildren()}
             </PageTransition>

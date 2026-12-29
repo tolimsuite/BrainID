@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const DB_CONTAINER = process.env.BRAINID_E2E_SCHEDULED_POSTGRES_CONTAINER || 'brainid-local-middleware-postgres-1';
-const REDIS_CONTAINER = process.env.BRAINID_E2E_SCHEDULED_REDIS_CONTAINER || 'brainid-local-middleware-redis-1';
+const DB_CONTAINER = process.env.BRAINID_E2E_SCHEDULED_POSTGRES_CONTAINER || 'brainid-middleware-postgres';
+const REDIS_CONTAINER = process.env.BRAINID_E2E_SCHEDULED_REDIS_CONTAINER || 'brainid-middleware-redis';
 const REDIS_DB = String(process.env.BRAINID_E2E_SCHEDULED_REDIS_DB || '13');
 const PORT = String(process.env.BRAINID_E2E_SCHEDULED_PORT || '1996');
 const BIN = process.env.BRAINID_E2E_SCHEDULED_BIN || path.join(ROOT, 'target/debug/brainid-auth');

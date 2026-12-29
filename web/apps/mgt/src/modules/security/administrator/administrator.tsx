@@ -46,6 +46,12 @@ export const AdministratorPage = (): ReactElement => {
       )
     },
     {
+      title: t('pages.setting.administrator.table.columns.full_name'),
+      dataIndex: 'fullName',
+      align: 'left',
+      ellipsis: true
+    },
+    {
       title: t('pages.setting.administrator.table.columns.phone'),
       dataIndex: 'phone',
       align: 'left',
@@ -262,7 +268,7 @@ export const AdministratorPage = (): ReactElement => {
           showQuickJumper: true,
           defaultPageSize: 10
         }}
-        scroll={{ x: 1100 }}
+        scroll={{ x: 1280 }}
         request={async (params) => {
           const { list, total } = await getAdministratorList(params);
           return {

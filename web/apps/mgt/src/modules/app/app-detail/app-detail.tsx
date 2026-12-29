@@ -1,6 +1,7 @@
 import { history } from '@@/core/history';
 import { ExclamationCircleFilled } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { PageTransition } from '@brainid/site-motion';
 import { PageContainer } from '@brainid/site-ui';
 import { ProDescriptions } from '@ant-design/pro-components';
 import type { ProDescriptionsColumn } from '@ant-design/pro-components';
@@ -242,7 +243,9 @@ export const AppDetail = (): ReactElement => {
       ]}
       content={description}
     >
-      {typeParam !== undefined || tabActiveKey ? renderContent() : null}
+      <PageTransition transitionKey={tabActiveKey ?? typeParam ?? 'loading'}>
+        {typeParam !== undefined || tabActiveKey ? renderContent() : null}
+      </PageTransition>
     </PageContainer>
   );
 };

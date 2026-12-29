@@ -1,4 +1,5 @@
 import { useTranslation } from '@brainid/site-i18n/react';
+import { PageTransition } from '@brainid/site-motion';
 import { PageContainer } from '@brainid/site-ui';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
@@ -23,8 +24,10 @@ export const Audit = (): ReactElement => {
       ]}
       content={t('pages.audit.desc')}
     >
-      {tabActiveKey === UserType.user && <User />}
-      {tabActiveKey === UserType.admin && <Admin />}
+      <PageTransition transitionKey={tabActiveKey}>
+        {tabActiveKey === UserType.user && <User />}
+        {tabActiveKey === UserType.admin && <Admin />}
+      </PageTransition>
     </PageContainer>
   );
 };

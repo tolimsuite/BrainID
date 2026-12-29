@@ -118,6 +118,9 @@
       "name" : "System audit"
     },
     {
+      "name" : "System configuration"
+    },
+    {
       "name" : "User group"
     },
     {
@@ -6154,6 +6157,15 @@
             "schema" : {
               "type" : "string"
             }
+          },
+          {
+            "description" : "Full name",
+            "in" : "query",
+            "name" : "fullName",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
           }
         ],
         "responses" : {
@@ -10564,6 +10576,179 @@
           }
         }
       }
+    },
+    "/apis/brainid.tolim.cn/v1/system/config" : {
+      "get" : {
+        "operationId" : "publicSystemGetSystemConfig",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultSystemConfigResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get public system configuration",
+        "tags" : [
+          "System configuration"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/system/icon" : {
+      "get" : {
+        "operationId" : "publicSystemGetSystemIcon",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "System icon bytes"
+          }
+        },
+        "summary" : "Get system icon",
+        "tags" : [
+          "System configuration"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/setting/system/config" : {
+      "get" : {
+        "operationId" : "mgtSystemGetSystemConfig",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultSystemConfigResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get system configuration",
+        "tags" : [
+          "System configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/setting/system/save" : {
+      "post" : {
+        "operationId" : "mgtSystemSaveSystemConfig",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "name" : {
+                    "type" : "string",
+                    "description" : "System name (1-50 characters)"
+                  },
+                  "icon" : {
+                    "type" : "string",
+                    "format" : "binary",
+                    "description" : "System icon (PNG, JPG, SVG or ICO, <= 2MB; SVG is validated and sanitized)"
+                  },
+                  "removeIcon" : {
+                    "type" : "boolean",
+                    "description" : "Reset the icon to the default"
+                  }
+                },
+                "required" : [ "name" ]
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Save system configuration",
+        "tags" : [
+          "System configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/setting/system/restore" : {
+      "post" : {
+        "operationId" : "mgtSystemRestoreDefaults",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Restore default system configuration",
+        "tags" : [
+          "System configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/setting/system/refresh_cache" : {
+      "post" : {
+        "operationId" : "mgtSystemRefreshCache",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Refresh system configuration cache",
+        "tags" : [
+          "System configuration"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
     }
   },
   "components" : {
@@ -10598,6 +10783,9 @@
           },
           "emailVerified" : {
             "type" : "boolean"
+          },
+          "fullName" : {
+            "type" : "string"
           },
           "id" : {
             "type" : "string"
@@ -10649,6 +10837,9 @@
           },
           "emailVerified" : {
             "type" : "boolean"
+          },
+          "fullName" : {
+            "type" : "string"
           },
           "id" : {
             "type" : "string"
@@ -10711,6 +10902,10 @@
           "email" : {
             "type" : "string",
             "description" : "Email"
+          },
+          "fullName" : {
+            "type" : "string",
+            "description" : "Full name"
           },
           "id" : {
             "type" : "string",
@@ -18131,6 +18326,52 @@
           "expiresAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "SystemConfigResult" : {
+        "type" : "object",
+        "description" : "System configuration response",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "iconUrl" : {
+            "type" : "string"
+          },
+          "defaultName" : {
+            "type" : "string"
+          },
+          "defaultIconUrl" : {
+            "type" : "string"
+          },
+          "usingDefaultIcon" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiRestResultSystemConfigResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/SystemConfigResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
           }
         }
       }
