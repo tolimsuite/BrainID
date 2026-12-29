@@ -1,5 +1,16 @@
 # Release and Container Image Rules
 
+## Version and SDK packages
+
+- `VERSIONS` is the single source of truth for the application version. The official platform SDK
+  packages under `platform/` carry independent distribution versions in their own manifests
+  (`platform/oapi-sdk-python/pyproject.toml`, `platform/oapi-sdk-java/build.gradle`,
+  `platform/oapi-sdk-rust/Cargo.toml` and `Cargo.lock`); update them together with `VERSIONS`
+  when releasing, and run `bash platform/verify.sh` after the version update. `bun run
+  version:sync` does not modify SDK manifests.
+- Before tagging, move `[Unreleased]` changelog entries into the new `[<version>]` section in
+  both changelog files; release notes are rendered from those versioned sections.
+
 ## Release workflow
 
 - `.github/workflows/release.yml` only creates the versioned GitHub release/tag from

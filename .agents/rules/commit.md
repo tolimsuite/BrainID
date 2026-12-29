@@ -17,7 +17,8 @@ These rules apply whenever an agent stages or commits changes in this repository
   each commit or sub-task.
 - Check the current branch with `git branch --show-current` before staging.
 - Create a branch only when starting an unrelated feature or after the current branch is merged,
-  using an explicit branch name such as `feat/<short-subject>` or `refactor/<short-subject>`.
+  using an explicit branch name such as `feat/<short-subject>`, `fix/<short-subject>`,
+  `docs/<short-subject>`, `refactor/<short-subject>`, or `chore/<short-subject>`.
 - Create the branch from the current `HEAD` so existing work moves with it.
 - Do not rename, delete, or rewrite an existing branch unless the user asks.
 
@@ -57,8 +58,9 @@ If the execution environment appends a mandatory attribution trailer, allow only
 - One commit must contain one coherent change. Split unrelated edits into separate commits.
 - Stage only intended paths and hunks. Do not use `git add -A`, `git add .`, or `git commit -am`.
 - Never stage secrets, credentials, certificates, local environment files, build output,
-  editor-generated files, lockfile noise, or generated files that were not intentionally
-  regenerated.
+  editor-generated files, lockfile noise, generated files that were not intentionally
+  regenerated, or local CodeGraph data (`.codegraph/codegraph.db`, sockets, logs, and PID files;
+  only the tracked `.codegraph/.gitignore` belongs in Git).
 - Do not use, pop, apply, drop, or modify a stash unless the user explicitly instructs it.
 - Put migration or impact details in the pull request or task summary, not the commit message.
 

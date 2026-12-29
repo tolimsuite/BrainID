@@ -14,6 +14,7 @@ All notable changes to BrainID are documented here.
 
 - Rewrite the English and Chinese READMEs and architecture diagrams to cover the four Rust services, the unified `/connect` protocol surface, BD-Token session kernel, dynamic user groups, authentication policies/MFA, Open API integration capabilities and the official Python, Java and Rust SDKs.
 - Add SDK test fixtures to the secret-scanner allowlists, resolve Semgrep findings in SDK tests, and remove retired internal design documents from the repository.
+- Update `AGENTS.md` and every rule under `.agents/rules/` to cover the official platform SDKs, CodeGraph usage and the manual `codegraph sync` fallback, the unified `/connect` protocol surface, the BD-Token session model, versioning and verification commands, and corrected changelog and security guidance.
 
 ## [0.1.12-ga] - 2026-12-28
 

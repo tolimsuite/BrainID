@@ -14,6 +14,10 @@ has no entries:
 
 - `CHANGELOG.zh.md` uses the Chinese headings above; `CHANGELOG.md` uses the English headings
   above. Keep both files synchronized entry by entry.
+- Accumulate unreleased changes under `## [Unreleased]` at the top of both files, using the same
+  category order and keeping both languages synchronized. Do not bump `VERSIONS` or Cargo when
+  only adding unreleased entries; release scripts render a released version section by name and
+  do not consume `[Unreleased]`. Move the entries into the new version section on release.
 - Put user-visible capabilities under New Features, usability and workflow improvements under
   Improvements, defect and security fixes under Bug Fixes, and tests, migrations, build/deployment
   changes, and other maintenance under Chores.
@@ -35,4 +39,4 @@ has no entries:
   light custom backgrounds with dark-theme variants, native `standard_icon` category icons,
    and no right-side chevron or unicode placeholder symbols. The Chinese release title uses the
    Chinese project name `大脑 ID` (`🚀 大脑 ID v<version> 更新说明`).
- - Never send Feishu test notifications from local development unless the user explicitly asks.
+- Never send Feishu test notifications from local development unless the user explicitly asks.

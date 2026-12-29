@@ -41,15 +41,25 @@ These rules apply to all test changes.
 
 ## Verification
 
-- Run the project's documented verification command before handing off source, resource, or
+- Run the repository's documented verification commands before handing off source, resource, or
   build changes; a focused subset is useful during development but does not replace the full
   suite.
+- Rust/server changes: `bash scripts/verify-all.sh` (includes formatting, Clippy, workspace tests,
+  deploy/config regression tests, and the auth HTTP contract smoke test, which needs local
+  PostgreSQL and Redis). Web changes: commands from `web/`, including `bun run version:check`,
+  `bun run build:api-client`, `bun run typecheck`, and `bun run test`. Platform SDK changes:
+  `bash platform/verify.sh` (Python `unittest`, Java Gradle tests, Rust `cargo test
+  --all-features`); SDK suites are not part of `bash scripts/verify-all.sh`.
+- Changes to `platform/SDK_CONTRACT.md` or `platform/contract-fixtures/` require conformance
+  updates in all three SDK languages together; do not make one SDK pass by diverging from the
+  shared contract.
 - Report any test that could not run and why. Never present an unexecuted test as passing.
 
 ## Task Completion
 
-- Run the repository's documented full verification command after every completed change, before
-  reporting the task as done. The command compiles every module and runs every test.
+- Run the repository's documented full verification commands for every affected area after every
+  completed change, before reporting the task as done. The commands compile every affected
+  module and run every test.
 - The verification must pass for the whole repository, not only the modules touched by the
   change. A task is not complete while any module fails to build or any test fails.
 - Run it even when the change looks small or only touches documentation.

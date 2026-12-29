@@ -16,8 +16,8 @@ These rules apply whenever code writes a log statement.
 - Resolve every message through the shared helper `brainid_support::i18n::Messages`, for example
   `tracing::info!("{}", Messages::get("log.<module>.<event>", &args))`. Never pass a hardcoded
   sentence to a logger.
-- Keep message patterns in the shared bundles with MessageFormat placeholders (`{0}`, `{1}`).
-  Do not concatenate strings to build a message.
+- Keep message patterns in the shared Fluent bundles with Fluent placeholders (`{ $arg0 }`,
+  `{ $arg1 }`). Do not concatenate strings to build a message.
 - Build structured event detail with tracing fields; render operation, target, and outcome as
   key=value pairs.
 - Record the error as a tracing field. Do not embed stack traces in the message.
@@ -60,3 +60,6 @@ These rules apply whenever code writes a log statement.
 - Standard-output/error printing (`println!`, `eprintln!`, `dbg!`) for diagnostics.
 - Logging inside tight loops without sampling or aggregation.
 - Logging request headers or cookies at INFO or below.
+- Platform SDK core libraries printing to stdout/stderr or logging secrets, tokens, passwords,
+  Form password fields, or full request/response bodies; let host applications own logging. Opt-in
+  RabbitMQ consumers must not emit sensitive message payloads.

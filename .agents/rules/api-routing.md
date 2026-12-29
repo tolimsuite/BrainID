@@ -4,14 +4,14 @@ These rules apply to every HTTP endpoint, protocol endpoint, gateway route, and 
 
 ## Prefix and Versioning
 
-- Every business API route must start with the project's configured API prefix and version.
-- The project version has a single source of truth in the build or version configuration. Do not
-  hardcode the version or the full prefix anywhere else.
-- Derive the complete prefix once as a shared constant and reference that constant from handlers,
-  configuration, and generated URLs.
+- Every business API route must start with the fixed public prefix `/apis/brainid.tolim.cn/v1`;
+  it is independent of `VERSIONS`.
+- The application version has a single source of truth in `VERSIONS`. Do not hardcode the
+  version or the full prefix in feature code; derive the prefix once as a shared constant and
+  reference it from handlers, configuration, generated URLs and the typed API client.
 - Do not expose an unprefixed alias for a business route.
 - Generated URLs — discovery documents, redirects, metadata, callback and logout endpoints, and
-  gateway routes — must use the same prefix.
+  gateway routes — must use the derived base URL or app-scoped protocol prefix.
 - A version bump is a contract change: do not silently change paths under an existing version.
 
 ## Path Design
@@ -32,11 +32,21 @@ These rules apply to every HTTP endpoint, protocol endpoint, gateway route, and 
   may remain outside the prefix; keep the exemption list explicit and change it only with an
   explicit rule change.
 - The unified public protocol surface is `/connect`: per-application protocol bindings live at
-  `/connect/{appCode}/...` (OIDC, SAML, CAS, JWT and Form), the only logout entry is
+  `/connect/{appCode}/...` (OIDC discovery, authorize, token, jwks, userinfo, introspect, revoke
+  and device endpoints; SAML `/saml/...`, CAS `/cas/...`, JWT `/jwt/...`, Form `/form/...`), the
+  unified login entry is `/connect/{appCode}/login`, the only logout entry is
   `/connect/logout`, and the logout-notification signing keys are at `/connect/jwks`. These are
   protocol routes, not business APIs, and are exempt from the versioned business API prefix.
   Do not add new per-protocol top-level routes outside `/connect` (legacy `/oauth2/*`,
   `/.well-known/*`, `/userinfo`, `/sso/*` and `/apis/.../authorize/*` routes are retired).
+- `brainid-auth` is the only application-protocol provider. `brainid-uc`, `brainid-mgt`,
+  `brainid-open-api` and business systems are clients only; they never host BrainID protocol
+  endpoints.
+- Official platform SDKs derive protocol URLs from `auth_base_url`, `auth_internal_base_url`,
+  `app_code` and `openapi_base_url`; do not hardcode `/connect/{appCode}/...`,
+  `/connect/logout` or `/connect/jwks` in business code. Their local adapter paths
+  (`login_path`, `callback_path`, `logout_path`, `logout_notification_path` and
+  `session_check_path`) are application routes, not BrainID protocol routes.
 
 ## Enforcement
 

@@ -55,6 +55,19 @@ application services, and infrastructure adapters.
 - Keep rules the domain owns out of the request type; validate them in the domain type or the
   service.
 
+## Platform SDK Errors
+
+- Each SDK maps failures to the shared contract's error taxonomy (config, invalid request,
+  invalid token, token exchange, server, storage, Open API and invalid message) with consistent
+  semantics across Python, Java and Rust; do not collapse distinct failures into one generic
+  error.
+- SDK error messages may include actionable context (HTTP status, protocol error code, field
+  names) but must never include client secrets, access/refresh/ID tokens, passwords, or raw
+  request/response bodies containing them.
+- L1 challenge-response and logout-token validation failures fail closed and are never converted
+  into success responses; preserve idempotent `200` behavior only for valid, verified logout
+  notifications as defined by the contract.
+
 ## Review
 
 - Confirm there is one boundary handler, one handler per error type, and no error response
