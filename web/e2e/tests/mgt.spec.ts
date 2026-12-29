@@ -1,8 +1,25 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { apiBasePath } from '@brainid/api-client';
 
 import { auditActionLinks, auditChromeButtons, auditPageButtons } from './button-audit';
 import { expectNoConsoleErrors, watchConsole } from './helpers';
+
+async function createAppFromTemplate(page: Page): Promise<void> {
+  await page.goto('/app/create');
+  const template = page.locator('.brainid-create-app-item-content-wrapper').first();
+  await expect(template).toBeVisible();
+  await template.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByPlaceholder('请输入应用名称').fill(`e2e-app-${Date.now()}`);
+  await dialog.getByRole('button', { name: /^确\s*定$/ }).click();
+  await expect(dialog).toBeHidden();
+  const successDialog = page.locator('.ant-modal-confirm-success');
+  await expect(successDialog).toBeVisible();
+  await successDialog.getByRole('button', { name: '完善配置' }).click();
+  await expect(page).toHaveURL(/\/app\/list\/detail/);
+}
 
 const pages: ReadonlyArray<{ path: string; anchor: string }> = [
   { path: '/dashboard', anchor: '今日认证次数' },
@@ -78,8 +95,14 @@ test.describe('console pages', () => {
   });
 
   test('clicks every button and link on an app detail page', async ({ page }, testInfo) => {
+    const manageLink = page.locator('main a:visible').filter({ hasText: /^管理$/ }).first();
     await page.goto('/app/list');
-    await page.locator('main a:visible').filter({ hasText: /^管理$/ }).first().click();
+    await page.waitForLoadState('networkidle');
+    if ((await manageLink.count()) === 0) {
+      await createAppFromTemplate(page);
+      await page.goto('/app/list');
+    }
+    await manageLink.click();
     await expect(page).toHaveURL(/\/app\/list\/detail/);
     const detailUrl = page.url();
     await auditPageButtons(page, detailUrl, testInfo);
