@@ -14,6 +14,7 @@ BrainID 的重要变更记录在此。
 
 - 重写中英文 README 与架构图，覆盖四个 Rust 服务、统一 `/connect` 协议接入面、BD-Token 会话内核、动态用户组、认证策略 / 多因素验证、Open API 集成能力以及官方 Python / Java / Rust SDK。
 - 将 SDK 测试夹具加入密钥扫描白名单，修复 SDK 测试中的 Semgrep 问题，并移除仓库中已下线的内部设计文档。
+- 更新 `AGENTS.md` 与 `.agents/rules/` 下的全部规则，补充官方平台 SDK、CodeGraph 使用方式与手动 `codegraph sync` 兜底规则、统一 `/connect` 协议接入面、BD-Token 会话模型、版本与验证约定，并修正变更日志、安全和前端规范说明。
 
 ## [0.1.12-ga] - 2026-12-28
 

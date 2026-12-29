@@ -95,6 +95,15 @@ These rules apply to every frontend application and shared UI package in the rep
 - Do not remove semantic structure; use landmarks, headings, and labels as intended.
 - Meet WCAG 2.1 AA contrast for text and interactive elements.
 
+## Copy and Localization
+
+- Every user-facing string and error message uses the `@brainid/site-i18n` resources in both
+  `zh-CN` and `en-US`; do not hardcode display strings in components.
+- Pass the Ant Design locale through `SiteThemeProvider` using the `@brainid/site-i18n/antd`
+  mapping and resolve the initial locale from the `Locale-x122avmn` cookie/`Accept-Language`.
+- Keep API paths derived from `apiBasePath` exported by `@brainid/api-client`; do not hardcode
+  the versioned `/apis/brainid.tolim.cn/v1` prefix or login/logout endpoints.
+
 ## Review
 
 - Confirm no second component library, styling system, animation library, or charting library

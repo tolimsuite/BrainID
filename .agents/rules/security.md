@@ -51,6 +51,23 @@ that handles identity, sessions, tokens, secrets, or authorization decisions.
   revocation, permission changes) with a stable event code and the acting principal.
 - Audit logs must not contain credentials, full tokens, or unnecessary personal data.
 
+## Platform SDKs
+
+- Business-system SDKs verify logout notifications with `/connect/jwks`, validate the full
+  issuer, audience, events, `jti` and `iat` claims, and reject missing or invalid signatures.
+  Never trust an unsigned or unverified logout token.
+- SDK local sessions map verified `sid`/`sub` to local sessions and clear them on back-channel
+  logout; L2 `session_check` must return `401` after logout or revocation; L1 challenge-response
+  uses `HMAC-SHA256(client_secret, jti)` with constant-time comparison.
+- Form protocol handling must never store, log or expose the configured password field. Bearer
+  checks enforce `sid`/`sub`/`jti` revocation, and optional introspection failures must fail
+  closed.
+- Open API clients cache application tokens per configuration, refresh on `401` without logging
+  or leaking secrets, and verify TLS according to the host platform.
+- Test-only SDK fixtures under `platform/contract-fixtures/` and SDK test directories are
+  allowlisted in `.gitleaks.toml`/`.semgrepignore` only for conformance tests; never reuse their
+  keys, tokens or certificates in production.
+
 ## Review
 
 - For every change, ask what an attacker controls and what the worst-case consequence is.

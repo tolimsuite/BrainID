@@ -36,6 +36,9 @@ test code, and code review.
 
 - Validate inbound requests at the transport boundary with the framework's standard validation,
   configuration at startup, and external payloads at the adapter that receives them.
+- Official platform SDK configurations validate required fields, URLs, protocol values and
+  protocol-specific keys in their constructors/factories and fail loudly with the contract's
+  configuration error; do not defer these checks to request handling or silently default them.
 - Enforce invariants in constructors and factory functions so callers never re-check them.
 - When a guard is necessary, throw an error that names the violated invariant and the offending
   value.

@@ -22,6 +22,9 @@ These rules apply to schemas, migrations, storage names, and cache keys.
   Never edit a changeset that may already have run.
 - Migration files live in the repository's documented migration directory. Shell scripts,
   container init directories, and manual patches are not schema sources.
+- Register every new changeset in both the master changelog and the Rust migration registry
+  (`crates/brainid-core/src/migrations.rs`) so the startup migrator and `scripts/bootstrap-db.sh`
+  apply the same schema.
 - Changesets must be reviewable, deterministic, and safe to run against a populated database.
 - Do not add comments to migration files; let the changeset identifiers and keys speak.
 - Destructive changes — dropping tables or columns, rewriting data, narrowing types — require an
@@ -48,6 +51,11 @@ These rules apply to schemas, migrations, storage names, and cache keys.
 - Prefix every key with the project's cache namespace, followed by the service and entity. Keep
   key segments lower snake case and include the payload schema version when the shape can
   change.
+- Authentication state uses the BD-Token prefix `brainid:bdtoken:v1:` for application sessions
+  (auth `sso`, UC and MGT `sso_client`), OIDC/OAuth2 access and refresh token records, cookie
+  slot envelopes, SSO/SLO state and permission checks; the database storage table is
+  `bd_token_storage`. Never write new sessions to the retired `brainid:auth:session`,
+  `brainid:mgt:session` or `brainid:session` keys.
 - Give every key an explicit time-to-live. Persistent state belongs in the relational database,
   not the cache.
 - Sessions follow `.agents/rules/authentication-session.md` and the approved server-side session

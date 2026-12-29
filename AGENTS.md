@@ -15,6 +15,9 @@ These instructions apply to the entire repository.
   the Rust workspace is the only backend implementation.
 - The web frontends live in the `web/` Bun workspace (`apps/auth`, `apps/uc`, `apps/mgt`,
   shared packages, and the Playwright E2E suite).
+- The official platform SDKs live in `platform/`: Python (`oapi-sdk-python`), Java
+  (`oapi-sdk-java`) and Rust (`oapi-sdk-rust`). All three implement the shared behavior contract
+  in `platform/SDK_CONTRACT.md` for business systems integrating SSO, SLO and the Open API.
 - Record structural decisions in the repository and keep these instructions and the rules aligned.
 - Keep build, test, and local development commands documented in the repository root so agents
   and contributors can run them without guessing.
@@ -23,16 +26,30 @@ These instructions apply to the entire repository.
   explicit environment variable always wins. `BRAINID_CONFIG_FILE` overrides the file path and
   the container uses `/app/config/default.toml`.
 
+## CodeGraph
+
+- A local CodeGraph index lives in `.codegraph/`; only `.codegraph/.gitignore` is tracked and the
+  database, sockets, logs, and PID files stay local and ignored. Never commit generated index
+  files.
+- When the index exists, use `codegraph_codegraph_explore` (or `codegraph explore`) before
+  grep/find or reading files when locating or understanding code. Pass the repository path as
+  `projectPath` when the server has no default project.
+- Run `codegraph init` only when the user explicitly asks; do not create or replace the index on
+  your own, and do not run a full `codegraph index` rebuild unless asked.
+- Manual `codegraph sync` is the fallback when the index is stale, automatic refresh missed
+  changes, or CodeGraph reports missing/outdated symbols. Run it from the repository root; it
+  updates only the local ignored index and must not change tracked files.
+
 ## Authentication Service
 
 - BD-Token is BrainID's in-house authentication and authorization kernel, implemented in
   `vendor/bd-token` and integrated through `crates/brainid-bd-token`. It owns application
   sessions, OIDC/OAuth2 token records, the cookie slot envelope, SSO/SLO state and permission
   checks under the `brainid:bdtoken:v1:` storage prefix.
-- `apps/brainid-auth` is the single sign-on service and OpenID Connect provider. It owns the login
-  chain (password, email/SMS OTP, DingTalk/Feishu, identity binding), the login SPA
-  (`web/apps/auth`), and the Authorization Server endpoints.
-
+- `apps/brainid-auth` is the single sign-on service and the only application-protocol provider
+  (OIDC, SAML 2.0, CAS, JWT and Form). It owns the login chain (password, email/SMS OTP,
+  DingTalk/Feishu, identity binding), the login SPA (`web/apps/auth`), and the application-protocol
+  endpoints.
 - Interactive sign-in passes through mgt-managed authentication policies after primary
   authentication. Enabled policies are evaluated by ascending priority and the first match decides
   allow/deny; an allow policy can also require an MFA challenge. Policies support user, user group
@@ -123,8 +140,13 @@ These instructions apply to the entire repository.
 
 - The application version is defined once in the root `VERSIONS` file. The root `Cargo.toml`
   `[workspace.package].version` mirrors it, and the Dockerfile, the CI workflows, and the OpenAPI
-  document name derive from it. Do not hardcode the version elsewhere. After changing it, update
-  the Cargo workspace version and run `bun run version:sync` from `web/`.
+  document name derive from it. Do not hardcode the application version elsewhere. After changing
+  it, update the Cargo workspace version and run `bun run version:sync` from `web/`. The official
+  platform SDK packages are independently consumable packages with their own manifest versions
+  (`platform/oapi-sdk-python/pyproject.toml`, `platform/oapi-sdk-java/build.gradle`,
+  `platform/oapi-sdk-rust/Cargo.toml` and its lockfile); keep those versions aligned with
+  `VERSIONS` when changing the application version, but `bun run version:sync` does not update
+  them.
 - Full Rust verification: `bash scripts/verify-all.sh` — runs `cargo fmt --all --check`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and the
   deploy/config regression suite (`python3 -m unittest discover -s scripts/tests`), then the
@@ -138,6 +160,14 @@ These instructions apply to the entire repository.
   `bun run test`, and `bun run build:api-client` — none are part of `bash scripts/verify-all.sh`.
   `bun run version:check` rejects version drift. `cargo run --locked -p openapi-client-check`
   verifies the checked-in `@brainid/api-client` covers every OpenAPI operation and base path.
+- Platform SDK verification: `bash platform/verify.sh` runs the Python `unittest` suite
+  (Python 3.10+, optional `pika` RabbitMQ extra), the Java Gradle tests (Java 17+), and the Rust
+  SDK `cargo test --all-features` (independent Cargo package). These suites are not part of
+  `bash scripts/verify-all.sh` or CI; run them for every change under `platform/` or to the shared
+  contract/fixtures. Individual commands are
+  `python3 -m unittest discover -s tests` in `platform/oapi-sdk-python`,
+  `./gradlew test` in `platform/oapi-sdk-java`, and `cargo test --all-features` in
+  `platform/oapi-sdk-rust`.
 - Integration verification: `.github/workflows/ci.yml` has `rust`, `web`, `security`, and `e2e` jobs.
   `rust` runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`, `cargo run --locked -p openapi-client-check`, then
@@ -156,7 +186,9 @@ These instructions apply to the entire repository.
   to a registry, or build/push container images; CI verification stays in
   `.github/workflows/ci.yml`. Keep both changelog files in sync when releasing and group entries
   under `新增功能` / `New Features`, `体验优化` / `Improvements`, `问题修复` / `Bug Fixes`, and
-  `其他变更` / `Chores`. Never push `release-v*` tags, which could trigger a redundant release
+  `其他变更` / `Chores`. Accumulate unreleased entries under `## [Unreleased]` at the top of both
+  files without changing `VERSIONS`; move them into the new version section on release. Never
+  push `release-v*` tags, which could trigger a redundant release
   workflow. Container images are built and pushed manually from a local machine only; follow
   `.agents/rules/release.md`.
 
@@ -179,6 +211,29 @@ These instructions apply to the entire repository.
   webhook subscriptions, read-only SCIM 2.0 synchronization and directory export. Details live in
   the committed OpenAPI contract; database changes require a new changelog file and registry entry
   in `crates/brainid-core/src/migrations.rs`.
+
+## Platform SDKs
+
+- `platform/` contains the official Python, Java and Rust SDKs for business applications. They
+  share one behavior contract in `platform/SDK_CONTRACT.md`; configuration semantics, protocol
+  flows, validation rules, HTTP status codes, JSON shapes and error semantics must stay aligned
+  across all three languages. Contract changes require updating all three implementations and
+  the shared conformance fixtures together.
+- Each SDK implements five-protocol login (OIDC authorization code + PKCE S256, SAML 2.0, CAS,
+  JWT and Form), back-channel logout receiving and verification through `/connect/jwks`, L1
+  challenge-response and L2 `session_check` verification, local logout handoff to
+  `/connect/logout`, stateless bearer validation with `sid`/`sub`/`jti` revocation and optional
+  introspection, an optional RabbitMQ logout consumer, an Open API client, and framework adapters.
+- Keep SDK cores free of third-party and web-framework dependencies: Python uses the standard
+  library in the core (RabbitMQ is an optional `pika` extra); Java uses the pure JDK core
+  (Jakarta Servlet and Spring Boot are compile-only adapters, RabbitMQ uses `amqp-client`); Rust
+  is an independent Cargo package with `axum` and `rabbitmq` (`lapin`) behind optional features.
+  Never import server workspace crates into an SDK.
+- `platform/contract-fixtures/` contains test-only key material, tokens and SAML responses shared
+  by all three SDK suites. Never reuse them in production; `.gitleaks.toml` and `.semgrepignore`
+  may exempt only those exact fixture paths with a concrete reason.
+- Verify SDK changes with `bash platform/verify.sh` or the per-SDK commands documented in
+  `README.md`; these suites are not part of `bash scripts/verify-all.sh` or CI.
 
 ## Internationalization
 
@@ -376,6 +431,7 @@ These instructions apply to the entire repository.
 
 Read the rules that apply before changing files:
 
+- `.agents/rules/codegraph.md` before exploring or indexing the repository with CodeGraph.
 - `.agents/rules/code-style.md` before writing or changing source code.
 - `.agents/rules/dependencies.md` before adding, replacing, or removing a dependency or
   third-party library.

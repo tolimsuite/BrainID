@@ -38,6 +38,18 @@ These rules apply to HTTP handlers, request and response types, and their mappin
   response.
 - Do not return a bare list from an endpoint that reads storage.
 
+## Platform SDK Adapters
+
+- Framework adapters in `platform/oapi-sdk-{python,java,rust}` expose only the configured
+  `login_path`, `callback_path`, `logout_path`, `logout_notification_path` and
+  `session_check_path` routes, and delegate to the SDK auth handler; do not reimplement protocol
+  or session logic in an application adapter.
+- Callback handlers accept both query parameters and POST `application/x-www-form-urlencoded`
+  form bodies; logout notification handlers accept `application/jwt` and `logout_token` forms as
+  defined in `platform/SDK_CONTRACT.md`.
+- Form protocol adapters pass configured username/password fields only to the SDK handler and
+  must never store, log, or return the password field value.
+
 ## Review
 
 - For each changed handler, confirm it contains no branch on domain state, no repository call,

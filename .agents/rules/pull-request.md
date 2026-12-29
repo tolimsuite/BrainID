@@ -12,6 +12,9 @@ These rules apply when drafting or creating a pull request.
 - Describe what changed, the affected modules, verification performed, and any deployment or
   migration step.
 - Report only checks that were actually run.
+- If a change touches `platform/` SDKs, `platform/SDK_CONTRACT.md`, or shared fixtures, state the
+  SDK verification run (`bash platform/verify.sh`) and whether all three languages were updated
+  together.
 - Keep the pull request focused on one problem.
 
 ## Merging

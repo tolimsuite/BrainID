@@ -5,16 +5,22 @@ authentication, digital signatures, random-number generation, key generation, or
 
 ## Approved Facade
 
-- Use the project's approved cryptography library or facade for every cryptographic operation.
-- A single repository-owned module is the only place allowed to declare the underlying
-  cryptography dependencies; it exposes facades, and every other module uses those facades.
-  Other modules must not import the underlying cryptography types.
+- Use the project's approved cryptography library or facade for every cryptographic operation in
+  server and application code.
+- A single repository-owned module (`brainid-support::security`) is the only place allowed to
+  declare the server's underlying cryptography dependencies; it exposes facades, and every other
+  server module uses those facades. Other server modules must not import the underlying
+  cryptography types. The official platform SDKs are independent client packages and own their
+  cryptography in each SDK's `crypto/` module as described below.
 - Declare the cryptography version once in the single dependency management location; build
   files reference it through that declaration.
 
 ## Prohibited
 
-- Do not implement or copy cryptographic algorithms, modes, or padding.
+- Do not implement or copy cryptographic algorithms, modes, or padding in server or application
+  code. The official platform SDKs are the only exception: their self-contained pure-language
+  implementations stay isolated in each SDK's `crypto/` module and are covered by the shared
+  conformance fixtures.
 - Do not call low-level cryptography provider APIs directly from application code. Use the
   approved facade; only the facade module may touch the provider API it wraps.
 - Do not add another general-purpose cryptography library.
@@ -23,7 +29,7 @@ authentication, digital signatures, random-number generation, key generation, or
   algorithm.
 - Do not hardcode keys, passwords, or secrets in source code or configuration files.
 - Do not compare secrets, tags, or digests with ordinary equality; use a constant-time
-  comparison from the approved facade.
+  comparison from the approved facade or the SDK's isolated crypto module.
 
 ## TLS and Certificates
 
@@ -42,10 +48,26 @@ authentication, digital signatures, random-number generation, key generation, or
 - When the approved facade lacks a required capability, stop and report it instead of building a
   workaround.
 
+## Platform SDK Cryptography
+
+- The official SDKs under `platform/` are self-contained client packages. Keep each SDK's
+  cryptography in its own `crypto/` module using only the language runtime's standard primitives
+  (or approved Rust SDK crates), and never import SDK crypto modules or server crates into each
+  other.
+- SDK signature validation (ID tokens, logout JWTs, SAML XML DSig), XML canonicalization,
+  encryption/decryption and challenge HMACs must follow `platform/SDK_CONTRACT.md` and the shared
+  fixtures; never weaken signature, claim or certificate validation to make tests pass. Confine
+  protocol-mandated constructions (for example SAML XML Encryption) to the protocol/SDK
+  implementation and verify them against the shared fixtures.
+- Test-only keys, tokens and SAML fixtures under `platform/contract-fixtures/` and SDK test
+  directories must never be reused in production or outside their allowlisted test paths.
+
 ## Review
 
 For every change that touches cryptography, confirm:
 
-- the operation goes through the approved facade;
-- no direct low-level cryptography import was introduced outside the facade module;
+- the operation goes through the approved facade, or for platform SDK code through the SDK's
+  isolated `crypto/` module and shared contract;
+- no direct low-level cryptography import was introduced outside the facade module or the SDK
+  `crypto/` modules;
 - no prohibited algorithm, hardcoded secret, or insecure fallback was added.

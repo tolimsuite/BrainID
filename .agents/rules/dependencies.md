@@ -14,6 +14,19 @@ These rules apply whenever a dependency or third-party library is added, replace
 - Test-only dependencies follow the same approval rule. Integration tests should use the same
   dependency the production system uses when the test depends on that dependency's semantics.
 
+## Platform SDK Boundaries
+
+- Keep the core of each official SDK free of third-party runtime dependencies as defined in
+  `platform/SDK_CONTRACT.md`: Python core uses the standard library (RabbitMQ consumption is an
+  optional `pika` extra); Java core uses the JDK (Jakarta Servlet and Spring Boot are
+  compile-only adapters, RabbitMQ uses `amqp-client`); Rust is an independent Cargo package with
+  optional `axum` and `rabbitmq` (`lapin`) features.
+- Do not add a web framework, broker client, or JSON/HTTP utility library to an SDK core, and do
+  not import server workspace crates or server dependencies into the SDK packages.
+- SDK manifests are independent dependency locations: keep SDK-only dependencies in the SDK
+  manifest, extra, or feature and do not add them to the root workspace unless server code uses
+  them. Test-only fixtures and test dependencies stay out of production runtime dependencies.
+
 ## Governance
 
 - Do not add a library outside the approved list without an explicit rule change recorded in the

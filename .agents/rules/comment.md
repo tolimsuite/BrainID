@@ -34,7 +34,8 @@ These rules apply whenever a comment is added, changed, or reviewed.
 
 ## Generated-code exemption
 
-- Files emitted by code generators may keep the comments the generator emits.
+- Files emitted by code generators or tooling (including `.codegraph/.gitignore`) may keep the
+  comments the generator emits.
 - The exemption covers only generated files as emitted. Do not hand-edit generated files to add
   comments, and prefer regenerating over editing them.
 

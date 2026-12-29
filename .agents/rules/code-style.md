@@ -12,6 +12,11 @@ These rules apply to all source code in the repository, whatever the language or
 - Keep domain types free of framework annotations where possible.
 - Keep mutable state out of shared singletons.
 - Do not create empty modules, packages, or directories.
+- The official SDK packages under `platform/oapi-sdk-{python,java,rust}` are independent
+  deliverables: keep each package's core self-contained and framework-agnostic, place optional
+  web-framework and RabbitMQ integrations in their dedicated adapter/feature modules, and never
+  import server workspace crates into an SDK. Follow the directory layering in
+  `platform/SDK_CONTRACT.md`; do not flatten modules into a single file.
 
 ## Naming
 
