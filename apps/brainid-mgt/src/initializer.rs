@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use brainid_communal::enums::UserStatus;
 use brainid_communal::enums::account::OrganizationType;
 use brainid_communal::enums::app::{AppDefaultGroup, AppGroupType};
+use brainid_core::system_config::load_system_config;
 use brainid_support::constant::{DEFAULT_ADMIN_USERNAME, ROOT_NODE, SYSTEM_DEFAULT_USER_NAME};
 use brainid_support::crypto::generate_aes_key;
 use brainid_support::enums::BaseEnum;
@@ -25,6 +26,7 @@ const INITIALIZER_LOCK_KEY: i64 = 0x0042_5241_494e_4944;
 pub async fn initialize(pool: &PgPool) -> Result<(), String> {
     ensure_aes_secret(pool).await?;
     ensure_root_organization(pool).await?;
+    sync_root_organization_name(pool).await?;
     ensure_geoip_provider(pool).await?;
     ensure_default_administrator(pool).await?;
     ensure_default_app_groups(pool).await?;
@@ -102,6 +104,15 @@ async fn ensure_root_organization(pool: &PgPool) -> Result<(), String> {
     tx.commit()
         .await
         .map_err(|error| format!("initialize root organization: {error}"))
+}
+
+async fn sync_root_organization_name(pool: &PgPool) -> Result<(), String> {
+    let config = load_system_config(pool)
+        .await
+        .map_err(|error| format!("load system config for root organization: {error}"))?;
+    crate::handlers::db::sync_root_organization_name(pool, &config.name, SYSTEM_DEFAULT_USER_NAME)
+        .await
+        .map_err(|error| format!("sync root organization name: {error}"))
 }
 
 async fn ensure_geoip_provider(pool: &PgPool) -> Result<(), String> {

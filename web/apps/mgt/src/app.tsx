@@ -1,7 +1,8 @@
 import { getAntdLocale } from '@brainid/site-i18n/antd';
 import { I18nProvider, useClientLocaleSync, useLocale } from '@brainid/site-i18n/react';
 import { AuthProvider } from '@brainid/site-authentication/react';
-import { SiteThemeProvider } from '@brainid/site-ui';
+import { SiteMotionProvider } from '@brainid/site-motion';
+import { SiteThemeProvider, SystemConfigProvider } from '@brainid/site-ui';
 import { App } from 'antd';
 import { Component } from 'react';
 import type { ReactNode } from 'react';
@@ -9,6 +10,7 @@ import type { ReactNode } from 'react';
 import { RouteGuard } from '@/components/route-guard';
 import { useApiErrorFeedback, useUnauthorizedRedirect } from '@/hooks';
 import { i18n } from '@/locales';
+import { fetchSystemBranding } from '@/system-config';
 import { GeneralErrorPage } from '@/modules/error';
 import { authService } from '@/requests';
 import '@/styles/global.css';
@@ -37,12 +39,16 @@ function AppShell({ children }: Readonly<{ children: ReactNode }>) {
 
   return (
     <SiteThemeProvider locale={getAntdLocale(locale)}>
-      <App>
-        <ApiErrorFeedback />
-        <AuthProvider service={authService}>
-          <RouteGuard>{children}</RouteGuard>
-        </AuthProvider>
-      </App>
+      <SiteMotionProvider>
+        <SystemConfigProvider loader={fetchSystemBranding}>
+          <App>
+            <ApiErrorFeedback />
+            <AuthProvider service={authService}>
+              <RouteGuard>{children}</RouteGuard>
+            </AuthProvider>
+          </App>
+        </SystemConfigProvider>
+      </SiteMotionProvider>
     </SiteThemeProvider>
   );
 }

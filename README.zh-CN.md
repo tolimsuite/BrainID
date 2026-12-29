@@ -94,7 +94,7 @@ BrainID 是面向企业内部系统与业务应用的自建身份与访问管理
 supervisord 托管四个 Rust 二进制、三个前端构建产物与 nginx。
 
 `web/` 中的前端是 React 19 与 Ant Design 的 Bun workspace：登录 SPA（`@brainid/auth`）、
-用户中心（`@brainid/uc`）、管理控制台（`@brainid/mgt`），以及共享 UI、国际化、认证与已提交的
+用户中心（`@brainid/uc`）、管理控制台（`@brainid/mgt`），以及共享 UI、动效、国际化、认证与已提交的
 API 客户端包。
 
 `platform/` 中的官方 SDK 让业务系统无需自行实现协议与退出细节即可接入 BrainID。它们共享同一

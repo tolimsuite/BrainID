@@ -1084,7 +1084,7 @@ function sameJson(left, right) {
 }
 
 function loadFixtureMaterial() {
-  const container = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-local-middleware-postgres-1';
+  const container = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-middleware-postgres';
   const user = process.env.BRAINID_E2E_PG_USER || 'brainid';
   const database = process.env.BRAINID_E2E_PG_DB || 'brainid';
   const query = (sql) =>

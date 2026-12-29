@@ -2,6 +2,7 @@ export default {
   'pages.setting.administrator.desc':
     'System administrators are responsible for keeping the system secure, stable and compliant.',
   'pages.setting.administrator.user': 'Administrator account',
+  'pages.setting.administrator.table.columns.full_name': 'Full Name',
   'pages.setting.administrator.table.columns.username': 'Username',
   'pages.setting.administrator.table.columns.phone': 'Phone number',
   'pages.setting.administrator.table.columns.email': 'Email address',
@@ -32,6 +33,8 @@ export default {
   'pages.setting.administrator.modal.from.user.rule.0.message': 'Please select a user',
   'pages.setting.administrator.edit_administrator': 'Edit administrator',
   'pages.setting.administrator.modal.base_info_form': 'Basic information',
+  'pages.setting.administrator.modal.from.full_name': 'Full Name',
+  'pages.setting.administrator.modal.from.full_name.placeholder': 'Enter the full name',
   'pages.setting.administrator.modal.from.username': 'Username',
   'pages.setting.administrator.modal.from.username.placeholder': 'Enter a username',
   'pages.setting.administrator.modal.from.username.rule.0.message': 'Username is required',

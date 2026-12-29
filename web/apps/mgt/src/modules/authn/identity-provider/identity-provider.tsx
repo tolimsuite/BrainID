@@ -1,5 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { PageTransition } from '@brainid/site-motion';
 import { ICON_LIST, PageContainer } from '@brainid/site-ui';
 import { ProList } from '@ant-design/pro-components';
 import type { ActionType } from '@ant-design/pro-components';
@@ -332,9 +333,11 @@ export const IdentityProvider = (): ReactElement => {
           }
         ]}
       >
-        {IdentityProviderCategory.enterprise === tabActiveKey && (
-          <IdentityProviderList category={IdentityProviderCategory.enterprise} />
-        )}
+        <PageTransition transitionKey={tabActiveKey ?? 'loading'}>
+          {IdentityProviderCategory.enterprise === tabActiveKey && (
+            <IdentityProviderList category={IdentityProviderCategory.enterprise} />
+          )}
+        </PageTransition>
       </PageContainer>
     </div>
   );

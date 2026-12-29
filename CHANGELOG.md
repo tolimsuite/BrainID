@@ -6,15 +6,28 @@ All notable changes to BrainID are documented here.
 
 ### New Features
 
+- Add configurable system name and system icon settings: administrators can rename the deployment (1–50 characters, HTML/control characters rejected), upload PNG/JPG/SVG/ICO icons up to 2MB (SVG is validated and sanitized against scripts and external references) with preview, removal and restore-defaults support, and refresh deployment-wide configuration. The name and icon apply to browser titles, favicons, login and console branding, the about dialog and mail templates. Public configuration and icon endpoints are served by auth, UC and MGT, while admin changes are restricted to administrators and recorded in audit logs with before/after values.
 - Add the official BrainID platform SDKs under `platform/`: Python (`oapi-sdk-python`, Python 3.10+, zero third-party core dependencies), Java (`oapi-sdk-java`, Java 17+, pure JDK core) and Rust (`oapi-sdk-rust`, independent Cargo package). All three implement one shared contract and cover unified login for OIDC (authorization code + PKCE S256), SAML 2.0, CAS, JWT and Form; local sessions and a `sid -> session` mapping; the back-channel logout endpoint with `/connect/jwks` signature and claim validation; L1 challenge-response and L2 session-check go-live verification; local logout handoff to `/connect/logout`; stateless bearer validation with `sid`/`sub`/`jti` revocation and optional introspection; an optional RabbitMQ logout-notification consumer; and an Open API client with token fetch, cache, 401 auto-refresh, introspection, revocation and rotation.
 - Add framework adapters for the SDKs: WSGI, ASGI and the standard-library HTTP server for Python; JDK HttpServer, Jakarta Servlet and Spring Boot 3.5 auto-configuration for Java; and an optional axum router, extractors and middleware for Rust.
 - Define the cross-language SDK behavior contract in `platform/SDK_CONTRACT.md` and shared conformance fixtures in `platform/contract-fixtures/` (test-only keys, tokens and SAML responses), with `platform/verify.sh` to run all three SDK test suites.
+
+### Improvements
+
+- Align the system configuration page with the card layout used by the other settings pages, adjust the form column widths, and keep the page-level action buttons.
+
+### Bug Fixes
+
+- Fix built-in UC/Console applications appearing in application lists with the OIDC template icon: admin and user-center application lists and overview app counts now exclude built-in applications, and seeded first-party apps receive the BrainID default icon.
+- Fix the `__Secure-` session cookie missing the `Secure` attribute when `BRAINID_SESSION_COOKIE_SECURE` was disabled, which caused browsers to discard the login session and produce `EX900005` signature verification failures or password reset 401 responses; the session cookie is now always emitted with `Secure`.
+- Fix UC and MGT OIDC login storing only one pending authorization request, which caused `authorization_request_not_found` and Whitelabel 401 pages after multi-tab logins, stale callback refreshes or session rotation. Sessions now keep multiple pending authorization requests, and stale callbacks redirect authenticated sessions home, restart anonymous sessions, or show a retry page.
+- Fix repeated login attempts while an account is already locked incrementing the failure counter and extending the lock time. Locked or disabled accounts now receive a clear status message when the correct password is supplied, while wrong passwords still return the generic login failure.
 
 ### Chores
 
 - Rewrite the English and Chinese READMEs and architecture diagrams to cover the four Rust services, the unified `/connect` protocol surface, BD-Token session kernel, dynamic user groups, authentication policies/MFA, Open API integration capabilities and the official Python, Java and Rust SDKs.
 - Add SDK test fixtures to the secret-scanner allowlists, resolve Semgrep findings in SDK tests, and remove retired internal design documents from the repository.
 - Update `AGENTS.md` and every rule under `.agents/rules/` to cover the official platform SDKs, CodeGraph usage and the manual `codegraph sync` fallback, the unified `/connect` protocol surface, the BD-Token session model, versioning and verification commands, and corrected changelog and security guidance.
+- Rename the local middleware Compose project to `brainid-middleware` with explicit `brainid-middleware-{postgres,redis,rabbitmq,elasticsearch}` container names, name the application container `brainid`, and update the E2E helper defaults accordingly.
 
 ## [0.1.12-ga] - 2026-12-28
 

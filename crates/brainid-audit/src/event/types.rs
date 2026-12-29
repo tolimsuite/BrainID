@@ -78,6 +78,8 @@ impl MgtResource {
         "brainid:event:resource:app_group",
         "Application group management",
     );
+    pub const SYSTEM_RESOURCE: Resource =
+        Resource::new("brainid:event:resource:system", "System configuration");
 }
 
 pub struct UcResource;
@@ -774,6 +776,24 @@ impl SettingEventType {
         MgtResource::STORAGE_RESOURCE,
         &[UserKind::Admin],
     );
+    pub const UPDATE_SYSTEM_NAME: Type = Type::new(
+        "brainid:event:setting:update_system_name",
+        "Update system name",
+        MgtResource::SYSTEM_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const UPLOAD_SYSTEM_ICON: Type = Type::new(
+        "brainid:event:setting:upload_system_icon",
+        "Upload system icon",
+        MgtResource::SYSTEM_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const RESTORE_SYSTEM_DEFAULTS: Type = Type::new(
+        "brainid:event:setting:restore_system_defaults",
+        "Restore system defaults",
+        MgtResource::SYSTEM_RESOURCE,
+        &[UserKind::Admin],
+    );
     pub const OFF_GEO_LOCATION_SERVICE: Type = Type::new(
         "brainid:event:setting:off_geoip_service",
         "Disable geolocation service",
@@ -1001,6 +1021,9 @@ pub enum EventType {
     OffGeoLocationService,
     SaveStorageService,
     OffStorageService,
+    UpdateSystemName,
+    UploadSystemIcon,
+    RestoreSystemDefaults,
     DownLineSession,
     AddAppGroup,
     UpdateAppGroup,
@@ -1120,6 +1143,9 @@ impl EventType {
         EventType::OffGeoLocationService,
         EventType::SaveStorageService,
         EventType::OffStorageService,
+        EventType::UpdateSystemName,
+        EventType::UploadSystemIcon,
+        EventType::RestoreSystemDefaults,
         EventType::DownLineSession,
         EventType::AddAppGroup,
         EventType::UpdateAppGroup,
@@ -1257,6 +1283,9 @@ impl EventType {
             EventType::OffGeoLocationService => SettingEventType::OFF_GEO_LOCATION_SERVICE,
             EventType::SaveStorageService => SettingEventType::SAVE_STORAGE_SERVICE,
             EventType::OffStorageService => SettingEventType::OFF_STORAGE_SERVICE,
+            EventType::UpdateSystemName => SettingEventType::UPDATE_SYSTEM_NAME,
+            EventType::UploadSystemIcon => SettingEventType::UPLOAD_SYSTEM_ICON,
+            EventType::RestoreSystemDefaults => SettingEventType::RESTORE_SYSTEM_DEFAULTS,
             EventType::DownLineSession => MonitorEventType::DOWN_LINE_SESSION,
             EventType::AddAppGroup => AppEventType::ADD_APP_GROUP,
             EventType::UpdateAppGroup => AppEventType::UPDATE_APP_GROUP,

@@ -1,11 +1,13 @@
 import { getAntdLocale } from '@brainid/site-i18n/antd';
 import { I18nProvider, useClientLocaleSync, useLocale, useTranslation } from '@brainid/site-i18n/react';
+import { SiteMotionProvider } from '@brainid/site-motion';
 import { Result } from 'antd';
-import { SiteThemeProvider } from '@brainid/site-ui';
+import { SiteThemeProvider, SystemConfigProvider } from '@brainid/site-ui';
 import { Component } from 'react';
 import type { ReactNode } from 'react';
 
 import { i18n } from '@/locales';
+import { fetchSystemBranding } from '@/system-config';
 import '@/styles/global.css';
 
 function GeneralErrorPage(): ReactNode {
@@ -40,7 +42,9 @@ function AppShell({ children }: Readonly<{ children: ReactNode }>) {
 
   return (
     <SiteThemeProvider locale={getAntdLocale(locale)}>
-      {children}
+      <SiteMotionProvider>
+        <SystemConfigProvider loader={fetchSystemBranding}>{children}</SystemConfigProvider>
+      </SiteMotionProvider>
     </SiteThemeProvider>
   );
 }

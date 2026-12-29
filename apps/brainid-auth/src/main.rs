@@ -826,6 +826,14 @@ fn apply_logout_session_cookie(
     }
 }
 
+async fn system_config(State(state): State<AppState>) -> Response {
+    brainid_core::system_config::public_config_response(&state.pool).await
+}
+
+async fn system_icon(State(state): State<AppState>) -> Response {
+    brainid_core::system_config::public_icon_response(&state.pool).await
+}
+
 async fn login_config(State(state): State<AppState>) -> Response {
     let rows = sqlx::query_as::<_, (String, String, String, String)>(
         "SELECT code_, name_, type_, category_ FROM brainid_identity_provider WHERE is_enabled = TRUE AND is_displayed = TRUE AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY create_time, id_",
@@ -1107,6 +1115,16 @@ fn login_failure_response() -> Response {
         "EX000101",
     ));
     *response.status_mut() = StatusCode::BAD_REQUEST;
+    response
+}
+
+fn login_error_response(error: &BrainIdException) -> Response {
+    let mut response = filter_json_response(&ApiRestResult::<()>::err_message(
+        error.description(),
+        error.error_code(),
+    ));
+    *response.status_mut() =
+        StatusCode::from_u16(error.http_status()).unwrap_or(StatusCode::BAD_REQUEST);
     response
 }
 
@@ -1431,7 +1449,7 @@ async fn password_login(
     );
     let details = match service.authenticate(username, &password).await {
         Ok(details) => details,
-        Err(_) => {
+        Err(error) => {
             let _ = brainid_auth::ports::SessionAttributes::remove(
                 &store,
                 &session_id,
@@ -1440,7 +1458,7 @@ async fn password_login(
             .await;
             record_login_failure_for(&state, username, failure_context(Some(session_id.clone())))
                 .await;
-            let mut response = login_failure_response();
+            let mut response = login_error_response(&error);
             append_clear_remember_me(&mut response);
             return response;
         }
@@ -2110,6 +2128,15 @@ async fn build_state() -> AppState {
             ],
             reload,
         );
+        let system_config_refresh: brainid_rabbitmq::listener::ConfigRefreshCallback =
+            Arc::new(|| {
+                brainid_core::system_config::invalidate_system_config_cache();
+                Ok(())
+            });
+        registry.register(
+            brainid_core::system_config::SYSTEM_CONFIG_BEAN_NAME,
+            system_config_refresh,
+        );
         let handler = Arc::new(
             brainid_core::message::rabbitmq::RabbitMqConsumerHandler::new()
                 .with_config_refresh(registry)
@@ -2417,6 +2444,11 @@ async fn main() {
         brainid_auth::oidc_app::routes().with_state(state.app_oidc.clone());
     let app = Router::new()
         .route("/apis/brainid.tolim.cn/v1/login/config", get(login_config))
+        .route(
+            "/apis/brainid.tolim.cn/v1/system/config",
+            get(system_config),
+        )
+        .route("/apis/brainid.tolim.cn/v1/system/icon", get(system_icon))
         .route("/apis/brainid.tolim.cn/v1/login", post(password_login))
         .route(
             "/apis/brainid.tolim.cn/v1/login/continue",

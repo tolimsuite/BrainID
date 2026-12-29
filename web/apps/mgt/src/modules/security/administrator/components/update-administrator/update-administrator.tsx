@@ -20,6 +20,7 @@ import { useStyles } from '../../style';
 interface UpdateAdministratorFormValues {
   id?: string;
   username?: string;
+  fullName?: string;
   phoneAreaCode?: string;
   phone?: string;
   email?: string;
@@ -66,6 +67,7 @@ export const UpdateAdministrator = ({
             form.setFieldsValue({
               id: result.id,
               username: result.username,
+              fullName: result.fullName,
               email: result.email,
               remark: result.remark
             });
@@ -109,6 +111,7 @@ export const UpdateAdministrator = ({
         try {
           const params: AdministratorUpdateValues = {
             id: values.id as string,
+            fullName: values.fullName,
             phone: values.phone ? `${values.phoneAreaCode ?? '+86'}${values.phone}` : '',
             email: values.email,
             remark: values.remark
@@ -128,6 +131,11 @@ export const UpdateAdministrator = ({
             label={t('pages.setting.administrator.modal.from.username')}
             placeholder={t('pages.setting.administrator.modal.from.username.placeholder')}
             readonly
+          />
+          <ProFormText
+            name="fullName"
+            label={t('pages.setting.administrator.modal.from.full_name')}
+            placeholder={t('pages.setting.administrator.modal.from.full_name.placeholder')}
           />
           <ProFormDependency name={['phoneAreaCode', 'id']}>
             {({ phoneAreaCode }) => (

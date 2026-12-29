@@ -1,4 +1,5 @@
 import type { BoundIdpListResult } from '@brainid/api-client';
+import { Reveal } from '@brainid/site-motion';
 import { ICON_LIST } from '@brainid/site-ui';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { Avatar, Button, List, Modal, Skeleton, message } from 'antd';
@@ -134,20 +135,22 @@ export const BindingView = (): ReactElement => {
 
   return (
     <Skeleton loading={loading} active paragraph={{ rows: 5 }}>
-      <List
-        className={styles.list}
-        itemLayout="horizontal"
-        dataSource={getData()}
-        renderItem={(item) => (
-          <List.Item actions={item.actions}>
-            <List.Item.Meta
-              avatar={item.avatar}
-              title={item.title}
-              description={item.description}
-            />
-          </List.Item>
-        )}
-      />
+      <Reveal>
+        <List
+          className={styles.list}
+          itemLayout="horizontal"
+          dataSource={getData()}
+          renderItem={(item) => (
+            <List.Item actions={item.actions}>
+              <List.Item.Meta
+                avatar={item.avatar}
+                title={item.title}
+                description={item.description}
+              />
+            </List.Item>
+          )}
+        />
+      </Reveal>
     </Skeleton>
   );
 };

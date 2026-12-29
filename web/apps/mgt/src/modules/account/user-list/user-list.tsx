@@ -1,4 +1,5 @@
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Reveal } from '@brainid/site-motion';
 import { PageContainer } from '@brainid/site-ui';
 import { Col, Row } from 'antd';
 import type { ReactElement } from 'react';
@@ -22,10 +23,14 @@ export const User = (): ReactElement => {
     <PageContainer content={t('pages.account.user_list.desc')}>
       <Row gutter={[16, 16]}>
         <Col {...leftLayout} style={{ minHeight: '100%', overflow: 'auto' }}>
-          <OrgTree onSelect={treeOnSelect} />
+          <Reveal delay={0.04}>
+            <OrgTree onSelect={treeOnSelect} />
+          </Reveal>
         </Col>
         <Col {...rightLayout} style={{ minHeight: '100%', overflow: 'auto' }}>
-          <UserList organization={organization} />
+          <Reveal delay={0.08}>
+            <UserList organization={organization} />
+          </Reveal>
         </Col>
       </Row>
     </PageContainer>

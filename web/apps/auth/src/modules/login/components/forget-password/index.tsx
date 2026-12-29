@@ -1,5 +1,6 @@
 import { LeftOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { PageTransition, Reveal } from '@brainid/site-motion';
 import { Title } from '@brainid/site-ui';
 import { Button, message } from 'antd';
 import { useEffect, useState } from 'react';
@@ -84,11 +85,15 @@ export const ForgetPassword = ({ onClose }: ForgetPasswordProps): ReactElement =
   };
 
   if (step === 3) {
-    return <SuccessStep countdown={countdown} onClose={onClose} />;
+    return (
+      <Reveal>
+        <SuccessStep countdown={countdown} onClose={onClose} />
+      </Reveal>
+    );
   }
 
   return (
-    <div className={styles.field}>
+    <Reveal className={styles.field}>
       <Button
         style={{ paddingLeft: 0 }}
         type="text"
@@ -98,12 +103,14 @@ export const ForgetPassword = ({ onClose }: ForgetPasswordProps): ReactElement =
         {t('app.return')}
       </Button>
       <Title size="h1" title={t('pages.login.forget-password')} />
-      {step === 1 ? (
-        <CodeStep submitting={submitting} onSubmit={handlePrepare} />
-      ) : (
-        <PasswordStep recipient={recipient} submitting={submitting} onSubmit={handleReset} />
-      )}
-    </div>
+      <PageTransition transitionKey={String(step)}>
+        {step === 1 ? (
+          <CodeStep submitting={submitting} onSubmit={handlePrepare} />
+        ) : (
+          <PasswordStep recipient={recipient} submitting={submitting} onSubmit={handleReset} />
+        )}
+      </PageTransition>
+    </Reveal>
   );
 };
 

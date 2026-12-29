@@ -505,6 +505,14 @@ fn callback_request(cookie: &str, code: &str, state: &str) -> Request {
         .unwrap()
 }
 
+fn callback_request_accept(cookie: &str, code: &str, state: &str, accept: &str) -> Request {
+    let mut request = callback_request(cookie, code, state);
+    request
+        .headers_mut()
+        .insert(header::ACCEPT, HeaderValue::from_str(accept).unwrap());
+    request
+}
+
 fn ticket_callback_request(cookie: &str, ticket: &str, state: &str) -> Request {
     ticket_callback_request_with_provider_session_hash(cookie, ticket, state, None)
 }
@@ -714,6 +722,106 @@ async fn authorization_request_redirects_with_state_nonce_pkce_and_session() {
     let refreshed = stored_authorization(&store, &start.session_id);
     assert_ne!(refreshed.state, stored.state);
     assert_eq!(store.session_count(), 1);
+}
+
+#[tokio::test]
+async fn multiple_pending_authorizations_survive_session_rotation_across_tabs() {
+    let server = FakeOidcServer::start().await;
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let users = FakeUsers::with_user(active_user());
+    let settings = OidcClientSettings::new(&server.base_url, "https://uc.example.com", "secret");
+    let app = build_app(settings, store.clone(), users);
+    let first = begin_authorization(&app, &server, "code-a").await;
+    let response = send(
+        &app,
+        Request::builder()
+            .method("GET")
+            .uri("/oauth2/authorization/uc?mode=oidc")
+            .header(header::COOKIE, &first.cookie)
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let second_params = url::Url::parse(
+        response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap(),
+    )
+    .unwrap()
+    .query_pairs()
+    .into_owned()
+    .collect::<HashMap<_, _>>();
+    server.configure_authorization(&second_params, "code-b");
+    let first_state = first.params.get("state").unwrap().clone();
+    let second_state = second_params.get("state").unwrap().clone();
+    assert_ne!(first_state, second_state);
+
+    let response = send(
+        &app,
+        callback_request(&first.cookie, "code-b", &second_state),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let cookie = session_cookie_pair(&response);
+    let new_session_id = cookie_session_id(&cookie);
+    let remaining =
+        pending_authorization_requests(&store.saved_session(&new_session_id).unwrap().attributes);
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].state, first_state);
+
+    server.configure_authorization(&first.params, "code-a");
+    let response = send(&app, callback_request(&cookie, "code-a", &first_state)).await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    assert_eq!(response.headers().get(header::LOCATION).unwrap(), "/");
+}
+
+#[tokio::test]
+async fn stale_html_callback_recovers_without_whitelabel_page() {
+    const ACCEPT_HTML: &str = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+    let server = FakeOidcServer::start().await;
+    let store = Arc::new(MemoryOidcClientStore::new());
+    let users = FakeUsers::with_user(active_user());
+    let settings = OidcClientSettings::new(&server.base_url, "https://uc.example.com", "secret");
+    let app = build_app(settings, store.clone(), users);
+    let start = begin_authorization(&app, &server, "test-code").await;
+    let state = start.params.get("state").unwrap().clone();
+    let response = send(
+        &app,
+        callback_request_accept(&start.cookie, "test-code", "wrong-state", ACCEPT_HTML),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    assert_eq!(
+        response.headers().get(header::LOCATION).unwrap(),
+        "/oauth2/authorization/uc"
+    );
+    assert_eq!(stored_authorization(&store, &start.session_id).state, state);
+    assert!(server.requests().is_empty());
+
+    let response = send(&app, callback_request(&start.cookie, "test-code", &state)).await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let cookie = session_cookie_pair(&response);
+    let response = send(
+        &app,
+        callback_request_accept(&cookie, "test-code", &state, ACCEPT_HTML),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FOUND);
+    assert_eq!(response.headers().get(header::LOCATION).unwrap(), "/");
+
+    let response = send(
+        &app,
+        callback_request_accept("", "test-code", "stale-state", ACCEPT_HTML),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let body = String::from_utf8(body_bytes(response).await).unwrap();
+    assert!(body.contains("href=\"/oauth2/authorization/uc\""));
+    assert!(!body.contains("Whitelabel Error Page"));
 }
 
 #[tokio::test]

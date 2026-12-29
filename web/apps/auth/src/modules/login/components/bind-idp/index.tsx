@@ -1,5 +1,6 @@
 import { LeftOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Reveal } from '@brainid/site-motion';
 import { Title } from '@brainid/site-ui';
 import { Button, message, Typography } from 'antd';
 import { useState } from 'react';
@@ -49,14 +50,14 @@ export const BindIdp = ({ onBack, onRequireMfa }: BindIdpProps): ReactElement =>
   };
 
   return (
-    <div className={styles.field}>
+    <Reveal className={styles.field}>
       <Button style={{ paddingLeft: 0 }} type="text" icon={<LeftOutlined />} onClick={onBack}>
         {t('app.return')}
       </Button>
       <Title size="h1" title={t('pages.login.bind-idp')} />
       <Paragraph>{t('pages.login.bind-idp.desc')}</Paragraph>
       <BindIdpForm submitting={submitting} onSubmit={handleFinish} />
-    </div>
+    </Reveal>
   );
 };
 

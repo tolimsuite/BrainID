@@ -19,6 +19,7 @@ import administratorLocales from '../../modules/security/administrator/locales/e
 import messageSettingLocales from '../../modules/setting/message/locales/en-US';
 import geoIpLocales from '../../modules/setting/geoip/locales/en-US';
 import storageSettingLocales from '../../modules/setting/storage/locales/en-US';
+import systemSettingLocales from '../../modules/setting/system/locales/en-US';
 import userListLocales from '../../modules/account/user-list/locales/en-US';
 import resetPasswordLocales from '../../modules/reset-password/locales/en-US';
 
@@ -45,8 +46,9 @@ export default {
   ...messageSettingLocales,
   ...geoIpLocales,
   ...storageSettingLocales,
+  ...systemSettingLocales,
   ...resetPasswordLocales,
-  'app.brand': 'BrainID Unified Identity',
+  'app.brand': '{name} Unified Identity',
   'app.brandShort': 'BrainID',
   'app.return': 'Back',
   'app.language.switch': 'Switch language',

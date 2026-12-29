@@ -9,6 +9,7 @@ use brainid_communal::entity::app::row::AppGroupRow;
 use brainid_communal::entity::app::{AppEntity, AppGroupEntity};
 use brainid_communal::enums::app::{AppCertUsingType, AppPolicySubjectType, AppProtocol, AppType};
 use brainid_core::web::API_PREFIX;
+use brainid_support::constant::FIRST_PARTY_APP_ID_PREFIX;
 use brainid_support::enums::BaseEnum;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
@@ -184,6 +185,9 @@ pub async fn app_list(
     let mut list_builder = QueryBuilder::<Postgres>::new(format!(
         "SELECT {APP_COLUMNS} FROM brainid_app WHERE (is_deleted IS NULL OR is_deleted = FALSE)"
     ));
+    list_builder
+        .push(" AND id_ NOT LIKE ")
+        .push_bind(format!("{FIRST_PARTY_APP_ID_PREFIX}%"));
     if let Some(name) = query.get("name").filter(|value| !value.trim().is_empty()) {
         list_builder
             .push(" AND name_ LIKE ")
@@ -221,6 +225,9 @@ pub async fn app_list(
     let mut count_builder = QueryBuilder::<Postgres>::new(
         "SELECT COUNT(*) FROM brainid_app WHERE (is_deleted IS NULL OR is_deleted = FALSE)",
     );
+    count_builder
+        .push(" AND id_ NOT LIKE ")
+        .push_bind(format!("{FIRST_PARTY_APP_ID_PREFIX}%"));
     if let Some(name) = query.get("name").filter(|value| !value.trim().is_empty()) {
         count_builder
             .push(" AND name_ LIKE ")
@@ -1391,7 +1398,8 @@ async fn app_group_app_list(
         "SELECT {APP_COLUMNS} FROM brainid_app WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND id_ IN (SELECT app_id FROM brainid_app_group_association WHERE group_id = "
     ));
     list_builder.push_bind(id.clone());
-    list_builder.push(" AND (is_deleted IS NULL OR is_deleted = FALSE))");
+    list_builder.push(" AND (is_deleted IS NULL OR is_deleted = FALSE)) AND id_ NOT LIKE ");
+    list_builder.push_bind(format!("{FIRST_PARTY_APP_ID_PREFIX}%"));
     if let Some(app_name) = query
         .get("appName")
         .filter(|value| !value.trim().is_empty())
@@ -1425,7 +1433,9 @@ async fn app_group_app_list(
         "SELECT COUNT(DISTINCT app.id_) FROM brainid_app app INNER JOIN brainid_app_group_association ass ON app.id_ = ass.app_id AND (ass.is_deleted IS NULL OR ass.is_deleted = FALSE) WHERE ass.group_id = ",
     );
     count_builder.push_bind(id);
-    count_builder.push(" AND (app.is_deleted IS NULL OR app.is_deleted = FALSE)");
+    count_builder
+        .push(" AND (app.is_deleted IS NULL OR app.is_deleted = FALSE) AND app.id_ NOT LIKE ")
+        .push_bind(format!("{FIRST_PARTY_APP_ID_PREFIX}%"));
     if let Some(app_name) = query
         .get("appName")
         .filter(|value| !value.trim().is_empty())

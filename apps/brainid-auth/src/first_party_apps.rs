@@ -1,5 +1,6 @@
 use brainid_core::context::ServerProperties;
-use brainid_support::constant::SYSTEM_DEFAULT_USER_NAME;
+use brainid_core::system_config::DEFAULT_SYSTEM_ICON_URL;
+use brainid_support::constant::{FIRST_PARTY_APP_ID_PREFIX, SYSTEM_DEFAULT_USER_NAME};
 use brainid_support::crypto::generate_rsa_key_pair;
 use brainid_support::util::cert::{encode_pem_private_key, encode_pem_public_key};
 use sqlx::PgPool;
@@ -72,9 +73,18 @@ async fn ensure_app(pool: &PgPool, app: &FirstPartyApp) -> Result<(), String> {
     .await
     .map_err(|error| format!("{} app lookup failed: {error}", app.code))?;
     if exists {
+        sqlx::query(
+            "UPDATE brainid_app SET icon_ = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE (client_id = $1 OR code_ = $1) AND (is_deleted IS NULL OR is_deleted = FALSE) AND (icon_ IS NULL OR btrim(icon_) = '')",
+        )
+        .bind(app.code)
+        .bind(DEFAULT_SYSTEM_ICON_URL)
+        .bind(SYSTEM_DEFAULT_USER_NAME)
+        .execute(pool)
+        .await
+        .map_err(|error| format!("{} app icon update failed: {error}", app.code))?;
         return Ok(());
     }
-    let app_id = format!("first-party-{}", app.code);
+    let app_id = format!("{FIRST_PARTY_APP_ID_PREFIX}{}", app.code);
     let oidc_config_id = Uuid::new_v4().to_string();
     let cert_id = Uuid::new_v4().to_string();
     let redirect_uri = format!("{}/login/oauth2/code/{}", app.base_url, app.code);
@@ -96,13 +106,14 @@ async fn ensure_app(pool: &PgPool, app: &FirstPartyApp) -> Result<(), String> {
         .await
         .map_err(|error| format!("{} transaction failed: {error}", app.code))?;
     sqlx::query(
-        "INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, is_configured, is_enabled, authorization_type, logout_notification_url, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, 'OIDC', 'standard', 'oidc', TRUE, TRUE, 'all_access', $6, $7, CURRENT_TIMESTAMP, $7, CURRENT_TIMESTAMP, FALSE) ON CONFLICT DO NOTHING",
+        "INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, is_configured, is_enabled, authorization_type, logout_notification_url, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, 'OIDC', 'standard', 'oidc', $6, TRUE, TRUE, 'all_access', $7, $8, CURRENT_TIMESTAMP, $8, CURRENT_TIMESTAMP, FALSE) ON CONFLICT DO NOTHING",
     )
     .bind(&app_id)
     .bind(app.name)
     .bind(app.code)
     .bind(app.code)
     .bind(&app.secret)
+    .bind(DEFAULT_SYSTEM_ICON_URL)
     .bind(&logout_notification_url)
     .bind(SYSTEM_DEFAULT_USER_NAME)
     .execute(&mut *transaction)

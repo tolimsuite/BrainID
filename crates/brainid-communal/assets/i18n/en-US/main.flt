@@ -296,6 +296,10 @@ error-mgt-identity_source-validator_unsupported = Connectivity validation is not
 
 error-mgt-initialization-failed = System initialization failed
 
+error-mgt-oidc-authorization_request_expired = Your sign-in request has expired. Please sign in again.
+
+error-mgt-oidc-retry_login = Sign in again
+
 error-mgt-initializer-initial_password_missing = The initial administrator password is not specified
 
 error-mgt-mail-parse_failed = Failed to parse mail provider configuration
@@ -427,6 +431,10 @@ error-uc-account-email_in_use = Email [{ $arg0 }] is already in use
 error-uc-account-invalid_recipient = Enter a valid phone number or email address
 
 error-uc-account-phone_in_use = Phone number [{ $arg0 }] is already in use
+
+error-uc-oidc-authorization_request_expired = Your sign-in request has expired. Please sign in again.
+
+error-uc-oidc-retry_login = Sign in again
 
 error-uc-authentication-unsupported_type = Unsupported authentication type
 
@@ -2637,3 +2645,18 @@ log-core-logout_notification-enqueue_failed = Failed to enqueue logout notificat
 
 validation-mgt-user_group-exception_users-not_found = Some exception users do not exist or have been deleted
 log-core-sso_slo-notify_failed = Failed to push signed SSO single logout notifications: { $arg0 }
+
+validation-mgt-system_name-required = System name is required
+validation-mgt-system_name-too_long = System name must not exceed 50 characters
+validation-mgt-system_name-invalid = System name must not contain HTML tags or control characters
+validation-mgt-system_icon-required = Select a system icon to upload
+validation-mgt-system_icon-too_large = System icon must not exceed 2MB
+validation-mgt-system_icon-unsupported = Only PNG, JPG, SVG and ICO system icons are supported
+log-core-system_config-load_failed = Failed to load system configuration
+log-core-system_config-icon_load_failed = Failed to load the system icon
+log-core-system_config-refresh_publish_failed = Failed to publish the system configuration refresh message
+display-audit-event-setting-update_system_name = Update system name
+display-audit-event-setting-upload_system_icon = Upload system icon
+display-audit-event-setting-restore_system_defaults = Restore system defaults
+display-audit-target_type-system_config = System configuration
+display-audit-resource-system = System configuration

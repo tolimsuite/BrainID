@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use brainid_communal::entity::app::AppEntity;
 use brainid_communal::entity::app::query::AppGroupQueryParam;
 use brainid_communal::entity::app::row::AppGroupRow;
+use brainid_support::constant::FIRST_PARTY_APP_ID_PREFIX;
 use brainid_support::repository::page::{Page, PageModel};
 use brainid_support::security::userdetails::Application;
 
@@ -60,6 +61,7 @@ impl AppService {
             .map(str::to_uppercase);
         let filtered: Vec<&Application> = applications
             .iter()
+            .filter(|application| !application.id.starts_with(FIRST_PARTY_APP_ID_PREFIX))
             .filter(|application| match &name_filter {
                 Some(filter) => application.name.to_uppercase().contains(filter),
                 None => true,
@@ -90,10 +92,14 @@ impl AppService {
     }
 
     pub fn get_app_count(applications: &[Application], group_id: Option<&str>) -> i64 {
-        match group_id.filter(|value| !value.is_empty()) {
-            None => applications.len() as i64,
-            Some(group_id) => applications
+        let visible = || {
+            applications
                 .iter()
+                .filter(|application| !application.id.starts_with(FIRST_PARTY_APP_ID_PREFIX))
+        };
+        match group_id.filter(|value| !value.is_empty()) {
+            None => visible().count() as i64,
+            Some(group_id) => visible()
                 .filter(|application| application.groups.iter().any(|group| group.id == group_id))
                 .count() as i64,
         }
@@ -221,6 +227,35 @@ mod tests {
         assert_eq!(result.pagination.total_pages, 2);
         assert_eq!(result.list.len(), 1);
         assert_eq!(result.list[0].id.as_deref(), Some("app-1"));
+    }
+
+    #[tokio::test]
+    async fn hides_first_party_applications_from_the_user_app_list_and_count() {
+        let service = service(vec![
+            app("first-party-uc", AppProtocol::Oidc),
+            app("app-1", AppProtocol::Oidc),
+        ]);
+        let applications = vec![
+            application("first-party-uc", "BrainID UC", None),
+            application("first-party-mgt", "BrainID Console", None),
+            application("app-1", "App", None),
+        ];
+        let result = service
+            .get_app_list(
+                &applications,
+                GetAppListQuery::default(),
+                PageModel {
+                    current: 1,
+                    page_size: 10,
+                    ..PageModel::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(result.pagination.total, 1);
+        assert_eq!(result.list.len(), 1);
+        assert_eq!(result.list[0].id.as_deref(), Some("app-1"));
+        assert_eq!(AppService::get_app_count(&applications, None), 1);
     }
 
     #[tokio::test]

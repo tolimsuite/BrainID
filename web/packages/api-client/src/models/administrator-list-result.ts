@@ -21,6 +21,7 @@ export interface AdministratorListResult {
     'avatar'?: string;
     'email'?: string;
     'emailVerified'?: boolean;
+    'fullName'?: string;
     'id'?: string;
     'initialized'?: boolean;
     'lastAuthIp'?: string;

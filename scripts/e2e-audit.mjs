@@ -5,9 +5,9 @@ import { isDeepStrictEqual } from 'node:util';
 
 const API = '/apis/brainid.tolim.cn/v1';
 const ELASTICSEARCH = (process.env.BRAINID_ELASTICSEARCH_URL || 'http://localhost:9200').replace(/\/$/, '');
-const PG_CONTAINER = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-local-middleware-postgres-1';
+const PG_CONTAINER = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-middleware-postgres';
 const DEBUG = Boolean(process.env.BRAINID_E2E_AUDIT_DEBUG);
-const REDIS_CONTAINER = process.env.BRAINID_E2E_REDIS_CONTAINER || 'brainid-local-middleware-redis-1';
+const REDIS_CONTAINER = process.env.BRAINID_E2E_REDIS_CONTAINER || 'brainid-middleware-redis';
 const REDIS_DB = process.env.BRAINID_E2E_REDIS_DB || '9';
 const AUTH_BASE = (process.env.BRAINID_E2E_AUTH_URL || 'http://localhost:1990').replace(/\/+$/, '');
 const SESSION_COOKIE = '__Secure-Session-Cookie-44wiygwj';

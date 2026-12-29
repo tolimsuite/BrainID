@@ -352,6 +352,19 @@ pub static SPECS: &[AuditSpec] = &[
         "/setting/storage/save",
         EventType::SaveStorageService,
     ),
+    spec(
+        "POST",
+        "/setting/system/save",
+        EventType::UpdateSystemName,
+        Some("param"),
+        &[],
+        &[],
+    ),
+    path_spec(
+        "POST",
+        "/setting/system/restore",
+        EventType::RestoreSystemDefaults,
+    ),
     body_spec(
         "POST",
         "/setting/geo_ip/save",
@@ -621,7 +634,7 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
     ("/setting/administrator/create", &["userId"]),
     (
         "/setting/administrator/update",
-        &["avatar", "email", "id", "phone", "remark"],
+        &["avatar", "email", "fullName", "id", "phone", "remark"],
     ),
     ("/setting/administrator/reset_password", &["id", "password"]),
     (
@@ -816,6 +829,16 @@ pub async fn audit_middleware(
         return next.run(request).await;
     };
     let mut spec = *spec;
+    let system_config_before = if matches!(
+        spec.path,
+        "/setting/system/save" | "/setting/system/restore"
+    ) {
+        brainid_core::system_config::load_system_config(&state.pool)
+            .await
+            .ok()
+    } else {
+        None
+    };
 
     let remote_address = request
         .extensions()
@@ -951,6 +974,20 @@ pub async fn audit_middleware(
             None => String::from_utf8(response_bytes.to_vec()).ok(),
         }
     };
+    if let Some(before) = system_config_before.as_ref()
+        && let Ok(after) = brainid_core::system_config::load_system_config(&state.pool).await
+    {
+        publish_system_config_audit(
+            &state,
+            spec.path,
+            before,
+            &after,
+            success,
+            result.as_deref(),
+            &context,
+        );
+        return Response::from_parts(response_parts, Body::from(response_bytes));
+    }
     let parameters = build_parameters(&spec, &path_params, &query, body_json.as_ref());
     state.audit.publish_parameters(
         spec.event_type,
@@ -967,6 +1004,76 @@ pub async fn audit_middleware(
         &context,
     );
     Response::from_parts(response_parts, Body::from(response_bytes))
+}
+
+fn system_config_parameters(
+    before: &brainid_core::system_config::SystemConfigResult,
+    after: &brainid_core::system_config::SystemConfigResult,
+) -> Map<String, Value> {
+    let mut parameters = Map::new();
+    parameters.insert("beforeName".to_string(), Value::String(before.name.clone()));
+    parameters.insert("afterName".to_string(), Value::String(after.name.clone()));
+    parameters.insert(
+        "beforeIconUrl".to_string(),
+        Value::String(before.icon_url.clone()),
+    );
+    parameters.insert(
+        "afterIconUrl".to_string(),
+        Value::String(after.icon_url.clone()),
+    );
+    parameters.insert(
+        "usingDefaultIcon".to_string(),
+        Value::Bool(after.using_default_icon),
+    );
+    parameters
+}
+
+fn publish_system_config_audit(
+    state: &AppState,
+    path: &str,
+    before: &brainid_core::system_config::SystemConfigResult,
+    after: &brainid_core::system_config::SystemConfigResult,
+    success: bool,
+    result: Option<&str>,
+    context: &AuditPublishContext,
+) {
+    let status = if success {
+        EventStatus::Success
+    } else {
+        EventStatus::Fail
+    };
+    let targets = Some(vec![Target::new(
+        "system",
+        "System configuration",
+        TargetType::SystemConfig,
+    )]);
+    let publish = |event_type: EventType, parameters: &Map<String, Value>| {
+        state.audit.publish_parameters(
+            event_type,
+            Some(parameters),
+            Some(event_type.name()),
+            targets.clone(),
+            result,
+            status,
+            None,
+            context,
+        );
+    };
+    let parameters = system_config_parameters(before, after);
+    if path == "/setting/system/restore" {
+        publish(EventType::RestoreSystemDefaults, &parameters);
+        return;
+    }
+    if !success {
+        publish(EventType::UpdateSystemName, &parameters);
+        return;
+    }
+    if before.name != after.name {
+        publish(EventType::UpdateSystemName, &parameters);
+    }
+    if before.icon_url != after.icon_url || before.using_default_icon != after.using_default_icon {
+        publish(EventType::UploadSystemIcon, &parameters);
+    }
 }
 
 fn content_suffix(spec: &AuditSpec, targets: &Option<Vec<Target>>) -> Option<String> {
@@ -1933,8 +2040,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn system_config_audit_parameters_include_before_and_after() {
+        let before = brainid_core::system_config::build_system_config(Some("BrainID"), None);
+        let after = brainid_core::system_config::build_system_config(
+            Some("Acme"),
+            Some(r#"{"contentType":"image/png","size":8,"version":"v2"}"#),
+        );
+        let parameters = system_config_parameters(&before, &after);
+        assert_eq!(parameters["beforeName"], "BrainID");
+        assert_eq!(parameters["afterName"], "Acme");
+        assert_eq!(parameters["beforeIconUrl"], "/ui-assets/BrainID.svg");
+        assert_eq!(
+            parameters["afterIconUrl"],
+            "/apis/brainid.tolim.cn/v1/system/icon?v=v2"
+        );
+        assert_eq!(parameters["usingDefaultIcon"], false);
+    }
+
+    #[test]
     fn every_legacy_audit_route_has_a_spec() {
-        assert_eq!(SPECS.len(), 85);
+        assert_eq!(SPECS.len(), 87);
+        assert_eq!(
+            find_spec("POST", "/apis/brainid.tolim.cn/v1/setting/system/save")
+                .map(|spec| spec.event_type),
+            Some(EventType::UpdateSystemName)
+        );
+        assert_eq!(
+            find_spec("POST", "/apis/brainid.tolim.cn/v1/setting/system/restore")
+                .map(|spec| spec.event_type),
+            Some(EventType::RestoreSystemDefaults)
+        );
         assert_eq!(
             find_spec("POST", "/apis/brainid.tolim.cn/v1/user/create").map(|spec| spec.event_type),
             Some(EventType::CreateUser)

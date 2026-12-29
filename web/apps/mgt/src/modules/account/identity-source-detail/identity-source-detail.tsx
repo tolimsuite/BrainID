@@ -1,6 +1,7 @@
 import { history } from '@@/core/history';
 import { ExclamationCircleFilled } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { PageTransition } from '@brainid/site-motion';
 import { PageContainer } from '@brainid/site-ui';
 import type { IdentitySourceConfigGetResult, IdentitySourceGetResult } from '@brainid/api-client';
 import type { ProFormInstance } from '@ant-design/pro-components';
@@ -297,124 +298,126 @@ export const IdentitySourceDetail = (): ReactElement => {
         window.history.replaceState(null, '', buildDetailSearch(key, id));
       }}
     >
-      {IdentitySourceDetailTabs.config === tabActiveKey && (
-        <ProCard>
-          <Spin spinning={detailLoading || configLoading}>
-            <StepsForm
-              containerStyle={{ width: '100%' }}
-              current={current}
-              onCurrentChange={setCurrent}
-              formProps={{ layout: 'horizontal', ...ConfigFormLayout }}
-              onFinish={async (config) => {
-                try {
-                  setDetailLoading(true);
-                  const strategyConfig = (config.strategyConfig ?? {}) as {
-                    organization?: { targetId?: { value?: string } | string };
-                    user?: Record<string, unknown>;
-                  };
-                  const organization = strategyConfig.organization ?? {};
-                  const targetId =
-                    typeof organization.targetId === 'object'
-                      ? organization.targetId?.value
-                      : organization.targetId;
-                  const jobConfigRaw = (config.jobConfig ?? {}) as {
-                    dayOfWeek?: string[];
-                    mode?: JobMode;
-                    interval?: number;
-                    time?: dayjs.Dayjs;
-                  };
-                  const { success } = await saveIdentitySourceConfig({
-                    id,
-                    basicConfig: config.basicConfig ?? {},
-                    strategyConfig: {
-                      organization: { targetId },
-                      user: strategyConfig.user ?? {}
-                    } as never,
-                    jobConfig: {
-                      dayOfWeek: jobConfigRaw.dayOfWeek ?? [],
-                      mode: jobConfigRaw.mode,
-                      value:
-                        jobConfigRaw.mode === JobMode.period
-                          ? String(jobConfigRaw.interval ?? '')
-                          : jobConfigRaw.time
-                            ? jobConfigRaw.time.format('HH:mm:ss')
-                            : ''
-                    } as never
-                  });
-                  if (success) {
-                    setCurrent(0);
-                    message.success(t('app.operation_success'));
-                    const refreshed = await getIdentitySource(id);
-                    if (refreshed) {
-                      setDetail(refreshed);
+      <PageTransition transitionKey={tabActiveKey ?? 'loading'}>
+        {IdentitySourceDetailTabs.config === tabActiveKey && (
+          <ProCard>
+            <Spin spinning={detailLoading || configLoading}>
+              <StepsForm
+                containerStyle={{ width: '100%' }}
+                current={current}
+                onCurrentChange={setCurrent}
+                formProps={{ layout: 'horizontal', ...ConfigFormLayout }}
+                onFinish={async (config) => {
+                  try {
+                    setDetailLoading(true);
+                    const strategyConfig = (config.strategyConfig ?? {}) as {
+                      organization?: { targetId?: { value?: string } | string };
+                      user?: Record<string, unknown>;
+                    };
+                    const organization = strategyConfig.organization ?? {};
+                    const targetId =
+                      typeof organization.targetId === 'object'
+                        ? organization.targetId?.value
+                        : organization.targetId;
+                    const jobConfigRaw = (config.jobConfig ?? {}) as {
+                      dayOfWeek?: string[];
+                      mode?: JobMode;
+                      interval?: number;
+                      time?: dayjs.Dayjs;
+                    };
+                    const { success } = await saveIdentitySourceConfig({
+                      id,
+                      basicConfig: config.basicConfig ?? {},
+                      strategyConfig: {
+                        organization: { targetId },
+                        user: strategyConfig.user ?? {}
+                      } as never,
+                      jobConfig: {
+                        dayOfWeek: jobConfigRaw.dayOfWeek ?? [],
+                        mode: jobConfigRaw.mode,
+                        value:
+                          jobConfigRaw.mode === JobMode.period
+                            ? String(jobConfigRaw.interval ?? '')
+                            : jobConfigRaw.time
+                              ? jobConfigRaw.time.format('HH:mm:ss')
+                              : ''
+                      } as never
+                    });
+                    if (success) {
+                      setCurrent(0);
+                      message.success(t('app.operation_success'));
+                      const refreshed = await getIdentitySource(id);
+                      if (refreshed) {
+                        setDetail(refreshed);
+                      }
                     }
+                  } catch {
+                    message.error(t('app.operation_failed'));
+                  } finally {
+                    setDetailLoading(false);
                   }
-                } catch {
-                  message.error(t('app.operation_failed'));
-                } finally {
-                  setDetailLoading(false);
-                }
-              }}
-              submitter={{
-                render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
-              }}
-            >
-              <StepsForm.StepForm
-                scrollToFirstError
-                name="base-config"
-                title={t('pages.account.identity_source_detail.step_form.base_config')}
-                formRef={baseFormRef}
-                className={styles.step_form}
-                onFinish={async () => {
-                  const connect = await basicConfigRef.current?.configValidator();
-                  return Promise.resolve(connect ?? false);
+                }}
+                submitter={{
+                  render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
                 }}
               >
-                <BasicConfig
-                  provider={detail?.provider}
-                  configured={configured}
+                <StepsForm.StepForm
+                  scrollToFirstError
+                  name="base-config"
+                  title={t('pages.account.identity_source_detail.step_form.base_config')}
                   formRef={baseFormRef}
-                  basicConfigRef={basicConfigRef}
-                  onConfigValidator={async (config) => {
-                    setConfigLoading(true);
-                    try {
-                      const { result } = await identitySourceConfigValidator({
-                        provider: (detail?.provider ?? 'dingtalk') as 'dingtalk' | 'feishu',
-                        config
-                      });
-                      return result ?? false;
-                    } finally {
-                      setConfigLoading(false);
-                    }
+                  className={styles.step_form}
+                  onFinish={async () => {
+                    const connect = await basicConfigRef.current?.configValidator();
+                    return Promise.resolve(connect ?? false);
                   }}
-                />
-              </StepsForm.StepForm>
-              <StepsForm.StepForm
-                scrollToFirstError
-                name="strategy-config"
-                title={t('pages.account.identity_source_detail.step_form.strategy_config')}
-                formRef={strategyFormRef}
-              >
-                {configured !== undefined && <StrategyConfig configured={configured} />}
-              </StepsForm.StepForm>
-              <StepsForm.StepForm
-                scrollToFirstError
-                name="job-config"
-                title={t('pages.account.identity_source_detail.step_form.job_config')}
-                formRef={jobFormRef}
-              >
-                {configured !== undefined && <JobConfig configured={configured} />}
-              </StepsForm.StepForm>
-            </StepsForm>
-          </Spin>
-        </ProCard>
-      )}
-      {IdentitySourceDetailTabs.sync_history === tabActiveKey && (
-        <SyncHistory identitySourceId={id} />
-      )}
-      {IdentitySourceDetailTabs.event_record === tabActiveKey && (
-        <EventRecord identitySourceId={id} />
-      )}
+                >
+                  <BasicConfig
+                    provider={detail?.provider}
+                    configured={configured}
+                    formRef={baseFormRef}
+                    basicConfigRef={basicConfigRef}
+                    onConfigValidator={async (config) => {
+                      setConfigLoading(true);
+                      try {
+                        const { result } = await identitySourceConfigValidator({
+                          provider: (detail?.provider ?? 'dingtalk') as 'dingtalk' | 'feishu',
+                          config
+                        });
+                        return result ?? false;
+                      } finally {
+                        setConfigLoading(false);
+                      }
+                    }}
+                  />
+                </StepsForm.StepForm>
+                <StepsForm.StepForm
+                  scrollToFirstError
+                  name="strategy-config"
+                  title={t('pages.account.identity_source_detail.step_form.strategy_config')}
+                  formRef={strategyFormRef}
+                >
+                  {configured !== undefined && <StrategyConfig configured={configured} />}
+                </StepsForm.StepForm>
+                <StepsForm.StepForm
+                  scrollToFirstError
+                  name="job-config"
+                  title={t('pages.account.identity_source_detail.step_form.job_config')}
+                  formRef={jobFormRef}
+                >
+                  {configured !== undefined && <JobConfig configured={configured} />}
+                </StepsForm.StepForm>
+              </StepsForm>
+            </Spin>
+          </ProCard>
+        )}
+        {IdentitySourceDetailTabs.sync_history === tabActiveKey && (
+          <SyncHistory identitySourceId={id} />
+        )}
+        {IdentitySourceDetailTabs.event_record === tabActiveKey && (
+          <EventRecord identitySourceId={id} />
+        )}
+      </PageTransition>
     </PageContainer>
   );
 };

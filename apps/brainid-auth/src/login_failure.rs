@@ -63,6 +63,9 @@ pub async fn record_login_failure(
         );
         return Ok(());
     };
+    if user.is_locked() {
+        return Ok(());
+    }
     let Some(user_id) = user.base.id.as_deref().filter(|id| !id.is_empty()) else {
         return Err(BrainIdException::new(
             "login failure user has no identifier",
@@ -103,6 +106,7 @@ mod tests {
     use std::collections::HashMap;
     use std::sync::Mutex;
 
+    use brainid_communal::enums::UserStatus;
     use brainid_core::error::CoreError;
     use brainid_core::setting::security_setting_constants::{
         SECURITY_DEFENSE_POLICY_FAILURE_COUNT, SECURITY_DEFENSE_POLICY_LOGIN_FAILURE_DURATION,
@@ -252,6 +256,28 @@ mod tests {
         );
 
         assert_eq!(counter.expired.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn already_locked_account_failures_do_not_increment_the_counter_or_extend_the_lock() {
+        let mut locked_user = user();
+        locked_user.status = Some(UserStatus::Locked);
+        let users = Arc::new(FakeUsers {
+            user: Mutex::new(Some(locked_user)),
+            locked: Mutex::new(Vec::new()),
+        });
+        let counter = Arc::new(FakeCounter::default());
+        let users_store: Arc<dyn LoginFailureUserStore> = users.clone();
+        let failure_counter: Arc<dyn AttemptCounter> = counter.clone();
+        let settings = MemorySettings(HashMap::from([(
+            SECURITY_DEFENSE_POLICY_FAILURE_COUNT.to_string(),
+            "1".to_string(),
+        )]));
+        record_login_failure(&users_store, &failure_counter, "alice", &settings, now())
+            .await
+            .unwrap();
+        assert!(counter.counts.lock().unwrap().is_empty());
+        assert!(users.locked.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

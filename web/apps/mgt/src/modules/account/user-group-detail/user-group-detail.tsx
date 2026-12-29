@@ -1,6 +1,7 @@
 import { history } from '@@/core/history';
 import { ExclamationCircleFilled } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { PageTransition } from '@brainid/site-motion';
 import { PageContainer } from '@brainid/site-ui';
 import type { UserGroupResult } from '@brainid/api-client';
 import { ProDescriptions } from '@ant-design/pro-components';
@@ -410,21 +411,23 @@ export const UserGroupDetail = (): ReactElement => {
         window.history.replaceState(null, '', buildDetailSearch(key, id));
       }}
     >
-      {UserGroupDetailTabs.member === tabActiveKey && (
-        <MemberList id={id} readOnly={isDynamic} refreshKey={memberVersion} />
-      )}
-      {UserGroupDetailTabs.rule === tabActiveKey && isDynamic && detail && (
-        <RuleConfig
-          detail={detail}
-          onSaved={() => {
-            reloadDetail();
-          }}
-        />
-      )}
-      {UserGroupDetailTabs.exception === tabActiveKey && isDynamic && (
-        <ExceptionList userGroupId={id} onChanged={reloadDetail} />
-      )}
-      {UserGroupDetailTabs.app_access === tabActiveKey && <AccessStrategy userGroupId={id} />}
+      <PageTransition transitionKey={tabActiveKey ?? 'loading'}>
+        {UserGroupDetailTabs.member === tabActiveKey && (
+          <MemberList id={id} readOnly={isDynamic} refreshKey={memberVersion} />
+        )}
+        {UserGroupDetailTabs.rule === tabActiveKey && isDynamic && detail && (
+          <RuleConfig
+            detail={detail}
+            onSaved={() => {
+              reloadDetail();
+            }}
+          />
+        )}
+        {UserGroupDetailTabs.exception === tabActiveKey && isDynamic && (
+          <ExceptionList userGroupId={id} onChanged={reloadDetail} />
+        )}
+        {UserGroupDetailTabs.app_access === tabActiveKey && <AccessStrategy userGroupId={id} />}
+      </PageTransition>
     </PageContainer>
   );
 };

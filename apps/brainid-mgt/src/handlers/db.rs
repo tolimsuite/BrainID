@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use brainid_communal::entity::setting::SettingEntity;
+use brainid_core::system_config::DEFAULT_SYSTEM_NAME;
+use brainid_support::constant::ROOT_NODE;
 use brainid_support::i18n::Messages;
 use sqlx::postgres::PgRow;
 use sqlx::{PgPool, Postgres, Row, Transaction};
@@ -21,6 +23,60 @@ pub fn setting_from_row(row: &PgRow) -> Result<SettingEntity, sqlx::Error> {
         value: row.try_get("value_")?,
         desc: row.try_get("desc_")?,
     })
+}
+
+pub async fn sync_root_organization_name_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    name: &str,
+    actor: &str,
+) -> Result<(), sqlx::Error> {
+    let row: Option<(Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT name_, display_path FROM brainid_organization WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(ROOT_NODE)
+    .fetch_optional(&mut **tx)
+    .await?;
+    let Some((current_name, current_display_path)) = row else {
+        return Ok(());
+    };
+    let old_prefix = current_display_path
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| format!("/{DEFAULT_SYSTEM_NAME}"));
+    let new_prefix = format!("/{name}");
+    if current_name.as_deref() == Some(name) && old_prefix == new_prefix {
+        return Ok(());
+    }
+    sqlx::query(
+        "UPDATE brainid_organization SET name_ = $1, display_path = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE id_ = $4",
+    )
+    .bind(name)
+    .bind(&new_prefix)
+    .bind(actor)
+    .bind(ROOT_NODE)
+    .execute(&mut **tx)
+    .await?;
+    if old_prefix != new_prefix {
+        sqlx::query(
+            "UPDATE brainid_organization SET display_path = $1::text || substr(display_path, char_length($2::text) + 1), update_by = $3, update_time = CURRENT_TIMESTAMP WHERE display_path IS NOT NULL AND left(display_path, char_length($2::text) + 1) = $2::text || '/'",
+        )
+        .bind(&new_prefix)
+        .bind(&old_prefix)
+        .bind(actor)
+        .execute(&mut **tx)
+        .await?;
+    }
+    Ok(())
+}
+
+pub async fn sync_root_organization_name(
+    pool: &PgPool,
+    name: &str,
+    actor: &str,
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sync_root_organization_name_tx(&mut tx, name, actor).await?;
+    tx.commit().await?;
+    Ok(())
 }
 
 pub async fn load_setting(pool: &PgPool, name: &str) -> Result<Option<SettingEntity>, sqlx::Error> {
@@ -97,6 +153,17 @@ pub async fn delete_setting(pool: &PgPool, name: &str) -> Result<(), sqlx::Error
     sqlx::query("DELETE FROM brainid_setting WHERE name_ = $1")
         .bind(name)
         .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn delete_setting_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    name: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM brainid_setting WHERE name_ = $1")
+        .bind(name)
+        .execute(&mut **tx)
         .await?;
     Ok(())
 }

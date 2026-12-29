@@ -43,5 +43,8 @@
     "react-router-dom@6.3.0": "6.30.6",
     "react-router@6.3.0": "6.30.6",
     "terser@5.49.0": "^5.51.4"
+  },
+  "devDependencies": {
+    "javascript-obfuscator": "^5.12.3"
   }
 }

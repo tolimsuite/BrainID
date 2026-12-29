@@ -565,6 +565,8 @@ describe('LoginPage', () => {
     const heading = await screen.findByRole('heading', { level: 1 });
     const topbar = heading.closest('main')?.querySelector('header');
     expect(topbar?.querySelector('img[alt="BrainID"]')).not.toBeNull();
+    expect(topbar?.textContent).toContain('统一身份');
+    expect(screen.getByText('BrainID统一身份')).toBeDefined();
     expect(topbar?.querySelector('button[aria-label="切换主题"]')).not.toBeNull();
     expect(topbar?.querySelector('button[aria-label="切换语言"]')).not.toBeNull();
     expect(heading.textContent).toBe('一个身份，\n连接每一次访问');

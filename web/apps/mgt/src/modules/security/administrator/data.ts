@@ -6,6 +6,7 @@ export interface AdministratorListQuery {
   current?: number;
   pageSize?: number;
   username?: string;
+  fullName?: string;
   phone?: string;
   email?: string;
 }
@@ -16,6 +17,7 @@ export interface AdministratorCreateValues {
 
 export interface AdministratorUpdateValues {
   id: string;
+  fullName?: string;
   phone?: string;
   email?: string;
   remark?: string;

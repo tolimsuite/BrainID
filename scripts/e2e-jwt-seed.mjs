@@ -18,10 +18,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { FIXTURE } from './e2e-jwt-fixture.mjs';
 
-const PG_CONTAINER = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-local-middleware-postgres-1';
+const PG_CONTAINER = process.env.BRAINID_E2E_PG_CONTAINER || 'brainid-middleware-postgres';
 const PG_USER = process.env.BRAINID_E2E_PG_USER || 'brainid';
 const PG_DB = process.env.BRAINID_E2E_PG_DB || 'brainid';
-const REDIS_CONTAINER = process.env.BRAINID_E2E_REDIS_CONTAINER || 'brainid-local-middleware-redis-1';
+const REDIS_CONTAINER = process.env.BRAINID_E2E_REDIS_CONTAINER || 'brainid-middleware-redis';
 const REDIS_DB = process.env.BRAINID_E2E_REDIS_DB || '9';
 const cleanup = process.argv.includes('--cleanup');
 const SP_KEY_FILE = process.env.BRAINID_E2E_SAML_SP_KEY || path.join(os.tmpdir(), 'brainid-saml-e2e-sp-key.pem');

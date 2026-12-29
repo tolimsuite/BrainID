@@ -6,8 +6,8 @@ import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const DB_CONTAINER = process.env.BRAINID_E2E_POSTGRES_CONTAINER || 'brainid-local-middleware-postgres-1';
-const REDIS_CONTAINER = process.env.BRAINID_E2E_REDIS_CONTAINER || 'brainid-local-middleware-redis-1';
+const DB_CONTAINER = process.env.BRAINID_E2E_POSTGRES_CONTAINER || 'brainid-middleware-postgres';
+const REDIS_CONTAINER = process.env.BRAINID_E2E_REDIS_CONTAINER || 'brainid-middleware-redis';
 const REDIS_DB = process.env.BRAINID_E2E_IDP_SYNC_REDIS_DB || '10';
 const PORT = Number(process.env.BRAINID_E2E_IDP_SYNC_PORT || '1897');
 const BASE = 'http://127.0.0.1:' + PORT;

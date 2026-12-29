@@ -59,6 +59,21 @@ pub fn publish_sms_event(
         .map_err(CoreError::dependency)
 }
 
+pub fn publish_config_refresh(
+    factory: &RabbitMqPublisherFactory,
+    bean_name: &str,
+) -> Result<(), CoreError> {
+    let message = brainid_rabbitmq::message::ConfigRefreshMessage::new(bean_name);
+    let payload = serde_json::to_string(&message).map_err(CoreError::dependency)?;
+    factory
+        .message_publisher()
+        .publish_json(
+            brainid_rabbitmq::constant::CONFIG_REFRESH_ROUTING_KEY,
+            &payload,
+        )
+        .map_err(CoreError::dependency)
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MailMsgEvent {
     #[serde(rename = "type")]

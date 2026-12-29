@@ -1,4 +1,5 @@
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Reveal } from '@brainid/site-motion';
 import { ProForm, ProFormText } from '@ant-design/pro-components';
 import { message, Spin } from 'antd';
 import { useEffect, useState } from 'react';
@@ -77,12 +78,12 @@ export const ResetPasswordPage = (): ReactElement => {
   };
 
   return (
-    <div className={styles.container}>
+    <Reveal className={styles.container}>
       <AuthUtilities className={styles.utility} />
       <div className={styles.brand}>
         <Brand />
       </div>
-      <div className={styles.card}>
+      <Reveal className={styles.card} delay={0.06}>
         {!ready ? (
           <div className={styles.loading}>
             <Spin size="large" />
@@ -157,8 +158,8 @@ export const ResetPasswordPage = (): ReactElement => {
             </ProForm>
           </div>
         )}
-      </div>
-    </div>
+      </Reveal>
+    </Reveal>
   );
 };
 

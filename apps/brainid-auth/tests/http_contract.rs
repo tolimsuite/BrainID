@@ -350,10 +350,11 @@ async fn auth_http_contract() {
     );
     assert_eq!(location, format!("{base}/login"));
     assert!(
-        set_cookies
-            .iter()
-            .any(|cookie| cookie.contains("__Secure-Session-Cookie-44wiygwj=")),
-        "unified login must create the login session: {set_cookies:?}"
+        set_cookies.iter().any(
+            |cookie| cookie.contains("__Secure-Session-Cookie-44wiygwj=")
+                && cookie.contains("; Secure")
+        ),
+        "unified login must create the login session with Secure: {set_cookies:?}"
     );
     session_store
         .delete_session(SESSION_ID)

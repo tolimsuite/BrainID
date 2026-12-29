@@ -1,5 +1,6 @@
 import { defineConfig } from '@umijs/max';
 
+import { BrainIdObfuscatorPlugin } from '../../../config/obfuscation';
 import routes from './routes';
 
 const API_PROXY_TARGET = process.env.BRAINID_API_PROXY_TARGET ?? 'http://localhost:9000';
@@ -29,6 +30,11 @@ export default defineConfig({
     '/logout': {
       target: API_PROXY_TARGET,
       changeOrigin: true
+    }
+  },
+  chainWebpack(memo, { env, webpack }) {
+    if (env === 'production' && process.env.BRAINID_OBFUSCATION !== 'false') {
+      memo.plugin('brainid-obfuscator').use(BrainIdObfuscatorPlugin, [webpack, 'uc']);
     }
   },
   npmClient: 'npm'

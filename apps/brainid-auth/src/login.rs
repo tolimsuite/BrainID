@@ -31,14 +31,24 @@ impl PasswordLoginService {
             return Err(login_failed());
         };
         let details = SsoUserDetails::from_user(&user, Vec::new());
-        if details.account_non_locked
-            && details.enabled
-            && details.account_non_expired
-            && details.credentials_non_expired
-            && self
-                .encoder
-                .matches(password, details.password.as_deref().unwrap_or_default())
-        {
+        let password_matches = self
+            .encoder
+            .matches(password, details.password.as_deref().unwrap_or_default());
+        if password_matches && !details.enabled {
+            return Err(BrainIdException::detailed(
+                "EX000104",
+                Messages::get0("error.status.ex000104"),
+                400,
+            ));
+        }
+        if password_matches && !details.account_non_locked {
+            return Err(BrainIdException::detailed(
+                "EX000103",
+                Messages::get0("error.status.ex000103"),
+                400,
+            ));
+        }
+        if password_matches && details.account_non_expired && details.credentials_non_expired {
             return Ok(details);
         }
         tracing::warn!("{}", Messages::get0("log.uc.authentication.failed"));
@@ -142,7 +152,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_the_generic_login_failure_for_unknown_wrong_or_locked_accounts() {
+    async fn returns_the_generic_login_failure_for_unknown_or_wrong_passwords() {
         let unknown = service(None);
         let error = unknown.authenticate("nobody", "secret").await.unwrap_err();
         assert_eq!(error.error_code(), "EX000101");
@@ -159,11 +169,31 @@ mod tests {
         let mut locked = user();
         locked.status = Some(UserStatus::Locked);
         let locked = service(Some(locked));
-        assert!(locked.authenticate("alice", "secret").await.is_err());
+        assert_eq!(
+            locked
+                .authenticate("alice", "wrong")
+                .await
+                .unwrap_err()
+                .error_code(),
+            "EX000101"
+        );
+    }
+
+    #[tokio::test]
+    async fn reports_locked_or_disabled_only_after_the_password_matches() {
+        let mut locked = user();
+        locked.status = Some(UserStatus::Locked);
+        let locked = service(Some(locked));
+        let error = locked.authenticate("alice", "secret").await.unwrap_err();
+        assert_eq!(error.error_code(), "EX000103");
+        assert_eq!(error.description(), Messages::get0("error.status.ex000103"));
+
         let mut disabled = user();
         disabled.status = Some(UserStatus::Disabled);
         let disabled = service(Some(disabled));
-        assert!(disabled.authenticate("alice", "secret").await.is_err());
+        let error = disabled.authenticate("alice", "secret").await.unwrap_err();
+        assert_eq!(error.error_code(), "EX000104");
+        assert_eq!(error.description(), Messages::get0("error.status.ex000104"));
     }
 
     #[test]

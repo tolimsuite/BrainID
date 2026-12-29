@@ -1,6 +1,7 @@
 export default {
   'pages.setting.administrator.desc': '系统管理员负责保证系统的安全性、稳定性和合规性。',
   'pages.setting.administrator.user': '管理员账号',
+  'pages.setting.administrator.table.columns.full_name': '用户姓名',
   'pages.setting.administrator.table.columns.username': '用户名称',
   'pages.setting.administrator.table.columns.phone': '手机号码',
   'pages.setting.administrator.table.columns.email': '邮箱地址',
@@ -25,6 +26,8 @@ export default {
   'pages.setting.administrator.modal.from.user.rule.0.message': '请选择用户',
   'pages.setting.administrator.edit_administrator': '修改管理员',
   'pages.setting.administrator.modal.base_info_form': '基本信息',
+  'pages.setting.administrator.modal.from.full_name': '用户姓名',
+  'pages.setting.administrator.modal.from.full_name.placeholder': '请输入用户姓名',
   'pages.setting.administrator.modal.from.username': '用户名称',
   'pages.setting.administrator.modal.from.username.placeholder': '请输入用户名',
   'pages.setting.administrator.modal.from.username.rule.0.message': '用户名为必填项',

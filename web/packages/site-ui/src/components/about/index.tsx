@@ -1,19 +1,38 @@
-import { InfoCircleFilled } from '@ant-design/icons';
+import { InfoCircleOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
-import { Button, Col, Image, Modal, Row, Space, Typography } from 'antd';
+import { Button, Image, Modal, Typography } from 'antd';
 import { createStyles } from 'antd-style';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { APP_VERSION } from '../../version';
+import { useSystemConfig } from '../../system-config';
 
 const { Text, Link } = Typography;
 
-const useStyles = createStyles({
-  main: {
-    padding: '10px 0'
-  }
-});
+const useStyles = createStyles(({ token, css }) => ({
+  main: css({
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: token.marginMD,
+    padding: '8px 0 4px',
+    textAlign: 'center'
+  }),
+  logo: css({
+    display: 'block',
+    width: 88,
+    height: 88,
+    objectFit: 'contain'
+  }),
+  info: css({
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: token.marginSM,
+    maxWidth: 460
+  })
+}));
 
 export interface AboutProps {
   projectName?: string;
@@ -25,15 +44,19 @@ export interface AboutProps {
 }
 
 export const About = ({
-  projectName = 'BrainID',
+  projectName,
   version = APP_VERSION,
-  copyrightHolder = 'BrainID',
+  copyrightHolder,
   copyrightSince = 2022,
   homeUrl,
-  logoSrc = '/ui-assets/BrainID.svg'
+  logoSrc
 }: AboutProps): ReactElement => {
   const { styles } = useStyles();
   const t = useTranslation();
+  const systemConfig = useSystemConfig();
+  const resolvedProjectName = projectName ?? systemConfig.name;
+  const resolvedLogoSrc = logoSrc ?? systemConfig.iconUrl;
+  const resolvedCopyrightHolder = copyrightHolder ?? resolvedProjectName;
   const [open, setOpen] = useState(false);
   const currentYear = new Date().getFullYear();
 
@@ -42,7 +65,7 @@ export const About = ({
       <Button
         type="text"
         shape="circle"
-        icon={<InfoCircleFilled />}
+        icon={<InfoCircleOutlined />}
         aria-label={t('component.right_content.about.title')}
         onClick={() => setOpen(true)}
       />
@@ -51,36 +74,40 @@ export const About = ({
         open={open}
         centered
         footer={null}
-        width={650}
+        width={520}
         onCancel={() => setOpen(false)}
       >
         <div className={styles.main}>
-          <Row gutter={16}>
-            <Col span={6} style={{ borderRight: '3px solid #f0f2f5' }}>
-              <Image src={logoSrc} preview={false} />
-            </Col>
-            <Col span={18}>
-              <Space direction="vertical" size="middle">
-                <Text>
-                  {t('component.right_content.about.project', { project: projectName })}
-                </Text>
-                <Text>{t('component.right_content.about.version', { version })}</Text>
-                <Text>
-                  {t('component.right_content.about.copyright', {
-                    holder: copyrightHolder,
-                    startYear: copyrightSince,
-                    year: currentYear
-                  })}
-                </Text>
-                <Text>{t('component.right_content.about.description')}</Text>
-                {homeUrl && (
-                  <Link href={homeUrl} target="_blank">
-                    {homeUrl}
-                  </Link>
-                )}
-              </Space>
-            </Col>
-          </Row>
+          <Image
+            className={styles.logo}
+            src={resolvedLogoSrc}
+            preview={false}
+            width={88}
+            height={88}
+          />
+          <div className={styles.info}>
+            <Text>
+              {t('component.right_content.about.project', { project: resolvedProjectName })}
+            </Text>
+            <Text>{t('component.right_content.about.version', { version })}</Text>
+            <Text>
+              {t('component.right_content.about.copyright', {
+                holder: resolvedCopyrightHolder,
+                startYear: copyrightSince,
+                year: currentYear
+              })}
+            </Text>
+            <Text>
+              {t('component.right_content.about.description', {
+                project: resolvedProjectName
+              })}
+            </Text>
+            {homeUrl && (
+              <Link href={homeUrl} target="_blank">
+                {homeUrl}
+              </Link>
+            )}
+          </div>
         </div>
       </Modal>
     </>

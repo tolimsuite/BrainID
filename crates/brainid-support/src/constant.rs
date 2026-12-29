@@ -36,6 +36,7 @@ pub const DEFAULT_DATE_FORMATTER_PATTERN: &str = "yyyy-MM-dd";
 pub const DEFAULT_DATE_TIME_FORMATTER_PATTERN: &str = "yyyy-MM-dd HH:mm:ss";
 pub const DEFAULT_ADMIN_USERNAME: &str = "parsonbyte";
 pub const SYSTEM_DEFAULT_USER_NAME: &str = "SYSTEM";
+pub const FIRST_PARTY_APP_ID_PREFIX: &str = "first-party-";
 
 fn home_directory() -> String {
     crate::config::var("HOME")
@@ -74,6 +75,7 @@ mod tests {
         assert_eq!(LOCALE_COOKIE_NAME, "Locale-x122avmn");
         assert_eq!(SESSION_COOKIE_NAME, "__Secure-Session-Cookie-44wiygwj");
         assert_eq!(DEFAULT_ADMIN_USERNAME, "parsonbyte");
+        assert_eq!(format!("{FIRST_PARTY_APP_ID_PREFIX}uc"), "first-party-uc");
     }
 
     #[test]

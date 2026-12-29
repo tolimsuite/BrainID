@@ -1,5 +1,6 @@
 import { LockOutlined, MailOutlined, MobileOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Reveal } from '@brainid/site-motion';
 import { Alert, Button, Input, Space, Spin, Tabs, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
@@ -130,7 +131,7 @@ export const MfaChallengePanel = ({
     if (method === 'OTP') {
       const needsSetup = !challenge.totpBound && !totpSetup?.bound;
       return (
-        <div className={styles.section}>
+        <Reveal className={styles.section}>
           <Typography.Paragraph className={styles.hint}>
             {t(
               needsSetup
@@ -175,11 +176,11 @@ export const MfaChallengePanel = ({
               </Space>
             </div>
           )}
-        </div>
+        </Reveal>
       );
     }
     return (
-      <div className={styles.section}>
+      <Reveal className={styles.section}>
         <Typography.Paragraph className={styles.hint}>
           {t(
             method === 'SMS'
@@ -200,13 +201,13 @@ export const MfaChallengePanel = ({
               : 'pages.login.mfa.send'
           )}
         </Button>
-      </div>
+      </Reveal>
     );
   };
 
   if (methods.length === 0) {
     return (
-      <div className={styles.wrapper}>
+      <Reveal className={styles.wrapper}>
         <div className={styles.heading}>
           <LockOutlined />
           {t('pages.login.mfa.title')}
@@ -219,12 +220,12 @@ export const MfaChallengePanel = ({
         <Button size="large" onClick={() => window.location.reload()}>
           {t('pages.login.mfa.reload')}
         </Button>
-      </div>
+      </Reveal>
     );
   }
 
   return (
-    <div className={styles.wrapper}>
+    <Reveal className={styles.wrapper}>
       <div className={styles.heading}>
         <LockOutlined />
         {t('pages.login.mfa.title')}
@@ -267,7 +268,7 @@ export const MfaChallengePanel = ({
           </Button>
         </div>
       )}
-    </div>
+    </Reveal>
   );
 };
 

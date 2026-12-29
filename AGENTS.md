@@ -299,9 +299,26 @@ These instructions apply to the entire repository.
   Components 3.x (3.1.x is the antd 6 line, published under the `beta` tag; the 2.x line only
   supports antd 4/5). Keep every package on one antd major. Shared packages export TypeScript
   source directly; they do not build to `dist/`.
+- Production builds run `BrainIdObfuscatorPlugin` from `web/config/obfuscation.ts` through each
+  app's Umi `chainWebpack`. It obfuscates application-owned JavaScript chunks (route/layout chunks
+  and shared workspace-package chunks) with `javascript-obfuscator`; the vendor-heavy `umi` entry
+  and vendor-only chunks stay minified for runtime performance. Keep obfuscation enabled in
+  production builds; set `BRAINID_OBFUSCATION=false` only while debugging a local build.
 - `@brainid/site-ui` is the shared design system built on Ant Design and Pro Components; theme
   tokens, layout shells, and shared components live there, and app code consumes them instead
-  of re-implementing primitives.
+  of re-implementing primitives. Its motion components re-export `@brainid/site-motion` for
+  backwards compatibility.
+- `@brainid/site-motion` is the shared motion library for React and React DOM 19.3 or newer. It
+  owns the motion tokens, reduced-motion handling and reusable animation primitives, combining
+  Motion (`motion/react`) for declarative enter/exit, presence, stagger and hover/tap feedback
+  with GSAP (`gsap` + `@gsap/react`) for timelines, scroll-driven effects, split text, number
+  counters and pointer interactions. The package root exports the Motion-backed primitives and
+  tokens; `@brainid/site-motion/gsap` exports the registered GSAP engine and GSAP-backed
+  components. Do not import `motion` or `gsap` directly in application code, and never animate
+  the same element with both engines. Every app root wraps `SiteMotionProvider`; mgt routes use
+  the `PageTransition` in `basic-layout`, while UC and auth use their `page-motion-layout`.
+  `@brainid/site-ui` `PageContainer` runs its content through `Cascade` so the route transition
+  chains into content reveals; tab and detail panels use keyed `PageTransition` transitions.
 - `@brainid/site-i18n` is the in-house i18n package; do not add a third-party i18n library.
   It exposes the core API, React bindings under `@brainid/site-i18n/react`, and the Ant Design
   locale mapping under `@brainid/site-i18n/antd`. It resolves the locale on the server from
@@ -337,18 +354,22 @@ These instructions apply to the entire repository.
 - Approved web dependencies: `axios` and `qs` for the HTTP runtime; `react`, `react-dom`,
   `antd` 6, `@ant-design/pro-components`, `@ant-design/icons`, `@ant-design/plots`,
   `@ant-design/maps`, `echarts`, `ahooks`, `@ahooksjs/use-url-state`, `antd-style`,
-  `antd-img-crop`, `classnames`, `react-fast-marquee` (announcement banner), `motion` (shared
-  page transitions and reduced-motion-aware feedback), `lucide-react` (shared UI icons),
+  `antd-img-crop`, `classnames`, `react-fast-marquee` (announcement banner), `motion` and
+  `gsap` with `@gsap/react` (shared motion library `@brainid/site-motion`: Motion for
+  declarative React transitions and GSAP for timelines, scroll effects, split text, counters and
+  pointer interactions; both engines are owned by that package), `lucide-react` (shared UI icons),
   `zustand` (persisted UI preferences), `dayjs` (the date engine Ant Design pickers use;
   picker values are dayjs objects), and `google-libphonenumber` (phone number parsing and
   validation) for frontend code; plus `typescript`, `vitest`, `jsdom`,
   `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`,
-  `@playwright/test` (E2E smoke), and `rimraf` for tooling. Do not add another HTTP client,
+  `@playwright/test` (E2E smoke), `javascript-obfuscator` (production frontend code
+  obfuscation through `web/config/obfuscation.ts`), and `rimraf` for tooling. Do not add another HTTP client,
   i18n library, router, UI, animation, state, icon or charting library without recording the
   decision here. Umi remains the router and `@brainid/site-i18n` the only i18n layer, so do not
   import react-router-dom or i18next. QwenPaw is the visual reference for semantic warm neutral
-  surfaces, one orange accent and restrained motion; the shared tokens and providers live in
-  `@brainid/site-ui/src/theme`. The API client is validated by the Rust `openapi-client-check`
+  surfaces, one orange accent and restrained motion; the shared theme tokens and providers live
+  in `@brainid/site-ui/src/theme`, and the motion tokens and primitives live in
+  `@brainid/site-motion`. The API client is validated by the Rust `openapi-client-check`
   tool; do not add an external OpenAPI generator.
 
 ## Container Deployment

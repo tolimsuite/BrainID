@@ -61,9 +61,8 @@ impl CookieEnvelope {
         if let Some(domain) = &self.options.cookie_domain {
             value.push_str(&format!("; Domain={domain}"));
         }
-        if self.options.cookie_secure {
-            value.push_str("; Secure");
-        }
+        // __Secure- cookies are discarded by browsers unless the Secure attribute is present.
+        value.push_str("; Secure");
         value.push_str(&format!(
             "; HttpOnly; SameSite={}",
             self.options.cookie_same_site
@@ -313,7 +312,7 @@ mod tests {
     fn header_preserves_cookie_attributes() {
         let envelope = CookieEnvelope::new(CookieEnvelopeOptions {
             cookie_slot: "uc".to_string(),
-            cookie_secure: false,
+            cookie_secure: true,
             cookie_domain: Some(".example.com".to_string()),
             cookie_same_site: "lax".to_string(),
         });
@@ -321,7 +320,18 @@ mod tests {
         assert!(cookie.contains("; Path=/"));
         assert!(cookie.contains("; Domain=.example.com"));
         assert!(cookie.contains("; HttpOnly; SameSite=lax"));
-        assert!(!cookie.contains("; Secure"));
+        assert!(cookie.contains("; Secure"));
+    }
+
+    #[test]
+    fn secure_prefixed_cookie_is_always_secure_even_when_configuration_disables_it() {
+        let envelope = CookieEnvelope::new(CookieEnvelopeOptions {
+            cookie_slot: "uc".to_string(),
+            cookie_secure: false,
+            ..CookieEnvelopeOptions::default()
+        });
+        let cookie = envelope.header("", "session-1");
+        assert!(cookie.contains("; Secure"));
     }
 
     struct TestRequest {

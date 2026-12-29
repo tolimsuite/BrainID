@@ -1,6 +1,7 @@
 import { history } from '@@/core/history';
 import { ExclamationCircleFilled } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { PageTransition } from '@brainid/site-motion';
 import { PageContainer } from '@brainid/site-ui';
 import { App, Button } from 'antd';
 import { useEffect, useState } from 'react';
@@ -101,8 +102,10 @@ export const UserDetail = (): ReactElement => {
         window.history.replaceState(null, '', buildDetailSearch(key, id));
       }}
     >
-      {UserDetailTabs.user_info === tabActiveKey && <UserInfo userId={id} />}
-      {UserDetailTabs.login_audit === tabActiveKey && <LoginAudit userId={id} />}
+      <PageTransition transitionKey={tabActiveKey ?? 'loading'}>
+        {UserDetailTabs.user_info === tabActiveKey && <UserInfo userId={id} />}
+        {UserDetailTabs.login_audit === tabActiveKey && <LoginAudit userId={id} />}
+      </PageTransition>
     </PageContainer>
   );
 };

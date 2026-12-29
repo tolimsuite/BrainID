@@ -1,5 +1,6 @@
 import type { CurrentUserResult } from '@brainid/api-client';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Reveal } from '@brainid/site-motion';
 import { List, Skeleton } from 'antd';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
@@ -47,28 +48,30 @@ export const SecurityView = ({ user, onRefresh }: SecurityViewProps): ReactEleme
 
   return (
     <>
-      <List
-        itemLayout="horizontal"
-        dataSource={data}
-        renderItem={(item) => (
-          <List.Item
-            actions={[
-              <a
-                key="modify"
-                href="#"
-                onClick={(event) => {
-                  event.preventDefault();
-                  item.action();
-                }}
-              >
-                {t('page.account.common.modify')}
-              </a>
-            ]}
-          >
-            <List.Item.Meta title={item.title} description={item.description} />
-          </List.Item>
-        )}
-      />
+      <Reveal>
+        <List
+          itemLayout="horizontal"
+          dataSource={data}
+          renderItem={(item) => (
+            <List.Item
+              actions={[
+                <a
+                  key="modify"
+                  href="#"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    item.action();
+                  }}
+                >
+                  {t('page.account.common.modify')}
+                </a>
+              ]}
+            >
+              <List.Item.Meta title={item.title} description={item.description} />
+            </List.Item>
+          )}
+        />
+      </Reveal>
       <ModifyPassword visible={passwordVisible} user={user} setVisible={setPasswordVisible} />
       <ModifyPhone visible={phoneVisible} setVisible={setPhoneVisible} onSaved={onRefresh} />
       <ModifyEmail visible={emailVisible} setVisible={setEmailVisible} onSaved={onRefresh} />

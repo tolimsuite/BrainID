@@ -443,6 +443,34 @@ pub fn constraint_violation(messages: &[String]) -> BrainIdException {
     BrainIdException::detailed(CONSTRAINT_VIOLATION_EXCEPTION, messages.join(","), 400)
 }
 
+pub fn validate_system_name(value: &str) -> Result<String, BrainIdException> {
+    use brainid_core::system_config::{SystemNameError, normalize_system_name};
+
+    normalize_system_name(value).map_err(|error| {
+        let key = match error {
+            SystemNameError::Required => "validation.mgt.system_name.required",
+            SystemNameError::TooLong => "validation.mgt.system_name.too_long",
+            SystemNameError::Invalid => "validation.mgt.system_name.invalid",
+        };
+        BrainIdException::with_status(Messages::get0(key), 400)
+    })
+}
+
+pub fn prepare_system_icon_upload(
+    data: &[u8],
+) -> Result<brainid_core::system_config::PreparedSystemIcon, BrainIdException> {
+    use brainid_core::system_config::{SystemIconError, prepare_system_icon};
+
+    prepare_system_icon(data).map_err(|error| {
+        let key = match error {
+            SystemIconError::Empty => "validation.mgt.system_icon.required",
+            SystemIconError::TooLarge => "validation.mgt.system_icon.too_large",
+            SystemIconError::Unsupported => "validation.mgt.system_icon.unsupported",
+        };
+        BrainIdException::with_status(Messages::get0(key), 400)
+    })
+}
+
 fn required_string(messages: &mut Vec<String>, value: Option<&str>, key: &str) {
     if value.is_none_or(|text| text.trim().is_empty()) {
         messages.push(Messages::get0(key));
@@ -1140,6 +1168,7 @@ pub fn administrator_list_result(
     AdministratorListResult {
         id: entity.base.id.clone(),
         username: entity.username.clone(),
+        full_name: entity.full_name.clone(),
         email: entity.email.clone(),
         phone,
         avatar: Some(entity.avatar.clone().unwrap_or_default()),
@@ -1177,6 +1206,7 @@ pub fn administrator_result(
     AdministratorResult {
         id: entity.base.id.clone(),
         username: entity.username.clone(),
+        full_name: entity.full_name.clone(),
         email: entity.email.clone(),
         phone,
         avatar: entity.avatar.clone(),
@@ -1206,6 +1236,14 @@ pub fn apply_administrator_update(
     }
     if param.avatar.is_some() {
         target.avatar = param.avatar.clone();
+    }
+    if let Some(full_name) = param.full_name.as_deref() {
+        let full_name = full_name.trim();
+        target.full_name = if full_name.is_empty() {
+            None
+        } else {
+            Some(full_name.to_string())
+        };
     }
     if let Some(email) = param.email.as_deref() {
         let email = email.trim();
@@ -1886,11 +1924,13 @@ mod tests {
                 ..Default::default()
             },
             username: Some("parsonbyte".to_string()),
+            full_name: Some("Administrator".to_string()),
             email: Some("a@b.com".to_string()),
             email_verified: None,
             ..Default::default()
         };
         let result = administrator_list_result(&entity);
+        assert_eq!(result.full_name.as_deref(), Some("Administrator"));
         assert_eq!(result.initialized, Some(true));
         assert_eq!(result.email_verified, Some(false));
         assert_eq!(result.avatar.as_deref(), Some(""));
@@ -1947,6 +1987,44 @@ mod tests {
         assert_eq!(updated.phone.as_deref(), Some("13800138000"));
         assert_eq!(updated.phone_area_code.as_deref(), Some("86"));
         assert_eq!(updated.phone_verified, Some(true));
+    }
+
+    #[test]
+    fn administrator_update_sets_and_preserves_full_name() {
+        let target = brainid_communal::entity::account::UserEntity {
+            full_name: Some("Old Name".to_string()),
+            ..Default::default()
+        };
+        let updated = apply_administrator_update(
+            &target,
+            &AdministratorUpdateParam {
+                id: Some("u1".to_string()),
+                full_name: Some("  New Name  ".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(updated.full_name.as_deref(), Some("New Name"));
+        let preserved = apply_administrator_update(
+            &updated,
+            &AdministratorUpdateParam {
+                id: Some("u1".to_string()),
+                remark: Some("changed".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(preserved.full_name.as_deref(), Some("New Name"));
+        let cleared = apply_administrator_update(
+            &updated,
+            &AdministratorUpdateParam {
+                id: Some("u1".to_string()),
+                full_name: Some("   ".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(cleared.full_name, None);
     }
 
     #[test]
@@ -2078,5 +2156,23 @@ mod tests {
             }
             _ => panic!("expected qiniu config"),
         }
+    }
+}
+
+#[cfg(test)]
+mod system_config_tests {
+    use super::{prepare_system_icon_upload, validate_system_name};
+
+    #[test]
+    fn validates_system_name_and_icon_uploads() {
+        assert_eq!(validate_system_name("  Acme ID  ").unwrap(), "Acme ID");
+        assert!(validate_system_name("   ").is_err());
+        assert!(validate_system_name("<b>Acme</b>").is_err());
+        assert!(validate_system_name(&"a".repeat(51)).is_err());
+        assert!(
+            prepare_system_icon_upload(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]).is_ok()
+        );
+        assert!(prepare_system_icon_upload(b"not-an-icon").is_err());
+        assert!(prepare_system_icon_upload(&vec![0x89; 2 * 1024 * 1024 + 1]).is_err());
     }
 }

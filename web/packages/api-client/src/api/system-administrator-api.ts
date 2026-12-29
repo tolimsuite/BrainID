@@ -273,10 +273,11 @@ export const SystemAdministratorApiAxiosParamCreator = function (configuration?:
          * @param {string} [username] Username
          * @param {string} [phone] Phone number
          * @param {string} [email] Email address
+         * @param {string} [fullName] Full name
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        mgtAdministratorGetAdministratorList: async (current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, phone?: string, email?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        mgtAdministratorGetAdministratorList: async (current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, phone?: string, email?: string, fullName?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -315,6 +316,10 @@ export const SystemAdministratorApiAxiosParamCreator = function (configuration?:
 
             if (email !== undefined) {
                 localVarQueryParameter['email'] = email;
+            }
+
+            if (fullName !== undefined) {
+                localVarQueryParameter['fullName'] = fullName;
             }
 
             localVarHeaderParameter['Accept'] = 'application/json';
@@ -497,11 +502,12 @@ export const SystemAdministratorApiFp = function(configuration?: Configuration) 
          * @param {string} [username] Username
          * @param {string} [phone] Phone number
          * @param {string} [email] Email address
+         * @param {string} [fullName] Full name
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async mgtAdministratorGetAdministratorList(current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, phone?: string, email?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageAdministratorListResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorGetAdministratorList(current, pageSize, sorts, filters, username, phone, email, options);
+        async mgtAdministratorGetAdministratorList(current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, username?: string, phone?: string, email?: string, fullName?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageAdministratorListResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorGetAdministratorList(current, pageSize, sorts, filters, username, phone, email, fullName, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorGetAdministratorList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -609,7 +615,7 @@ export const SystemAdministratorApiFactory = function (configuration?: Configura
          * @throws {RequiredError}
          */
         mgtAdministratorGetAdministratorList(requestParameters: SystemAdministratorApiMgtAdministratorGetAdministratorListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageAdministratorListResult> {
-            return localVarFp.mgtAdministratorGetAdministratorList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.phone, requestParameters.email, options).then((request) => request(axios, basePath));
+            return localVarFp.mgtAdministratorGetAdministratorList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.phone, requestParameters.email, requestParameters.fullName, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -727,6 +733,10 @@ export interface SystemAdministratorApiMgtAdministratorGetAdministratorListReque
      * Email address
      */
     readonly email?: string
+    /**
+     * Full name
+     */
+    readonly fullName?: string
 }
 
 /**
@@ -821,7 +831,7 @@ export class SystemAdministratorApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public mgtAdministratorGetAdministratorList(requestParameters: SystemAdministratorApiMgtAdministratorGetAdministratorListRequest = {}, options?: RawAxiosRequestConfig) {
-        return SystemAdministratorApiFp(this.configuration).mgtAdministratorGetAdministratorList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.phone, requestParameters.email, options).then((request) => request(this.axios, this.basePath));
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorGetAdministratorList(requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, requestParameters.username, requestParameters.phone, requestParameters.email, requestParameters.fullName, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

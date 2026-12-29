@@ -25,6 +25,10 @@ export interface AdministratorUpdateParam {
      * Email
      */
     'email'?: string;
+    /**
+     * Full name
+     */
+    'fullName'?: string;
     'id': string;
     /**
      * Phone number

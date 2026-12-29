@@ -5,7 +5,8 @@ import {
   TeamOutlined
 } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
-import { Reveal } from '@brainid/site-ui';
+import { Reveal } from '@brainid/site-motion';
+import { AnimatedNumber } from '@brainid/site-motion/gsap';
 import { Card, Col, Row, Skeleton } from 'antd';
 import { createStyles } from 'antd-style';
 import { useEffect, useState } from 'react';
@@ -134,32 +135,38 @@ export const Overview = (): ReactElement => {
 
   return (
     <Row className={styles.grid} gutter={[16, 16]}>
-      {METRICS.map((metric, index) => (
-        <Col key={metric.key} xs={12} sm={12} xl={6}>
-          <Reveal className={styles.reveal} delay={index * 0.04}>
-            <Card
-              className={cx(styles.card, index === 0 && styles.featured)}
-              styles={{ body: { padding: 'clamp(16px, 2vw, 24px)' } }}
-            >
-              <div className={styles.top}>
-                <span className={styles.label}>
-                  {t(`pages.dashboard.analysis.overview.${metric.labelKey}`)}
-                </span>
-                <span className={cx(styles.icon, index === 0 && styles.featuredIcon)}>
-                  {metric.icon}
-                </span>
-              </div>
-              <div className={styles.value}>
-                {loading ? (
-                  <Skeleton.Input active size="small" style={{ minWidth: 72, width: 72 }} />
-                ) : (
-                  data?.[metric.key] ?? 0
-                )}
-              </div>
-            </Card>
-          </Reveal>
-        </Col>
-      ))}
+      {METRICS.map((metric, index) => {
+        const rawValue = data?.[metric.key];
+        const numericValue = rawValue === undefined ? 0 : Number(String(rawValue).replace(/,/g, ''));
+        return (
+          <Col key={metric.key} xs={12} sm={12} xl={6}>
+            <Reveal className={styles.reveal} delay={index * 0.04}>
+              <Card
+                className={cx(styles.card, index === 0 && styles.featured)}
+                styles={{ body: { padding: 'clamp(16px, 2vw, 24px)' } }}
+              >
+                <div className={styles.top}>
+                  <span className={styles.label}>
+                    {t(`pages.dashboard.analysis.overview.${metric.labelKey}`)}
+                  </span>
+                  <span className={cx(styles.icon, index === 0 && styles.featuredIcon)}>
+                    {metric.icon}
+                  </span>
+                </div>
+                <div className={styles.value}>
+                  {loading ? (
+                    <Skeleton.Input active size="small" style={{ minWidth: 72, width: 72 }} />
+                  ) : Number.isFinite(numericValue) ? (
+                    <AnimatedNumber value={numericValue} duration={0.6} />
+                  ) : (
+                    rawValue ?? 0
+                  )}
+                </div>
+              </Card>
+            </Reveal>
+          </Col>
+        );
+      })}
     </Row>
   );
 };

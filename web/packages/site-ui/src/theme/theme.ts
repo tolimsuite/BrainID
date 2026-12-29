@@ -76,7 +76,7 @@ const PALETTE = {
     link: '#a8520f',
     linkHover: '#8f3d00',
     linkActive: '#783200',
-    buttonText: '#1a120b',
+    buttonText: '#ffffff',
     shadow: '0 2px 8px rgba(38, 28, 18, 0.05)',
     shadowSecondary: '0 8px 24px rgba(38, 28, 18, 0.08)'
   },
@@ -109,7 +109,7 @@ const PALETTE = {
     link: '#ffc08a',
     linkHover: '#ffd0a5',
     linkActive: '#ffe1c1',
-    buttonText: '#1a120b',
+    buttonText: '#ffffff',
     shadow: '0 2px 8px rgba(0, 0, 0, 0.24)',
     shadowSecondary: '0 8px 24px rgba(0, 0, 0, 0.34)'
   }

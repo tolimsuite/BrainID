@@ -1,5 +1,6 @@
 import { CloseCircleFilled } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Reveal } from '@brainid/site-motion';
 import { ThemeToggle } from '@brainid/site-ui';
 import { Button, Result, Typography } from 'antd';
 import type { ReactElement } from 'react';
@@ -24,7 +25,7 @@ export const ErrorCard = ({ status, title, description, code }: ErrorCardProps):
         <ThemeToggle />
         <LocaleSwitch inline compact />
       </div>
-      <section className={styles.card}>
+      <Reveal className={styles.card} delay={0.06}>
         <Result
           icon={
             status === '404' ? (
@@ -50,7 +51,7 @@ export const ErrorCard = ({ status, title, description, code }: ErrorCardProps):
             {code}
           </Typography.Text>
         ) : null}
-      </section>
+      </Reveal>
     </main>
   );
 };

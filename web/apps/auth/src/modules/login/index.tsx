@@ -1,4 +1,5 @@
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Fade, PageTransition, Reveal } from '@brainid/site-motion';
 import { ICON_LIST, useReducedMotion } from '@brainid/site-ui';
 import { ProForm, ProFormCheckbox } from '@ant-design/pro-components';
 import type { ProFormInstance } from '@ant-design/pro-components';
@@ -48,6 +49,15 @@ export const LoginPage = (): ReactElement => {
   });
 
   const showIntro = ready && !mfaChallenge && !bindMode && !forgetPassword;
+  const panelKey = !ready
+    ? 'loading'
+    : mfaChallenge
+      ? 'mfa'
+      : bindMode
+        ? 'bind'
+        : forgetPassword
+          ? 'forget'
+          : 'form';
 
   return (
     <div className={styles.page}>
@@ -74,21 +84,21 @@ export const LoginPage = (): ReactElement => {
             className={styles.poster}
             src="/ui-assets/login-visual-poster.jpg"
           />
-          <h1 className={styles.heroTitle} id="login-hero-title">
-            {t('pages.login.hero.title')}
-          </h1>
+          <Reveal delay={0.06}>
+            <h1 className={styles.heroTitle} id="login-hero-title">
+              {t('pages.login.hero.title')}
+            </h1>
+          </Reveal>
         </section>
         <section className={styles.authPanel}>
-          <div className={styles.card}>
-            {showIntro && (
-              <div className={styles.intro}>
-                <h2 className={styles.introTitle}>{t('pages.login.welcome.title')}</h2>
-                <p className={styles.introDescription}>
-                  {t('pages.login.welcome.description')}
-                </p>
-              </div>
-            )}
-            <div className={styles.main}>
+          <Reveal className={styles.card} delay={0.04}>
+            <Fade show={showIntro} className={styles.intro}>
+              <h2 className={styles.introTitle}>{t('pages.login.welcome.title')}</h2>
+              <p className={styles.introDescription}>
+                {t('pages.login.welcome.description')}
+              </p>
+            </Fade>
+            <PageTransition className={styles.main} transitionKey={panelKey}>
               {!ready ? (
                 <div className={styles.loading}>
                   <Spin size="large" />
@@ -178,8 +188,8 @@ export const LoginPage = (): ReactElement => {
                   )}
                 </>
               )}
-            </div>
-          </div>
+            </PageTransition>
+          </Reveal>
         </section>
       </main>
     </div>

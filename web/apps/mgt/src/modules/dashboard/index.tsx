@@ -1,4 +1,5 @@
 import { useTranslation } from '@brainid/site-i18n/react';
+import { Reveal } from '@brainid/site-motion';
 import { PageContainer } from '@brainid/site-ui';
 import { GridContent } from '@ant-design/pro-components';
 import { Col, Row } from 'antd';
@@ -27,18 +28,26 @@ export const DashboardPage = (): ReactElement => {
         <Overview />
         <Row gutter={[24, 24]}>
           <Col {...colProps}>
-            <AuthnQuantity />
+            <Reveal delay={0.08}>
+              <AuthnQuantity />
+            </Reveal>
           </Col>
           <Col {...colProps}>
-            <AppVisitRank />
+            <Reveal delay={0.12}>
+              <AppVisitRank />
+            </Reveal>
           </Col>
         </Row>
         <Row gutter={[24, 24]} style={{ marginTop: 24 }}>
           <Col {...colProps}>
-            <HotAuthnProvider />
+            <Reveal delay={0.16}>
+              <HotAuthnProvider />
+            </Reveal>
           </Col>
           <Col {...colProps}>
-            <AuthnZone />
+            <Reveal delay={0.2}>
+              <AuthnZone />
+            </Reveal>
           </Col>
         </Row>
       </GridContent>

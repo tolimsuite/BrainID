@@ -1,6 +1,6 @@
 export default {
   'app.return': 'Back',
-  'app.brand': 'BrainID Unified Identity',
+  'app.brand': '{name} Unified Identity',
   'app.language.switch': 'Switch language',
   'app.notice': 'Notice',
   'app.save': 'Save',
