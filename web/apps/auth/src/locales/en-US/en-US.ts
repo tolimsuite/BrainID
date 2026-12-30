@@ -88,5 +88,36 @@ export default {
   'pages.login.mfa.reload': 'Reload',
   'pages.login.hero.title': 'One identity.\nEvery access.',
   'pages.login.welcome.title': 'Welcome back',
-  'pages.login.welcome.description': 'Sign in to continue to your work apps.'
+  'pages.login.welcome.description': 'Sign in to continue to your work apps.',
+  'pages.authorize.title': 'Application authorization',
+  'pages.authorize.description': '{app} wants to access your account',
+  'pages.authorize.permissions.title': 'This application will be able to',
+  'pages.authorize.permission.login': 'Sign in and access your account',
+  'pages.authorize.scope.openid': 'Confirm your identity (OpenID)',
+  'pages.authorize.scope.profile': 'Read your basic profile (name, nickname, avatar, etc.)',
+  'pages.authorize.scope.email': 'Read your email address',
+  'pages.authorize.scope.phone': 'Read your phone number',
+  'pages.authorize.scope.address': 'Read your address information',
+  'pages.authorize.scope.offline_access': 'Maintain access to your account while you are offline',
+  'pages.authorize.account.switch': 'Switch account',
+  'pages.authorize.approve': 'Allow access',
+  'pages.authorize.deny': 'Deny',
+  'pages.authorize.back_to_login': 'Back to sign in',
+  'pages.authorize.retry': 'Try again',
+  'pages.authorize.loading': 'Loading authorization request…',
+  'pages.authorize.missing.title': 'Authorization request missing',
+  'pages.authorize.error.title': 'Authorization request unavailable',
+  'pages.authorize.error.invalid':
+    'This authorization request is invalid or has expired. Return to the application and try again.',
+  'pages.authorize.error.network': 'The service is temporarily unavailable. Try again later.',
+  'pages.authorize.error.missing_token':
+    'The authorization token is missing. Start the sign-in again from the application.',
+  'pages.authorize.error.approve_failed': 'Authorization failed. Try again later.',
+  'pages.authorize.error.deny_failed': 'Could not deny the request. Try again later.',
+  'pages.authorize.error.switch_failed': 'Could not switch accounts. Try again later.',
+  'pages.authorize.error.redirect_missing':
+    'Authorization succeeded, but no redirect target was returned.',
+  'pages.authorize.denied.title': 'Authorization denied',
+  'pages.authorize.denied.description':
+    'You denied {app} access to your account. The application will not receive your information.'
 };

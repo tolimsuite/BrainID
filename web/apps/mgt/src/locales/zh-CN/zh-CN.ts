@@ -13,6 +13,7 @@ import appListLocales from '../../modules/app/app-list/locales/zh-CN';
 import appDetailLocales from '../../modules/app/app-detail/locales/zh-CN';
 import appCreateLocales from '../../modules/app/app-create/locales/zh-CN';
 import appGroupLocales from '../../modules/app/app-group/locales/zh-CN';
+import appAccessRequestLocales from '../../modules/app/app-access-request/locales/zh-CN';
 import auditLocales from '../../modules/audit/locales/zh-CN';
 import sessionLocales from '../../modules/monitor/session/locales/zh-CN';
 import securitySettingLocales from '../../modules/security/setting/locales/zh-CN';
@@ -45,6 +46,7 @@ export default {
   ...appDetailLocales,
   ...appCreateLocales,
   ...appGroupLocales,
+  ...appAccessRequestLocales,
   ...auditLocales,
   ...sessionLocales,
   ...securitySettingLocales,
@@ -121,6 +123,7 @@ export default {
   'menu.app': '应用管理',
   'menu.app.list': '应用列表',
   'menu.app.group': '应用分组',
+  'menu.app.access_request': '访问审批',
   'menu.audit': '行为审计',
   'menu.session': '在线用户',
   'menu.security': '安全设置',

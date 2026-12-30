@@ -6,6 +6,7 @@ import {
   ProForm,
   ProFormItem,
   ProFormSelect,
+  ProFormSwitch,
   ProFormText,
   ProFormTextArea
 } from '@ant-design/pro-components';
@@ -139,11 +140,13 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
               )
             }}
             onFinish={async (params) => {
+              const requireAuthConsent = Boolean(params.requireAuthConsent);
               const { success } = await updateApp({
                 id: app.id,
                 name: params.name as string,
                 groupIds: params.groupIds as string[] | undefined,
                 authorizationType: params.authorizationType as never,
+                requireAuthConsent,
                 openApiScopes: (params.openApiScopes as string[] | undefined) ?? [],
                 openApiOrganizationIds:
                   (params.openApiOrganizationIds as string[] | undefined) ?? [],
@@ -153,7 +156,12 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
               });
               if (success) {
                 message.success(t('app.operation_success'));
-                onUpdate({ ...app, ...params, ...(iconModified ? { icon } : {}) } as GetApp);
+                onUpdate({
+                  ...app,
+                  ...params,
+                  requireAuthConsent,
+                  ...(iconModified ? { icon } : {})
+                } as GetApp);
                 return true;
               }
               return true;
@@ -226,8 +234,19 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
                   label: t(
                     'pages.app.config.detail.protocol_config.common.authorization_type.option.1'
                   )
+                },
+                {
+                  value: SsoScope.APPROVAL,
+                  label: t(
+                    'pages.app.config.detail.protocol_config.common.authorization_type.option.2'
+                  )
                 }
               ]}
+            />
+            <ProFormSwitch
+              label={t('pages.app.config.detail.config.require_auth_consent')}
+              name="requireAuthConsent"
+              extra={t('pages.app.config.detail.config.require_auth_consent.extra')}
             />
             <ProFormSelect
               name="openApiScopes"
