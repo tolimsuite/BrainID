@@ -37,6 +37,10 @@ export interface AuthenticationPolicySaveParam {
      */
     'excludedUserIds'?: Array<string>;
     /**
+     * MFA methods
+     */
+    'mfaMethods'?: Array<AuthenticationPolicySaveParamMfaMethodsEnum>;
+    /**
      * Policy name
      */
     'name': string;
@@ -99,3 +103,12 @@ export const AuthenticationPolicySaveParamUserScopeEnum = {
 } as const;
 
 export type AuthenticationPolicySaveParamUserScopeEnum = typeof AuthenticationPolicySaveParamUserScopeEnum[keyof typeof AuthenticationPolicySaveParamUserScopeEnum];
+export const AuthenticationPolicySaveParamMfaMethodsEnum = {
+    Sms: 'SMS',
+    Email: 'EMAIL',
+    Otp: 'OTP',
+    Face: 'FACE',
+    Fingerprint: 'FINGERPRINT',
+} as const;
+
+export type AuthenticationPolicySaveParamMfaMethodsEnum = typeof AuthenticationPolicySaveParamMfaMethodsEnum[keyof typeof AuthenticationPolicySaveParamMfaMethodsEnum];

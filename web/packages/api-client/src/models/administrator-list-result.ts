@@ -12,6 +12,9 @@
  */
 
 
+// May contain unused imports in some cases
+// @ts-ignore
+import type { AdminRoleBrief } from './admin-role-brief';
 
 /**
  * Administrator list response
@@ -29,6 +32,14 @@ export interface AdministratorListResult {
     'phone'?: string;
     'phoneVerified'?: boolean;
     'remark'?: string;
+    /**
+     * Administrator role IDs
+     */
+    'roleIds'?: Array<string>;
+    /**
+     * Administrator roles
+     */
+    'roles'?: Array<AdminRoleBrief>;
     'status'?: string;
     'updateTime'?: string;
     'username'?: string;

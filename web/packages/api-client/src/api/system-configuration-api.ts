@@ -25,7 +25,11 @@ import type { ApiRestResultBoolean } from '../models';
 // @ts-ignore
 import type { ApiRestResultSystemConfigResult } from '../models';
 // @ts-ignore
+import type { ApiRestResultSystemUiConfigResult } from '../models';
+// @ts-ignore
 import type { SystemConfigSaveParam } from '../models';
+// @ts-ignore
+import type { SystemUiConfigSaveParam } from '../models';
 
 /**
  * SystemConfigurationApi - axios parameter creator
@@ -134,6 +138,76 @@ export const SystemConfigurationApiAxiosParamCreator = function (configuration?:
         },
         /**
          *
+         * @summary Get system UI configuration
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtSystemGetUiConfig: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/system/ui`;
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options };
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+            localVarHeaderParameter['Accept'] = 'application/json';
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = { ...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers };
+            return { url: toPathString(localVarUrlObj), options: localVarRequestOptions };
+        },
+        /**
+         *
+         * @summary Save system UI configuration
+         * @param {SystemUiConfigSaveParam} systemUiConfigSaveParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtSystemSaveUiConfig: async (systemUiConfigSaveParam: SystemUiConfigSaveParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            assertParamExists('mgtSystemSaveUiConfig', 'systemUiConfigSaveParam', systemUiConfigSaveParam);
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/system/ui`;
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options };
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = { ...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers };
+            localVarRequestOptions.data = serializeDataIfNeeded(systemUiConfigSaveParam, localVarRequestOptions, configuration);
+            return { url: toPathString(localVarUrlObj), options: localVarRequestOptions };
+        },
+        /**
+         *
+         * @summary Restore default system UI configuration
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtSystemRestoreUiConfig: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/system/ui/restore`;
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options };
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+            localVarHeaderParameter['Accept'] = 'application/json';
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = { ...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers };
+            return { url: toPathString(localVarUrlObj), options: localVarRequestOptions };
+        },
+        /**
+         *
          * @summary Get public system configuration
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -209,6 +283,24 @@ export const SystemConfigurationApiFp = function(configuration?: Configuration) 
             const localVarOperationServerBasePath = operationServerMap['SystemConfigurationApi.mgtSystemSaveSystemConfig']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
+        async mgtSystemGetUiConfig(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultSystemUiConfigResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtSystemGetUiConfig(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemConfigurationApi.mgtSystemGetUiConfig']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        async mgtSystemSaveUiConfig(systemUiConfigSaveParam: SystemUiConfigSaveParam, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtSystemSaveUiConfig(systemUiConfigSaveParam, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemConfigurationApi.mgtSystemSaveUiConfig']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        async mgtSystemRestoreUiConfig(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtSystemRestoreUiConfig(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemConfigurationApi.mgtSystemRestoreUiConfig']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
         async publicSystemGetSystemConfig(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultSystemConfigResult>> {
             const localVarAxiosArgs = await localVarAxiosParamCreator.publicSystemGetSystemConfig(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
@@ -228,6 +320,10 @@ export interface SystemConfigurationApiMgtSystemSaveSystemConfigRequest {
     readonly systemConfigSaveParam: SystemConfigSaveParam;
 }
 
+export interface SystemConfigurationApiMgtSystemSaveUiConfigRequest {
+    readonly systemUiConfigSaveParam: SystemUiConfigSaveParam;
+}
+
 export class SystemConfigurationApi extends BaseAPI {
     public mgtSystemGetSystemConfig(options?: RawAxiosRequestConfig) {
         return SystemConfigurationApiFp(this.configuration).mgtSystemGetSystemConfig(options).then((request) => request(this.axios, this.basePath));
@@ -243,6 +339,18 @@ export class SystemConfigurationApi extends BaseAPI {
 
     public mgtSystemSaveSystemConfig(requestParameters: SystemConfigurationApiMgtSystemSaveSystemConfigRequest, options?: RawAxiosRequestConfig) {
         return SystemConfigurationApiFp(this.configuration).mgtSystemSaveSystemConfig(requestParameters.systemConfigSaveParam, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    public mgtSystemGetUiConfig(options?: RawAxiosRequestConfig) {
+        return SystemConfigurationApiFp(this.configuration).mgtSystemGetUiConfig(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    public mgtSystemSaveUiConfig(requestParameters: SystemConfigurationApiMgtSystemSaveUiConfigRequest, options?: RawAxiosRequestConfig) {
+        return SystemConfigurationApiFp(this.configuration).mgtSystemSaveUiConfig(requestParameters.systemUiConfigSaveParam, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    public mgtSystemRestoreUiConfig(options?: RawAxiosRequestConfig) {
+        return SystemConfigurationApiFp(this.configuration).mgtSystemRestoreUiConfig(options).then((request) => request(this.axios, this.basePath));
     }
 
     public publicSystemGetSystemConfig(options?: RawAxiosRequestConfig) {

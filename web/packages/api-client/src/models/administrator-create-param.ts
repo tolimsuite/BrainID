@@ -18,6 +18,10 @@
  */
 export interface AdministratorCreateParam {
     /**
+     * Administrator role IDs
+     */
+    'roleIds'?: Array<string>;
+    /**
      * Existing user id
      */
     'userId': string;

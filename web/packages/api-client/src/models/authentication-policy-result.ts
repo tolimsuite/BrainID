@@ -49,6 +49,10 @@ export interface AuthenticationPolicyResult {
      */
     'id'?: string;
     /**
+     * MFA methods
+     */
+    'mfaMethods'?: Array<AuthenticationPolicyResultMfaMethodsEnum>;
+    /**
      * Policy name
      */
     'name'?: string;
@@ -115,3 +119,12 @@ export const AuthenticationPolicyResultUserScopeEnum = {
 } as const;
 
 export type AuthenticationPolicyResultUserScopeEnum = typeof AuthenticationPolicyResultUserScopeEnum[keyof typeof AuthenticationPolicyResultUserScopeEnum];
+export const AuthenticationPolicyResultMfaMethodsEnum = {
+    Sms: 'SMS',
+    Email: 'EMAIL',
+    Otp: 'OTP',
+    Face: 'FACE',
+    Fingerprint: 'FINGERPRINT',
+} as const;
+
+export type AuthenticationPolicyResultMfaMethodsEnum = typeof AuthenticationPolicyResultMfaMethodsEnum[keyof typeof AuthenticationPolicyResultMfaMethodsEnum];
