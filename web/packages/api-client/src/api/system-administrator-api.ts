@@ -21,17 +21,31 @@ import { DUMMY_BASE_URL, assertParamExists, setApiKeyToObject, setBasicAuthToObj
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS, type RequestArgs, BaseAPI, RequiredError, operationServerMap } from '../base';
 // @ts-ignore
+import type { AdminRoleCreateParam } from '../models';
+// @ts-ignore
+import type { AdminRoleUpdateParam } from '../models';
+// @ts-ignore
+import type { AdministratorAssignRolesParam } from '../models';
+// @ts-ignore
 import type { AdministratorCreateParam } from '../models';
 // @ts-ignore
 import type { AdministratorResetPasswordParam } from '../models';
 // @ts-ignore
 import type { AdministratorUpdateParam } from '../models';
 // @ts-ignore
+import type { ApiRestResultAdminCurrentPermissionResult } from '../models';
+// @ts-ignore
+import type { ApiRestResultAdminRoleResult } from '../models';
+// @ts-ignore
 import type { ApiRestResultAdministratorResult } from '../models';
 // @ts-ignore
 import type { ApiRestResultBoolean } from '../models';
 // @ts-ignore
+import type { ApiRestResultListAdminPermissionGroupResult } from '../models';
+// @ts-ignore
 import type { ApiRestResultPageAdministratorListResult } from '../models';
+// @ts-ignore
+import type { ApiRestResultPageAdminRoleResult } from '../models';
 // @ts-ignore
 import type { Filter } from '../models';
 // @ts-ignore
@@ -403,6 +417,356 @@ export const SystemAdministratorApiAxiosParamCreator = function (configuration?:
                 options: localVarRequestOptions,
             };
         },
+        /**
+         *
+         * @summary List administrator roles
+         * @param {number} [current] Current page, defaults to the first page
+         * @param {number} [pageSize] Page size, defaults to ten
+         * @param {string} [name] Role name
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorGetRoleList: async (current?: number, pageSize?: number, name?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/role/list`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (current !== undefined) {
+                localVarQueryParameter['current'] = current;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
+
+            if (name !== undefined) {
+                localVarQueryParameter['name'] = name;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Get administrator role
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorGetRole: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtAdministratorGetRole', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/role/get/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Create administrator role
+         * @param {AdminRoleCreateParam} adminRoleCreateParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorCreateRole: async (adminRoleCreateParam: AdminRoleCreateParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'adminRoleCreateParam' is not null or undefined
+            assertParamExists('mgtAdministratorCreateRole', 'adminRoleCreateParam', adminRoleCreateParam)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/role/create`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(adminRoleCreateParam, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Update administrator role
+         * @param {string} id
+         * @param {AdminRoleUpdateParam} adminRoleUpdateParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorUpdateRole: async (id: string, adminRoleUpdateParam: AdminRoleUpdateParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtAdministratorUpdateRole', 'id', id)
+            // verify required parameter 'adminRoleUpdateParam' is not null or undefined
+            assertParamExists('mgtAdministratorUpdateRole', 'adminRoleUpdateParam', adminRoleUpdateParam)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/role/update/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(adminRoleUpdateParam, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Delete administrator role
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorDeleteRole: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtAdministratorDeleteRole', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/role/delete/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Enable administrator role
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorEnableRole: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtAdministratorEnableRole', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/role/enable/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Disable administrator role
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorDisableRole: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'id' is not null or undefined
+            assertParamExists('mgtAdministratorDisableRole', 'id', id)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/role/disable/{id}`
+                .replace('{id}', encodeURIComponent(String(id)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary List administrator permissions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorGetPermissionList: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/permission/list`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Get current administrator permissions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorGetCurrentPermissions: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/current`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Assign administrator roles
+         * @param {AdministratorAssignRolesParam} administratorAssignRolesParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorAssignRoles: async (administratorAssignRolesParam: AdministratorAssignRolesParam, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'administratorAssignRolesParam' is not null or undefined
+            assertParamExists('mgtAdministratorAssignRoles', 'administratorAssignRolesParam', administratorAssignRolesParam)
+            const localVarPath = `/apis/brainid.tolim.cn/v1/setting/administrator/assign_roles`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(administratorAssignRolesParam, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -538,6 +902,137 @@ export const SystemAdministratorApiFp = function(configuration?: Configuration) 
             const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorUpdateAdministrator']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
+        /**
+         *
+         * @summary List administrator roles
+         * @param {number} [current] Current page, defaults to the first page
+         * @param {number} [pageSize] Page size, defaults to ten
+         * @param {string} [name] Role name
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtAdministratorGetRoleList(current?: number, pageSize?: number, name?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageAdminRoleResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorGetRoleList(current, pageSize, name, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorGetRoleList']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Get administrator role
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtAdministratorGetRole(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultAdminRoleResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorGetRole(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorGetRole']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Create administrator role
+         * @param {AdminRoleCreateParam} adminRoleCreateParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtAdministratorCreateRole(adminRoleCreateParam: AdminRoleCreateParam, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultAdminRoleResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorCreateRole(adminRoleCreateParam, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorCreateRole']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Update administrator role
+         * @param {string} id
+         * @param {AdminRoleUpdateParam} adminRoleUpdateParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtAdministratorUpdateRole(id: string, adminRoleUpdateParam: AdminRoleUpdateParam, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultAdminRoleResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorUpdateRole(id, adminRoleUpdateParam, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorUpdateRole']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Delete administrator role
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtAdministratorDeleteRole(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorDeleteRole(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorDeleteRole']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Enable administrator role
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtAdministratorEnableRole(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorEnableRole(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorEnableRole']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Disable administrator role
+         * @param {string} id
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtAdministratorDisableRole(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorDisableRole(id, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorDisableRole']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary List administrator permissions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtAdministratorGetPermissionList(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultListAdminPermissionGroupResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorGetPermissionList(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorGetPermissionList']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Get current administrator permissions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtAdministratorGetCurrentPermissions(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultAdminCurrentPermissionResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorGetCurrentPermissions(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorGetCurrentPermissions']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
+         * @summary Assign administrator roles
+         * @param {AdministratorAssignRolesParam} administratorAssignRolesParam
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtAdministratorAssignRoles(administratorAssignRolesParam: AdministratorAssignRolesParam, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtAdministratorAssignRoles(administratorAssignRolesParam, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SystemAdministratorApi.mgtAdministratorAssignRoles']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
     }
 };
 
@@ -636,6 +1131,104 @@ export const SystemAdministratorApiFactory = function (configuration?: Configura
          */
         mgtAdministratorUpdateAdministrator(requestParameters: SystemAdministratorApiMgtAdministratorUpdateAdministratorRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
             return localVarFp.mgtAdministratorUpdateAdministrator(requestParameters.administratorUpdateParam, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary List administrator roles
+         * @param {SystemAdministratorApiMgtAdministratorGetRoleListRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorGetRoleList(requestParameters: SystemAdministratorApiMgtAdministratorGetRoleListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageAdminRoleResult> {
+            return localVarFp.mgtAdministratorGetRoleList(requestParameters.current, requestParameters.pageSize, requestParameters.name, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Get administrator role
+         * @param {SystemAdministratorApiMgtAdministratorGetRoleRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorGetRole(requestParameters: SystemAdministratorApiMgtAdministratorGetRoleRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultAdminRoleResult> {
+            return localVarFp.mgtAdministratorGetRole(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Create administrator role
+         * @param {SystemAdministratorApiMgtAdministratorCreateRoleRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorCreateRole(requestParameters: SystemAdministratorApiMgtAdministratorCreateRoleRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultAdminRoleResult> {
+            return localVarFp.mgtAdministratorCreateRole(requestParameters.adminRoleCreateParam, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Update administrator role
+         * @param {SystemAdministratorApiMgtAdministratorUpdateRoleRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorUpdateRole(requestParameters: SystemAdministratorApiMgtAdministratorUpdateRoleRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultAdminRoleResult> {
+            return localVarFp.mgtAdministratorUpdateRole(requestParameters.id, requestParameters.adminRoleUpdateParam, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Delete administrator role
+         * @param {SystemAdministratorApiMgtAdministratorDeleteRoleRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorDeleteRole(requestParameters: SystemAdministratorApiMgtAdministratorDeleteRoleRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.mgtAdministratorDeleteRole(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Enable administrator role
+         * @param {SystemAdministratorApiMgtAdministratorEnableRoleRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorEnableRole(requestParameters: SystemAdministratorApiMgtAdministratorEnableRoleRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.mgtAdministratorEnableRole(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Disable administrator role
+         * @param {SystemAdministratorApiMgtAdministratorDisableRoleRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorDisableRole(requestParameters: SystemAdministratorApiMgtAdministratorDisableRoleRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.mgtAdministratorDisableRole(requestParameters.id, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary List administrator permissions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorGetPermissionList(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultListAdminPermissionGroupResult> {
+            return localVarFp.mgtAdministratorGetPermissionList(options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Get current administrator permissions
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorGetCurrentPermissions(options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultAdminCurrentPermissionResult> {
+            return localVarFp.mgtAdministratorGetCurrentPermissions(options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Assign administrator roles
+         * @param {SystemAdministratorApiMgtAdministratorAssignRolesRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtAdministratorAssignRoles(requestParameters: SystemAdministratorApiMgtAdministratorAssignRolesRequest, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.mgtAdministratorAssignRoles(requestParameters.administratorAssignRolesParam, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -754,6 +1347,77 @@ export interface SystemAdministratorApiMgtAdministratorUpdateAdministratorReques
 }
 
 /**
+ * Request parameters for mgtAdministratorGetRoleList operation in SystemAdministratorApi.
+ */
+export interface SystemAdministratorApiMgtAdministratorGetRoleListRequest {
+    /**
+     * Current page, defaults to the first page
+     */
+    readonly current?: number
+
+    /**
+     * Page size, defaults to ten
+     */
+    readonly pageSize?: number
+
+    /**
+     * Role name
+     */
+    readonly name?: string
+}
+
+/**
+ * Request parameters for mgtAdministratorGetRole operation in SystemAdministratorApi.
+ */
+export interface SystemAdministratorApiMgtAdministratorGetRoleRequest {
+    readonly id: string
+}
+
+/**
+ * Request parameters for mgtAdministratorCreateRole operation in SystemAdministratorApi.
+ */
+export interface SystemAdministratorApiMgtAdministratorCreateRoleRequest {
+    readonly adminRoleCreateParam: AdminRoleCreateParam
+}
+
+/**
+ * Request parameters for mgtAdministratorUpdateRole operation in SystemAdministratorApi.
+ */
+export interface SystemAdministratorApiMgtAdministratorUpdateRoleRequest {
+    readonly id: string
+
+    readonly adminRoleUpdateParam: AdminRoleUpdateParam
+}
+
+/**
+ * Request parameters for mgtAdministratorDeleteRole operation in SystemAdministratorApi.
+ */
+export interface SystemAdministratorApiMgtAdministratorDeleteRoleRequest {
+    readonly id: string
+}
+
+/**
+ * Request parameters for mgtAdministratorEnableRole operation in SystemAdministratorApi.
+ */
+export interface SystemAdministratorApiMgtAdministratorEnableRoleRequest {
+    readonly id: string
+}
+
+/**
+ * Request parameters for mgtAdministratorDisableRole operation in SystemAdministratorApi.
+ */
+export interface SystemAdministratorApiMgtAdministratorDisableRoleRequest {
+    readonly id: string
+}
+
+/**
+ * Request parameters for mgtAdministratorAssignRoles operation in SystemAdministratorApi.
+ */
+export interface SystemAdministratorApiMgtAdministratorAssignRolesRequest {
+    readonly administratorAssignRolesParam: AdministratorAssignRolesParam
+}
+
+/**
  * SystemAdministratorApi - object-oriented interface
  */
 export class SystemAdministratorApi extends BaseAPI {
@@ -854,6 +1518,114 @@ export class SystemAdministratorApi extends BaseAPI {
      */
     public mgtAdministratorUpdateAdministrator(requestParameters: SystemAdministratorApiMgtAdministratorUpdateAdministratorRequest, options?: RawAxiosRequestConfig) {
         return SystemAdministratorApiFp(this.configuration).mgtAdministratorUpdateAdministrator(requestParameters.administratorUpdateParam, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary List administrator roles
+     * @param {SystemAdministratorApiMgtAdministratorGetRoleListRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtAdministratorGetRoleList(requestParameters: SystemAdministratorApiMgtAdministratorGetRoleListRequest = {}, options?: RawAxiosRequestConfig) {
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorGetRoleList(requestParameters.current, requestParameters.pageSize, requestParameters.name, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Get administrator role
+     * @param {SystemAdministratorApiMgtAdministratorGetRoleRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtAdministratorGetRole(requestParameters: SystemAdministratorApiMgtAdministratorGetRoleRequest, options?: RawAxiosRequestConfig) {
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorGetRole(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Create administrator role
+     * @param {SystemAdministratorApiMgtAdministratorCreateRoleRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtAdministratorCreateRole(requestParameters: SystemAdministratorApiMgtAdministratorCreateRoleRequest, options?: RawAxiosRequestConfig) {
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorCreateRole(requestParameters.adminRoleCreateParam, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Update administrator role
+     * @param {SystemAdministratorApiMgtAdministratorUpdateRoleRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtAdministratorUpdateRole(requestParameters: SystemAdministratorApiMgtAdministratorUpdateRoleRequest, options?: RawAxiosRequestConfig) {
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorUpdateRole(requestParameters.id, requestParameters.adminRoleUpdateParam, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Delete administrator role
+     * @param {SystemAdministratorApiMgtAdministratorDeleteRoleRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtAdministratorDeleteRole(requestParameters: SystemAdministratorApiMgtAdministratorDeleteRoleRequest, options?: RawAxiosRequestConfig) {
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorDeleteRole(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Enable administrator role
+     * @param {SystemAdministratorApiMgtAdministratorEnableRoleRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtAdministratorEnableRole(requestParameters: SystemAdministratorApiMgtAdministratorEnableRoleRequest, options?: RawAxiosRequestConfig) {
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorEnableRole(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Disable administrator role
+     * @param {SystemAdministratorApiMgtAdministratorDisableRoleRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtAdministratorDisableRole(requestParameters: SystemAdministratorApiMgtAdministratorDisableRoleRequest, options?: RawAxiosRequestConfig) {
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorDisableRole(requestParameters.id, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary List administrator permissions
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtAdministratorGetPermissionList(options?: RawAxiosRequestConfig) {
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorGetPermissionList(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Get current administrator permissions
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtAdministratorGetCurrentPermissions(options?: RawAxiosRequestConfig) {
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorGetCurrentPermissions(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Assign administrator roles
+     * @param {SystemAdministratorApiMgtAdministratorAssignRolesRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtAdministratorAssignRoles(requestParameters: SystemAdministratorApiMgtAdministratorAssignRolesRequest, options?: RawAxiosRequestConfig) {
+        return SystemAdministratorApiFp(this.configuration).mgtAdministratorAssignRoles(requestParameters.administratorAssignRolesParam, options).then((request) => request(this.axios, this.basePath));
     }
 }
 
