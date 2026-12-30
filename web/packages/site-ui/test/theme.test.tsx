@@ -3,13 +3,17 @@ import '@testing-library/jest-dom/vitest';
 import { createI18n } from '@brainid/site-i18n';
 import { I18nProvider } from '@brainid/site-i18n/react';
 import { message } from 'antd';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { siteUiLocales } from '../src/locales';
 import { SiteThemeProvider } from '../src/theme/provider';
-import { getSiteThemeConfig, useThemeStore } from '../src/theme/theme';
+import {
+  SITE_ACCENT_CSS_VARIABLES,
+  getSiteThemeConfig,
+  useThemeStore
+} from '../src/theme/theme';
 import { ThemeToggle } from '../src/theme/theme-toggle';
 
 const originalMatchMedia = window.matchMedia;
@@ -45,9 +49,12 @@ function renderToggle() {
 
 beforeEach(() => {
   window.localStorage.clear();
-  useThemeStore.setState({ mode: 'system' });
+  useThemeStore.setState({ mode: 'system', explicit: false, primaryColor: '' });
   mockPrefersDark(false);
   document.documentElement.removeAttribute('data-theme');
+  for (const name of SITE_ACCENT_CSS_VARIABLES) {
+    document.documentElement.style.removeProperty(name);
+  }
 });
 
 afterEach(() => {
@@ -112,6 +119,38 @@ describe('site theme foundation', () => {
 
     expect(useThemeStore.getState().mode).toBe('system');
     expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
+  it('overrides accent tokens with a valid configured primary color without changing dark surfaces', () => {
+    const light = getSiteThemeConfig('light', '#1a66ff');
+    const dark = getSiteThemeConfig('dark', '#1a66ff');
+
+    expect(light.token?.colorPrimary).toBe('#1a66ff');
+    expect(dark.token?.colorPrimary).toBe('#1a66ff');
+    expect(dark.token?.colorBgLayout).toBe('#141414');
+    expect(light.token?.colorBgLayout).toBe('#f9f8f4');
+    expect(getSiteThemeConfig('light', 'not-a-color').token?.colorPrimary).toBe('#ff7f16');
+    expect(getSiteThemeConfig('dark', '#12345').token?.colorPrimary).toBe('#ff9d4d');
+  });
+
+  it('sets and clears the configured accent CSS variables', async () => {
+    useThemeStore.setState({ mode: 'light', explicit: true, primaryColor: '#1a66ff' });
+    render(
+      <SiteThemeProvider>
+        <span>content</span>
+      </SiteThemeProvider>
+    );
+
+    expect(document.documentElement.style.getPropertyValue('--brainid-accent')).toBe('#1a66ff');
+    expect(document.documentElement.style.getPropertyValue('--brainid-accent-soft')).not.toBe('');
+
+    act(() => {
+      useThemeStore.setState({ primaryColor: '' });
+    });
+
+    await waitFor(() => {
+      expect(document.documentElement.style.getPropertyValue('--brainid-accent')).toBe('');
+    });
   });
 
   it('renders static feedback inside the resolved theme', async () => {

@@ -3,7 +3,13 @@ import type { ConfigProviderProps } from 'antd';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
-import { getSiteThemeConfig, resolveThemeMode, useThemeStore } from './theme';
+import {
+  SITE_ACCENT_CSS_VARIABLES,
+  getSiteAccentCssVariables,
+  getSiteThemeConfig,
+  resolveThemeMode,
+  useThemeStore
+} from './theme';
 import type { ResolvedTheme } from './theme';
 import './tokens.css';
 
@@ -47,11 +53,25 @@ export interface SiteThemeProviderProps {
 
 export function SiteThemeProvider({ children, locale }: SiteThemeProviderProps): ReactElement {
   const resolved = useResolvedTheme();
-  const themeConfig = useMemo(() => getSiteThemeConfig(resolved), [resolved]);
+  const primaryColor = useThemeStore((state) => state.primaryColor);
+  const themeConfig = useMemo(
+    () => getSiteThemeConfig(resolved, primaryColor),
+    [primaryColor, resolved]
+  );
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = resolved;
-    document.documentElement.style.colorScheme = resolved;
+    const root = document.documentElement;
+    root.dataset.theme = resolved;
+    root.style.colorScheme = resolved;
+    const accentVariables = getSiteAccentCssVariables(resolved, primaryColor);
+    for (const name of SITE_ACCENT_CSS_VARIABLES) {
+      const value = accentVariables?.[name];
+      if (value) {
+        root.style.setProperty(name, value);
+      } else {
+        root.style.removeProperty(name);
+      }
+    }
     ConfigProvider.config({
       holderRender: (children) => (
         <ConfigProvider locale={locale} theme={themeConfig}>
@@ -62,7 +82,7 @@ export function SiteThemeProvider({ children, locale }: SiteThemeProviderProps):
     return () => {
       ConfigProvider.config({ holderRender: undefined });
     };
-  }, [locale, resolved, themeConfig]);
+  }, [locale, primaryColor, resolved, themeConfig]);
 
   return (
     <ConfigProvider locale={locale} theme={themeConfig}>

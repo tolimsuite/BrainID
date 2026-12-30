@@ -5,6 +5,7 @@ import type {
   ChangeEmailRequest,
   ChangePasswordRequest,
   ChangePhoneRequest,
+  OnlineSession,
   PrepareChangeEmailRequest,
   PrepareChangePasswordRequest,
   PrepareChangePhoneRequest,
@@ -84,4 +85,19 @@ export async function uploadAvatar(file: File): Promise<string | undefined> {
   const { data } = await apiClient.storageFiles.communalStorageFileUploadFile({ file });
   const result = data.success ? (data.result as unknown as string | undefined) : undefined;
   return typeof result === 'string' && result ? result : undefined;
+}
+
+export async function fetchOnlineSessions(): Promise<OnlineSession[]> {
+  const { data } = await apiClient.sessionManagement.ucSessionManageList({});
+  return data.success ? (data.result ?? []) : [];
+}
+
+export async function removeSessionDevice(deviceId: string): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.sessionManagement.ucSessionManageRemoveDevice({ deviceId });
+  return data;
+}
+
+export async function removeSession(sessionId: string): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.sessionManagement.ucSessionManageRemove({ sessionIds: sessionId });
+  return data;
 }
