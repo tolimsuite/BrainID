@@ -17,6 +17,9 @@ export default {
   'pages.app.config.detail.config.enabled': 'Application Status',
   'pages.app.config.detail.config.type': 'Application Type',
   'pages.app.config.detail.config.group': 'Application Group',
+  'pages.app.config.detail.config.require_auth_consent': 'Login authorization confirmation',
+  'pages.app.config.detail.config.require_auth_consent.extra':
+    'When enabled, users must first confirm the authorization on the application authorization page before they can sign in to the application.',
   'pages.app.config.detail.config.type.value_enum.custom_made': 'Custom Application',
   'pages.app.config.detail.config.type.value_enum.standard': 'Standard Application',
   'pages.app.config.detail.config.type.value_enum.self_developed': 'Self-developed Application',
@@ -69,13 +72,15 @@ export default {
   'pages.app.config.detail.protocol_config': 'Protocol Configuration',
   'pages.app.config.detail.protocol_config.common.authorization_type': 'Authorization Scope',
   'pages.app.config.detail.protocol_config.common.authorization_type.extra':
-    'If manual authorization is selected, permissions must be assigned in Access Authorization.',
+    'If manual authorization is selected, permissions must be assigned in Access Authorization. If approval authorization is selected, users must submit an access request and are granted access automatically once an administrator approves it.',
   'pages.app.config.detail.protocol_config.common.authorization_type.rule.0.message':
     'Please select the authorization scope',
   'pages.app.config.detail.protocol_config.common.authorization_type.option.0':
     'Manual Authorization',
   'pages.app.config.detail.protocol_config.common.authorization_type.option.1':
     'All Members',
+  'pages.app.config.detail.protocol_config.common.authorization_type.option.2':
+    'Approval authorization',
   'pages.app.config.detail.protocol_config.form': 'Form Fill Single Sign-On',
   'pages.app.config.detail.protocol_config.form.login_url': 'Login Submit URL',
   'pages.app.config.detail.protocol_config.form.login_url.placeholder':

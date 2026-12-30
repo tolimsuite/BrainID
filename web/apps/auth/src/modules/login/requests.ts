@@ -4,6 +4,7 @@ import type { AuthResultEnvelope } from '@brainid/site-authentication';
 import { aesGcmEncrypt } from '@brainid/site-utils';
 
 import { authService } from '../../requests';
+import { resolvePostLoginRedirect } from './model';
 
 export { authService };
 
@@ -133,5 +134,12 @@ export function redirectTo(url: string): void {
 }
 
 export function redirectToContinue(): void {
+  if (typeof window !== 'undefined') {
+    const redirect = resolvePostLoginRedirect(window.location.search, window.location.pathname);
+    if (redirect) {
+      redirectTo(redirect);
+      return;
+    }
+  }
   redirectTo(`${apiBasePath}/login/continue`);
 }

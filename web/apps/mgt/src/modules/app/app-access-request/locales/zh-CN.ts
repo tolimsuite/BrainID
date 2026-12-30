@@ -1,0 +1,25 @@
+export default {
+  'pages.app.access_request.desc':
+    '管理用户提交的应用访问申请，审批通过后系统会自动为申请人授予该应用的访问权限。',
+  'pages.app.access_request.column.applicant': '申请人',
+  'pages.app.access_request.column.application': '应用',
+  'pages.app.access_request.column.reason': '申请理由',
+  'pages.app.access_request.column.status': '审批状态',
+  'pages.app.access_request.column.review_remark': '审批意见',
+  'pages.app.access_request.column.reviewer': '审批人',
+  'pages.app.access_request.column.create_time': '申请时间',
+  'pages.app.access_request.column.reviewed_time': '审批时间',
+  'pages.app.access_request.column.actions': '操作',
+  'pages.app.access_request.search.username.placeholder': '请输入申请人用户名',
+  'pages.app.access_request.search.app_name.placeholder': '请输入应用名称',
+  'pages.app.access_request.status.pending': '待审批',
+  'pages.app.access_request.status.approved': '已通过',
+  'pages.app.access_request.status.rejected': '已驳回',
+  'pages.app.access_request.status.cancelled': '已取消',
+  'pages.app.access_request.actions.approve': '通过',
+  'pages.app.access_request.actions.reject': '驳回',
+  'pages.app.access_request.modal.approve.title': '通过访问申请',
+  'pages.app.access_request.modal.reject.title': '驳回访问申请',
+  'pages.app.access_request.modal.remark': '审批意见',
+  'pages.app.access_request.modal.remark.placeholder': '请输入审批意见（选填，最多 500 个字符）'
+};

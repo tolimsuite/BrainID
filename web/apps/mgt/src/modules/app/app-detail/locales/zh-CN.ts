@@ -16,6 +16,9 @@ export default {
   'pages.app.config.detail.config.enabled': '应用状态',
   'pages.app.config.detail.config.type': '应用类型',
   'pages.app.config.detail.config.group': '应用分组',
+  'pages.app.config.detail.config.require_auth_consent': '登录授权确认',
+  'pages.app.config.detail.config.require_auth_consent.extra':
+    '开启后，用户登录该应用时需先在授权确认页面确认授权信息，确认通过后才能继续登录。',
   'pages.app.config.detail.config.type.value_enum.custom_made': '定制应用',
   'pages.app.config.detail.config.type.value_enum.standard': '标准应用',
   'pages.app.config.detail.config.type.value_enum.self_developed': '自研应用',
@@ -66,11 +69,12 @@ export default {
   'pages.app.config.detail.protocol_config': '协议配置',
   'pages.app.config.detail.protocol_config.common.authorization_type': '授权范围',
   'pages.app.config.detail.protocol_config.common.authorization_type.extra':
-    '若选择手动授权，需要在【访问授权】中进行权限分配。',
+    '若选择手动授权，需要在【访问授权】中进行权限分配；若选择审批授权，用户需提交访问申请，管理员审批通过后自动授权。',
   'pages.app.config.detail.protocol_config.common.authorization_type.rule.0.message':
     '请选择授权范围',
   'pages.app.config.detail.protocol_config.common.authorization_type.option.0': '手动授权',
   'pages.app.config.detail.protocol_config.common.authorization_type.option.1': '全员可访问',
+  'pages.app.config.detail.protocol_config.common.authorization_type.option.2': '审批授权',
   'pages.app.config.detail.protocol_config.form': '表单代填单点登录',
   'pages.app.config.detail.protocol_config.form.login_url': '登录提交URL',
   'pages.app.config.detail.protocol_config.form.login_url.placeholder': '请输入登录提交URL',

@@ -13,6 +13,7 @@ import appListLocales from '../../modules/app/app-list/locales/en-US';
 import appDetailLocales from '../../modules/app/app-detail/locales/en-US';
 import appCreateLocales from '../../modules/app/app-create/locales/en-US';
 import appGroupLocales from '../../modules/app/app-group/locales/en-US';
+import appAccessRequestLocales from '../../modules/app/app-access-request/locales/en-US';
 import auditLocales from '../../modules/audit/locales/en-US';
 import sessionLocales from '../../modules/monitor/session/locales/en-US';
 import securitySettingLocales from '../../modules/security/setting/locales/en-US';
@@ -45,6 +46,7 @@ export default {
   ...appDetailLocales,
   ...appCreateLocales,
   ...appGroupLocales,
+  ...appAccessRequestLocales,
   ...auditLocales,
   ...sessionLocales,
   ...securitySettingLocales,
@@ -121,6 +123,7 @@ export default {
   'menu.app': 'Applications',
   'menu.app.list': 'Application list',
   'menu.app.group': 'Application groups',
+  'menu.app.access_request': 'Access approvals',
   'menu.audit': 'Audit',
   'menu.session': 'Online Users',
   'menu.security': 'Security',

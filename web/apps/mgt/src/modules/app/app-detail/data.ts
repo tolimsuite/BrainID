@@ -11,6 +11,7 @@ export interface GetApp {
   initLoginUrl?: string;
   nameIdValueType?: string;
   authorizationType?: string;
+  requireAuthConsent?: boolean;
   enabled?: boolean;
   remark?: string;
   groupIds?: string[];

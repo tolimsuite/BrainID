@@ -8,7 +8,8 @@ export enum ConfigTabs {
 
 export enum SsoScope {
   AUTHORIZATION = 'authorization',
-  ALL_ACCESS = 'all_access'
+  ALL_ACCESS = 'all_access',
+  APPROVAL = 'approval'
 }
 
 export enum CertUsingType {

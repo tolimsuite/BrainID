@@ -154,6 +154,12 @@ const routes: AppRoute[] = [
             name: 'menu.app.group',
             permission: 'app:view',
             component: '@/modules/app/app-group'
+          },
+          {
+            path: '/app/access-request',
+            name: 'menu.app.access_request',
+            permission: 'app:view',
+            component: '@/modules/app/app-access-request'
           }
         ]
       },

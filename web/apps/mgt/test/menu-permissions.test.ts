@@ -24,6 +24,7 @@ describe('route permissions', () => {
       'account:identity_source:view'
     );
     expect(resolveRoutePermission('/app/list')).toBe('app:view');
+    expect(resolveRoutePermission('/app/access-request')).toBe('app:view');
     expect(resolveRoutePermission('/audit')).toBe('audit:view');
     expect(resolveRoutePermission('/authn/mfa')).toBe('authn:view');
     expect(resolveRoutePermission('/monitor/session')).toBe('session:view');
@@ -49,6 +50,7 @@ describe('route permissions', () => {
     const paths = collectPaths(menu);
 
     expect(paths).toContain('/app/list');
+    expect(paths).toContain('/app/access-request');
     expect(paths).toContain('/account/user');
     expect(paths).not.toContain('/account/user-group');
     expect(paths).not.toContain('/account/identity-source');
