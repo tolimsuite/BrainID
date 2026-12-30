@@ -1,10 +1,12 @@
 pub mod account;
+pub mod admin;
 pub mod app;
 pub mod authn;
 pub(crate) mod big_integer;
 pub(crate) mod duration;
 pub mod identitysource;
 pub mod message;
+pub mod password_policy;
 pub mod setting;
 
 #[cfg(test)]

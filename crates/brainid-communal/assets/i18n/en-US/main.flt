@@ -2660,3 +2660,8 @@ display-audit-event-setting-upload_system_icon = Upload system icon
 display-audit-event-setting-restore_system_defaults = Restore system defaults
 display-audit-target_type-system_config = System configuration
 display-audit-resource-system = System configuration
+# ---- gap:password-policy ----
+# ---- gap:admin-rbac ----
+# ---- gap:mfa ----
+# ---- gap:session ----
+# ---- gap:ui-config ----

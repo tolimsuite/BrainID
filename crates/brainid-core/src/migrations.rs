@@ -61,6 +61,10 @@ const MIGRATION_FILES: &[(&str, &str)] = &[
         "db/1.8.0-changelog.xml",
         include_str!("../../../migrations/db/1.8.0-changelog.xml"),
     ),
+    (
+        "db/1.9.0-changelog.xml",
+        include_str!("../../../migrations/db/1.9.0-changelog.xml"),
+    ),
 ];
 
 const MIGRATION_LOCK_KEY: i64 = 0x0042_5241_494e_4944;

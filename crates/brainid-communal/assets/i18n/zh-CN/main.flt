@@ -2660,3 +2660,8 @@ display-audit-event-setting-upload_system_icon = 上传系统图标
 display-audit-event-setting-restore_system_defaults = 恢复系统默认配置
 display-audit-target_type-system_config = 系统配置
 display-audit-resource-system = 系统配置
+# ---- gap:password-policy ----
+# ---- gap:admin-rbac ----
+# ---- gap:mfa ----
+# ---- gap:session ----
+# ---- gap:ui-config ----

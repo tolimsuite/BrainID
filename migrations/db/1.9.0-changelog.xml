@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.9.0-password-policy-mfa-rbac">
+        <sql>CREATE TABLE ${brainid_table_prefix}password_policies (id_ VARCHAR(64) NOT NULL PRIMARY KEY, name_ VARCHAR(128) NOT NULL, priority_ INTEGER NOT NULL DEFAULT 100, user_scope VARCHAR(16) NOT NULL, password_biggest_length INTEGER, password_least_length INTEGER, password_complexity VARCHAR(8), custom_weak_password TEXT, weak_password_check BOOLEAN, include_account_check BOOLEAN, not_same_chars INTEGER, history_password_check BOOLEAN, history_password_check_count INTEGER, illegal_sequence_check BOOLEAN, password_valid_days INTEGER, password_valid_warn_before_days INTEGER, is_enabled BOOLEAN NOT NULL DEFAULT TRUE, create_by VARCHAR(64) NOT NULL, create_time TIMESTAMP NOT NULL, update_by VARCHAR(64) NOT NULL, update_time TIMESTAMP NOT NULL, remark_ TEXT, is_deleted BOOLEAN DEFAULT FALSE)</sql>
+        <sql>CREATE INDEX idx_password_policies_enabled_priority ON ${brainid_table_prefix}password_policies (is_enabled, priority_, create_time)</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}password_policy_subjects (id_ VARCHAR(64) NOT NULL PRIMARY KEY, policy_id VARCHAR(64) NOT NULL, subject_type VARCHAR(20) NOT NULL, subject_id VARCHAR(64) NOT NULL, excluded BOOLEAN NOT NULL DEFAULT FALSE, create_by VARCHAR(64) NOT NULL, create_time TIMESTAMP NOT NULL, update_by VARCHAR(64) NOT NULL, update_time TIMESTAMP NOT NULL, remark_ TEXT, is_deleted BOOLEAN DEFAULT FALSE)</sql>
+        <sql>CREATE INDEX idx_password_policy_subjects_policy ON ${brainid_table_prefix}password_policy_subjects (policy_id)</sql>
+        <sql>CREATE INDEX idx_password_policy_subjects_subject ON ${brainid_table_prefix}password_policy_subjects (subject_type, subject_id)</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}password_policy_subjects ADD CONSTRAINT fk_password_policy_subjects_policy FOREIGN KEY (policy_id) REFERENCES ${brainid_table_prefix}password_policies (id_) ON DELETE CASCADE</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}authentication_policies ADD COLUMN mfa_methods VARCHAR(128)</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}admin_roles (id_ VARCHAR(64) NOT NULL PRIMARY KEY, name_ VARCHAR(128) NOT NULL, code_ VARCHAR(64) NOT NULL, description TEXT, is_builtin BOOLEAN NOT NULL DEFAULT FALSE, is_enabled BOOLEAN NOT NULL DEFAULT TRUE, create_by VARCHAR(64) NOT NULL, create_time TIMESTAMP NOT NULL, update_by VARCHAR(64) NOT NULL, update_time TIMESTAMP NOT NULL, remark_ TEXT, is_deleted BOOLEAN DEFAULT FALSE)</sql>
+        <sql>CREATE UNIQUE INDEX uq_admin_roles_code ON ${brainid_table_prefix}admin_roles (code_)</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}admin_role_permissions (id_ VARCHAR(64) NOT NULL PRIMARY KEY, role_id VARCHAR(64) NOT NULL, permission_code VARCHAR(128) NOT NULL, create_time TIMESTAMP NOT NULL, update_time TIMESTAMP NOT NULL)</sql>
+        <sql>CREATE UNIQUE INDEX uq_admin_role_permissions_role_code ON ${brainid_table_prefix}admin_role_permissions (role_id, permission_code)</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}admin_role_permissions ADD CONSTRAINT fk_admin_role_permissions_role FOREIGN KEY (role_id) REFERENCES ${brainid_table_prefix}admin_roles (id_) ON DELETE CASCADE</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}admin_user_roles (id_ VARCHAR(64) NOT NULL PRIMARY KEY, user_id VARCHAR(64) NOT NULL, role_id VARCHAR(64) NOT NULL, create_time TIMESTAMP NOT NULL, update_time TIMESTAMP NOT NULL)</sql>
+        <sql>CREATE UNIQUE INDEX uq_admin_user_roles_user_role ON ${brainid_table_prefix}admin_user_roles (user_id, role_id)</sql>
+        <sql>CREATE INDEX idx_admin_user_roles_role ON ${brainid_table_prefix}admin_user_roles (role_id)</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}admin_user_roles ADD CONSTRAINT fk_admin_user_roles_user FOREIGN KEY (user_id) REFERENCES ${brainid_table_prefix}user (id_) ON DELETE CASCADE</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}admin_user_roles ADD CONSTRAINT fk_admin_user_roles_role FOREIGN KEY (role_id) REFERENCES ${brainid_table_prefix}admin_roles (id_) ON DELETE CASCADE</sql>
+        <sql>INSERT INTO ${brainid_table_prefix}admin_roles (id_, name_, code_, description, is_builtin, is_enabled, create_by, create_time, update_by, update_time, is_deleted) VALUES ('builtin-super-admin', 'Super Administrator', 'super_admin', 'Full access to the administration console', TRUE, TRUE, 'SYSTEM', CURRENT_TIMESTAMP, 'SYSTEM', CURRENT_TIMESTAMP, FALSE)</sql>
+        <sql>INSERT INTO ${brainid_table_prefix}admin_role_permissions (id_, role_id, permission_code, create_time, update_time) VALUES (MD5('admin_role_perm:builtin-super-admin:*'), 'builtin-super-admin', '*', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)</sql>
+        <sql>INSERT INTO ${brainid_table_prefix}admin_user_roles (id_, user_id, role_id, create_time, update_time) SELECT MD5('admin_user_role:' || u.id_ || ':builtin-super-admin'), u.id_, 'builtin-super-admin', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM ${brainid_table_prefix}user u WHERE u.user_type = 'admin' AND (u.is_deleted IS NULL OR u.is_deleted = FALSE)</sql>
+    </changeSet>
+</databaseChangeLog>
