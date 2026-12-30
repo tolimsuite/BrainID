@@ -20,6 +20,11 @@ export interface RemoveSessionByDeviceParams {
   deviceId: string;
 }
 
+export interface RemoveAllByUserParams {
+  userId?: string;
+  username?: string;
+}
+
 export async function getSessionList(
   query: SessionListQuery = {}
 ): Promise<{ list: SessionList[]; total: number }> {
@@ -53,5 +58,12 @@ export async function removeByDevice(
     username: params.username,
     deviceId: params.deviceId
   });
+  return data;
+}
+
+export async function removeAllByUser(
+  params: RemoveAllByUserParams
+): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.sessionManagement.mgtSessionManageRemoveAll(params);
   return data;
 }

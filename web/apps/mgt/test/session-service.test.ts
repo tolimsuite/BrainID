@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   ucSessionManageList: vi.fn(),
   ucSessionManageRemove: vi.fn(),
-  mgtSessionManageRemoveByDevice: vi.fn()
+  mgtSessionManageRemoveByDevice: vi.fn(),
+  mgtSessionManageRemoveAll: vi.fn()
 }));
 
 vi.mock('@brainid/api-client', () => ({
@@ -11,13 +12,15 @@ vi.mock('@brainid/api-client', () => ({
     sessionManagement: {
       ucSessionManageList: mocks.ucSessionManageList,
       ucSessionManageRemove: mocks.ucSessionManageRemove,
-      mgtSessionManageRemoveByDevice: mocks.mgtSessionManageRemoveByDevice
+      mgtSessionManageRemoveByDevice: mocks.mgtSessionManageRemoveByDevice,
+      mgtSessionManageRemoveAll: mocks.mgtSessionManageRemoveAll
     }
   }
 }));
 
 import {
   getSessionList,
+  removeAllByUser,
   removeByDevice,
   removeSessions
 } from '../src/modules/monitor/session/service';
@@ -26,6 +29,7 @@ beforeEach(() => {
   mocks.ucSessionManageList.mockReset();
   mocks.ucSessionManageRemove.mockReset();
   mocks.mgtSessionManageRemoveByDevice.mockReset();
+  mocks.mgtSessionManageRemoveAll.mockReset();
   mocks.ucSessionManageList.mockResolvedValue({
     data: { success: true, result: [] }
   });
@@ -33,6 +37,9 @@ beforeEach(() => {
     data: { success: true, result: true }
   });
   mocks.mgtSessionManageRemoveByDevice.mockResolvedValue({
+    data: { success: true, result: true }
+  });
+  mocks.mgtSessionManageRemoveAll.mockResolvedValue({
     data: { success: true, result: true }
   });
 });
@@ -78,5 +85,15 @@ describe('session service', () => {
       username: undefined,
       deviceId: 'device-1'
     });
+  });
+
+  it('terminates all sessions for a user through the administrator endpoint', async () => {
+    const result = await removeAllByUser({ userId: 'user-1', username: 'alice' });
+
+    expect(mocks.mgtSessionManageRemoveAll).toHaveBeenCalledWith({
+      userId: 'user-1',
+      username: 'alice'
+    });
+    expect(result).toEqual({ success: true, result: true });
   });
 });
