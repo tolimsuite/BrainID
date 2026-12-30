@@ -63,6 +63,29 @@ These instructions apply to the entire repository.
   definitions live in `brainid_custom_field` with `USER` and `ORGANIZATION` scopes and are
   validated by `brainid_core::custom_field`; user values are stored in `brainid_user.expand_` and
   organization values in `brainid_organization.custom_fields`.
+- Interactive application login uses a unified authorization confirmation page served by the auth
+  service at `/authorize` and backed by `/apis/brainid.tolim.cn/v1/authorize/{info,approve,deny,switch-account}`.
+  Every protocol (OIDC, SAML, CAS, JWT and Form) checks the application `require_auth_consent`
+  setting and the per-user, per-application consent record in `brainid_app_consent` before issuing
+  a ticket, code, assertion or JWT; first-party UC/MGT apps disable the confirmation. Pending
+  confirmation requests are stored in Redis under
+  `brainid:auth:consent:pending:v1:{token}` with a 600-second TTL.
+- Applications support three authorization types: manual (`authorization`), everyone
+  (`all_access`) and approval (`approval`). In approval mode, users browse the UC application
+  center (`/apps`) and submit or cancel requests under `/app/access_request/*`; administrators
+  review requests in MGT under `/app/access_request/{list,approve,reject}`. Approval automatically
+  creates or re-enables a `USER` entry in `brainid_app_access_policy`; request state lives in
+  `brainid_app_access_request` and changes are audited.
+- The user-center account area has six sections in order: My apps, Basic settings, Account binding,
+  Security settings, Device management and Login records; the top header keeps a capsule switch
+  between My account (`/account`) and the standalone App Center (`/apps`). My apps filters by all, signed-in or
+  never-signed-in applications with successful `brainid:event:app:sso` audit counts; successful
+  OIDC business-app authorization publishes that audit event. Device management aggregates active
+  BD-Token sessions per device (including the current device), and Login records reads
+  `brainid_audit` through `/account/login_records` with pagination. MGT online-session monitoring
+  merges all authentication and client sessions per user across devices into one row with
+  `sessionIds`, `deviceIds`, `appCodes` and `loginTypes`, and `DELETE /session/remove_all`
+  terminates all active sessions for a user except the current administrator session.
 - `apps/brainid-uc` and `apps/brainid-mgt` are OIDC clients of the auth service and keep local
   sessions; they never authenticate passwords directly. The UC reads its client secret from
   `BRAINID_AUTH_UC_CLIENT_SECRET` and the console from `BRAINID_AUTH_MGT_CLIENT_SECRET`;
