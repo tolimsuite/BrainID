@@ -67,6 +67,7 @@ pub fn app_get_result(
         template: entity.template.clone(),
         protocol: entity.protocol,
         authorization_type: entity.authorization_type,
+        require_auth_consent: entity.require_auth_consent,
         protocol_name,
         enabled: entity.enabled,
         create_time: entity.base.create_time,
@@ -88,6 +89,7 @@ pub fn app_update_patch(param: &AppUpdateParam) -> AppEntity {
         name: param.name.clone(),
         icon: param.icon.clone(),
         authorization_type: param.authorization_type,
+        require_auth_consent: param.require_auth_consent,
         open_api_scopes: param
             .open_api_scopes
             .clone()
@@ -131,6 +133,9 @@ pub fn merge_app_update(
     }
     if patch.authorization_type.is_some() {
         merged.authorization_type = patch.authorization_type;
+    }
+    if patch.require_auth_consent.is_some() {
+        merged.require_auth_consent = patch.require_auth_consent;
     }
     if param.remark.is_some() {
         merged.base.remark = patch.base.remark;
@@ -405,6 +410,47 @@ mod tests {
             Some(AuthorizationType::Authorization)
         );
         assert_eq!(merged.base.remark.as_deref(), Some("remark"));
+    }
+
+    #[test]
+    fn app_update_merges_require_auth_consent_and_allows_clearing_it() {
+        let existing = AppEntity {
+            require_auth_consent: Some(true),
+            ..Default::default()
+        };
+        let unchanged = merge_app_update(&existing, &AppUpdateParam::default()).unwrap();
+        assert_eq!(unchanged.require_auth_consent, Some(true));
+        let merged = merge_app_update(
+            &existing,
+            &AppUpdateParam {
+                require_auth_consent: Some(false),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(merged.require_auth_consent, Some(false));
+    }
+
+    #[test]
+    fn app_get_result_includes_require_auth_consent() {
+        let entity = AppEntity {
+            require_auth_consent: Some(false),
+            ..Default::default()
+        };
+        let result = app_get_result(&entity, Vec::new(), None, None);
+        assert_eq!(result.require_auth_consent, Some(false));
+        let value = serde_json::to_value(&result).unwrap();
+        assert_eq!(value["requireAuthConsent"], false);
+    }
+
+    #[test]
+    fn app_update_param_deserializes_require_auth_consent() {
+        let param: AppUpdateParam = serde_json::from_value(serde_json::json!({
+            "id": "app-1",
+            "requireAuthConsent": false
+        }))
+        .unwrap();
+        assert_eq!(param.require_auth_consent, Some(false));
     }
 
     #[test]

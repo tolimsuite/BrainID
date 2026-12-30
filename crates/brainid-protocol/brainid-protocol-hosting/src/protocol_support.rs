@@ -224,6 +224,16 @@ impl ProtocolRequest {
     pub fn is_html(&self) -> bool {
         is_html_request(header_str(&self.headers, &header::ACCEPT))
     }
+
+    pub fn resume_request(&self) -> crate::consent::ResumeRequest {
+        crate::consent::ResumeRequest::from_parts(
+            &self.method,
+            &self.path,
+            self.query.as_deref(),
+            header_str(&self.headers, &header::CONTENT_TYPE),
+            &self.body,
+        )
+    }
 }
 
 pub fn header_str<'a>(headers: &'a HeaderMap, name: &header::HeaderName) -> Option<&'a str> {
@@ -717,6 +727,41 @@ mod tests {
         );
         assert_eq!(first_parameter(&parameters, "empty"), Some(""));
         assert!(first_parameter(&parameters, "missing").is_none());
+    }
+
+    #[tokio::test]
+    async fn protocol_request_resume_preserves_method_path_query_and_form_fields() {
+        use axum::body::Body;
+
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri("/connect/app/saml/sso?RelayState=query")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(Body::from(
+                "SAMLRequest=abc%2Bdef&RelayState=body&_csrf=old-token",
+            ))
+            .unwrap();
+        let protocol_request = ProtocolRequest::from_request(request).await.unwrap();
+        let resume = protocol_request.resume_request();
+        assert_eq!(resume.method, "POST");
+        assert_eq!(resume.path, "/connect/app/saml/sso");
+        assert_eq!(resume.query.as_deref(), Some("RelayState=query"));
+        assert_eq!(
+            resume.fields,
+            vec![
+                crate::consent::FormField::new("SAMLRequest", "abc+def"),
+                crate::consent::FormField::new("RelayState", "body"),
+            ]
+        );
+        let get_request = Request::builder()
+            .uri("/connect/app/cas/login?service=https%3A%2F%2Fapp")
+            .body(Body::empty())
+            .unwrap();
+        let protocol_request = ProtocolRequest::from_request(get_request).await.unwrap();
+        let resume = protocol_request.resume_request();
+        assert_eq!(resume.method, "GET");
+        assert_eq!(resume.query.as_deref(), Some("service=https%3A%2F%2Fapp"));
+        assert!(resume.fields.is_empty());
     }
 
     #[test]

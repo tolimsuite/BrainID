@@ -6,8 +6,9 @@ use brainid_bd_token::session::{
 use brainid_core::error::CoreError;
 use brainid_core::security::session_termination::{
     RedisSessionNamespaceStore, SessionNamespaceStore, SessionRevokedNotifier,
-    expire_all_sessions_except, expire_session_with_notifier, find_sessions_for_username,
-    hash_session_id, notify_session_revoked, terminate_indexed_sessions_for_username,
+    expire_all_sessions_except, expire_session, expire_session_with_notifier,
+    find_sessions_for_username, hash_session_id, notify_session_revoked,
+    terminate_indexed_sessions_for_username,
 };
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
@@ -353,6 +354,75 @@ pub(crate) async fn terminate_bd_token_device_sessions(
     Ok(revoked)
 }
 
+pub(crate) async fn terminate_bd_token_sessions_for_user(
+    store: &SessionStore,
+    user_id: &str,
+    current_session_id: Option<&str>,
+) -> ApiResult<Vec<String>> {
+    let sessions = store
+        .list_active_sessions(&SessionFilter {
+            user_id: Some(user_id.to_string()),
+            ..SessionFilter::default()
+        })
+        .await
+        .map_err(session_operation_error)?;
+    let mut revoked = Vec::new();
+    for session in sessions {
+        if current_session_id == Some(session.session_id.as_str()) {
+            continue;
+        }
+        if store
+            .terminate_session(&session.session_id)
+            .await
+            .map_err(session_operation_error)?
+            .is_some()
+        {
+            revoked.push(session.session_id);
+        }
+    }
+    revoked.sort();
+    revoked.dedup();
+    Ok(revoked)
+}
+
+async fn terminate_legacy_mgt_sessions_except_with_store<S: SessionNamespaceStore + ?Sized>(
+    store: &S,
+    username: &str,
+    current_session_id: Option<&str>,
+    now: DateTime<Utc>,
+) -> Result<Vec<String>, CoreError> {
+    let sessions = find_sessions_for_username(store, MGT_SESSION_NAMESPACE, username, now).await?;
+    let mut revoked = Vec::new();
+    for session_id in sessions {
+        if current_session_id == Some(session_id.as_str()) {
+            continue;
+        }
+        expire_session(store, MGT_SESSION_NAMESPACE, username, &session_id).await?;
+        revoked.push(session_id);
+    }
+    revoked.sort();
+    revoked.dedup();
+    Ok(revoked)
+}
+
+pub(crate) async fn terminate_legacy_mgt_sessions_except(
+    state: &AppState,
+    username: &str,
+    current_session_id: Option<&str>,
+) -> ApiResult<Vec<String>> {
+    if username.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let store = RedisSessionNamespaceStore::new(state.redis.clone());
+    Ok(terminate_legacy_mgt_sessions_except_with_store(
+        &store,
+        username,
+        current_session_id,
+        Utc::now(),
+    )
+    .await?)
+}
+
 pub(crate) async fn notify_and_enqueue_revoked_sessions(state: &AppState, session_ids: &[String]) {
     let mut session_ids: Vec<String> = session_ids
         .iter()
@@ -492,6 +562,26 @@ mod tests {
         assert_eq!(terminated_auth_sessions, vec!["auth-1".to_string()]);
         assert!(!store.has_session(AUTH_SESSION_NAMESPACE, "auth-1"));
         assert!(!store.has_session(MGT_SESSION_NAMESPACE, "mgt-1"));
+        assert!(store.has_session(MGT_SESSION_NAMESPACE, "mgt-2"));
+    }
+
+    #[tokio::test]
+    async fn terminates_legacy_mgt_sessions_except_the_current_session() {
+        let store = MemoryStore::default();
+        store.add_session(MGT_SESSION_NAMESPACE, "mgt-1", "alice");
+        store.add_session(MGT_SESSION_NAMESPACE, "mgt-current", "alice");
+        store.add_session(MGT_SESSION_NAMESPACE, "mgt-2", "bob");
+        let revoked = terminate_legacy_mgt_sessions_except_with_store(
+            &store,
+            "alice",
+            Some("mgt-current"),
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(revoked, vec!["mgt-1".to_string()]);
+        assert!(!store.has_session(MGT_SESSION_NAMESPACE, "mgt-1"));
+        assert!(store.has_session(MGT_SESSION_NAMESPACE, "mgt-current"));
         assert!(store.has_session(MGT_SESSION_NAMESPACE, "mgt-2"));
     }
 

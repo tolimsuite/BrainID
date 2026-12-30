@@ -74,14 +74,14 @@ async fn ensure_app(pool: &PgPool, app: &FirstPartyApp) -> Result<(), String> {
     .map_err(|error| format!("{} app lookup failed: {error}", app.code))?;
     if exists {
         sqlx::query(
-            "UPDATE brainid_app SET icon_ = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE (client_id = $1 OR code_ = $1) AND (is_deleted IS NULL OR is_deleted = FALSE) AND (icon_ IS NULL OR btrim(icon_) = '')",
+            "UPDATE brainid_app SET require_auth_consent = FALSE, icon_ = CASE WHEN icon_ IS NULL OR btrim(icon_) = '' THEN $2 ELSE icon_ END, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE (client_id = $1 OR code_ = $1) AND (is_deleted IS NULL OR is_deleted = FALSE) AND (require_auth_consent IS DISTINCT FROM FALSE OR icon_ IS NULL OR btrim(icon_) = '')",
         )
         .bind(app.code)
         .bind(DEFAULT_SYSTEM_ICON_URL)
         .bind(SYSTEM_DEFAULT_USER_NAME)
         .execute(pool)
         .await
-        .map_err(|error| format!("{} app icon update failed: {error}", app.code))?;
+        .map_err(|error| format!("{} app first-party settings update failed: {error}", app.code))?;
         return Ok(());
     }
     let app_id = format!("{FIRST_PARTY_APP_ID_PREFIX}{}", app.code);
@@ -106,7 +106,7 @@ async fn ensure_app(pool: &PgPool, app: &FirstPartyApp) -> Result<(), String> {
         .await
         .map_err(|error| format!("{} transaction failed: {error}", app.code))?;
     sqlx::query(
-        "INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, is_configured, is_enabled, authorization_type, logout_notification_url, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, 'OIDC', 'standard', 'oidc', $6, TRUE, TRUE, 'all_access', $7, $8, CURRENT_TIMESTAMP, $8, CURRENT_TIMESTAMP, FALSE) ON CONFLICT DO NOTHING",
+        "INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, is_configured, is_enabled, authorization_type, require_auth_consent, logout_notification_url, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, 'OIDC', 'standard', 'oidc', $6, TRUE, TRUE, 'all_access', FALSE, $7, $8, CURRENT_TIMESTAMP, $8, CURRENT_TIMESTAMP, FALSE) ON CONFLICT DO NOTHING",
     )
     .bind(&app_id)
     .bind(app.name)

@@ -1,5 +1,6 @@
 pub mod audit;
 pub mod auth_flow;
+pub mod consent;
 pub mod csrf_policy;
 pub mod error;
 pub mod first_party_apps;

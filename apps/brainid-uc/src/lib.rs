@@ -1,5 +1,6 @@
 pub mod account;
 pub mod app;
+pub mod app_access_request;
 pub mod app_account;
 pub mod audit;
 pub mod authentication;
@@ -7,6 +8,7 @@ pub mod csrf_policy;
 pub mod error;
 pub mod lock_middleware;
 pub mod lock_specs;
+pub mod login_record;
 pub mod logout_notification;
 pub mod oidc_client;
 pub mod password;
@@ -246,6 +248,10 @@ pub fn router(state: AppState) -> Router {
             put(account::handlers::change_email),
         )
         .route(
+            &format!("{V1_API_PATH}/account/login_records"),
+            get(login_record::login_records_handler),
+        )
+        .route(
             &format!("{account_path}/bound_idp"),
             get(account::handlers::bound_idp),
         )
@@ -278,6 +284,18 @@ pub fn router(state: AppState) -> Router {
         .route(
             &format!("{app_path}/account/delete/{{id}}"),
             delete(app_account::handlers::delete_app_account),
+        )
+        .route(
+            &format!("{V1_API_PATH}/app/access_request/create"),
+            post(app_access_request::handlers::create),
+        )
+        .route(
+            &format!("{V1_API_PATH}/app/access_request/cancel/{{id}}"),
+            delete(app_access_request::handlers::cancel),
+        )
+        .route(
+            &format!("{V1_API_PATH}/app/access_request/my_list"),
+            get(app_access_request::handlers::my_list),
         )
         .merge(storage_file::router())
         .fallback(api_fallback)

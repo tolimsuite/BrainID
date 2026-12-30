@@ -12,6 +12,7 @@ use brainid_application_core::exception::{
     app_not_exist_exception,
 };
 use brainid_communal::constant::protocol_constants::oidc_endpoint_constants;
+use brainid_protocol_hosting::consent::ConsentService;
 use brainid_protocol_oidc::authorization::OAuth2Authorization;
 use brainid_protocol_oidc::client::{
     ApplicationScope, ConfiguredClientRepository, OidcClientConfig, RegisteredClient,
@@ -45,6 +46,7 @@ pub struct AppOidcShared {
     pub clients: Arc<dyn RegisteredClientRepository>,
     pub value_store: Arc<dyn KeyValueStore>,
     pub consents: Arc<dyn AuthorizationConsentService>,
+    pub consent: Arc<dyn ConsentService>,
     pub sessions: Arc<dyn OidcSessions>,
     pub users: Arc<dyn OidcUserLookup>,
     pub session_registry: Arc<dyn SessionRegistry>,
@@ -56,6 +58,7 @@ pub struct AppOidcShared {
         Option<Arc<dyn brainid_core::security::session_termination::SessionRevokedNotifier>>,
     pub redis: Option<redis::aio::ConnectionManager>,
     pub pool: Option<PgPool>,
+    pub audit: Option<brainid_audit::runtime::AuditRuntime>,
 }
 
 #[async_trait]
@@ -409,6 +412,9 @@ pub fn build_oidc_state(shared: &AppOidcShared, config: &OidcClientConfig) -> Op
         app_config: Some(config.clone()),
         redis: shared.redis.clone(),
         pool: shared.pool.clone(),
+        auth_public_base_url: shared.public_base_url.clone(),
+        unified_consent: Some(shared.consent.clone()),
+        audit: shared.audit.clone(),
     })
 }
 
@@ -782,6 +788,7 @@ mod tests {
                     authenticated_at: Some(Utc::now()),
                     applications: self.applications.clone(),
                     authorities: Vec::new(),
+                    provider_type: Some("username_password".into()),
                 }));
             }
             Ok(None)
@@ -910,6 +917,17 @@ mod tests {
             .iter()
             .map(|config| config.app_code.clone())
             .collect();
+        let consent = Arc::new(brainid_protocol_hosting::consent::MemoryConsentService::new());
+        for config in &configs {
+            consent.insert_app(brainid_protocol_hosting::consent::ConsentAppInfo {
+                app_id: config.app_id.clone(),
+                app_code: config.app_code.clone(),
+                app_name: config.app_name.clone(),
+                app_icon: None,
+                enabled: true,
+                require_auth_consent: config.require_auth_consent.unwrap_or(false),
+            });
+        }
         let map = configs
             .into_iter()
             .map(|config| (config.app_code.clone(), config))
@@ -927,6 +945,7 @@ mod tests {
             clients: Arc::new(InMemoryRegisteredClientRepository::new()),
             value_store: Arc::new(MemoryKeyValueStore::new()),
             consents: Arc::new(InMemoryAuthorizationConsentService::new()),
+            consent,
             sessions: Arc::new(TestSessions {
                 saved: Mutex::new(HashMap::new()),
                 removed: Mutex::new(Vec::new()),
@@ -943,6 +962,7 @@ mod tests {
             session_revoked: None,
             redis: None,
             pool: None,
+            audit: None,
         })
     }
 

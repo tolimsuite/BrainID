@@ -10,6 +10,10 @@ use axum::response::{IntoResponse, Response};
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD};
 use brainid_core::web;
+use brainid_protocol_hosting::consent::{
+    ConsentGateOutcome, ConsentGateRequest, ConsentProtocol, ConsentService, ResumeRequest,
+    enforce_consent_gate,
+};
 use brainid_protocol_oidc::authorization::{
     AuthorizationRequest, OAuth2Authorization, STATE_ATTRIBUTE,
 };
@@ -50,11 +54,14 @@ use brainid_protocol_oidc::validation::{
     has_text, is_loopback_address, validate_pkce_authorization_request,
     validate_pkce_token_request,
 };
+use brainid_support::constant::FIRST_PARTY_APP_ID_PREFIX;
 use brainid_support::exception::BrainIdException;
 use brainid_support::security::savedredirect::SavedRedirect;
+use brainid_support::security::userdetails::UserType;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
+use crate::audit::{AppSsoAudit, publish_app_sso_success};
 use crate::oidc::{InternalJwkSource, LogoutTokenDispatch};
 use crate::oidc_device::DeviceAuthorizationStore;
 use crate::password::Argon2PasswordEncoder;
@@ -73,6 +80,7 @@ pub struct SessionAuthentication {
     pub authenticated_at: Option<DateTime<Utc>>,
     pub applications: Vec<String>,
     pub authorities: Vec<String>,
+    pub provider_type: Option<String>,
 }
 
 impl SessionAuthentication {
@@ -160,6 +168,12 @@ pub struct OidcState {
     pub pool: Option<sqlx::PgPool>,
 
     pub redis: Option<redis::aio::ConnectionManager>,
+
+    pub auth_public_base_url: String,
+
+    pub unified_consent: Option<Arc<dyn ConsentService>>,
+
+    pub audit: Option<brainid_audit::runtime::AuditRuntime>,
 }
 
 #[derive(Debug, Clone)]
@@ -1017,6 +1031,59 @@ fn issue_code(
     Ok(code_value)
 }
 
+fn unified_consent_active(state: &OidcState) -> bool {
+    state.app_scoped && state.unified_consent.is_some()
+}
+
+fn oidc_consent_app_ids(state: &OidcState, client: &RegisteredClient) -> (String, String) {
+    match state.app_config.as_ref() {
+        Some(config) => (config.app_id.clone(), config.app_code.clone()),
+        None => (client.id.clone(), client.client_id.clone()),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn enforce_unified_consent(
+    state: &OidcState,
+    method: &Method,
+    uri: &Uri,
+    headers: &HeaderMap,
+    body: &Bytes,
+    app_id: &str,
+    app_code: &str,
+    scopes: &BTreeSet<String>,
+    user_id: &str,
+    redirect_uri: Option<&str>,
+    oidc_state: Option<&str>,
+    prompt_none: bool,
+) -> Result<ConsentGateOutcome, Response> {
+    let Some(service) = state.unified_consent.as_deref() else {
+        return Ok(ConsentGateOutcome::Proceed);
+    };
+    let requested_scopes: Vec<String> = scopes.iter().cloned().collect();
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok());
+    let resume = ResumeRequest::from_parts(method, uri.path(), uri.query(), content_type, body);
+    enforce_consent_gate(
+        service,
+        ConsentGateRequest {
+            app_id,
+            app_code,
+            protocol: ConsentProtocol::Oidc,
+            scopes: &requested_scopes,
+            user_id,
+            resume,
+            redirect_uri: redirect_uri.map(str::to_string),
+            state: oidc_state.map(str::to_string),
+            prompt_none,
+            auth_public_base_url: &state.auth_public_base_url,
+        },
+    )
+    .await
+    .map_err(|error| crate::error::exception_response(&error))
+}
+
 fn consent_required(
     client: &RegisteredClient,
     scopes: &BTreeSet<String>,
@@ -1037,48 +1104,50 @@ fn issue_authorization(
     principal: PrincipalAuthentication,
     now: DateTime<Utc>,
 ) -> Result<AuthorizeOutcome, FlowError> {
-    let current_consent = state
-        .consents
-        .find_by_id(&request.client.id, principal.name())
-        .map_err(|_| FlowError::Internal)?;
-    if consent_required(&request.client, &request.scopes, current_consent.as_ref()) {
-        if request.prompt_none {
-            return Err(FlowError::Authorize(AuthorizeFailure {
-                error: OAuth2Error::parameter(
-                    "consent_required",
-                    "prompt",
-                    Some(AUTHORIZATION_REQUEST_ERROR_URI),
-                ),
-                redirect_uri: Some(request.redirect_uri.clone()),
-                state: request.state.clone(),
-            }));
-        }
-        let consent_state = URL_SAFE.encode(brainid_support::crypto::random_bytes(32));
-        let authorization_request = build_authorization_request(&request, &request.scopes);
-        let mut authorization = OAuth2Authorization::new(
-            &request.client.id,
-            principal.name(),
-            grant_types::AUTHORIZATION_CODE,
-            BTreeSet::new(),
-        )
-        .with_authorization_request(&authorization_request)
-        .map_err(|_| FlowError::Internal)?
-        .with_principal_authentication(&principal)
-        .map_err(|_| FlowError::Internal)?;
-        authorization.set_attribute(STATE_ATTRIBUTE, consent_state.clone());
-        state
-            .authorizations
-            .save(&authorization)
+    if !unified_consent_active(state) {
+        let current_consent = state
+            .consents
+            .find_by_id(&request.client.id, principal.name())
             .map_err(|_| FlowError::Internal)?;
-        let html = render_consent_page(
-            &request.client.client_id,
-            principal.name(),
-            &request.scopes,
-            current_consent.as_ref().map(|consent| &consent.scopes),
-            &consent_state,
-            &endpoint_path(&state.authorization_endpoint),
-        );
-        return Ok(AuthorizeOutcome::ConsentPage(html));
+        if consent_required(&request.client, &request.scopes, current_consent.as_ref()) {
+            if request.prompt_none {
+                return Err(FlowError::Authorize(AuthorizeFailure {
+                    error: OAuth2Error::parameter(
+                        "consent_required",
+                        "prompt",
+                        Some(AUTHORIZATION_REQUEST_ERROR_URI),
+                    ),
+                    redirect_uri: Some(request.redirect_uri.clone()),
+                    state: request.state.clone(),
+                }));
+            }
+            let consent_state = URL_SAFE.encode(brainid_support::crypto::random_bytes(32));
+            let authorization_request = build_authorization_request(&request, &request.scopes);
+            let mut authorization = OAuth2Authorization::new(
+                &request.client.id,
+                principal.name(),
+                grant_types::AUTHORIZATION_CODE,
+                BTreeSet::new(),
+            )
+            .with_authorization_request(&authorization_request)
+            .map_err(|_| FlowError::Internal)?
+            .with_principal_authentication(&principal)
+            .map_err(|_| FlowError::Internal)?;
+            authorization.set_attribute(STATE_ATTRIBUTE, consent_state.clone());
+            state
+                .authorizations
+                .save(&authorization)
+                .map_err(|_| FlowError::Internal)?;
+            let html = render_consent_page(
+                &request.client.client_id,
+                principal.name(),
+                &request.scopes,
+                current_consent.as_ref().map(|consent| &consent.scopes),
+                &consent_state,
+                &endpoint_path(&state.authorization_endpoint),
+            );
+            return Ok(AuthorizeOutcome::ConsentPage(html));
+        }
     }
     let code = issue_code(state, &request, &principal, &request.scopes, now)?;
     let location = authorization_code_success_redirect(
@@ -1256,13 +1325,16 @@ pub(crate) async fn load_principal(
         return Ok(None);
     };
     let issued_at = authentication.authenticated_at.unwrap_or_else(Utc::now);
-    let principal = PrincipalAuthentication::authenticated(user)
+    let mut principal = PrincipalAuthentication::authenticated(user)
         .with_authorities(authentication.factor_authorities(issued_at))
         .with_details(AuthenticationDetails {
             session_id: Some(session_id.to_string()),
             authentication_time: authentication.authenticated_at,
             ..Default::default()
         });
+    if principal.provider_type.is_none() {
+        principal.provider_type = authentication.provider_type.clone();
+    }
     state
         .sessions
         .touch_last_access(session_id)
@@ -1332,6 +1404,87 @@ fn oidc_application_id(state: &OidcState, client: &RegisteredClient) -> Option<S
     )
 }
 
+fn oidc_audit_app_target(state: &OidcState, client: &RegisteredClient) -> Option<(String, String)> {
+    let (app_id, app_name) = match state.app_config.as_ref() {
+        Some(config) => {
+            let app_name = if config.app_name.trim().is_empty() {
+                client.client_name.clone()
+            } else {
+                config.app_name.clone()
+            };
+            (config.app_id.trim().to_string(), app_name)
+        }
+        None => (
+            client.id.trim().to_string(),
+            client.client_name.trim().to_string(),
+        ),
+    };
+    if app_id.is_empty() || app_id.starts_with(FIRST_PARTY_APP_ID_PREFIX) {
+        return None;
+    }
+    let app_name = if app_name.trim().is_empty() {
+        client.client_id.clone()
+    } else {
+        app_name
+    };
+    Some((app_id, app_name))
+}
+
+fn publish_oidc_app_sso_audit(
+    state: &OidcState,
+    headers: &HeaderMap,
+    session_id: Option<&str>,
+    session_authentication: &SessionAuthentication,
+    principal: &PrincipalAuthentication,
+    client: &RegisteredClient,
+) {
+    let Some(audit_runtime) = state.audit.as_ref() else {
+        return;
+    };
+    let Some((app_id, app_name)) = oidc_audit_app_target(state, client) else {
+        return;
+    };
+    let user_id = if principal.principal.id.trim().is_empty() {
+        session_authentication.user_id.as_str()
+    } else {
+        principal.principal.id.as_str()
+    };
+    let username = if principal.principal.username.trim().is_empty() {
+        session_authentication.username.as_str()
+    } else {
+        principal.principal.username.as_str()
+    };
+    let user_type = principal
+        .principal
+        .user_type
+        .as_deref()
+        .map(UserType::get_user_type)
+        .unwrap_or_else(UserType::user);
+    let provider_type = principal
+        .provider_type
+        .as_deref()
+        .or(session_authentication.provider_type.as_deref());
+    let session_id = session_id.or_else(|| {
+        principal
+            .details
+            .as_ref()
+            .and_then(|details| details.session_id.as_deref())
+    });
+    publish_app_sso_success(
+        audit_runtime.event_publish(),
+        &AppSsoAudit {
+            user_id,
+            username,
+            user_type,
+            provider_type,
+            app_id: &app_id,
+            app_name: &app_name,
+            session_id,
+            headers,
+        },
+    );
+}
+
 async fn record_oidc_session_application(
     pool: &sqlx::PgPool,
     session_id: &str,
@@ -1378,6 +1531,9 @@ pub async fn authorize(
             .get_first(parameter_names::CODE_CHALLENGE_METHOD)
             .is_none();
     if is_consent_submission {
+        if unified_consent_active(&state) {
+            return oauth_error(&OAuth2Error::new(error_codes::INVALID_REQUEST));
+        }
         return submit_consent(state, headers, params).await;
     }
     let authorization_uri = state.authorization_endpoint.clone();
@@ -1409,7 +1565,16 @@ pub async fn authorize(
             ));
         };
         if response_type != "code" {
-            return authorize_implicit(state, method, headers, params, authorization_uri).await;
+            return authorize_implicit(
+                state,
+                method,
+                &uri,
+                headers,
+                &body,
+                params,
+                authorization_uri,
+            )
+            .await;
         }
         match validate_authorize_request(&state, &params, &authorization_uri) {
             Ok(request) => request,
@@ -1441,9 +1606,44 @@ pub async fn authorize(
             }
             return response;
         }
+        if unified_consent_active(&state) {
+            let (app_id, app_code) = oidc_consent_app_ids(&state, &validated.client);
+            match enforce_unified_consent(
+                &state,
+                &method,
+                &uri,
+                &headers,
+                &body,
+                &app_id,
+                &app_code,
+                &validated.scopes,
+                &authentication.user_id,
+                Some(&validated.redirect_uri),
+                validated.state.as_deref(),
+                validated.prompt_none,
+            )
+            .await
+            {
+                Ok(ConsentGateOutcome::Proceed) => {}
+                Ok(ConsentGateOutcome::Redirect { url, .. }) => return redirect(&url),
+                Ok(ConsentGateOutcome::ConsentRequired) => {
+                    return authorize_failure_response(AuthorizeFailure {
+                        error: OAuth2Error::parameter(
+                            "consent_required",
+                            "prompt",
+                            Some(AUTHORIZATION_REQUEST_ERROR_URI),
+                        ),
+                        redirect_uri: Some(validated.redirect_uri.clone()),
+                        state: validated.state.clone(),
+                    });
+                }
+                Err(response) => return response,
+            }
+        }
         let state_for_issue = state.clone();
         let request_for_issue = validated.clone();
         let user_id = authentication.user_id.clone();
+        let audit_principal = principal.clone();
         let result = tokio::task::spawn_blocking(move || {
             issue_authorization(&state_for_issue, request_for_issue, principal, Utc::now())
         })
@@ -1456,6 +1656,14 @@ pub async fn authorize(
                 {
                     record_oidc_session_application(pool, session_id, &app_id, &user_id).await;
                 }
+                publish_oidc_app_sso_audit(
+                    &state,
+                    &headers,
+                    existing_session.as_deref(),
+                    &authentication,
+                    &audit_principal,
+                    &validated.client,
+                );
                 redirect(&location)
             }
             Ok(Ok(AuthorizeOutcome::ConsentPage(html))) => html_response(html),
@@ -1534,7 +1742,9 @@ fn implicit_converter_failure(error: &ImplicitAuthorizationError) -> Response {
 async fn authorize_implicit(
     state: OidcState,
     method: Method,
+    uri: &Uri,
     headers: HeaderMap,
+    body: &Bytes,
     params: RequestParameters,
     authorization_uri: String,
 ) -> Response {
@@ -1589,75 +1799,110 @@ async fn authorize_implicit(
         {
             return implicit_converter_failure(&error);
         }
-        let current_consent = match state
-            .consents
-            .find_by_id(&registered_client.id, implicit_request.principal.name())
-        {
-            Ok(value) => value,
-            Err(_) => return internal_error_response(),
-        };
-        if consent_required(
-            &registered_client,
-            &implicit_request.scopes,
-            current_consent.as_ref(),
-        ) {
-            let prompt_none = implicit_request
-                .additional_parameters
-                .get("prompt")
-                .and_then(Value::as_str)
-                .is_some_and(|prompt| prompt.split_whitespace().any(|value| value == "none"));
-            if prompt_none {
-                return authorize_failure_response(AuthorizeFailure {
-                    error: OAuth2Error::parameter(
-                        "consent_required",
-                        "prompt",
-                        Some(AUTHORIZATION_REQUEST_ERROR_URI),
-                    ),
-                    redirect_uri: implicit_request.redirect_uri.clone(),
-                    state: implicit_request.state.clone(),
-                });
-            }
-            let consent_state = URL_SAFE.encode(brainid_support::crypto::random_bytes(32));
-            let authorization_request = AuthorizationRequest {
-                client_id: implicit_request.client_id.clone(),
-                redirect_uri: implicit_request.redirect_uri.clone(),
-                scopes: implicit_request.scopes.clone(),
-                state: implicit_request.state.clone(),
-                authorization_uri: Some(implicit_request.authorization_uri.clone()),
-                additional_parameters: implicit_request.additional_parameters.clone(),
-            };
-            let authorization = OAuth2Authorization::new(
-                &registered_client.id,
-                implicit_request.principal.name(),
-                grant_types::IMPLICIT,
-                BTreeSet::new(),
-            )
-            .with_authorization_request(&authorization_request);
-            let Ok(mut authorization) = authorization else {
-                return internal_error_response();
-            };
-            if authorization
-                .set_principal_authentication(&implicit_request.principal)
-                .is_err()
-                || authorization
-                    .set_serialized_attribute(IMPLICIT_REQUEST_ATTRIBUTE, &implicit_request)
-                    .is_err()
-            {
-                return internal_error_response();
-            }
-            authorization.set_attribute(STATE_ATTRIBUTE, consent_state.clone());
-            if state.authorizations.save(&authorization).is_err() {
-                return internal_error_response();
-            }
-            let html = render_consent_page(
-                &registered_client.client_id,
-                implicit_request.principal.name(),
+        let prompt_none = implicit_request
+            .additional_parameters
+            .get("prompt")
+            .and_then(Value::as_str)
+            .is_some_and(|prompt| prompt.split_whitespace().any(|value| value == "none"));
+        if unified_consent_active(&state) {
+            let (app_id, app_code) = oidc_consent_app_ids(&state, &registered_client);
+            match enforce_unified_consent(
+                &state,
+                &method,
+                uri,
+                &headers,
+                body,
+                &app_id,
+                &app_code,
                 &implicit_request.scopes,
-                current_consent.as_ref().map(|consent| &consent.scopes),
-                &consent_state,
-                &endpoint_path(&state.authorization_endpoint),
-            );
-            return html_response(html);
+                &implicit_request.principal.principal.id,
+                implicit_request.redirect_uri.as_deref(),
+                implicit_request.state.as_deref(),
+                prompt_none,
+            )
+            .await
+            {
+                Ok(ConsentGateOutcome::Proceed) => {}
+                Ok(ConsentGateOutcome::Redirect { url, .. }) => return redirect(&url),
+                Ok(ConsentGateOutcome::ConsentRequired) => {
+                    return authorize_failure_response(AuthorizeFailure {
+                        error: OAuth2Error::parameter(
+                            "consent_required",
+                            "prompt",
+                            Some(AUTHORIZATION_REQUEST_ERROR_URI),
+                        ),
+                        redirect_uri: implicit_request.redirect_uri.clone(),
+                        state: implicit_request.state.clone(),
+                    });
+                }
+                Err(response) => return response,
+            }
+        } else {
+            let current_consent = match state
+                .consents
+                .find_by_id(&registered_client.id, implicit_request.principal.name())
+            {
+                Ok(value) => value,
+                Err(_) => return internal_error_response(),
+            };
+            if consent_required(
+                &registered_client,
+                &implicit_request.scopes,
+                current_consent.as_ref(),
+            ) {
+                if prompt_none {
+                    return authorize_failure_response(AuthorizeFailure {
+                        error: OAuth2Error::parameter(
+                            "consent_required",
+                            "prompt",
+                            Some(AUTHORIZATION_REQUEST_ERROR_URI),
+                        ),
+                        redirect_uri: implicit_request.redirect_uri.clone(),
+                        state: implicit_request.state.clone(),
+                    });
+                }
+                let consent_state = URL_SAFE.encode(brainid_support::crypto::random_bytes(32));
+                let authorization_request = AuthorizationRequest {
+                    client_id: implicit_request.client_id.clone(),
+                    redirect_uri: implicit_request.redirect_uri.clone(),
+                    scopes: implicit_request.scopes.clone(),
+                    state: implicit_request.state.clone(),
+                    authorization_uri: Some(implicit_request.authorization_uri.clone()),
+                    additional_parameters: implicit_request.additional_parameters.clone(),
+                };
+                let authorization = OAuth2Authorization::new(
+                    &registered_client.id,
+                    implicit_request.principal.name(),
+                    grant_types::IMPLICIT,
+                    BTreeSet::new(),
+                )
+                .with_authorization_request(&authorization_request);
+                let Ok(mut authorization) = authorization else {
+                    return internal_error_response();
+                };
+                if authorization
+                    .set_principal_authentication(&implicit_request.principal)
+                    .is_err()
+                    || authorization
+                        .set_serialized_attribute(IMPLICIT_REQUEST_ATTRIBUTE, &implicit_request)
+                        .is_err()
+                {
+                    return internal_error_response();
+                }
+                authorization.set_attribute(STATE_ATTRIBUTE, consent_state.clone());
+                if state.authorizations.save(&authorization).is_err() {
+                    return internal_error_response();
+                }
+                let html = render_consent_page(
+                    &registered_client.client_id,
+                    implicit_request.principal.name(),
+                    &implicit_request.scopes,
+                    current_consent.as_ref().map(|consent| &consent.scopes),
+                    &consent_state,
+                    &endpoint_path(&state.authorization_endpoint),
+                );
+                return html_response(html);
+            }
         }
     }
     let jwk = match state.jwk_source.signing_key().await {
@@ -1693,6 +1938,16 @@ async fn authorize_implicit(
                             &implicit_user_id,
                         )
                         .await;
+                    }
+                    if let Some((session_authentication, principal)) = loaded.as_ref() {
+                        publish_oidc_app_sso_audit(
+                            &state,
+                            &headers,
+                            existing_session.as_deref(),
+                            session_authentication,
+                            principal,
+                            &authentication.registered_client,
+                        );
                     }
                     redirect(&location)
                 }
@@ -1788,14 +2043,14 @@ async fn submit_consent(
         }
         return response;
     };
-    let user_id = authentication.user_id;
-    let application = state
-        .clients
-        .find_by_client_id(&client_id)
-        .ok()
-        .flatten()
-        .and_then(|client| oidc_application_id(&state, &client))
+    let user_id = authentication.user_id.clone();
+    let audit_principal = principal.clone();
+    let audit_client = state.clients.find_by_client_id(&client_id).ok().flatten();
+    let application = audit_client
+        .as_ref()
+        .and_then(|client| oidc_application_id(&state, client))
         .zip(state.pool.clone());
+    let state_for_audit = state.clone();
     let result = tokio::task::spawn_blocking(move || {
         submit_consent_core(
             &state,
@@ -1813,6 +2068,16 @@ async fn submit_consent(
                 && let Some(session_id) = existing_session.as_deref()
             {
                 record_oidc_session_application(pool, session_id, app_id, &user_id).await;
+            }
+            if let Some(client) = audit_client.as_ref() {
+                publish_oidc_app_sso_audit(
+                    &state_for_audit,
+                    &headers,
+                    existing_session.as_deref(),
+                    &authentication,
+                    &audit_principal,
+                    client,
+                );
             }
             redirect(&location)
         }
@@ -2596,6 +2861,7 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
     use axum::routing::{get, post};
+    use brainid_protocol_hosting::consent::ConsentService as UnifiedConsentService;
     use brainid_protocol_oidc::client::{
         ClientSettings, InMemoryRegisteredClientRepository, OidcClientConfig, TokenSettings,
         registered_client_from_config,
@@ -2738,6 +3004,7 @@ mod tests {
                     authenticated_at: Some(Utc::now() - Duration::seconds(60)),
                     applications: Vec::new(),
                     authorities: Vec::new(),
+                    provider_type: Some("username_password".into()),
                 },
             );
         }
@@ -2892,6 +3159,7 @@ mod tests {
     struct Fixture {
         authorizations: Arc<InMemoryAuthorizationService>,
         consents: Arc<InMemoryAuthorizationConsentService>,
+        consent_service: Arc<brainid_protocol_hosting::consent::MemoryConsentService>,
         sessions: Arc<TestSessions>,
         dispatched: Arc<RecordingDispatcher>,
         app: Router,
@@ -2973,6 +3241,18 @@ mod tests {
             sessions: Mutex::new(registry_sessions),
         });
         let dispatched = Arc::new(RecordingDispatcher::default());
+        let consent_service =
+            Arc::new(brainid_protocol_hosting::consent::MemoryConsentService::new());
+        if let Some(config) = app_config.as_ref() {
+            consent_service.insert_app(brainid_protocol_hosting::consent::ConsentAppInfo {
+                app_id: config.app_id.clone(),
+                app_code: config.app_code.clone(),
+                app_name: config.app_name.clone(),
+                app_icon: None,
+                enabled: true,
+                require_auth_consent: config.require_auth_consent.unwrap_or(false),
+            });
+        }
         let state = OidcState {
             issuer: "https://auth.example.com".into(),
             auth_login_url: "https://auth.example.com/login".into(),
@@ -2997,11 +3277,18 @@ mod tests {
             app_config,
             pool,
             redis: None,
+            auth_public_base_url: "https://auth.example.com".into(),
+            unified_consent: app_scoped.then(|| {
+                consent_service.clone()
+                    as Arc<dyn brainid_protocol_hosting::consent::ConsentService>
+            }),
+            audit: None,
         };
         let app = app_for(state.clone());
         Fixture {
             authorizations,
             consents,
+            consent_service,
             sessions,
             dispatched,
             app,
@@ -5025,41 +5312,49 @@ mod tests {
             Some(config),
         )
         .await;
-        let request = HttpRequest::builder()
-            .uri(authorize_uri("openid profile", ""))
-            .header("cookie", session_cookie())
-            .body(Body::empty())
-            .unwrap();
-        let response = send(&fixture.app, request).await;
-        assert_eq!(response.status(), StatusCode::OK);
-        let html = String::from_utf8(
-            response
-                .into_body()
-                .collect()
-                .await
+        let authorize_request = || {
+            HttpRequest::builder()
+                .uri(authorize_uri("openid profile", ""))
+                .header("cookie", session_cookie())
+                .body(Body::empty())
                 .unwrap()
-                .to_bytes()
-                .to_vec(),
-        )
-        .unwrap();
-        let consent_state = html_input_value(&html, "state");
+        };
+        let response = send(&fixture.app, authorize_request()).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(location.starts_with("https://auth.example.com/authorize?token="));
+        let token = url::Url::parse(&location)
+            .unwrap()
+            .query_pairs()
+            .find(|(key, _)| key == "token")
+            .map(|(_, value)| value.into_owned())
+            .unwrap();
         let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM brainid_session_application")
             .fetch_one(&pool)
             .await
             .unwrap();
         assert_eq!(count, 0);
-        let request = HttpRequest::builder()
-            .method("POST")
-            .uri("/oauth2/authorize")
-            .header("content-type", "application/x-www-form-urlencoded")
-            .header("cookie", session_cookie())
-            .body(Body::from(form(&[
-                ("client_id", "uc"),
-                ("state", &consent_state),
-                ("scope", "profile"),
-            ])))
+        fixture
+            .consent_service
+            .record_consent(
+                "app-1",
+                "user-1",
+                &["openid".to_string(), "profile".to_string()],
+            )
+            .await
             .unwrap();
-        let response = send(&fixture.app, request).await;
+        fixture
+            .consent_service
+            .delete_pending(&token)
+            .await
+            .unwrap();
+        let response = send(&fixture.app, authorize_request()).await;
         let _code = code_from_redirect(&response);
         let row: (String, String) =
             sqlx::query_as("SELECT app_id, protocol FROM brainid_session_application")
@@ -5087,48 +5382,58 @@ mod tests {
         )
         .await;
         let uri = "/oauth2/authorize?response_type=token&client_id=uc&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcallback&scope=openid%20profile&state=state-value";
-        let response = send(
-            &fixture.app,
+        let authorize_request = || {
             HttpRequest::builder()
                 .uri(uri)
                 .header("cookie", session_cookie())
                 .body(Body::empty())
-                .unwrap(),
-        )
-        .await;
-        assert_eq!(response.status(), StatusCode::OK);
-        let html = String::from_utf8(
-            response
-                .into_body()
-                .collect()
-                .await
                 .unwrap()
-                .to_bytes()
-                .to_vec(),
-        )
-        .unwrap();
-        let consent_state = html_input_value(&html, "state");
+        };
+        let response = send(&fixture.app, authorize_request()).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(location.starts_with("https://auth.example.com/authorize?token="));
+        let token = url::Url::parse(&location)
+            .unwrap()
+            .query_pairs()
+            .find(|(key, _)| key == "token")
+            .map(|(_, value)| value.into_owned())
+            .unwrap();
         let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM brainid_session_application")
             .fetch_one(&pool)
             .await
             .unwrap();
         assert_eq!(count, 0);
-        let response = send(
-            &fixture.app,
-            HttpRequest::builder()
-                .method("POST")
-                .uri("/oauth2/authorize")
-                .header("content-type", "application/x-www-form-urlencoded")
-                .header("cookie", session_cookie())
-                .body(Body::from(form(&[
-                    ("client_id", "uc"),
-                    ("state", &consent_state),
-                    ("scope", "profile"),
-                ])))
-                .unwrap(),
-        )
-        .await;
+        fixture
+            .consent_service
+            .record_consent(
+                "app-1",
+                "user-1",
+                &["openid".to_string(), "profile".to_string()],
+            )
+            .await
+            .unwrap();
+        fixture
+            .consent_service
+            .delete_pending(&token)
+            .await
+            .unwrap();
+        let response = send(&fixture.app, authorize_request()).await;
         assert_eq!(response.status(), StatusCode::FOUND);
+        let callback = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(callback.starts_with("https://client.example.com/callback#"));
         let row: (String, String, String, String) = sqlx::query_as(
             "SELECT app_id, user_id, protocol, session_hash FROM brainid_session_application",
         )
@@ -5144,6 +5449,106 @@ mod tests {
                 brainid_core::security::session_termination::hash_session_id("session-1"),
             )
         );
+        drop_logout_notification_test_schema(&admin, &schema).await;
+    }
+
+    #[tokio::test]
+    async fn app_scoped_authorize_redirects_to_spa_consent_and_resumes_after_approval() {
+        let config = app_scoped_client_config("app-1", true);
+        let fixture = fixture_with_state_options(
+            registered_client_from_config(&config),
+            true,
+            vec![SessionInformation::new("alice", "session-1", Utc::now())],
+            Arc::new(TestPasswordAuthenticator),
+            None,
+            true,
+            Some(config),
+        )
+        .await;
+        let authorize_request = || {
+            HttpRequest::builder()
+                .uri(authorize_uri("openid profile", ""))
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap()
+        };
+        let response = send(&fixture.app, authorize_request()).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(location.starts_with("https://auth.example.com/authorize?token="));
+        let token = url::Url::parse(&location)
+            .unwrap()
+            .query_pairs()
+            .find(|(key, _)| key == "token")
+            .map(|(_, value)| value.into_owned())
+            .unwrap();
+        let pending = fixture
+            .consent_service
+            .find_pending(&token)
+            .await
+            .unwrap()
+            .expect("pending consent");
+        assert_eq!(
+            pending.protocol,
+            brainid_protocol_hosting::consent::ConsentProtocol::Oidc
+        );
+        assert_eq!(pending.app_id, "app-1");
+        assert_eq!(pending.resume_method, "GET");
+        assert_eq!(pending.resume_path, "/oauth2/authorize");
+        assert_eq!(
+            pending.redirect_uri.as_deref(),
+            Some("https://client.example.com/callback")
+        );
+        assert_eq!(pending.state.as_deref(), Some("state-value"));
+        assert_eq!(pending.scopes, vec!["openid", "profile"]);
+
+        fixture
+            .consent_service
+            .record_consent(
+                "app-1",
+                "user-1",
+                &["openid".to_string(), "profile".to_string()],
+            )
+            .await
+            .unwrap();
+        fixture
+            .consent_service
+            .delete_pending(&token)
+            .await
+            .unwrap();
+        let response = send(&fixture.app, authorize_request()).await;
+        let _code = code_from_redirect(&response);
+    }
+
+    #[tokio::test]
+    async fn app_scoped_prompt_none_without_consent_returns_consent_required_redirect() {
+        let config = app_scoped_client_config("app-1", true);
+        let fixture = fixture_with_state_options(
+            registered_client_from_config(&config),
+            true,
+            vec![SessionInformation::new("alice", "session-1", Utc::now())],
+            Arc::new(TestPasswordAuthenticator),
+            None,
+            true,
+            Some(config),
+        )
+        .await;
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(authorize_uri("openid profile", "&prompt=none"))
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
         let location = response
             .headers()
             .get(header::LOCATION)
@@ -5152,31 +5557,79 @@ mod tests {
             .unwrap()
             .to_string();
         let parsed = url::Url::parse(&location).unwrap();
-        let request_uri = format!("{}?{}", parsed.path(), parsed.query().unwrap_or(""));
+        assert_eq!(parsed.host_str(), Some("client.example.com"));
+        let pairs: HashMap<String, String> = parsed.query_pairs().into_owned().collect();
+        assert_eq!(
+            pairs.get("error").map(String::as_str),
+            Some("consent_required")
+        );
+        assert_eq!(pairs.get("state").map(String::as_str), Some("state-value"));
+        assert_eq!(fixture.consent_service.pending_count(), 0);
+    }
+
+    #[tokio::test]
+    async fn app_scoped_authorize_reconsents_when_requested_scopes_expand() {
+        let config = app_scoped_client_config("app-1", true);
+        let fixture = fixture_with_state_options(
+            registered_client_from_config(&config),
+            true,
+            vec![SessionInformation::new("alice", "session-1", Utc::now())],
+            Arc::new(TestPasswordAuthenticator),
+            None,
+            true,
+            Some(config),
+        )
+        .await;
+        fixture
+            .consent_service
+            .record_consent(
+                "app-1",
+                "user-1",
+                &["openid".to_string(), "profile".to_string()],
+            )
+            .await
+            .unwrap();
         let response = send(
             &fixture.app,
             HttpRequest::builder()
-                .uri(&request_uri)
+                .uri(authorize_uri("openid profile", ""))
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        let _code = code_from_redirect(&response);
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(authorize_uri("openid profile email", ""))
                 .header("cookie", session_cookie())
                 .body(Body::empty())
                 .unwrap(),
         )
         .await;
         assert_eq!(response.status(), StatusCode::FOUND);
-        let callback = response
+        let location = response
             .headers()
             .get(header::LOCATION)
             .unwrap()
             .to_str()
             .unwrap()
             .to_string();
-        assert!(callback.starts_with("https://client.example.com/callback#"));
-        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM brainid_session_application")
-            .fetch_one(&pool)
-            .await
+        assert!(location.starts_with("https://auth.example.com/authorize?token="));
+        let token = url::Url::parse(&location)
+            .unwrap()
+            .query_pairs()
+            .find(|(key, _)| key == "token")
+            .map(|(_, value)| value.into_owned())
             .unwrap();
-        assert_eq!(count, 1);
-        drop_logout_notification_test_schema(&admin, &schema).await;
+        let pending = fixture
+            .consent_service
+            .find_pending(&token)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(pending.scopes, vec!["email", "openid", "profile"]);
     }
 }
 
@@ -5194,6 +5647,7 @@ mod session_authority_tests {
             authenticated_at: None,
             applications: Vec::new(),
             authorities: authorities.iter().map(|value| value.to_string()).collect(),
+            provider_type: None,
         }
     }
 

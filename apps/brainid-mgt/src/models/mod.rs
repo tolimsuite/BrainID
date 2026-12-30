@@ -2,6 +2,7 @@ pub mod account;
 pub mod admin_role;
 pub mod analysis;
 pub mod app;
+pub mod app_access_request;
 pub mod authn;
 pub mod custom_field;
 pub mod identitysource;

@@ -333,6 +333,23 @@ pub async fn cas_dispatch(
     request: axum::extract::Request,
 ) -> Response {
     let client_key = crate::protocol_support::protocol_client_key(request.extensions(), &headers);
+    let resume_fields = if method == Method::POST && rest.trim_start_matches('/') == "login" {
+        let (parts, body) = request.into_parts();
+        let content_type = parts
+            .headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string);
+        match axum::body::to_bytes(body, crate::protocol_support::MAX_PROTOCOL_BODY_BYTES).await {
+            Ok(bytes) => crate::consent::form_fields_from_body(content_type.as_deref(), &bytes),
+            Err(_) => {
+                return ApiError::bad_request(Messages::get0("error.support.params.invalid"))
+                    .into_response();
+            }
+        }
+    } else {
+        Vec::new()
+    };
     cas_dispatch_inner(
         state,
         headers,
@@ -342,6 +359,7 @@ pub async fn cas_dispatch(
         raw_query,
         original_uri.path().to_string(),
         client_key,
+        resume_fields,
     )
     .await
     .unwrap_or_else(|response| response)
@@ -357,6 +375,7 @@ async fn cas_dispatch_inner(
     raw_query: Option<String>,
     path: String,
     client_key: String,
+    resume_fields: Vec<crate::consent::FormField>,
 ) -> Result<Response, Response> {
     let rest = rest.trim_start_matches('/').to_string();
     let params = parse_query_params(raw_query.as_deref());
@@ -411,6 +430,39 @@ async fn cas_dispatch_inner(
                     "error.communal.app.access_denied",
                 ))
                 .into_response());
+            }
+            let resume = crate::consent::ResumeRequest {
+                method: method.as_str().to_string(),
+                path: path.clone(),
+                query: raw_query.clone().filter(|value| !value.is_empty()),
+                fields: resume_fields,
+            };
+            let gate = crate::consent::enforce_consent_gate(
+                state.consent.as_ref(),
+                crate::consent::ConsentGateRequest {
+                    app_id: &config.app_id,
+                    app_code: &app_code,
+                    protocol: crate::consent::ConsentProtocol::Cas,
+                    scopes: &[],
+                    user_id: &details.id,
+                    resume,
+                    redirect_uri: None,
+                    state: None,
+                    prompt_none: false,
+                    auth_public_base_url: &crate::auth_public_base_url(),
+                },
+            )
+            .await
+            .map_err(ApiError::from)
+            .map_err(ApiError::into_response)?;
+            match gate {
+                crate::consent::ConsentGateOutcome::Proceed => {}
+                crate::consent::ConsentGateOutcome::Redirect { url, .. } => {
+                    return Ok(redirect_response(url));
+                }
+                crate::consent::ConsentGateOutcome::ConsentRequired => {
+                    return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+                }
             }
             let audit_actor = crate::protocol_audit::ProtocolAuditActor {
                 user_id: &auth.user.id,

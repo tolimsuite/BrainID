@@ -55,6 +55,7 @@ fn parse_authorization_type(raw: Option<&str>) -> Option<AuthorizationType> {
     match raw.to_ascii_uppercase().as_str() {
         "AUTHORIZATION" => Some(AuthorizationType::Authorization),
         "ALL_ACCESS" => Some(AuthorizationType::AllAccess),
+        "APPROVAL" => Some(AuthorizationType::Approval),
         _ => None,
     }
 }
@@ -78,6 +79,7 @@ fn row_to_app(row: AppRow) -> Result<AppEntity, sqlx::Error> {
         icon: row.icon_,
         init_login_url: row.init_login_url,
         authorization_type: parse_authorization_type(row.authorization_type.as_deref()),
+        require_auth_consent: None,
         enabled: row.is_enabled,
         configured: row.is_configured,
         open_api_scopes: parse_string_array(row.open_api_scopes)?,
@@ -127,6 +129,14 @@ mod tests {
         assert_eq!(
             parse_authorization_type(Some("ALL_ACCESS")),
             Some(AuthorizationType::AllAccess)
+        );
+        assert_eq!(
+            parse_authorization_type(Some("APPROVAL")),
+            Some(AuthorizationType::Approval)
+        );
+        assert_eq!(
+            parse_authorization_type(Some("approval")),
+            Some(AuthorizationType::Approval)
         );
         assert_eq!(parse_authorization_type(None), None);
     }

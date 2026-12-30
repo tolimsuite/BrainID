@@ -14,7 +14,7 @@ use brainid_uc::app::model::{GetAppGroupListQuery, GetAppListQuery};
 use brainid_uc::app::service::AppService;
 use brainid_uc::app::store::PostgresAppStore;
 use brainid_uc::error::{ApiError as UcApiError, FieldViolation};
-use brainid_uc::user::{PostgresUserStore, UserDetails, UserService};
+use brainid_uc::user::{PostgresUserStore, UserService};
 
 use crate::AppState;
 use crate::principal::OpenApiPrincipal;
@@ -39,15 +39,12 @@ fn app_service(state: &AppState) -> AppService {
     )
 }
 
-async fn user_details(state: &AppState, user_id: &str) -> Result<UserDetails, Response> {
+async fn user_subjects(state: &AppState, user_id: &str) -> Result<Vec<String>, Response> {
     let service = UserService::new(Arc::new(PostgresUserStore::new(state.pool.clone())));
-    match service.get_user_details(user_id).await {
-        Ok(Some(details)) => Ok(details),
-        Ok(None) => {
-            Err(UcApiError::from(brainid_uc::account::service::user_not_found()).into_response())
-        }
-        Err(error) => Err(error.into_response()),
-    }
+    service
+        .subject_ids(user_id)
+        .await
+        .map_err(|error| error.into_response())
 }
 
 pub async fn app_count(
@@ -63,12 +60,17 @@ pub async fn app_count(
         Ok(value) => value,
         Err(response) => return response,
     };
-    let details = match user_details(&state, &user_id).await {
+    let subjects = match user_subjects(&state, &user_id).await {
         Ok(value) => value,
         Err(response) => return response,
     };
-    let count = AppService::get_app_count(&details.applications, query.group_id.as_deref());
-    web::json_response(&ApiRestResult::ok(count.to_string()))
+    match app_service(&state)
+        .get_catalog_app_count(&user_id, &subjects, query.group_id.as_deref())
+        .await
+    {
+        Ok(count) => web::json_response(&ApiRestResult::ok(count.to_string())),
+        Err(error) => error.into_response(),
+    }
 }
 
 fn app_list_query(query: &AppListQueryParams) -> Result<(PageModel, GetAppListQuery), Response> {
@@ -110,7 +112,7 @@ fn app_list_query(query: &AppListQueryParams) -> Result<(PageModel, GetAppListQu
 }
 
 async fn uc_app_list(state: &AppState, user_id: &str, query: AppListQueryParams) -> Response {
-    let details = match user_details(state, user_id).await {
+    let subjects = match user_subjects(state, user_id).await {
         Ok(value) => value,
         Err(response) => return response,
     };
@@ -119,7 +121,7 @@ async fn uc_app_list(state: &AppState, user_id: &str, query: AppListQueryParams)
         Err(response) => return response,
     };
     match app_service(state)
-        .get_app_list(&details.applications, query, page_model)
+        .get_app_list(user_id, &subjects, query, page_model)
         .await
     {
         Ok(page) => web::json_response(&ApiRestResult::ok(page)),

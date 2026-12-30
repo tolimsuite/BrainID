@@ -5,7 +5,7 @@ use axum::extract::{Extension, Query, State};
 use axum::http::{HeaderMap, header};
 use axum::response::Response;
 use axum::routing::{delete, get};
-use brainid_bd_token::session::{BdTokenSession, SessionFilter, SessionStore};
+use brainid_bd_token::session::{AUTH_LOGIN_TYPE, BdTokenSession, SessionFilter, SessionStore};
 use brainid_core::security::client_session;
 use brainid_core::security::session::StoredSession;
 use brainid_core::security::session_termination::decode_principal_index_member;
@@ -331,6 +331,240 @@ fn bd_token_scan_error(error: impl std::fmt::Display) -> ApiError {
     )))
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum SessionRowGroupKey {
+    User(String),
+    Session(String),
+}
+
+fn row_string<'a>(object: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
+    object
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+}
+
+fn row_datetime(object: &Map<String, Value>, key: &str) -> Option<NaiveDateTime> {
+    object.get(key).and_then(parse_local_datetime)
+}
+
+fn session_row_group_key(object: &Map<String, Value>) -> Option<SessionRowGroupKey> {
+    let user_id = row_string(object, "userId").or_else(|| row_string(object, "id"));
+    if let Some(user_id) = user_id {
+        return Some(SessionRowGroupKey::User(user_id.to_string()));
+    }
+    row_string(object, "sessionId")
+        .map(|session_id| SessionRowGroupKey::Session(session_id.to_string()))
+}
+
+fn primary_session_index(rows: &[Map<String, Value>]) -> usize {
+    rows.iter()
+        .enumerate()
+        .min_by_key(|(index, row)| {
+            let auth_rank = if row_string(row, "loginType") == Some(AUTH_LOGIN_TYPE) {
+                0u8
+            } else if row_string(row, "appCode") == Some("auth") {
+                1u8
+            } else {
+                2u8
+            };
+            let last_request = row_datetime(row, "lastRequest")
+                .map(|value| value.and_utc().timestamp_millis())
+                .unwrap_or(i64::MIN);
+            (auth_rank, std::cmp::Reverse(last_request), *index)
+        })
+        .map(|(index, _)| index)
+        .unwrap_or(0)
+}
+
+fn session_preference_order(rows: &[Map<String, Value>], primary_index: usize) -> Vec<usize> {
+    let mut order = Vec::with_capacity(rows.len());
+    order.push(primary_index);
+    let mut remaining: Vec<usize> = (0..rows.len())
+        .filter(|index| *index != primary_index)
+        .collect();
+    remaining.sort_by_key(|index| {
+        let last_request = row_datetime(&rows[*index], "lastRequest")
+            .map(|value| value.and_utc().timestamp_millis())
+            .unwrap_or(i64::MIN);
+        (std::cmp::Reverse(last_request), *index)
+    });
+    order.extend(remaining);
+    order
+}
+
+fn first_row_string(rows: &[Map<String, Value>], order: &[usize], key: &str) -> Option<String> {
+    order
+        .iter()
+        .find_map(|index| row_string(&rows[*index], key).map(str::to_string))
+}
+
+fn value_is_present(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::String(text) => !text.trim().is_empty(),
+        _ => true,
+    }
+}
+
+fn first_row_value(rows: &[Map<String, Value>], order: &[usize], key: &str) -> Option<Value> {
+    order.iter().find_map(|index| {
+        rows[*index]
+            .get(key)
+            .filter(|value| value_is_present(value))
+            .cloned()
+    })
+}
+
+fn merged_timestamp(rows: &[Map<String, Value>], key: &str, earliest: bool) -> Option<String> {
+    let mut selected: Option<NaiveDateTime> = None;
+    let mut fallback = None;
+    for row in rows {
+        let Some(value) = row.get(key) else {
+            continue;
+        };
+        match parse_local_datetime(value) {
+            Some(parsed) => {
+                selected = Some(match selected {
+                    Some(current) if earliest => current.min(parsed),
+                    Some(current) => current.max(parsed),
+                    None => parsed,
+                });
+            }
+            None => {
+                if let Some(text) = row_string(row, key)
+                    && fallback.is_none()
+                {
+                    fallback = Some(text.to_string());
+                }
+            }
+        }
+    }
+    selected.map(format_datetime).or(fallback)
+}
+
+fn merge_session_group(rows: Vec<Map<String, Value>>) -> Map<String, Value> {
+    let primary_index = primary_session_index(&rows);
+    let order = session_preference_order(&rows, primary_index);
+    let mut merged = rows[primary_index].clone();
+    merged.remove("current");
+
+    let mut session_ids = Vec::new();
+    if let Some(session_id) = row_string(&rows[primary_index], "sessionId") {
+        session_ids.push(session_id.to_string());
+    }
+    for (index, row) in rows.iter().enumerate() {
+        if index == primary_index {
+            continue;
+        }
+        if let Some(session_id) = row_string(row, "sessionId")
+            && !session_ids
+                .iter()
+                .any(|existing| existing.as_str() == session_id)
+        {
+            session_ids.push(session_id.to_string());
+        }
+    }
+    if let Some(session_id) = first_row_string(&rows, &order, "sessionId") {
+        merged.insert("sessionId".to_string(), Value::String(session_id));
+    } else {
+        merged.remove("sessionId");
+    }
+    merged.insert(
+        "sessionIds".to_string(),
+        Value::Array(session_ids.into_iter().map(Value::String).collect()),
+    );
+
+    let mut app_codes: Vec<String> = rows
+        .iter()
+        .filter_map(|row| row_string(row, "appCode"))
+        .map(str::to_string)
+        .collect();
+    app_codes.sort();
+    app_codes.dedup();
+    if let Some(app_code) = first_row_string(&rows, &order, "appCode") {
+        merged.insert("appCode".to_string(), Value::String(app_code));
+    } else {
+        merged.remove("appCode");
+    }
+    merged.insert(
+        "appCodes".to_string(),
+        Value::Array(app_codes.into_iter().map(Value::String).collect()),
+    );
+
+    let mut login_types: Vec<String> = rows
+        .iter()
+        .filter_map(|row| row_string(row, "loginType"))
+        .map(str::to_string)
+        .collect();
+    login_types.sort();
+    login_types.dedup();
+    if let Some(login_type) = first_row_string(&rows, &order, "loginType") {
+        merged.insert("loginType".to_string(), Value::String(login_type));
+    } else {
+        merged.remove("loginType");
+    }
+    merged.insert(
+        "loginTypes".to_string(),
+        Value::Array(login_types.into_iter().map(Value::String).collect()),
+    );
+
+    let mut device_ids: Vec<String> = rows
+        .iter()
+        .filter_map(|row| row_string(row, "deviceId"))
+        .map(str::to_string)
+        .collect();
+    device_ids.sort();
+    device_ids.dedup();
+    if device_ids.is_empty() {
+        merged.remove("deviceIds");
+    } else {
+        merged.insert(
+            "deviceIds".to_string(),
+            Value::Array(device_ids.into_iter().map(Value::String).collect()),
+        );
+    }
+    for key in ["id", "userId", "username", "userType", "deviceId"] {
+        if let Some(value) = first_row_string(&rows, &order, key) {
+            merged.insert(key.to_string(), Value::String(value));
+        } else {
+            merged.remove(key);
+        }
+    }
+    for (key, earliest) in [("loginTime", true), ("lastRequest", false)] {
+        if let Some(value) = merged_timestamp(&rows, key, earliest) {
+            merged.insert(key.to_string(), Value::String(value));
+        } else {
+            merged.remove(key);
+        }
+    }
+    for key in ["geoLocation", "userAgent", "authType"] {
+        if let Some(value) = first_row_value(&rows, &order, key) {
+            merged.insert(key.to_string(), value);
+        } else {
+            merged.remove(key);
+        }
+    }
+    merged
+}
+
+fn group_session_rows(rows: Vec<Map<String, Value>>) -> Vec<Map<String, Value>> {
+    let mut groups: Vec<Vec<Map<String, Value>>> = Vec::new();
+    let mut index_by_key: HashMap<SessionRowGroupKey, usize> = HashMap::new();
+    for row in rows {
+        if let Some(key) = session_row_group_key(&row) {
+            if let Some(&index) = index_by_key.get(&key) {
+                groups[index].push(row);
+                continue;
+            }
+            index_by_key.insert(key, groups.len());
+        }
+        groups.push(vec![row]);
+    }
+    groups.into_iter().map(merge_session_group).collect()
+}
+
 async fn session_list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -356,7 +590,7 @@ async fn session_list(
         None => scan_session_ids(&mut redis).await?,
     };
     let now = Utc::now().timestamp_millis();
-    let mut results: Vec<Value> = Vec::new();
+    let mut results: Vec<Map<String, Value>> = Vec::new();
     let mut index_by_session: HashMap<String, usize> = HashMap::new();
     let legacy_filters_present = filter.user_id.is_some()
         || filter.app_code.is_some()
@@ -414,7 +648,7 @@ async fn session_list(
             }
             object.insert("sessionId".to_string(), Value::String(session_id.clone()));
             index_by_session.insert(session_id, results.len());
-            results.push(Value::Object(object));
+            results.push(object);
         }
     }
     for token_session in token_sessions {
@@ -422,14 +656,16 @@ async fn session_list(
             continue;
         }
         if let Some(&index) = index_by_session.get(&token_session.session_id) {
-            if let Some(Value::Object(object)) = results.get_mut(index) {
-                enrich_session_object(object, &token_session);
-            }
+            enrich_session_object(&mut results[index], &token_session);
             continue;
         }
         index_by_session.insert(token_session.session_id.clone(), results.len());
-        results.push(Value::Object(session_to_object(&token_session)));
+        results.push(session_to_object(&token_session));
     }
+    let results: Vec<Value> = group_session_rows(results)
+        .into_iter()
+        .map(Value::Object)
+        .collect();
     Ok(ok_response(results))
 }
 
@@ -586,6 +822,85 @@ async fn session_remove_by_device(
     Ok(empty_ok_response())
 }
 
+struct RemoveAllTarget {
+    user_id: String,
+    username: Option<String>,
+}
+
+async fn resolve_remove_all_target(
+    pool: &sqlx::PgPool,
+    user_id: Option<String>,
+    username: Option<String>,
+) -> ApiResult<RemoveAllTarget> {
+    match (user_id, username) {
+        (None, None) => Err(ApiError(BrainIdException::with_status(
+            Messages::get0("error.mgt.session.user_id_required"),
+            400,
+        ))),
+        (user_id, Some(username)) => {
+            let row: Option<(String, String)> = sqlx::query_as(
+                "SELECT id_, username_ FROM brainid_user WHERE username_ = $1 ORDER BY CASE WHEN COALESCE(is_deleted, false) = false THEN 0 ELSE 1 END, create_time DESC LIMIT 1",
+            )
+            .bind(&username)
+            .fetch_optional(pool)
+            .await?;
+            let Some((resolved_id, resolved_username)) = row else {
+                return Err(ApiError(BrainIdException::with_status(
+                    Messages::get0("error.mgt.user.not_found"),
+                    404,
+                )));
+            };
+            Ok(RemoveAllTarget {
+                user_id: user_id.unwrap_or(resolved_id),
+                username: Some(resolved_username),
+            })
+        }
+        (Some(user_id), None) => {
+            let username: Option<String> = sqlx::query_scalar::<_, Option<String>>(
+                "SELECT username_ FROM brainid_user WHERE id_ = $1 ORDER BY CASE WHEN COALESCE(is_deleted, false) = false THEN 0 ELSE 1 END, create_time DESC LIMIT 1",
+            )
+            .bind(&user_id)
+            .fetch_optional(pool)
+            .await?
+            .flatten();
+            Ok(RemoveAllTarget { user_id, username })
+        }
+    }
+}
+
+async fn session_remove_all(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Response> {
+    let target = resolve_remove_all_target(
+        &state.pool,
+        query_value(&query, "userId"),
+        query_value(&query, "username"),
+    )
+    .await?;
+    let current_session = session_cookie_id(&headers);
+    let token_store = SessionStore::from_redis(state.redis.clone());
+    let mut revoked = crate::session_termination::terminate_bd_token_sessions_for_user(
+        &token_store,
+        &target.user_id,
+        current_session.as_deref(),
+    )
+    .await?;
+    if let Some(username) = target.username.as_deref() {
+        revoked.extend(
+            crate::session_termination::terminate_legacy_mgt_sessions_except(
+                &state,
+                username,
+                current_session.as_deref(),
+            )
+            .await?,
+        );
+    }
+    crate::session_termination::notify_and_enqueue_revoked_sessions(&state, &revoked).await;
+    Ok(empty_ok_response())
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route(
@@ -600,6 +915,10 @@ pub fn router() -> Router<AppState> {
         .route(
             &format!("{API_PREFIX}/session/remove_by_device"),
             delete(session_remove_by_device),
+        )
+        .route(
+            &format!("{API_PREFIX}/session/remove_all"),
+            delete(session_remove_all),
         )
 }
 
@@ -826,11 +1145,13 @@ mod tests {
         );
     }
 
-    fn token_session(
+    fn token_session_at(
         session_id: &str,
         login_type: &str,
         app_code: Option<&str>,
         device_id: Option<&str>,
+        login_time_ms: i64,
+        last_accessed_ms: i64,
     ) -> BdTokenSession {
         BdTokenSession {
             session_id: session_id.to_string(),
@@ -840,12 +1161,28 @@ mod tests {
             login_type: login_type.to_string(),
             device_id: device_id.map(str::to_string),
             user_type: Some("admin".to_string()),
-            login_time: DateTime::from_timestamp_millis(1_700_000_000_000).unwrap(),
-            last_accessed_time: DateTime::from_timestamp_millis(1_700_000_001_000).unwrap(),
+            login_time: DateTime::from_timestamp_millis(login_time_ms).unwrap(),
+            last_accessed_time: DateTime::from_timestamp_millis(last_accessed_ms).unwrap(),
             geo_location: Some(serde_json::json!({"ip": "127.0.0.1"})),
             user_agent: Some(serde_json::json!({"browser": "Chrome"})),
             auth_type: Some("oidc".to_string()),
         }
+    }
+
+    fn token_session(
+        session_id: &str,
+        login_type: &str,
+        app_code: Option<&str>,
+        device_id: Option<&str>,
+    ) -> BdTokenSession {
+        token_session_at(
+            session_id,
+            login_type,
+            app_code,
+            device_id,
+            1_700_000_000_000,
+            1_700_000_001_000,
+        )
     }
 
     #[test]
@@ -911,5 +1248,150 @@ mod tests {
         assert_eq!(object["appCode"], "mgt");
         assert_eq!(object["loginType"], "sso_client");
         assert_eq!(object["deviceId"], "device-1");
+    }
+
+    #[test]
+    fn groups_auth_and_client_sessions_for_the_same_user_across_devices() {
+        let mut auth = session_to_object(&token_session_at(
+            "auth-session",
+            AUTH_LOGIN_TYPE,
+            Some("auth"),
+            Some("device-1"),
+            1_700_000_000_000,
+            1_700_000_001_000,
+        ));
+        auth.insert(
+            "loginTime".to_string(),
+            Value::String("2026-12-30 09:00:00".to_string()),
+        );
+        auth.insert(
+            "lastRequest".to_string(),
+            Value::String("2026-12-30 09:05:00".to_string()),
+        );
+        auth.insert(
+            "authType".to_string(),
+            Value::String("username_password".to_string()),
+        );
+        auth.insert(
+            "geoLocation".to_string(),
+            serde_json::json!({"ip": "10.0.0.1"}),
+        );
+        let mut client = session_to_object(&token_session_at(
+            "uc-session",
+            brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+            Some("uc"),
+            Some("device-1"),
+            1_700_000_100_000,
+            1_700_000_101_000,
+        ));
+        client.insert(
+            "loginTime".to_string(),
+            Value::String("2026-12-30 10:00:00".to_string()),
+        );
+        client.insert(
+            "lastRequest".to_string(),
+            Value::String("2026-12-30 10:05:00".to_string()),
+        );
+        client.insert("authType".to_string(), Value::String("oidc".to_string()));
+        client.insert(
+            "geoLocation".to_string(),
+            serde_json::json!({"ip": "10.0.0.2"}),
+        );
+        let mut mgt = session_to_object(&token_session(
+            "mgt-session",
+            brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+            Some("mgt"),
+            Some("device-2"),
+        ));
+        mgt.insert(
+            "loginTime".to_string(),
+            Value::String("2026-12-30 09:30:00".to_string()),
+        );
+        mgt.insert(
+            "lastRequest".to_string(),
+            Value::String("2026-12-30 10:02:00".to_string()),
+        );
+
+        let grouped = group_session_rows(vec![client, auth, mgt]);
+        assert_eq!(grouped.len(), 1);
+        let row = &grouped[0];
+        assert_eq!(row["sessionId"], "auth-session");
+        assert_eq!(
+            row["sessionIds"],
+            serde_json::json!(["auth-session", "uc-session", "mgt-session"])
+        );
+        assert_eq!(row["appCode"], "auth");
+        assert_eq!(row["appCodes"], serde_json::json!(["auth", "mgt", "uc"]));
+        assert_eq!(row["loginType"], AUTH_LOGIN_TYPE);
+        assert_eq!(
+            row["loginTypes"],
+            serde_json::json!([
+                AUTH_LOGIN_TYPE,
+                brainid_bd_token::session::CLIENT_LOGIN_TYPE
+            ])
+        );
+        assert_eq!(row["id"], "user-1");
+        assert_eq!(row["userId"], "user-1");
+        assert_eq!(row["username"], "alice");
+        assert_eq!(row["userType"], "admin");
+        assert_eq!(row["deviceId"], "device-1");
+        assert_eq!(
+            row["deviceIds"],
+            serde_json::json!(["device-1", "device-2"])
+        );
+        assert_eq!(row["loginTime"], "2026-12-30 09:00:00");
+        assert_eq!(row["lastRequest"], "2026-12-30 10:05:00");
+        assert_eq!(row["geoLocation"], serde_json::json!({"ip": "10.0.0.1"}));
+        assert_eq!(row["authType"], "username_password");
+        assert!(row.get("current").is_none());
+    }
+
+    #[test]
+    fn keeps_sessions_for_different_users_separate() {
+        let auth = session_to_object(&token_session(
+            "auth-session",
+            AUTH_LOGIN_TYPE,
+            Some("auth"),
+            Some("device-1"),
+        ));
+        let mut client = session_to_object(&token_session(
+            "uc-session",
+            brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+            Some("uc"),
+            Some("device-2"),
+        ));
+        client.insert("id".to_string(), Value::String("user-2".to_string()));
+        client.insert("userId".to_string(), Value::String("user-2".to_string()));
+        let grouped = group_session_rows(vec![auth, client]);
+        assert_eq!(grouped.len(), 2);
+        assert_eq!(
+            grouped[0]["sessionIds"],
+            serde_json::json!(["auth-session"])
+        );
+        assert_eq!(grouped[1]["sessionIds"], serde_json::json!(["uc-session"]));
+    }
+
+    #[test]
+    fn groups_sessions_without_device_ids_for_the_same_user() {
+        let auth = session_to_object(&token_session(
+            "auth-session",
+            AUTH_LOGIN_TYPE,
+            Some("auth"),
+            None,
+        ));
+        let client = session_to_object(&token_session(
+            "uc-session",
+            brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+            Some("uc"),
+            None,
+        ));
+        let grouped = group_session_rows(vec![auth, client]);
+        assert_eq!(grouped.len(), 1);
+        assert_eq!(
+            grouped[0]["sessionIds"],
+            serde_json::json!(["auth-session", "uc-session"])
+        );
+        assert!(grouped[0].get("deviceId").is_none());
+        assert!(grouped[0].get("deviceIds").is_none());
     }
 }

@@ -1,10 +1,12 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
-use brainid_bd_token::session::{CLIENT_LOGIN_TYPE, SessionStore};
+use brainid_bd_token::session::{
+    AUTH_LOGIN_TYPE, BdTokenSession, CLIENT_LOGIN_TYPE, SessionFilter, SessionStore,
+};
 use brainid_communal::entity::account::UserEntity;
 use brainid_core::security::session::StoredSession;
 use brainid_core::web;
@@ -12,7 +14,7 @@ use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::result::ApiRestResult;
 use brainid_support::util::desensitization;
-use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, NaiveTime};
+use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use redis::aio::ConnectionManager;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -85,6 +87,8 @@ pub struct OnlineSessionResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub app_code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub login_type: Option<String>,
@@ -102,6 +106,16 @@ pub struct OnlineSessionResult {
     pub last_request: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_ids: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub app_codes: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub login_types: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expire_time: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -325,6 +339,7 @@ pub fn to_online_session_with_device(
         id: Some(view.id.clone()),
         user_id: Some(view.id.clone()),
         username: Some(view.username.clone()),
+        user_type: None,
         app_code: Some("uc".to_string()),
         login_type: Some(CLIENT_LOGIN_TYPE.to_string()),
         device_id,
@@ -334,7 +349,172 @@ pub fn to_online_session_with_device(
         login_time: format_time(view.login_time),
         last_request: format_time(view.last_request),
         session_id: Some(view.session_id.clone()),
+        current: None,
+        session_ids: None,
+        app_codes: None,
+        login_types: None,
+        expire_time: None,
     }
+}
+
+fn format_local_utc_time(value: DateTime<Utc>) -> String {
+    value
+        .with_timezone(&Local)
+        .naive_local()
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string()
+}
+
+fn primary_session_rank(session: &BdTokenSession, current_session_id: &str) -> u8 {
+    if session.session_id == current_session_id {
+        0
+    } else if session.app_code.as_deref() == Some("uc") {
+        1
+    } else if session.login_type == AUTH_LOGIN_TYPE {
+        2
+    } else {
+        3
+    }
+}
+
+fn session_group_key(session: &BdTokenSession) -> String {
+    match session
+        .device_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(device_id) => format!("device:{device_id}"),
+        None => format!("session:{}", session.session_id),
+    }
+}
+
+fn first_session_text(
+    ordered: &[&BdTokenSession],
+    pick: impl Fn(&BdTokenSession) -> Option<&str>,
+) -> Option<String> {
+    ordered.iter().find_map(|session| {
+        pick(session)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+    })
+}
+
+pub fn online_sessions_from_bd_token(
+    sessions: &[BdTokenSession],
+    current_session_id: &str,
+    expire_times: &HashMap<String, DateTime<Utc>>,
+) -> Vec<OnlineSessionResult> {
+    let mut groups: BTreeMap<String, Vec<&BdTokenSession>> = BTreeMap::new();
+    for session in sessions {
+        groups
+            .entry(session_group_key(session))
+            .or_default()
+            .push(session);
+    }
+    let mut entries: Vec<(DateTime<Utc>, String, OnlineSessionResult)> = groups
+        .into_iter()
+        .map(|(group_key, mut group)| {
+            group.sort_by(|left, right| {
+                primary_session_rank(left, current_session_id)
+                    .cmp(&primary_session_rank(right, current_session_id))
+                    .then_with(|| right.last_accessed_time.cmp(&left.last_accessed_time))
+                    .then_with(|| left.session_id.cmp(&right.session_id))
+            });
+            let primary = group[0];
+            let login_time = group
+                .iter()
+                .map(|session| session.login_time)
+                .min()
+                .map(format_local_utc_time);
+            let last_request = group
+                .iter()
+                .map(|session| session.last_accessed_time)
+                .max()
+                .map(format_local_utc_time);
+            let latest = group
+                .iter()
+                .map(|session| session.last_accessed_time)
+                .max()
+                .unwrap_or(primary.last_accessed_time);
+            let expire_time = expire_times
+                .get(&primary.session_id)
+                .copied()
+                .or_else(|| {
+                    group
+                        .iter()
+                        .find_map(|session| expire_times.get(&session.session_id).copied())
+                })
+                .map(format_local_utc_time);
+            let session_ids: Vec<String> = group
+                .iter()
+                .map(|session| session.session_id.clone())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect();
+            let app_codes: Vec<String> = group
+                .iter()
+                .filter_map(|session| session.app_code.as_deref())
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect();
+            let login_types: Vec<String> = group
+                .iter()
+                .map(|session| session.login_type.trim())
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect();
+            let result = OnlineSessionResult {
+                id: Some(primary.user_id.clone()),
+                user_id: Some(primary.user_id.clone()),
+                username: first_session_text(&group, |session| session.username.as_deref()),
+                user_type: first_session_text(&group, |session| session.user_type.as_deref()),
+                app_code: primary
+                    .app_code
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_string),
+                login_type: Some(primary.login_type.clone()),
+                device_id: first_session_text(&group, |session| session.device_id.as_deref()),
+                geo_location: primary.geo_location.clone().or_else(|| {
+                    group
+                        .iter()
+                        .find_map(|session| session.geo_location.clone())
+                }),
+                user_agent: primary
+                    .user_agent
+                    .clone()
+                    .or_else(|| group.iter().find_map(|session| session.user_agent.clone())),
+                auth_type: first_session_text(&group, |session| session.auth_type.as_deref()),
+                login_time,
+                last_request,
+                session_id: Some(primary.session_id.clone()),
+                current: Some(
+                    group
+                        .iter()
+                        .any(|session| session.session_id == current_session_id),
+                ),
+                session_ids: Some(session_ids),
+                app_codes: Some(app_codes),
+                login_types: Some(login_types),
+                expire_time,
+            };
+            (
+                latest,
+                result.session_id.clone().unwrap_or(group_key),
+                result,
+            )
+        })
+        .collect();
+    entries.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
+    entries.into_iter().map(|(_, _, result)| result).collect()
 }
 
 pub fn cookies_session_id(headers: &HeaderMap) -> Option<String> {
@@ -526,25 +706,25 @@ pub async fn session_list_handler(
     headers: HeaderMap,
 ) -> Result<Response, Response> {
     let auth = authenticate(&state, &headers).await?;
-    let mut redis = state.redis.clone();
-    let sessions = load_principal_sessions(&mut redis, &auth.user.username)
+    let token_store = SessionStore::from_redis(state.redis.clone());
+    let sessions = token_store
+        .list_active_sessions(&SessionFilter {
+            user_id: Some(auth.user.id.clone()),
+            ..SessionFilter::default()
+        })
         .await
-        .map_err(|error| error.into_response())?;
-    let token_store = SessionStore::from_redis_for_login_type(redis.clone(), CLIENT_LOGIN_TYPE);
-    let mut list = Vec::new();
+        .map_err(|error| ApiError::from(error).into_response())?;
+    let mut expire_times = HashMap::new();
     for session in &sessions {
-        let Some(ParsedAuthentication::User(view)) = session_view(session) else {
-            continue;
-        };
-        if view.session_id == auth.session_id {
-            continue;
-        }
-        let device_id = token_store
-            .session_device_id(&view.session_id)
+        if let Some(expire_time) = token_store
+            .active_session_expire_time(&session.session_id)
             .await
-            .map_err(|error| ApiError::from(error).into_response())?;
-        list.push(to_online_session_with_device(&view, device_id));
+            .map_err(|error| ApiError::from(error).into_response())?
+        {
+            expire_times.insert(session.session_id.clone(), expire_time);
+        }
     }
+    let list = online_sessions_from_bd_token(&sessions, &auth.session_id, &expire_times);
     Ok(web::json_response(&ApiRestResult::ok(list)))
 }
 
@@ -558,18 +738,15 @@ pub async fn session_remove_handler(
         ApiError::rejection(axum::http::StatusCode::BAD_REQUEST, rejection.body_text())
             .into_response()
     })?;
-    let device_selection =
-        !parse_device_ids(query.device_ids.as_deref(), query.device_id.as_deref()).is_empty();
     let selected = selected_owned_sessions(&state, &auth, &query, false).await?;
-    if device_selection {
-        revoke_owned_device_sessions(&state, &auth.user.id, &auth.user.username, &selected)
-            .await
-            .map_err(|error| error.into_response())?;
-    } else {
-        revoke_owned_sessions(&state, &auth.user.username, &selected)
-            .await
-            .map_err(|error| error.into_response())?;
-    }
+    revoke_owned_sessions(
+        &state,
+        &auth.user.username,
+        &selected,
+        Some(&auth.session_id),
+    )
+    .await
+    .map_err(|error| error.into_response())?;
     Ok(web::json_response(&ApiRestResult::<()>::ok_empty()))
 }
 
@@ -584,9 +761,14 @@ pub async fn session_device_remove_handler(
             .into_response()
     })?;
     let selected = selected_owned_sessions(&state, &auth, &query, true).await?;
-    revoke_owned_device_sessions(&state, &auth.user.id, &auth.user.username, &selected)
-        .await
-        .map_err(|error| error.into_response())?;
+    revoke_owned_sessions(
+        &state,
+        &auth.user.username,
+        &selected,
+        Some(&auth.session_id),
+    )
+    .await
+    .map_err(|error| error.into_response())?;
     Ok(web::json_response(&ApiRestResult::<()>::ok_empty()))
 }
 
@@ -627,16 +809,39 @@ pub fn select_device_sessions(
     selected
 }
 
-async fn owned_session_device_ids(
-    token_store: &SessionStore,
-    sessions: &[StoredSession],
+async fn load_owned_session_entries(
+    state: &AppState,
+    auth: &AuthContext,
 ) -> Result<Vec<(String, Option<String>)>, ApiError> {
-    let mut owned = Vec::with_capacity(sessions.len());
-    for session in sessions {
-        let device_id = token_store.session_device_id(&session.id).await?;
-        owned.push((session.id.clone(), device_id));
+    let token_store = SessionStore::from_redis(state.redis.clone());
+    let active = token_store
+        .list_active_sessions(&SessionFilter {
+            user_id: Some(auth.user.id.clone()),
+            ..SessionFilter::default()
+        })
+        .await?;
+    let mut entries: HashMap<String, Option<String>> = HashMap::new();
+    for session in active {
+        entries.insert(session.session_id, session.device_id);
     }
-    Ok(owned)
+    let mut redis = state.redis.clone();
+    let legacy = load_principal_sessions(&mut redis, &auth.user.username).await?;
+    for session in legacy {
+        if entries.contains_key(&session.id) {
+            continue;
+        }
+        let Some(ParsedAuthentication::User(view)) = session_view(&session) else {
+            continue;
+        };
+        if view.id != auth.user.id {
+            continue;
+        }
+        let device_id = token_store.session_device_id(&session.id).await?;
+        entries.insert(session.id, device_id);
+    }
+    let mut entries: Vec<(String, Option<String>)> = entries.into_iter().collect();
+    entries.sort_by(|left, right| left.0.cmp(&right.0));
+    Ok(entries)
 }
 
 async fn selected_owned_sessions(
@@ -645,11 +850,13 @@ async fn selected_owned_sessions(
     query: &SessionRemoveQuery,
     device_only: bool,
 ) -> Result<Vec<String>, Response> {
-    let mut redis = state.redis.clone();
-    let owned = load_principal_sessions(&mut redis, &auth.user.username)
+    let owned = load_owned_session_entries(state, auth)
         .await
         .map_err(|error| error.into_response())?;
-    let owned_ids: Vec<String> = owned.iter().map(|session| session.id.clone()).collect();
+    let owned_ids: Vec<String> = owned
+        .iter()
+        .map(|(session_id, _)| session_id.clone())
+        .collect();
     let device_ids = parse_device_ids(query.device_ids.as_deref(), query.device_id.as_deref());
     let has_session_ids = query
         .session_ids
@@ -679,14 +886,10 @@ async fn selected_owned_sessions(
         .map_err(|error| ApiError::from(error).into_response())?;
     }
     if !device_ids.is_empty() {
-        let token_store = SessionStore::from_redis_for_login_type(redis.clone(), CLIENT_LOGIN_TYPE);
-        let owned_devices = owned_session_device_ids(&token_store, &owned)
-            .await
-            .map_err(|error| error.into_response())?;
         selected.extend(select_device_sessions(
             &device_ids,
             Some(&auth.session_id),
-            &owned_devices,
+            &owned,
         ));
     }
     selected.sort();
@@ -736,50 +939,23 @@ async fn revoke_owned_sessions(
     state: &AppState,
     username: &str,
     session_ids: &[String],
+    current_session_id: Option<&str>,
 ) -> Result<(), ApiError> {
     let mut redis = state.redis.clone();
+    let token_store = SessionStore::from_redis(redis.clone());
     let mut revoked = Vec::new();
     for session_id in session_ids {
-        crate::logout_notification::terminate_central_session(state, session_id, username).await;
-        delete_session(&mut redis, session_id, username).await?;
-        revoked.push(session_id.clone());
-    }
-    notify_and_enqueue_uc_revoked_sessions(state, &revoked).await;
-    Ok(())
-}
-
-async fn revoke_owned_device_sessions(
-    state: &AppState,
-    user_id: &str,
-    username: &str,
-    session_ids: &[String],
-) -> Result<(), ApiError> {
-    let mut redis = state.redis.clone();
-    let token_store = SessionStore::from_redis_for_login_type(redis.clone(), CLIENT_LOGIN_TYPE);
-    let mut device_ids = Vec::new();
-    for session_id in session_ids {
-        let Some(device_id) = token_store
-            .session_device_id(session_id)
-            .await
-            .map_err(ApiError::from)?
-        else {
+        if current_session_id == Some(session_id.as_str()) {
             continue;
-        };
-        if !device_ids.contains(&device_id) {
-            device_ids.push(device_id);
         }
-    }
-    let mut revoked = Vec::new();
-    for device_id in device_ids {
-        let ids = token_store
-            .terminate_device_sessions(user_id, &device_id)
+        crate::logout_notification::terminate_central_session(state, session_id, username).await;
+        let terminated = token_store
+            .terminate_session(session_id)
             .await
             .map_err(ApiError::from)?;
-        revoked.extend(ids);
-    }
-    for session_id in session_ids {
-        crate::logout_notification::terminate_central_session(state, session_id, username).await;
-        delete_session(&mut redis, session_id, username).await?;
+        if terminated.is_none() {
+            delete_session(&mut redis, session_id, username).await?;
+        }
         revoked.push(session_id.clone());
     }
     notify_and_enqueue_uc_revoked_sessions(state, &revoked).await;
@@ -800,11 +976,153 @@ pub struct SessionRemoveQuery {
 mod tests {
     use std::collections::BTreeMap;
 
-    use chrono::Utc;
+    use chrono::{TimeZone, Utc};
 
     use crate::oidc_client::OidcClientStore;
 
     use super::*;
+
+    fn bd_session(
+        session_id: &str,
+        app_code: Option<&str>,
+        login_type: &str,
+        device_id: Option<&str>,
+        login_time: DateTime<Utc>,
+        last_accessed_time: DateTime<Utc>,
+    ) -> BdTokenSession {
+        BdTokenSession {
+            session_id: session_id.to_string(),
+            user_id: "user-1".to_string(),
+            username: Some("alice".to_string()),
+            app_code: app_code.map(str::to_string),
+            login_type: login_type.to_string(),
+            device_id: device_id.map(str::to_string),
+            user_type: Some("user".to_string()),
+            login_time,
+            last_accessed_time,
+            geo_location: None,
+            user_agent: None,
+            auth_type: None,
+        }
+    }
+
+    #[test]
+    fn groups_online_sessions_by_device_or_session_and_marks_current() {
+        let t1 = Utc.with_ymd_and_hms(2026, 12, 30, 8, 0, 0).unwrap();
+        let t2 = Utc.with_ymd_and_hms(2026, 12, 30, 9, 0, 0).unwrap();
+        let t3 = Utc.with_ymd_and_hms(2026, 12, 30, 10, 0, 0).unwrap();
+        let expire_auth = Utc.with_ymd_and_hms(2026, 12, 30, 11, 0, 0).unwrap();
+        let expire_uc = Utc.with_ymd_and_hms(2026, 12, 30, 12, 0, 0).unwrap();
+        let expire_other = Utc.with_ymd_and_hms(2026, 12, 30, 13, 0, 0).unwrap();
+        let mut auth = bd_session(
+            "auth-a",
+            Some("auth"),
+            AUTH_LOGIN_TYPE,
+            Some("device-a"),
+            t1,
+            t2,
+        );
+        auth.geo_location = Some(serde_json::json!({"ip": "10.0.0.5"}));
+        auth.auth_type = Some("username_password".to_string());
+        let mut current = bd_session(
+            "uc-a",
+            Some("uc"),
+            CLIENT_LOGIN_TYPE,
+            Some("device-a"),
+            t1,
+            t3,
+        );
+        current.user_agent = Some(serde_json::json!({"browser": "Chrome"}));
+        current.auth_type = Some("oidc".to_string());
+        let other = bd_session("uc-b", Some("uc"), CLIENT_LOGIN_TYPE, None, t2, t2);
+        let expire_times = HashMap::from([
+            ("auth-a".to_string(), expire_auth),
+            ("uc-a".to_string(), expire_uc),
+            ("uc-b".to_string(), expire_other),
+        ]);
+        let sessions =
+            online_sessions_from_bd_token(&[auth, current, other], "uc-a", &expire_times);
+        assert_eq!(sessions.len(), 2);
+        let device_group = &sessions[0];
+        assert_eq!(device_group.session_id.as_deref(), Some("uc-a"));
+        assert_eq!(device_group.user_id.as_deref(), Some("user-1"));
+        assert_eq!(device_group.username.as_deref(), Some("alice"));
+        assert_eq!(device_group.user_type.as_deref(), Some("user"));
+        assert_eq!(device_group.device_id.as_deref(), Some("device-a"));
+        assert_eq!(device_group.app_code.as_deref(), Some("uc"));
+        assert_eq!(device_group.login_type.as_deref(), Some("sso_client"));
+        assert_eq!(
+            device_group.session_ids,
+            Some(vec!["auth-a".to_string(), "uc-a".to_string()])
+        );
+        assert_eq!(
+            device_group.app_codes,
+            Some(vec!["auth".to_string(), "uc".to_string()])
+        );
+        assert_eq!(
+            device_group.login_types,
+            Some(vec!["sso".to_string(), "sso_client".to_string()])
+        );
+        assert_eq!(device_group.current, Some(true));
+        assert_eq!(device_group.auth_type.as_deref(), Some("oidc"));
+        assert_eq!(
+            device_group.geo_location.as_ref().unwrap()["ip"],
+            "10.0.0.5"
+        );
+        assert_eq!(
+            device_group.user_agent.as_ref().unwrap()["browser"],
+            "Chrome"
+        );
+        assert_eq!(
+            device_group.login_time.as_deref(),
+            Some(format_local_utc_time(t1).as_str())
+        );
+        assert_eq!(
+            device_group.last_request.as_deref(),
+            Some(format_local_utc_time(t3).as_str())
+        );
+        assert_eq!(
+            device_group.expire_time.as_deref(),
+            Some(format_local_utc_time(expire_uc).as_str())
+        );
+
+        let standalone = &sessions[1];
+        assert_eq!(standalone.session_id.as_deref(), Some("uc-b"));
+        assert_eq!(standalone.current, Some(false));
+        assert_eq!(standalone.device_id, None);
+        assert_eq!(standalone.session_ids, Some(vec!["uc-b".to_string()]));
+    }
+
+    #[test]
+    fn prefers_auth_sso_when_group_has_no_current_or_uc_session() {
+        let t1 = Utc.with_ymd_and_hms(2026, 12, 30, 8, 0, 0).unwrap();
+        let t2 = Utc.with_ymd_and_hms(2026, 12, 30, 9, 0, 0).unwrap();
+        let auth = bd_session(
+            "auth-b",
+            Some("auth"),
+            AUTH_LOGIN_TYPE,
+            Some("device-b"),
+            t1,
+            t1,
+        );
+        let mgt = bd_session(
+            "mgt-b",
+            Some("mgt"),
+            CLIENT_LOGIN_TYPE,
+            Some("device-b"),
+            t1,
+            t2,
+        );
+        let result = online_sessions_from_bd_token(&[mgt, auth], "other", &HashMap::new());
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].session_id.as_deref(), Some("auth-b"));
+        assert_eq!(result[0].login_type.as_deref(), Some(AUTH_LOGIN_TYPE));
+        assert_eq!(
+            result[0].app_codes,
+            Some(vec!["auth".to_string(), "mgt".to_string()])
+        );
+        assert_eq!(result[0].current, Some(false));
+    }
 
     fn security_context() -> Value {
         serde_json::json!({
@@ -1154,9 +1472,14 @@ mod tests {
             .await
             .unwrap();
         let state = logout_test_state(store, redis).await;
-        revoke_owned_sessions(&state, &username, std::slice::from_ref(&uc_session_id))
-            .await
-            .unwrap();
+        revoke_owned_sessions(
+            &state,
+            &username,
+            std::slice::from_ref(&uc_session_id),
+            None,
+        )
+        .await
+        .unwrap();
         assert!(!auth_tokens.is_logged_in(&auth_session_id).await);
         assert!(!uc_tokens.is_logged_in(&uc_session_id).await);
     }
@@ -1202,9 +1525,14 @@ mod tests {
             .await
             .unwrap();
         let state = logout_test_state(store, redis).await;
-        revoke_owned_sessions(&state, &username, std::slice::from_ref(&uc_session_id))
-            .await
-            .unwrap();
+        revoke_owned_sessions(
+            &state,
+            &username,
+            std::slice::from_ref(&uc_session_id),
+            None,
+        )
+        .await
+        .unwrap();
         assert!(auth_tokens.is_logged_in(&auth_session_id).await);
         assert!(!uc_tokens.is_logged_in(&uc_session_id).await);
         let _ = auth_tokens.delete_session(&auth_session_id).await;

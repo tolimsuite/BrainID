@@ -1692,6 +1692,19 @@ fn session_authentication_from_attributes(
         .find_map(|key| value.get(*key).and_then(Value::as_str))
         .and_then(|text| DateTime::parse_from_rfc3339(text).ok())
         .map(|parsed| parsed.with_timezone(&Utc));
+    let provider_type = match value.get("providerType") {
+        Some(Value::String(text)) => {
+            let trimmed = text.trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_string())
+        }
+        Some(Value::Object(object)) => object
+            .get("type")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(str::to_string),
+        _ => None,
+    };
     Some(SessionAuthentication {
         user_id: user_id.to_string(),
         username: username.to_string(),
@@ -1702,6 +1715,7 @@ fn session_authentication_from_attributes(
         authenticated_at,
         applications: parse_session_applications(value.get("applications")),
         authorities: parse_session_authorities(value.get("authorities")),
+        provider_type,
     })
 }
 
@@ -2287,5 +2301,32 @@ mod tests {
             session_authentication_from_attributes(Some(&json!(false)), Some(value)).unwrap();
         assert_eq!(parsed.user_id, "user-1");
         assert_eq!(parsed.username, "alice");
+        assert_eq!(parsed.provider_type, None);
+    }
+
+    #[test]
+    fn session_authentication_reads_provider_type() {
+        let parsed = session_authentication_from_attributes(
+            Some(&json!(false)),
+            Some(json!({
+                "authenticated": true,
+                "userId": "user-1",
+                "username": "alice",
+                "providerType": "username_password"
+            })),
+        )
+        .unwrap();
+        assert_eq!(parsed.provider_type.as_deref(), Some("username_password"));
+        let object = session_authentication_from_attributes(
+            Some(&json!(false)),
+            Some(json!({
+                "authenticated": true,
+                "userId": "user-1",
+                "username": "alice",
+                "providerType": {"type": "feishu_oauth"}
+            })),
+        )
+        .unwrap();
+        assert_eq!(object.provider_type.as_deref(), Some("feishu_oauth"));
     }
 }

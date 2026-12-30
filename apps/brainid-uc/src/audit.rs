@@ -71,6 +71,16 @@ pub static SPECS: &[AuditSpec] = &[
         "/app/account/delete/{id}",
         EventType::DeleteAppAccount,
     ),
+    body_spec(
+        "POST",
+        "/app/access_request/create",
+        EventType::ApplyAppAccessRequest,
+    ),
+    path_spec(
+        "DELETE",
+        "/app/access_request/cancel/{id}",
+        EventType::CancelAppAccessRequest,
+    ),
     AuditSpec {
         method: "DELETE",
         path: "/session/remove",
@@ -129,6 +139,7 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
         "/app/account/create",
         &["account", "appId", "defaulted", "password"],
     ),
+    ("/app/access_request/create", &["appId", "reason"]),
     ("/account/change_info", &["avatar", "fullName", "nickName"]),
     ("/account/prepare_change_password", &["channel"]),
     (
@@ -487,6 +498,80 @@ async fn resolve_targets(
                 Target::new(app_id, String::new(), TargetType::Application),
             ]
         }
+        EventType::ApplyAppAccessRequest => {
+            let mut targets = vec![Target::new(
+                actor.id.clone(),
+                actor.username.clone(),
+                TargetType::User,
+            )];
+            if let Some(app_id) = body
+                .and_then(|value| value.get("appId"))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+            {
+                let app_name = sqlx::query_scalar::<_, Option<String>>(
+                    "SELECT name_ FROM brainid_app WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+                )
+                .bind(app_id)
+                .fetch_optional(pool)
+                .await
+                .ok()
+                .flatten()
+                .flatten()
+                .unwrap_or_default();
+                targets.push(Target::new(
+                    app_id.to_string(),
+                    app_name,
+                    TargetType::Application,
+                ));
+            }
+            targets
+        }
+        EventType::CancelAppAccessRequest => {
+            let Some(id) = path.get("id").cloned() else {
+                return Vec::new();
+            };
+            let row: Option<(Option<String>, Option<String>)> = sqlx::query_as(
+                "SELECT app_id, user_id FROM brainid_app_access_request WHERE id_ = $1",
+            )
+            .bind(&id)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten();
+            let Some((app_id, user_id)) = row else {
+                return Vec::new();
+            };
+            let mut targets = Vec::new();
+            if let Some(user_id) = user_id {
+                let username = sqlx::query_scalar::<_, Option<String>>(
+                    "SELECT username_ FROM brainid_user WHERE id_ = $1",
+                )
+                .bind(&user_id)
+                .fetch_optional(pool)
+                .await
+                .ok()
+                .flatten()
+                .flatten()
+                .unwrap_or_default();
+                targets.push(Target::new(user_id, username, TargetType::User));
+            }
+            if let Some(app_id) = app_id {
+                let app_name = sqlx::query_scalar::<_, Option<String>>(
+                    "SELECT name_ FROM brainid_app WHERE id_ = $1",
+                )
+                .bind(&app_id)
+                .fetch_optional(pool)
+                .await
+                .ok()
+                .flatten()
+                .flatten()
+                .unwrap_or_default();
+                targets.push(Target::new(app_id, app_name, TargetType::Application));
+            }
+            targets
+        }
         EventType::UpdateDefaultAppAccount => {
             let Some(id) = path.get("id").cloned() else {
                 return Vec::new();
@@ -566,7 +651,7 @@ mod tests {
 
     #[test]
     fn every_legacy_audit_route_has_a_uc_spec() {
-        assert_eq!(SPECS.len(), 15);
+        assert_eq!(SPECS.len(), 17);
         assert_eq!(
             find_spec("PUT", "/apis/brainid.tolim.cn/v1/account/change_info")
                 .map(|spec| spec.event_type),
@@ -578,6 +663,39 @@ mod tests {
                 .map(|spec| spec.event_type),
             Some(EventType::DownLineSession)
         );
+    }
+
+    #[test]
+    fn access_request_routes_have_uc_audit_specs_and_fields() {
+        assert_eq!(
+            find_spec(
+                "POST",
+                "/apis/brainid.tolim.cn/v1/app/access_request/create"
+            )
+            .map(|spec| spec.event_type),
+            Some(EventType::ApplyAppAccessRequest)
+        );
+        assert_eq!(
+            find_spec(
+                "DELETE",
+                "/apis/brainid.tolim.cn/v1/app/access_request/cancel/{id}"
+            )
+            .map(|spec| spec.event_type),
+            Some(EventType::CancelAppAccessRequest)
+        );
+        let spec = find_spec(
+            "POST",
+            "/apis/brainid.tolim.cn/v1/app/access_request/create",
+        )
+        .unwrap();
+        let params = build_parameters(
+            spec,
+            &HashMap::new(),
+            &HashMap::new(),
+            Some(&serde_json::json!({"appId": "app-1"})),
+        );
+        assert_eq!(params["param"]["appId"], "app-1");
+        assert!(params["param"].get("reason").is_some());
     }
 
     #[test]

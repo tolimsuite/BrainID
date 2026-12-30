@@ -417,6 +417,10 @@ mod tests {
             RouteAccess::Require("session:manage")
         );
         assert_eq!(
+            required_route_access("DELETE", &format!("{}/session/remove_all", web::API_PREFIX)),
+            RouteAccess::Require("session:manage")
+        );
+        assert_eq!(
             required_route_access("GET", &format!("{}/session/list", web::API_PREFIX)),
             RouteAccess::Require("session:view")
         );

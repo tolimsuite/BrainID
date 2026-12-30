@@ -205,6 +205,35 @@ async fn form_dispatch_inner(
         )
         .await);
     };
+    let gate = crate::consent::enforce_consent_gate(
+        state.consent.as_ref(),
+        crate::consent::ConsentGateRequest {
+            app_id: &config.app_id,
+            app_code,
+            protocol: crate::consent::ConsentProtocol::Form,
+            scopes: &[],
+            user_id: &session_user.user.id,
+            resume: request.resume_request(),
+            redirect_uri: None,
+            state: None,
+            prompt_none: false,
+            auth_public_base_url: &crate::auth_public_base_url(),
+        },
+    )
+    .await
+    .map_err(ApiError::from)?;
+    match gate {
+        crate::consent::ConsentGateOutcome::Proceed => {}
+        crate::consent::ConsentGateOutcome::Redirect { url, .. } => {
+            return Ok(crate::cas_hosting::redirect_response(url));
+        }
+        crate::consent::ConsentGateOutcome::ConsentRequired => {
+            return Err(ApiError::rejection(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                Messages::get0("error.auth.consent.save_failed"),
+            ));
+        }
+    }
     let is_html = request.is_html();
     let store = PostgresAppAccountStore::new(state.pool.clone());
     let secret = match store.aes_secret().await {

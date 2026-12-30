@@ -89,6 +89,7 @@ pub struct AppEntity {
     pub icon: Option<String>,
     pub init_login_url: Option<String>,
     pub authorization_type: Option<AuthorizationType>,
+    pub require_auth_consent: Option<bool>,
     pub enabled: Option<bool>,
     pub configured: Option<bool>,
     pub open_api_scopes: Vec<String>,

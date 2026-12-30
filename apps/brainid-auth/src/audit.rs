@@ -4,8 +4,9 @@ use brainid_audit::enums::{EventStatus, TargetType};
 use brainid_audit::event::authentication::{Authentication, AuthenticationDetails};
 use brainid_audit::event::publish::{AuditEventPublish, AuditEventSink, AuditPublishContext};
 use brainid_audit::event::types::EventType;
-use brainid_audit::request::parse_user_agent;
+use brainid_audit::request::{geo_location_for_ip, parse_user_agent};
 use brainid_core::security::session_termination::hash_session_id;
+use brainid_support::constant::FIRST_PARTY_APP_ID_PREFIX;
 use brainid_support::i18n::Messages;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::trace;
@@ -104,6 +105,73 @@ pub fn request_audit_context(
         user_agent: Some(parse_user_agent(user_agent_header)),
         geo_location: geo_location.cloned(),
     }
+}
+
+pub struct AppSsoAudit<'a> {
+    pub user_id: &'a str,
+    pub username: &'a str,
+    pub user_type: UserType,
+    pub provider_type: Option<&'a str>,
+    pub app_id: &'a str,
+    pub app_name: &'a str,
+    pub session_id: Option<&'a str>,
+    pub headers: &'a HeaderMap,
+}
+
+pub fn app_sso_audit_client_ip(headers: &HeaderMap) -> Option<String> {
+    for name in ["x-forwarded-for", "x-real-ip"] {
+        let Some(value) = headers.get(name).and_then(|value| value.to_str().ok()) else {
+            continue;
+        };
+        if let Some(candidate) = value
+            .split(',')
+            .map(str::trim)
+            .find(|candidate| !candidate.is_empty())
+        {
+            return Some(candidate.to_string());
+        }
+    }
+    None
+}
+
+pub fn publish_app_sso_success<S: AuditEventSink>(
+    publisher: AuditEventPublish<S>,
+    audit: &AppSsoAudit<'_>,
+) {
+    if audit.app_id.trim().is_empty() || audit.app_id.starts_with(FIRST_PARTY_APP_ID_PREFIX) {
+        return;
+    }
+    let user_agent = parse_user_agent(user_agent_header(audit.headers).as_deref());
+    let geo_location =
+        app_sso_audit_client_ip(audit.headers).and_then(|ip| geo_location_for_ip(&ip));
+    let authentication = Authentication::user_details(
+        audit.user_id,
+        audit.username,
+        audit.user_type.clone(),
+        Some(AuthenticationDetails {
+            authentication_provider_type: audit.provider_type.map(str::to_string),
+            user_agent: Some(user_agent.clone()),
+            geo_location: geo_location.clone(),
+        }),
+    );
+    let context = AuditPublishContext {
+        request_id: trace::current(),
+        session_id: audit.session_id.map(hash_session_id),
+        authentication: Some(authentication.clone()),
+        user_agent: Some(user_agent),
+        geo_location,
+    };
+    publisher.publish_authentication(
+        EventType::AppSso,
+        &authentication,
+        EventStatus::Success,
+        Some(vec![Target::new(
+            audit.app_id,
+            audit.app_name,
+            TargetType::Application,
+        )]),
+        &context,
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -265,6 +333,83 @@ mod tests {
             }),
             events,
         )
+    }
+
+    #[test]
+    fn app_sso_success_publishes_application_target_and_hashed_session() {
+        let (publisher, events) = publisher();
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            axum::http::header::USER_AGENT,
+            axum::http::HeaderValue::from_static("node"),
+        );
+        headers.insert(
+            "x-forwarded-for",
+            axum::http::HeaderValue::from_static("10.0.0.5, 127.0.0.1"),
+        );
+        publish_app_sso_success(
+            publisher,
+            &AppSsoAudit {
+                user_id: "user-1",
+                username: "alice",
+                user_type: UserType::user(),
+                provider_type: Some("username_password"),
+                app_id: "app-1",
+                app_name: "App One",
+                session_id: Some("session-1"),
+                headers: &headers,
+            },
+        );
+        let events = events.borrow();
+        assert_eq!(events.len(), 1);
+        let audit = &events[0];
+        assert_eq!(audit.event.event_type, EventType::AppSso);
+        assert_eq!(audit.event.status, EventStatus::Success);
+        assert_eq!(
+            audit.session_id.as_deref(),
+            Some(hash_session_id("session-1").as_str())
+        );
+        let content: serde_json::Value =
+            serde_json::from_str(audit.event.content.as_deref().unwrap()).unwrap();
+        assert_eq!(content["auth_type"], "username_password");
+        assert_eq!(content["desc"], "alice: Single sign-on");
+        let actor = audit.actor.as_ref().unwrap();
+        assert_eq!(actor.id, "user-1");
+        assert_eq!(actor.r#type, UserType::user());
+        assert_eq!(actor.auth_type.as_deref(), Some("username_password"));
+        let targets = audit.targets.as_ref().unwrap();
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].id, "app-1");
+        assert_eq!(targets[0].name.as_deref(), Some("App One"));
+        assert_eq!(targets[0].r#type, TargetType::Application);
+        assert_eq!(
+            audit
+                .geo_location
+                .as_ref()
+                .and_then(|geo| geo.ip.as_deref()),
+            Some("10.0.0.5")
+        );
+        assert!(audit.user_agent.is_some());
+    }
+
+    #[test]
+    fn app_sso_audit_skips_first_party_applications() {
+        let (publisher, events) = publisher();
+        let headers = HeaderMap::new();
+        publish_app_sso_success(
+            publisher,
+            &AppSsoAudit {
+                user_id: "user-1",
+                username: "alice",
+                user_type: UserType::user(),
+                provider_type: Some("oidc"),
+                app_id: "first-party-uc",
+                app_name: "BrainID UC",
+                session_id: Some("session-1"),
+                headers: &headers,
+            },
+        );
+        assert!(events.borrow().is_empty());
     }
 
     #[test]
