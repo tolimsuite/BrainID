@@ -22,6 +22,9 @@
       "name" : "App access policy"
     },
     {
+      "name" : "App access request"
+    },
+    {
       "name" : "App account"
     },
     {
@@ -570,6 +573,59 @@
         "summary" : "Send forgot-password verification code",
         "tags" : [
           "Password reset"
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/account/login_records" : {
+      "get" : {
+        "operationId" : "ucAccountGetLoginRecordList",
+        "parameters" : [
+          {
+            "description" : "Current page, defaults to the first page",
+            "in" : "query",
+            "name" : "current",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page",
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Page size, defaults to ten",
+            "in" : "query",
+            "name" : "pageSize",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Page size, defaults to ten",
+              "maximum" : 200,
+              "minimum" : 1
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultPageLoginRecordResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get account login records",
+        "tags" : [
+          "Account"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
         ]
       }
     },
@@ -2035,6 +2091,364 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1/app/access_request/create" : {
+      "post" : {
+        "operationId" : "ucAppAccessRequestCreateAppAccessRequest",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AppAccessRequestCreateParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultAppAccessRequestResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Create app access request",
+        "tags" : [
+          "App access request"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/app/access_request/cancel/{id}" : {
+      "delete" : {
+        "operationId" : "ucAppAccessRequestCancelAppAccessRequest",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Cancel app access request",
+        "tags" : [
+          "App access request"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/app/access_request/my_list" : {
+      "get" : {
+        "operationId" : "ucAppAccessRequestGetMyAccessRequestList",
+        "parameters" : [
+          {
+            "description" : "Current page, defaults to the first page",
+            "in" : "query",
+            "name" : "current",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page",
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Page size, defaults to ten",
+            "in" : "query",
+            "name" : "pageSize",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Page size, defaults to ten",
+              "maximum" : 200,
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Status",
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "description" : "Sort",
+            "in" : "query",
+            "name" : "sorts",
+            "required" : false,
+            "schema" : {
+              "type" : "array",
+              "description" : "Sort",
+              "items" : {
+                "$ref" : "#/components/schemas/Sort"
+              },
+              "maxItems" : 10,
+              "minItems" : 0
+            }
+          },
+          {
+            "description" : "Filter",
+            "in" : "query",
+            "name" : "filters",
+            "required" : false,
+            "schema" : {
+              "type" : "array",
+              "description" : "Filter",
+              "items" : {
+                "$ref" : "#/components/schemas/Filter"
+              },
+              "maxItems" : 10,
+              "minItems" : 0
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultPageAppAccessRequestResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get my app access request list",
+        "tags" : [
+          "App access request"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/app/access_request/list" : {
+      "get" : {
+        "operationId" : "mgtAppAccessRequestGetAppAccessRequestList",
+        "parameters" : [
+          {
+            "description" : "Current page, defaults to the first page",
+            "in" : "query",
+            "name" : "current",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page",
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Page size, defaults to ten",
+            "in" : "query",
+            "name" : "pageSize",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Page size, defaults to ten",
+              "maximum" : 200,
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Status",
+            "in" : "query",
+            "name" : "status",
+            "required" : false,
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "description" : "App name",
+            "in" : "query",
+            "name" : "appName",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Username",
+            "in" : "query",
+            "name" : "username",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Sort",
+            "in" : "query",
+            "name" : "sorts",
+            "required" : false,
+            "schema" : {
+              "type" : "array",
+              "description" : "Sort",
+              "items" : {
+                "$ref" : "#/components/schemas/Sort"
+              },
+              "maxItems" : 10,
+              "minItems" : 0
+            }
+          },
+          {
+            "description" : "Filter",
+            "in" : "query",
+            "name" : "filters",
+            "required" : false,
+            "schema" : {
+              "type" : "array",
+              "description" : "Filter",
+              "items" : {
+                "$ref" : "#/components/schemas/Filter"
+              },
+              "maxItems" : 10,
+              "minItems" : 0
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultPageAppAccessRequestResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get app access request list",
+        "tags" : [
+          "App access request"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/app/access_request/approve" : {
+      "put" : {
+        "operationId" : "mgtAppAccessRequestApproveAppAccessRequest",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AppAccessRequestReviewParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Approve app access request",
+        "tags" : [
+          "App access request"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/app/access_request/reject" : {
+      "put" : {
+        "operationId" : "mgtAppAccessRequestRejectAppAccessRequest",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AppAccessRequestReviewParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Reject app access request",
+        "tags" : [
+          "App access request"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1/app/account/activate_default/{id}" : {
       "put" : {
         "operationId" : "ucAppAccountUpdateAppAccountSetDefault",
@@ -3165,6 +3579,20 @@
                 "FORM",
                 "CAS",
                 "SAML"
+              ]
+            }
+          },
+          {
+            "description" : "Login history filter",
+            "in" : "query",
+            "name" : "loginState",
+            "required" : false,
+            "schema" : {
+              "type" : "string",
+              "enum" : [
+                "all",
+                "logged_in",
+                "never_logged_in"
               ]
             }
           },
@@ -5987,6 +6415,52 @@
         ]
       }
     },
+    "/apis/brainid.tolim.cn/v1/session/remove_all" : {
+      "delete" : {
+        "operationId" : "mgtSessionManageRemoveAll",
+        "parameters" : [
+          {
+            "description" : "User ID",
+            "in" : "query",
+            "name" : "userId",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Username",
+            "in" : "query",
+            "name" : "username",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Terminate all user sessions",
+        "tags" : [
+          "Session management"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
     "/apis/brainid.tolim.cn/v1/session/remove_by_device" : {
       "delete" : {
         "operationId" : "mgtSessionManageRemoveByDevice",
@@ -8194,7 +8668,9 @@
                     "type" : "string"
                   }
                 },
-                "required" : [ "file" ],
+                "required" : [
+                  "file"
+                ],
                 "type" : "object"
               }
             }
@@ -11586,7 +12062,9 @@
                     "description" : "Reset the icon to the default"
                   }
                 },
-                "required" : [ "name" ]
+                "required" : [
+                  "name"
+                ]
               }
             }
           },
@@ -15021,7 +15499,8 @@
             "description" : "Authorization type",
             "enum" : [
               "authorization",
-              "all_access"
+              "all_access",
+              "approval"
             ]
           },
           "clientId" : {
@@ -15104,6 +15583,10 @@
           "remark" : {
             "type" : "string",
             "description" : "Remark"
+          },
+          "requireAuthConsent" : {
+            "type" : "boolean",
+            "description" : "Require authentication consent"
           },
           "template" : {
             "type" : "string",
@@ -15318,7 +15801,8 @@
             "description" : "Authorization type",
             "enum" : [
               "authorization",
-              "all_access"
+              "all_access",
+              "approval"
             ]
           },
           "groupIds" : {
@@ -15367,6 +15851,10 @@
           "remark" : {
             "type" : "string",
             "description" : "Remark"
+          },
+          "requireAuthConsent" : {
+            "type" : "boolean",
+            "description" : "Require authentication consent"
           }
         },
         "required" : [
@@ -16409,6 +16897,25 @@
         "type" : "object",
         "description" : "Get app list",
         "properties" : {
+          "accessStatus" : {
+            "type" : "string",
+            "description" : "Access status",
+            "enum" : [
+              "authorized",
+              "pending",
+              "rejected",
+              "apply"
+            ]
+          },
+          "authorizationType" : {
+            "type" : "string",
+            "description" : "Authorization type",
+            "enum" : [
+              "authorization",
+              "all_access",
+              "approval"
+            ]
+          },
           "code" : {
             "type" : "string"
           },
@@ -16424,6 +16931,11 @@
           "initLoginUrl" : {
             "type" : "string"
           },
+          "loginCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Successful application login count"
+          },
           "name" : {
             "type" : "string"
           },
@@ -16436,6 +16948,23 @@
               "CAS",
               "SAML"
             ]
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Access request ID"
+          },
+          "requestReason" : {
+            "type" : "string",
+            "description" : "Access request reason"
+          },
+          "reviewedTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Reviewed time"
+          },
+          "reviewRemark" : {
+            "type" : "string",
+            "description" : "Review remark"
           },
           "template" : {
             "type" : "string"
@@ -17234,6 +17763,13 @@
           "deviceId" : {
             "type" : "string"
           },
+          "deviceIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Unified session device IDs"
+          },
           "loginType" : {
             "type" : "string"
           },
@@ -17242,6 +17778,32 @@
           },
           "userType" : {
             "type" : "string"
+          },
+          "current" : {
+            "type" : "boolean"
+          },
+          "sessionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "appCodes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "loginTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "expireTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Session expiry time"
           }
         }
       },
@@ -21678,6 +22240,303 @@
           },
           "result" : {
             "$ref" : "#/components/schemas/PageCustomFieldResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "AppAccessRequestCreateParam" : {
+        "type" : "object",
+        "description" : "App access request create parameters",
+        "properties" : {
+          "appId" : {
+            "type" : "string",
+            "description" : "App ID"
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Request reason",
+            "maxLength" : 500
+          }
+        },
+        "required" : [
+          "appId"
+        ]
+      },
+      "AppAccessRequestReviewParam" : {
+        "type" : "object",
+        "description" : "App access request review parameters",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "remark" : {
+            "type" : "string",
+            "description" : "Review remark",
+            "maxLength" : 500
+          }
+        },
+        "required" : [
+          "id"
+        ]
+      },
+      "AppAccessRequestResult" : {
+        "type" : "object",
+        "description" : "App access request response",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "appId" : {
+            "type" : "string",
+            "description" : "App ID"
+          },
+          "appName" : {
+            "type" : "string",
+            "description" : "App name"
+          },
+          "appIcon" : {
+            "type" : "string",
+            "description" : "App icon"
+          },
+          "appTemplate" : {
+            "type" : "string",
+            "description" : "App template"
+          },
+          "appProtocol" : {
+            "type" : "string",
+            "description" : "App protocol",
+            "enum" : [
+              "OIDC",
+              "JWT",
+              "FORM",
+              "CAS",
+              "SAML"
+            ]
+          },
+          "appType" : {
+            "type" : "string",
+            "description" : "App type",
+            "enum" : [
+              "standard"
+            ]
+          },
+          "appCode" : {
+            "type" : "string",
+            "description" : "App code"
+          },
+          "userId" : {
+            "type" : "string",
+            "description" : "User ID"
+          },
+          "username" : {
+            "type" : "string",
+            "description" : "Username"
+          },
+          "fullName" : {
+            "type" : "string",
+            "description" : "Full name"
+          },
+          "avatar" : {
+            "type" : "string",
+            "description" : "Avatar"
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Request reason"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status",
+            "enum" : [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED"
+            ]
+          },
+          "reviewRemark" : {
+            "type" : "string",
+            "description" : "Review remark"
+          },
+          "reviewerId" : {
+            "type" : "string",
+            "description" : "Reviewer ID"
+          },
+          "reviewerName" : {
+            "type" : "string",
+            "description" : "Reviewer name"
+          },
+          "reviewedTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Reviewed time"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Created time"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Updated time"
+          }
+        }
+      },
+      "PageAppAccessRequestResult" : {
+        "type" : "object",
+        "description" : "Response body",
+        "properties" : {
+          "list" : {
+            "type" : "array",
+            "description" : "Data items",
+            "items" : {
+              "$ref" : "#/components/schemas/AppAccessRequestResult"
+            }
+          },
+          "pagination" : {
+            "$ref" : "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "ApiRestResultAppAccessRequestResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/AppAccessRequestResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "ApiRestResultPageAppAccessRequestResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/PageAppAccessRequestResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "LoginRecordResult" : {
+        "type" : "object",
+        "description" : "Login record",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "eventType" : {
+            "type" : "string",
+            "enum" : [
+              "login_uc",
+              "login_mgt",
+              "app_sso"
+            ]
+          },
+          "appId" : {
+            "type" : "string"
+          },
+          "appName" : {
+            "type" : "string"
+          },
+          "appCode" : {
+            "type" : "string"
+          },
+          "appIcon" : {
+            "type" : "string"
+          },
+          "method" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [
+              "success",
+              "fail"
+            ]
+          },
+          "userAgent" : {
+            "$ref" : "#/components/schemas/UserAgent"
+          },
+          "geoLocation" : {
+            "$ref" : "#/components/schemas/GeoLocation"
+          },
+          "eventTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PageLoginRecordResult" : {
+        "type" : "object",
+        "description" : "Response body",
+        "properties" : {
+          "list" : {
+            "type" : "array",
+            "description" : "Data items",
+            "items" : {
+              "$ref" : "#/components/schemas/LoginRecordResult"
+            }
+          },
+          "pagination" : {
+            "$ref" : "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "ApiRestResultPageLoginRecordResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/PageLoginRecordResult"
           },
           "status" : {
             "type" : "string",

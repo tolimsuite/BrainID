@@ -25,6 +25,8 @@ import type { ApiRestResultBoolean } from '../models';
 // @ts-ignore
 import type { ApiRestResultListBoundIdpListResult } from '../models';
 // @ts-ignore
+import type { ApiRestResultPageLoginRecordResult } from '../models';
+// @ts-ignore
 import type { ChangeEmailRequest } from '../models';
 // @ts-ignore
 import type { ChangePasswordRequest } from '../models';
@@ -205,6 +207,46 @@ export const AccountApiAxiosParamCreator = function (configuration?: Configurati
             const localVarQueryParameter = {} as any;
 
             localVarHeaderParameter['Accept'] = '*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
+         * @summary Get account login records
+         * @param {number} [current] Current page, defaults to the first page
+         * @param {number} [pageSize] Page size, defaults to ten
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucAccountGetLoginRecordList: async (current?: number, pageSize?: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1/account/login_records`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (current !== undefined) {
+                localVarQueryParameter['current'] = current;
+            }
+
+            if (pageSize !== undefined) {
+                localVarQueryParameter['pageSize'] = pageSize;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -464,6 +506,20 @@ export const AccountApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary Get account login records
+         * @param {number} [current] Current page, defaults to the first page
+         * @param {number} [pageSize] Page size, defaults to ten
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async ucAccountGetLoginRecordList(current?: number, pageSize?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageLoginRecordResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAccountGetLoginRecordList(current, pageSize, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AccountApi.ucAccountGetLoginRecordList']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Prepare email change
          * @param {PrepareChangeEmailRequest} prepareChangeEmailRequest
          * @param {*} [options] Override http request option.
@@ -587,6 +643,16 @@ export const AccountApiFactory = function (configuration?: Configuration, basePa
         },
         /**
          *
+         * @summary Get account login records
+         * @param {AccountApiUcAccountGetLoginRecordListRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        ucAccountGetLoginRecordList(requestParameters: AccountApiUcAccountGetLoginRecordListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageLoginRecordResult> {
+            return localVarFp.ucAccountGetLoginRecordList(requestParameters.current, requestParameters.pageSize, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
          * @summary Prepare email change
          * @param {AccountApiUcAccountPrepareChangeEmailRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -664,6 +730,21 @@ export interface AccountApiUcAccountChangePasswordRequest {
  */
 export interface AccountApiUcAccountChangePhoneRequest {
     readonly changePhoneRequest: ChangePhoneRequest
+}
+
+/**
+ * Request parameters for ucAccountGetLoginRecordList operation in AccountApi.
+ */
+export interface AccountApiUcAccountGetLoginRecordListRequest {
+    /**
+     * Current page, defaults to the first page
+     */
+    readonly current?: number
+
+    /**
+     * Page size, defaults to ten
+     */
+    readonly pageSize?: number
 }
 
 /**
@@ -760,6 +841,17 @@ export class AccountApi extends BaseAPI {
      */
     public ucAccountGetBoundIdpList(options?: RawAxiosRequestConfig) {
         return AccountApiFp(this.configuration).ucAccountGetBoundIdpList(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Get account login records
+     * @param {AccountApiUcAccountGetLoginRecordListRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public ucAccountGetLoginRecordList(requestParameters: AccountApiUcAccountGetLoginRecordListRequest = {}, options?: RawAxiosRequestConfig) {
+        return AccountApiFp(this.configuration).ucAccountGetLoginRecordList(requestParameters.current, requestParameters.pageSize, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

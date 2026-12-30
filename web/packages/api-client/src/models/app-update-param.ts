@@ -53,11 +53,16 @@ export interface AppUpdateParam {
      * Remark
      */
     'remark'?: string;
+    /**
+     * Require authentication consent
+     */
+    'requireAuthConsent'?: boolean;
 }
 
 export const AppUpdateParamAuthorizationTypeEnum = {
     Authorization: 'authorization',
     AllAccess: 'all_access',
+    Approval: 'approval',
 } as const;
 
 export type AppUpdateParamAuthorizationTypeEnum = typeof AppUpdateParamAuthorizationTypeEnum[keyof typeof AppUpdateParamAuthorizationTypeEnum];

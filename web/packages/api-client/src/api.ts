@@ -17,6 +17,7 @@ export * from './api/access-credentials-api';
 export * from './api/access-token-control-api';
 export * from './api/account-api';
 export * from './api/app-access-policy-api';
+export * from './api/app-access-request-api';
 export * from './api/app-account-api';
 export * from './api/app-certificate-api';
 export * from './api/app-group-management-api';

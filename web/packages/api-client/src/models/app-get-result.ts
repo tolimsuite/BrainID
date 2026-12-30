@@ -79,6 +79,10 @@ export interface AppGetResult {
      */
     'remark'?: string;
     /**
+     * Require authentication consent
+     */
+    'requireAuthConsent'?: boolean;
+    /**
      * Template
      */
     'template'?: string;
@@ -91,6 +95,7 @@ export interface AppGetResult {
 export const AppGetResultAuthorizationTypeEnum = {
     Authorization: 'authorization',
     AllAccess: 'all_access',
+    Approval: 'approval',
 } as const;
 
 export type AppGetResultAuthorizationTypeEnum = typeof AppGetResultAuthorizationTypeEnum[keyof typeof AppGetResultAuthorizationTypeEnum];
