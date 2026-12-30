@@ -9,7 +9,7 @@ use bd_token_core::{
     LoginRequest, StpInterface, TokenInfo, TokenValue,
 };
 use bd_token_storage_redis::RedisStorage;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -906,6 +906,29 @@ impl SessionStore {
             .and_then(|session| session.device_id))
     }
 
+    pub async fn active_session_expire_time(
+        &self,
+        session_id: &str,
+    ) -> BdTokenResult<Option<DateTime<Utc>>> {
+        let session_id = session_id.trim();
+        if session_id.is_empty() {
+            return Ok(None);
+        }
+        let Some(info) = self.manager.token_repo().get_token_info(session_id).await? else {
+            return Ok(None);
+        };
+        if let Some(expire_time) = info.expire_time {
+            return Ok(Some(expire_time));
+        }
+        let active_timeout = info.effective_active_timeout(self.manager.dao().config());
+        if active_timeout <= 0 {
+            return Ok(None);
+        }
+        Ok(Some(
+            info.last_active_time + Duration::seconds(active_timeout),
+        ))
+    }
+
     pub async fn list_active_sessions(
         &self,
         filter: &SessionFilter,
@@ -1015,5 +1038,79 @@ impl SessionStore {
         revoked.sort();
         revoked.dedup();
         Ok(revoked)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use bd_token_core::BdTokenConfig;
+    use bd_token_storage_memory::MemoryStorage;
+    use serde_json::json;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn active_session_expire_time_uses_token_expiry_or_active_timeout() {
+        let manager = Arc::new(
+            BdTokenConfig::builder()
+                .storage(Arc::new(MemoryStorage::new()))
+                .storage_key_prefix(STORAGE_KEY_PREFIX)
+                .timeout(SESSION_TIMEOUT_SECONDS)
+                .build_manager_only(),
+        );
+        let store = SessionStore::from_manager(manager.clone());
+        assert_eq!(
+            store
+                .active_session_expire_time("missing")
+                .await
+                .expect("missing expiry"),
+            None
+        );
+        let session_id = uuid::Uuid::new_v4().to_string();
+        store
+            .establish_login(&session_id, "user-1", Some(json!({"username": "alice"})))
+            .await
+            .expect("login");
+        let info = manager
+            .get_token_info(&TokenValue::new(&session_id))
+            .await
+            .expect("token info");
+        let expected = info.expire_time.expect("login sets expiry");
+        assert_eq!(
+            store
+                .active_session_expire_time(&session_id)
+                .await
+                .expect("expiry"),
+            Some(expected)
+        );
+
+        let fallback_manager = Arc::new(
+            BdTokenConfig::builder()
+                .storage(Arc::new(MemoryStorage::new()))
+                .storage_key_prefix(STORAGE_KEY_PREFIX)
+                .timeout(-1)
+                .active_timeout(600)
+                .build_manager_only(),
+        );
+        let fallback_store = SessionStore::from_manager(fallback_manager.clone());
+        let fallback_id = uuid::Uuid::new_v4().to_string();
+        fallback_store
+            .establish_login(&fallback_id, "user-2", None)
+            .await
+            .expect("fallback login");
+        let fallback_info = fallback_manager
+            .get_token_info(&TokenValue::new(&fallback_id))
+            .await
+            .expect("fallback token info");
+        assert!(fallback_info.expire_time.is_none());
+        assert_eq!(
+            fallback_store
+                .active_session_expire_time(&fallback_id)
+                .await
+                .expect("fallback expiry"),
+            Some(fallback_info.last_active_time + Duration::seconds(600))
+        );
     }
 }

@@ -3,6 +3,7 @@ pub mod admin_role;
 pub mod administrator;
 pub mod analysis;
 pub mod app;
+pub mod app_access_request;
 pub mod audit;
 pub mod authn;
 pub mod custom_field;
@@ -81,6 +82,7 @@ pub fn router() -> Router<AppState> {
         .merge(organization::router())
         .merge(authn::router())
         .merge(app::router())
+        .merge(app_access_request::router())
         .merge(audit::router())
         .merge(analysis::router())
         .merge(profile::router())
@@ -102,6 +104,7 @@ pub fn router_without_app_list() -> Router<AppState> {
         .merge(organization::router())
         .merge(authn::router())
         .merge(app::router_without_app_list())
+        .merge(app_access_request::router())
         .merge(audit::router())
         .merge(analysis::router())
         .merge(profile::router())

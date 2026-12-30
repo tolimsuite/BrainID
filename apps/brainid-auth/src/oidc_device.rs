@@ -26,6 +26,7 @@ use brainid_protocol_oidc::token_generation::{
 };
 use brainid_protocol_oidc::validation::RequestParameters;
 use brainid_support::exception::BrainIdException;
+use brainid_support::i18n::Messages;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -559,6 +560,26 @@ async fn submit_device_consent(
     }
     if state.consents.save(&consent).is_err() {
         return oidc_http::internal_error_response();
+    }
+    if state.app_scoped
+        && let Some(service) = state.unified_consent.as_ref()
+    {
+        let app_id = state
+            .app_config
+            .as_ref()
+            .map(|config| config.app_id.clone())
+            .unwrap_or_else(|| client.id.clone());
+        let scopes: Vec<String> = authorized_scopes.iter().cloned().collect();
+        if let Err(error) = service
+            .record_consent(&app_id, principal.name(), &scopes)
+            .await
+        {
+            tracing::error!(
+                "{}",
+                Messages::get("log.auth.consent.approve_failed", &[error.to_string()])
+            );
+            return oidc_http::internal_error_response();
+        }
     }
     authorization.authorized_scopes = Some(authorized_scopes);
     authorization.user_code_invalidated = true;

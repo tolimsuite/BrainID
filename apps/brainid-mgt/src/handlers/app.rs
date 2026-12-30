@@ -71,7 +71,7 @@ fn total_pages(total: i64, page_size: i32) -> i32 {
     }
 }
 
-const APP_COLUMNS: &str = "id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_type, init_login_url, authorization_type, is_configured, is_enabled, create_by, update_by, remark_, open_api_scopes, open_api_organization_ids, create_time, update_time";
+const APP_COLUMNS: &str = "id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_type, init_login_url, authorization_type, require_auth_consent, is_configured, is_enabled, create_by, update_by, remark_, open_api_scopes, open_api_organization_ids, create_time, update_time";
 
 fn parse_string_set(value: Option<String>) -> Vec<String> {
     value
@@ -139,6 +139,7 @@ fn app_from_row(row: &PgRow) -> Result<AppEntity, sqlx::Error> {
         authorization_type: authorization
             .as_deref()
             .and_then(AuthorizationType::from_code),
+        require_auth_consent: row.try_get("require_auth_consent")?,
         enabled: row.try_get("is_enabled")?,
         configured: row.try_get("is_configured")?,
         open_api_scopes: parse_string_set(scopes),
@@ -339,7 +340,7 @@ async fn app_update(
     })?;
     let mut tx = state.pool.begin().await?;
     sqlx::query(
-        "UPDATE brainid_app SET name_ = $1, icon_ = $2, authorization_type = $3, remark_ = $4, open_api_scopes = $5, open_api_organization_ids = $6, update_by = $7, update_time = CURRENT_TIMESTAMP WHERE id_ = $8",
+        "UPDATE brainid_app SET name_ = $1, icon_ = $2, authorization_type = $3, remark_ = $4, open_api_scopes = $5, open_api_organization_ids = $6, require_auth_consent = COALESCE($7, require_auth_consent), update_by = $8, update_time = CURRENT_TIMESTAMP WHERE id_ = $9",
     )
     .bind(merged.name.clone())
     .bind(merged.icon.clone())
@@ -347,6 +348,7 @@ async fn app_update(
     .bind(merged.base.remark.clone())
     .bind(scopes_json)
     .bind(orgs_json)
+    .bind(merged.require_auth_consent)
     .bind(&actor)
     .bind(&id)
     .execute(&mut *tx)

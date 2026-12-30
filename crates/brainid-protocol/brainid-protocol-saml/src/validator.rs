@@ -24,10 +24,10 @@ impl SamlRequestValidator {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn validate_at(
+    pub fn validate_checks_at(
         &self,
         request: &SamlAuthnRequest,
-        app_id: &str,
+        _app_id: &str,
         sp_entity_id: &str,
         acs_url: &str,
         expected_destination: &str,
@@ -59,13 +59,48 @@ impl SamlRequestValidator {
         {
             return Err(SamlAuthenticationException::invalid_acs());
         }
-        if !self
-            .replay_cache
-            .mark_processed(app_id, id.unwrap_or_default())
-        {
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn validate_at(
+        &self,
+        request: &SamlAuthnRequest,
+        app_id: &str,
+        sp_entity_id: &str,
+        acs_url: &str,
+        expected_destination: &str,
+        now: DateTime<Utc>,
+    ) -> Result<(), SamlAuthenticationException> {
+        self.validate_checks_at(
+            request,
+            app_id,
+            sp_entity_id,
+            acs_url,
+            expected_destination,
+            now,
+        )?;
+        let id = request.id.as_deref().unwrap_or_default();
+        if !self.replay_cache.mark_processed(app_id, id) {
             return Err(SamlAuthenticationException::replayed_request());
         }
         Ok(())
+    }
+
+    pub fn validate_checks(
+        &self,
+        request: &SamlAuthnRequest,
+        config: &SamlProtocolConfig,
+        urls: &SamlEndpointUrls,
+    ) -> Result<(), SamlAuthenticationException> {
+        self.validate_checks_at(
+            request,
+            &config.app_id,
+            config.sp_entity_id.as_deref().unwrap_or_default(),
+            config.acs_url.as_deref().unwrap_or_default(),
+            &urls.sso_url(&config.app_code),
+            Utc::now(),
+        )
     }
 
     pub fn validate(

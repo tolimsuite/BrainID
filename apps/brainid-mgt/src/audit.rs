@@ -274,6 +274,16 @@ pub static SPECS: &[AuditSpec] = &[
         "/app/access_policy/disable/{id}",
         EventType::DisableAppAccessPolicy,
     ),
+    body_spec(
+        "PUT",
+        "/app/access_request/approve",
+        EventType::ApproveAppAccessRequest,
+    ),
+    body_spec(
+        "PUT",
+        "/app/access_request/reject",
+        EventType::RejectAppAccessRequest,
+    ),
     body_spec("POST", "/app/account/create", EventType::AddAppAccount),
     path_spec(
         "DELETE",
@@ -556,6 +566,14 @@ pub static SPECS: &[AuditSpec] = &[
         &["userId", "deviceId", "deviceIds", "username"],
         &[],
     ),
+    spec(
+        "DELETE",
+        "/session/remove_all",
+        EventType::DownLineSession,
+        None,
+        &["userId", "username"],
+        &[],
+    ),
 ];
 
 const BODY_FIELDS: &[(&str, &[&str])] = &[
@@ -727,10 +745,12 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
             "groupIds",
             "icon",
             "id",
+            "logoutNotificationUrl",
             "name",
             "openApiOrganizationIds",
             "openApiScopes",
             "remark",
+            "requireAuthConsent",
         ],
     ),
     ("/app/save/config", &["config", "id", "template"]),
@@ -738,6 +758,8 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
         "/app/access_policy/create",
         &["appId", "subjectIds", "subjectType"],
     ),
+    ("/app/access_request/approve", &["id", "remark"]),
+    ("/app/access_request/reject", &["id", "remark"]),
     (
         "/app/account/create",
         &["account", "appId", "defaulted", "password", "userId"],
@@ -1476,6 +1498,13 @@ async fn failure_content_suffix(
                 return Some(description.to_string());
             }
         }
+        EventType::ApproveAppAccessRequest | EventType::RejectAppAccessRequest => {
+            if message_is("error.mgt.app_access_request.not_found")
+                || message_is("error.mgt.app_access_request.not_pending")
+            {
+                return Some(description.to_string());
+            }
+        }
         EventType::UpdateAppGroup
         | EventType::DeleteAppGroup
         | EventType::RemoveAppGroupAssociation => {
@@ -2205,6 +2234,23 @@ async fn resolve_targets(
             };
             app_access_policy_targets(pool, &id).await
         }
+        EventType::ApproveAppAccessRequest | EventType::RejectAppAccessRequest => {
+            let Some(id) = value_string(body, "id") else {
+                return Vec::new();
+            };
+            let row: Option<(Option<String>, Option<String>)> = sqlx::query_as(
+                "SELECT app_id, user_id FROM brainid_app_access_request WHERE id_ = $1",
+            )
+            .bind(&id)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten();
+            let Some((Some(app_id), Some(user_id))) = row else {
+                return Vec::new();
+            };
+            app_and_user_targets(pool, &app_id, &user_id).await
+        }
         EventType::AddAppAccount => {
             let Some(app_id) = value_string(body, "appId") else {
                 return Vec::new();
@@ -2530,6 +2576,23 @@ async fn resolve_targets(
                 .unwrap_or_default();
                 targets.push(target(user_id.clone(), name, TargetType::Session));
             }
+            if targets.is_empty()
+                && let Some(username) = query
+                    .get("username")
+                    .map(|value| value.trim())
+                    .filter(|value| !value.is_empty())
+            {
+                let user_id = sqlx::query_scalar::<_, String>(
+                    "SELECT id_ FROM brainid_user WHERE username_ = $1 ORDER BY CASE WHEN COALESCE(is_deleted, false) = false THEN 0 ELSE 1 END, create_time DESC LIMIT 1",
+                )
+                .bind(username)
+                .fetch_optional(pool)
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| username.to_string());
+                targets.push(target(user_id, username, TargetType::Session));
+            }
             targets
         }
         _ => Vec::new(),
@@ -2702,7 +2765,7 @@ mod tests {
 
     #[test]
     fn every_legacy_audit_route_has_a_spec() {
-        assert_eq!(SPECS.len(), 114);
+        assert_eq!(SPECS.len(), 117);
         assert_eq!(
             find_spec("POST", "/apis/brainid.tolim.cn/v1/setting/system/save")
                 .map(|spec| spec.event_type),
@@ -2816,6 +2879,18 @@ mod tests {
     }
 
     #[test]
+    fn session_remove_all_uses_the_session_termination_event() {
+        let spec = find_spec("DELETE", "/apis/brainid.tolim.cn/v1/session/remove_all")
+            .expect("session remove all spec");
+        assert_eq!(spec.event_type, EventType::DownLineSession);
+        assert_eq!(spec.query_params, &["userId", "username"]);
+        let query = parse_query(Some("userId=u1&username=alice"));
+        let params = build_parameters(spec, &HashMap::new(), &query, None);
+        assert_eq!(params["userId"], "u1");
+        assert_eq!(params["username"], "alice");
+    }
+
+    #[test]
     fn password_policy_routes_have_audit_specs() {
         let cases = [
             (
@@ -2920,6 +2995,43 @@ mod tests {
     fn save_app_config_uses_the_update_app_event_type() {
         let spec = find_spec("PUT", "/apis/brainid.tolim.cn/v1/app/save/config").unwrap();
         assert_eq!(spec.event_type, EventType::UpdateApp);
+    }
+
+    #[test]
+    fn access_request_review_routes_have_audit_specs_and_fields() {
+        for (suffix, expected) in [
+            (
+                "/app/access_request/approve",
+                EventType::ApproveAppAccessRequest,
+            ),
+            (
+                "/app/access_request/reject",
+                EventType::RejectAppAccessRequest,
+            ),
+        ] {
+            let path = format!("{API_PREFIX}{suffix}");
+            assert_eq!(
+                find_spec("PUT", &path).map(|spec| spec.event_type),
+                Some(expected)
+            );
+        }
+        let spec = find_spec("PUT", &format!("{API_PREFIX}/app/access_request/approve")).unwrap();
+        let params = build_parameters(
+            spec,
+            &HashMap::new(),
+            &HashMap::new(),
+            Some(&serde_json::json!({"id": "req-1"})),
+        );
+        assert_eq!(params["param"]["id"], "req-1");
+        assert!(params["param"].get("remark").is_some());
+        let spec = find_spec("PUT", &format!("{API_PREFIX}/app/update")).unwrap();
+        let params = build_parameters(
+            spec,
+            &HashMap::new(),
+            &HashMap::new(),
+            Some(&serde_json::json!({"id": "app-1", "requireAuthConsent": false})),
+        );
+        assert_eq!(params["param"]["requireAuthConsent"], false);
     }
 
     #[test]
@@ -3090,6 +3202,22 @@ mod tests {
                 &["app-1".to_string()]
             ))
         );
+
+        let spec = find_spec(
+            "PUT",
+            "/apis/brainid.tolim.cn/v1/app/access_request/approve",
+        )
+        .unwrap();
+        for key in [
+            "error.mgt.app_access_request.not_found",
+            "error.mgt.app_access_request.not_pending",
+        ] {
+            let exception = BrainIdException::new(Messages::get0(key));
+            assert_eq!(
+                failure_content_suffix(&pool, spec, Some(&exception), &path, None).await,
+                Some(Messages::get0(key))
+            );
+        }
 
         let spec = find_spec("PUT", "/apis/brainid.tolim.cn/v1/app/update").unwrap();
         let exception =

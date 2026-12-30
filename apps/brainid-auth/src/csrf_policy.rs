@@ -78,6 +78,18 @@ mod tests {
             (Method::POST, format!("{BASE}/unknown")),
             (Method::POST, format!("{BASE}/authorize/consent")),
             (Method::POST, format!("{BASE}/device_verification")),
+            (
+                Method::POST,
+                "/apis/brainid.tolim.cn/v1/authorize/approve".to_string(),
+            ),
+            (
+                Method::POST,
+                "/apis/brainid.tolim.cn/v1/authorize/deny".to_string(),
+            ),
+            (
+                Method::POST,
+                "/apis/brainid.tolim.cn/v1/authorize/switch-account".to_string(),
+            ),
         ] {
             assert!(!ignored(&method, &path), "{method} {path}");
         }

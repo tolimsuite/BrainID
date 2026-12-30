@@ -306,6 +306,26 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
         args: &[LockArg::Path("id")],
     },
     HttpLockSpec {
+        http_method: "PUT",
+        path: "/apis/brainid.tolim.cn/v1/app/access_request/approve",
+        declaring_type: "brainid_mgt::handlers::app_access_request",
+        method: "approveAppAccessRequest",
+        namespaces: None,
+        lease_seconds: 1800,
+        throw_exception: true,
+        args: &[LockArg::Body],
+    },
+    HttpLockSpec {
+        http_method: "PUT",
+        path: "/apis/brainid.tolim.cn/v1/app/access_request/reject",
+        declaring_type: "brainid_mgt::handlers::app_access_request",
+        method: "rejectAppAccessRequest",
+        namespaces: None,
+        lease_seconds: 1800,
+        throw_exception: true,
+        args: &[LockArg::Body],
+    },
+    HttpLockSpec {
         http_method: "POST",
         path: "/apis/brainid.tolim.cn/v1/app/account/create",
         declaring_type: "brainid_mgt::handlers::app::app_account",
@@ -656,6 +676,16 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
         args: &[LockArg::Query("userId"), LockArg::Query("deviceId")],
     },
     HttpLockSpec {
+        http_method: "DELETE",
+        path: "/apis/brainid.tolim.cn/v1/session/remove_all",
+        declaring_type: "brainid_mgt::handlers::session::session_manage",
+        method: "removeAll",
+        namespaces: None,
+        lease_seconds: 1800,
+        throw_exception: true,
+        args: &[LockArg::Query("userId"), LockArg::Query("username")],
+    },
+    HttpLockSpec {
         http_method: "POST",
         path: "/apis/brainid.tolim.cn/v1/setting/administrator/create",
         declaring_type: "brainid_mgt::handlers::setting::administrator",
@@ -1004,6 +1034,36 @@ mod tests {
     use super::*;
 
     const RESET_PATH: &str = "/apis/brainid.tolim.cn/v1/setting/administrator/reset_password";
+    const REMOVE_ALL_PATH: &str = "/apis/brainid.tolim.cn/v1/session/remove_all";
+
+    #[test]
+    fn session_remove_all_lock_uses_the_user_query_arguments() {
+        let spec = find_lock_spec(LOCK_SPECS, "DELETE", REMOVE_ALL_PATH)
+            .expect("remove all session lock spec");
+        assert_eq!(
+            spec.args,
+            &[LockArg::Query("userId"), LockArg::Query("username")][..]
+        );
+        assert_eq!(
+            args_json(spec, REMOVE_ALL_PATH, "userId=u1&username=alice", b""),
+            r#"["u1","alice"]"#
+        );
+        assert_eq!(
+            args_json(spec, REMOVE_ALL_PATH, "username=alice", b""),
+            r#"[null,"alice"]"#
+        );
+    }
+
+    #[test]
+    fn access_request_review_routes_use_the_request_body() {
+        for path in [
+            "/apis/brainid.tolim.cn/v1/app/access_request/approve",
+            "/apis/brainid.tolim.cn/v1/app/access_request/reject",
+        ] {
+            let spec = find_lock_spec(LOCK_SPECS, "PUT", path).expect("review lock spec");
+            assert_eq!(spec.args, &[LockArg::Body][..]);
+        }
+    }
 
     #[test]
     fn administrator_reset_password_lock_uses_the_request_body() {

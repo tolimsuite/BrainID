@@ -159,6 +159,24 @@ impl FromRef<AppState> for brainid_protocol_hosting::AppState {
     }
 }
 
+impl FromRef<AppState> for brainid_auth::consent::ConsentHttpState {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            consent: state.protocol.consent.clone(),
+            users: Arc::new(brainid_auth::consent::PgConsentUserLookup::new(
+                state.pool.clone(),
+            )),
+            sessions: Arc::new(brainid_auth::consent::RedisConsentSessionManager::new(
+                state.redis.clone(),
+                state.pool.clone(),
+                state.oidc.back_channel_logout.clone(),
+                state.rabbitmq.clone(),
+            )),
+            app_access: state.app_oidc.app_access.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct PublicSecretQuery {
     #[serde(rename = "type")]
@@ -2231,6 +2249,12 @@ async fn build_state() -> AppState {
         "{}/oauth2/device_verification",
         auth_base.trim_end_matches('/')
     );
+    let consent: Arc<dyn brainid_protocol_hosting::consent::ConsentService> = Arc::new(
+        brainid_protocol_hosting::consent::PostgresRedisConsentService::new(
+            pool.clone(),
+            redis.clone(),
+        ),
+    );
     let app_oidc: AppOidcState = Arc::new(AppOidcShared {
         public_base_url: auth_base.clone(),
         auth_login_url: auth_login_url.clone(),
@@ -2239,6 +2263,7 @@ async fn build_state() -> AppState {
         clients: clients.clone(),
         value_store: prefixed_store.clone(),
         consents: consents.clone(),
+        consent: consent.clone(),
         sessions: sessions.clone(),
         users: users.clone(),
         session_registry: session_registry.clone(),
@@ -2249,10 +2274,11 @@ async fn build_state() -> AppState {
         session_revoked: session_revoked.clone(),
         redis: Some(redis.clone()),
         pool: Some(pool.clone()),
+        audit: Some(audit.clone()),
     });
     let oidc = OidcState {
         auth_login_url,
-        issuer: auth_base,
+        issuer: auth_base.clone(),
         jwk_source,
         clients,
         authorizations,
@@ -2272,6 +2298,9 @@ async fn build_state() -> AppState {
         app_config: None,
         redis: Some(redis.clone()),
         pool: Some(pool.clone()),
+        auth_public_base_url: auth_base.clone(),
+        unified_consent: None,
+        audit: Some(audit.clone()),
     };
     let protocol = brainid_protocol_hosting::AppState {
         pool: pool.clone(),
@@ -2287,6 +2316,7 @@ async fn build_state() -> AppState {
         protocol_session_limiter: Arc::new(
             brainid_protocol_hosting::protocol_support::AnonymousSessionLimiter::new(redis.clone()),
         ),
+        consent,
     };
     AppState {
         audit,
@@ -2508,6 +2538,7 @@ async fn main() {
         .merge(idp_router)
         .merge(app_oidc_router)
         .merge(brainid_auth::storage_file::router())
+        .merge(brainid_auth::consent::router::<AppState>())
         .merge(brainid_protocol_hosting::router::<AppState>())
         .fallback(api_fallback)
         .layer(middleware::from_fn_with_state(

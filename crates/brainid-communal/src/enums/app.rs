@@ -253,6 +253,7 @@ enum_with_code! {
     pub enum AuthorizationType {
         Authorization => "authorization",
         AllAccess => "all_access",
+        Approval => "approval",
     }
 }
 
@@ -265,6 +266,32 @@ impl BaseEnum for AuthorizationType {
         match self {
             Self::Authorization => "Manual authorization",
             Self::AllAccess => "Accessible to everyone",
+            Self::Approval => "Approval authorization",
+        }
+        .to_string()
+    }
+}
+
+enum_with_code! {
+    pub enum AppAccessRequestStatus {
+        Pending => "PENDING",
+        Approved => "APPROVED",
+        Rejected => "REJECTED",
+        Cancelled => "CANCELLED",
+    }
+}
+
+impl BaseEnum for AppAccessRequestStatus {
+    fn code(&self) -> String {
+        self.code_str().to_string()
+    }
+
+    fn desc(&self) -> String {
+        match self {
+            Self::Pending => "Pending",
+            Self::Approved => "Approved",
+            Self::Rejected => "Rejected",
+            Self::Cancelled => "Cancelled",
         }
         .to_string()
     }
@@ -597,6 +624,7 @@ mod tests {
             &[
                 AuthorizationType::Authorization,
                 AuthorizationType::AllAccess,
+                AuthorizationType::Approval,
             ],
             |value| value.code_str(),
             AuthorizationType::from_code,
@@ -604,6 +632,21 @@ mod tests {
         assert_eq!(
             AuthorizationType::AllAccess.desc(),
             "Accessible to everyone"
+        );
+        assert_eq!(AuthorizationType::Approval.desc(), "Approval authorization");
+    }
+
+    #[test]
+    fn app_access_request_status_round_trips_through_its_code() {
+        assert_code_round_trip(
+            &[
+                AppAccessRequestStatus::Pending,
+                AppAccessRequestStatus::Approved,
+                AppAccessRequestStatus::Rejected,
+                AppAccessRequestStatus::Cancelled,
+            ],
+            |value| value.code_str(),
+            AppAccessRequestStatus::from_code,
         );
     }
 

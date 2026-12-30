@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.11.0-app-consent-and-access-request">
+        <sql>ALTER TABLE ${brainid_table_prefix}app ADD COLUMN require_auth_consent BOOLEAN NOT NULL DEFAULT TRUE</sql>
+        <sql>UPDATE ${brainid_table_prefix}app SET require_auth_consent = FALSE WHERE id_ LIKE 'first-party-%'</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}app_consent (id_ VARCHAR(64) NOT NULL PRIMARY KEY, app_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL, scopes TEXT, create_time TIMESTAMP NOT NULL, update_time TIMESTAMP NOT NULL)</sql>
+        <sql>CREATE UNIQUE INDEX uq_app_consent_user_app ON ${brainid_table_prefix}app_consent (app_id, user_id)</sql>
+        <sql>CREATE INDEX idx_app_consent_user ON ${brainid_table_prefix}app_consent (user_id)</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}app_consent ADD CONSTRAINT fk_app_consent_app FOREIGN KEY (app_id) REFERENCES ${brainid_table_prefix}app (id_) ON DELETE CASCADE</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}app_consent ADD CONSTRAINT fk_app_consent_user FOREIGN KEY (user_id) REFERENCES ${brainid_table_prefix}user (id_) ON DELETE CASCADE</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}app_access_request (id_ VARCHAR(64) NOT NULL PRIMARY KEY, app_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL, status_ VARCHAR(16) NOT NULL DEFAULT 'PENDING', reason_ TEXT, review_remark_ TEXT, reviewer_id VARCHAR(64), reviewer_name VARCHAR(128), reviewed_time TIMESTAMP, create_by VARCHAR(64) NOT NULL, create_time TIMESTAMP NOT NULL, update_by VARCHAR(64) NOT NULL, update_time TIMESTAMP NOT NULL, is_deleted BOOLEAN DEFAULT FALSE)</sql>
+        <sql>CREATE UNIQUE INDEX uq_app_access_request_pending ON ${brainid_table_prefix}app_access_request (app_id, user_id) WHERE status_ = 'PENDING' AND (is_deleted IS NULL OR is_deleted = FALSE)</sql>
+        <sql>CREATE INDEX idx_app_access_request_app ON ${brainid_table_prefix}app_access_request (app_id)</sql>
+        <sql>CREATE INDEX idx_app_access_request_user ON ${brainid_table_prefix}app_access_request (user_id)</sql>
+        <sql>CREATE INDEX idx_app_access_request_status ON ${brainid_table_prefix}app_access_request (status_)</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}app_access_request ADD CONSTRAINT fk_app_access_request_app FOREIGN KEY (app_id) REFERENCES ${brainid_table_prefix}app (id_) ON DELETE CASCADE</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}app_access_request ADD CONSTRAINT fk_app_access_request_user FOREIGN KEY (user_id) REFERENCES ${brainid_table_prefix}user (id_) ON DELETE CASCADE</sql>
+    </changeSet>
+</databaseChangeLog>

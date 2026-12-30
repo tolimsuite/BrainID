@@ -5,6 +5,7 @@ use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use brainid_core::web;
+use brainid_support::i18n::Messages;
 use brainid_support::repository::page::{DEFAULT_CURRENT, DEFAULT_PAGE_SIZE, PageModel};
 use brainid_support::result::ApiRestResult;
 use serde::Deserialize;
@@ -14,7 +15,7 @@ use crate::error::{ApiError, FieldViolation};
 use crate::session::authenticate;
 use crate::user::{PostgresUserStore, UserService};
 
-use super::model::{GetAppGroupListQuery, GetAppListQuery};
+use super::model::{AppLoginState, GetAppGroupListQuery, GetAppListQuery};
 use super::service::AppService;
 use super::store::PostgresAppStore;
 
@@ -42,6 +43,17 @@ pub struct AppListQueryParams {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+pub struct UcAppListQueryParams {
+    pub name: Option<String>,
+    pub group_id: Option<String>,
+    pub protocol: Option<String>,
+    pub login_state: Option<String>,
+    pub current: Option<i32>,
+    pub page_size: Option<i32>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AppCountQuery {
     pub group_id: Option<String>,
 }
@@ -59,19 +71,21 @@ pub async fn app_count(
 ) -> Result<Response, Response> {
     let auth = authenticate(&state, &headers).await?;
     let query = query_value(query)?;
-    let details = user_service(&state)
-        .get_user_details(&auth.user.id)
+    let subjects = user_service(&state)
+        .subject_ids(&auth.user.id)
         .await
-        .map_err(|error| error.into_response())?
-        .ok_or_else(|| ApiError::from(crate::account::service::user_not_found()).into_response())?;
-    let count = AppService::get_app_count(&details.applications, query.group_id.as_deref());
+        .map_err(|error| error.into_response())?;
+    let count = build_app_service(&state)
+        .get_catalog_app_count(&auth.user.id, &subjects, query.group_id.as_deref())
+        .await
+        .map_err(|error| error.into_response())?;
     Ok(web::json_response(&ApiRestResult::ok(count.to_string())))
 }
 
 pub async fn app_list(
     State(state): State<AppState>,
     headers: HeaderMap,
-    query: Result<Query<AppListQueryParams>, QueryRejection>,
+    query: Result<Query<UcAppListQueryParams>, QueryRejection>,
 ) -> Result<Response, Response> {
     let auth = authenticate(&state, &headers).await?;
     let query = query_value(query)?;
@@ -87,31 +101,37 @@ pub async fn app_list(
             .collect();
         return Err(ApiError::Validation(fields).into_response());
     }
-    let details = user_service(&state)
-        .get_user_details(&auth.user.id)
+    let subjects = user_service(&state)
+        .subject_ids(&auth.user.id)
         .await
-        .map_err(|error| error.into_response())?
-        .ok_or_else(|| ApiError::from(crate::account::service::user_not_found()).into_response())?;
+        .map_err(|error| error.into_response())?;
     let protocol = match query.protocol.as_deref() {
         Some(value) => Some(
             brainid_communal::enums::app::AppProtocol::from_code(&value.to_ascii_uppercase())
                 .ok_or_else(|| {
-                    ApiError::bad_request(brainid_support::i18n::Messages::get0(
-                        "error.communal.enum.type_not_found",
-                    ))
-                    .into_response()
+                    ApiError::bad_request(Messages::get0("error.communal.enum.type_not_found"))
+                        .into_response()
                 })?,
         ),
         None => None,
     };
+    let login_state = match query.login_state.as_deref() {
+        Some(value) => AppLoginState::from_code(value).ok_or_else(|| {
+            ApiError::bad_request(Messages::get0("error.communal.enum.type_not_found"))
+                .into_response()
+        })?,
+        None => AppLoginState::All,
+    };
     let page = build_app_service(&state)
-        .get_app_list(
-            &details.applications,
+        .get_app_list_with_login_state(
+            &auth.user.id,
+            &subjects,
             GetAppListQuery {
                 name: query.name,
                 group_id: query.group_id,
                 protocol,
             },
+            login_state,
             page_model,
         )
         .await

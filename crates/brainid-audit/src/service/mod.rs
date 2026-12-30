@@ -213,7 +213,7 @@ mod tests {
             .map(|dictionary| dictionary.types.len())
             .sum();
         assert_eq!(admin_types + user_types, EventType::ALL.len());
-        assert_eq!(user_types, 16);
+        assert_eq!(user_types, 18);
         for dictionaries in [&admin_dictionaries, &user_dictionaries] {
             assert!(
                 dictionaries

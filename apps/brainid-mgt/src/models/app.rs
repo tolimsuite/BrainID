@@ -51,6 +51,8 @@ pub struct AppGetResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub authorization_type: Option<AuthorizationType>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub require_auth_consent: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub protocol_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
@@ -92,6 +94,7 @@ pub struct AppUpdateParam {
     pub name: Option<String>,
     pub icon: Option<String>,
     pub authorization_type: Option<AuthorizationType>,
+    pub require_auth_consent: Option<bool>,
     pub remark: Option<String>,
     pub group_ids: Option<Vec<String>>,
     pub open_api_scopes: Option<BTreeSet<String>>,

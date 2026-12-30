@@ -62,6 +62,7 @@ fn parse_auth_type(raw: Option<&str>) -> Option<AuthorizationType> {
     match raw? {
         "AUTHORIZATION" | "authorization" => Some(AuthorizationType::Authorization),
         "ALL_ACCESS" | "all_access" => Some(AuthorizationType::AllAccess),
+        "APPROVAL" | "approval" => Some(AuthorizationType::Approval),
         _ => None,
     }
 }
@@ -103,7 +104,7 @@ fn base_from_row(row: &PgRow) -> Result<BaseEntity, sqlx::Error> {
     })
 }
 
-const APP_COLUMNS: &str = "id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_url, authorization_type, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, open_api_scopes::text AS open_api_scopes, open_api_organization_ids::text AS open_api_organization_ids";
+const APP_COLUMNS: &str = "id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_url, authorization_type, require_auth_consent, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, open_api_scopes::text AS open_api_scopes, open_api_organization_ids::text AS open_api_organization_ids";
 
 pub fn app_entity_from_row(row: &PgRow) -> Result<AppEntity, sqlx::Error> {
     let protocol: Option<String> = row.try_get("protocol_")?;
@@ -123,6 +124,7 @@ pub fn app_entity_from_row(row: &PgRow) -> Result<AppEntity, sqlx::Error> {
         icon: row.try_get("icon_")?,
         init_login_url: row.try_get("init_login_url")?,
         authorization_type: parse_auth_type(authorization.as_deref()),
+        require_auth_consent: row.try_get("require_auth_consent")?,
         enabled: row.try_get("is_enabled")?,
         configured: row.try_get("is_configured")?,
         open_api_scopes: parse_vec(row.try_get("open_api_scopes")?),
@@ -179,7 +181,7 @@ impl SqlxApplicationRepository {
             .then(|| encode_vec(&entity.open_api_organization_ids));
         if exists.is_some() {
             sqlx::query(
-                "UPDATE brainid_app SET name_ = $2, code_ = $3, client_id = $4, client_secret = $5, protocol_ = $6, type_ = $7, template_ = $8, icon_ = $9, init_login_url = $10, authorization_type = $11, is_configured = $12, is_enabled = $13, update_by = COALESCE($14, update_by), update_time = CURRENT_TIMESTAMP, remark_ = $15, open_api_scopes = $16, open_api_organization_ids = $17 WHERE id_ = $1",
+                "UPDATE brainid_app SET name_ = $2, code_ = $3, client_id = $4, client_secret = $5, protocol_ = $6, type_ = $7, template_ = $8, icon_ = $9, init_login_url = $10, authorization_type = $11, is_configured = $12, is_enabled = $13, update_by = COALESCE($14, update_by), update_time = CURRENT_TIMESTAMP, remark_ = $15, open_api_scopes = $16, open_api_organization_ids = $17, require_auth_consent = COALESCE($18, require_auth_consent) WHERE id_ = $1",
             )
             .bind(&id)
             .bind(entity.name.as_deref())
@@ -198,12 +200,13 @@ impl SqlxApplicationRepository {
             .bind(entity.base.remark.as_deref())
             .bind(scopes.as_deref())
             .bind(orgs.as_deref())
+            .bind(entity.require_auth_consent)
             .execute(&self.pool)
             .await
             .map_err(db_error)?;
         } else {
             sqlx::query(
-                "INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_url, authorization_type, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, is_deleted, open_api_scopes, open_api_organization_ids) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CURRENT_TIMESTAMP, $14, CURRENT_TIMESTAMP, $15, FALSE, $16, $17)",
+                "INSERT INTO brainid_app (id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_url, authorization_type, is_configured, is_enabled, create_by, create_time, update_by, update_time, remark_, is_deleted, open_api_scopes, open_api_organization_ids, require_auth_consent) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CURRENT_TIMESTAMP, $14, CURRENT_TIMESTAMP, $15, FALSE, $16, $17, COALESCE($18, TRUE))",
             )
             .bind(&id)
             .bind(entity.name.as_deref())
@@ -222,6 +225,7 @@ impl SqlxApplicationRepository {
             .bind(entity.base.remark.as_deref())
             .bind(scopes.as_deref())
             .bind(orgs.as_deref())
+            .bind(entity.require_auth_consent)
             .execute(&self.pool)
             .await
             .map_err(db_error)?;
@@ -1333,6 +1337,14 @@ mod tests {
         assert_eq!(
             parse_auth_type(Some("ALL_ACCESS")),
             Some(AuthorizationType::AllAccess)
+        );
+        assert_eq!(
+            parse_auth_type(Some("approval")),
+            Some(AuthorizationType::Approval)
+        );
+        assert_eq!(
+            parse_auth_type(Some("APPROVAL")),
+            Some(AuthorizationType::Approval)
         );
         assert_eq!(parse_auth_type(None), None);
     }

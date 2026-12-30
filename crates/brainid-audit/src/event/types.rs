@@ -497,6 +497,18 @@ impl AppEventType {
         MgtResource::APP_RESOURCE,
         &[UserKind::Admin],
     );
+    pub const APPROVE_APP_ACCESS_REQUEST: Type = Type::new(
+        "brainid:event:app:approve_access_request",
+        "Approve application access request",
+        MgtResource::APP_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const REJECT_APP_ACCESS_REQUEST: Type = Type::new(
+        "brainid:event:app:reject_access_request",
+        "Reject application access request",
+        MgtResource::APP_RESOURCE,
+        &[UserKind::Admin],
+    );
     pub const ADD_APP_ACCOUNT: Type = Type::new(
         "brainid:event:app:add_app_account",
         "Add application account",
@@ -919,6 +931,18 @@ impl UcEventType {
         UcResource::MY_APP_RESOURCE,
         &[UserKind::User],
     );
+    pub const APPLY_APP_ACCESS_REQUEST: Type = Type::new(
+        "brainid:event:app:apply_access_request",
+        "Apply for application access",
+        UcResource::MY_APP_RESOURCE,
+        &[UserKind::User],
+    );
+    pub const CANCEL_APP_ACCESS_REQUEST: Type = Type::new(
+        "brainid:event:app:cancel_access_request",
+        "Cancel application access request",
+        UcResource::MY_APP_RESOURCE,
+        &[UserKind::User],
+    );
     pub const BIND_IDP_USER: Type = Type::new(
         "brainid:event:account:bind_idp_user",
         "Bind identity provider",
@@ -1078,6 +1102,8 @@ pub enum EventType {
     DisableIdp,
     AppSso,
     AppSlo,
+    ApplyAppAccessRequest,
+    CancelAppAccessRequest,
     AddApp,
     EnableApp,
     DisableApp,
@@ -1088,6 +1114,8 @@ pub enum EventType {
     EnableAppAccessPolicy,
     DisableAppAccessPolicy,
     AppCancelAccessPolicy,
+    ApproveAppAccessRequest,
+    RejectAppAccessRequest,
     AddAppAccount,
     UpdateDefaultAppAccount,
     DeleteAppAccount,
@@ -1215,6 +1243,8 @@ impl EventType {
         EventType::DisableIdp,
         EventType::AppSso,
         EventType::AppSlo,
+        EventType::ApplyAppAccessRequest,
+        EventType::CancelAppAccessRequest,
         EventType::AddApp,
         EventType::EnableApp,
         EventType::DisableApp,
@@ -1225,6 +1255,8 @@ impl EventType {
         EventType::EnableAppAccessPolicy,
         EventType::DisableAppAccessPolicy,
         EventType::AppCancelAccessPolicy,
+        EventType::ApproveAppAccessRequest,
+        EventType::RejectAppAccessRequest,
         EventType::AddAppAccount,
         EventType::UpdateDefaultAppAccount,
         EventType::DeleteAppAccount,
@@ -1364,6 +1396,8 @@ impl EventType {
             EventType::DisableIdp => AuthenticationEventType::DISABLE_IDP,
             EventType::AppSso => UcEventType::APP_SSO,
             EventType::AppSlo => UcEventType::APP_SLO,
+            EventType::ApplyAppAccessRequest => UcEventType::APPLY_APP_ACCESS_REQUEST,
+            EventType::CancelAppAccessRequest => UcEventType::CANCEL_APP_ACCESS_REQUEST,
             EventType::AddApp => AppEventType::ADD_APP,
             EventType::EnableApp => AppEventType::ENABLE_APP,
             EventType::DisableApp => AppEventType::DISABLE_APP,
@@ -1374,6 +1408,8 @@ impl EventType {
             EventType::EnableAppAccessPolicy => AppEventType::ENABLE_APP_ACCESS_POLICY,
             EventType::DisableAppAccessPolicy => AppEventType::DISABLE_APP_ACCESS_POLICY,
             EventType::AppCancelAccessPolicy => AppEventType::APP_CANCEL_ACCESS_POLICY,
+            EventType::ApproveAppAccessRequest => AppEventType::APPROVE_APP_ACCESS_REQUEST,
+            EventType::RejectAppAccessRequest => AppEventType::REJECT_APP_ACCESS_REQUEST,
             EventType::AddAppAccount => AppEventType::ADD_APP_ACCOUNT,
             EventType::UpdateDefaultAppAccount => AppEventType::UPDATE_DEFAULT_APP_ACCOUNT,
             EventType::DeleteAppAccount => AppEventType::DELETE_APP_ACCOUNT,
@@ -1507,6 +1543,45 @@ impl<'de> Deserialize<'de> for EventType {
 #[cfg(test)]
 mod tests {
     use super::EventType;
+
+    #[test]
+    fn access_request_event_types_use_expected_codes_resources_and_user_kinds() {
+        use super::{EventType, MgtResource, UcResource, UserKind};
+
+        let cases = [
+            (
+                EventType::ApplyAppAccessRequest,
+                "brainid:event:app:apply_access_request",
+                UcResource::MY_APP_RESOURCE,
+                &[UserKind::User][..],
+            ),
+            (
+                EventType::CancelAppAccessRequest,
+                "brainid:event:app:cancel_access_request",
+                UcResource::MY_APP_RESOURCE,
+                &[UserKind::User][..],
+            ),
+            (
+                EventType::ApproveAppAccessRequest,
+                "brainid:event:app:approve_access_request",
+                MgtResource::APP_RESOURCE,
+                &[UserKind::Admin][..],
+            ),
+            (
+                EventType::RejectAppAccessRequest,
+                "brainid:event:app:reject_access_request",
+                MgtResource::APP_RESOURCE,
+                &[UserKind::Admin][..],
+            ),
+        ];
+        for (event_type, code, resource, user_kinds) in cases {
+            assert!(EventType::ALL.contains(&event_type));
+            assert_eq!(event_type.code_str(), code);
+            assert_eq!(event_type.resource(), resource);
+            assert_eq!(event_type.user_types(), user_kinds);
+            assert_eq!(EventType::from_code(code), Some(event_type));
+        }
+    }
 
     #[test]
     fn reads_legacy_portal_event_codes_as_uc() {

@@ -206,6 +206,19 @@ fn validate_saml_authn_request(
     SamlRequestValidator::new(state.saml_replay.clone()).validate(authn_request, config, urls)
 }
 
+fn validate_saml_authn_request_checks(
+    state: &AppState,
+    config: &SamlProtocolConfig,
+    urls: &SamlEndpointUrls,
+    authn_request: &SamlAuthnRequest,
+) -> Result<(), SamlAuthenticationException> {
+    SamlRequestValidator::new(state.saml_replay.clone()).validate_checks(
+        authn_request,
+        config,
+        urls,
+    )
+}
+
 fn force_authn_requires_reauthentication(
     authn_request: &SamlAuthnRequest,
     login_time: Option<chrono::NaiveDateTime>,
@@ -472,6 +485,50 @@ async fn saml_sso_inner(
             &request.unauthorized_context(),
         )
         .await);
+    }
+    if !idp_initiated
+        && let Err(error) =
+            validate_saml_authn_request_checks(state, &config, &urls, &authn_request)
+    {
+        log_saml_error("log.protocol.saml.authn_request_failed", &error);
+        crate::protocol_audit::publish_protocol_authentication(
+            state,
+            &request.headers,
+            EventType::AppSso,
+            EventStatus::Fail,
+            audit_target.clone(),
+            &audit_actor,
+        );
+        return Ok(saml_error_response(&error, &request));
+    }
+    let gate = crate::consent::enforce_consent_gate(
+        state.consent.as_ref(),
+        crate::consent::ConsentGateRequest {
+            app_id: &config.app_id,
+            app_code,
+            protocol: crate::consent::ConsentProtocol::Saml,
+            scopes: &[],
+            user_id: &session_user.user.id,
+            resume: request.resume_request(),
+            redirect_uri: None,
+            state: None,
+            prompt_none: false,
+            auth_public_base_url: &crate::auth_public_base_url(),
+        },
+    )
+    .await
+    .map_err(ApiError::from)?;
+    match gate {
+        crate::consent::ConsentGateOutcome::Proceed => {}
+        crate::consent::ConsentGateOutcome::Redirect { url, .. } => {
+            return Ok(redirect_response(url));
+        }
+        crate::consent::ConsentGateOutcome::ConsentRequired => {
+            return Err(ApiError::rejection(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Messages::get0("error.auth.consent.save_failed"),
+            ));
+        }
     }
     if !idp_initiated
         && let Err(error) = validate_saml_authn_request(state, &config, &urls, &authn_request)

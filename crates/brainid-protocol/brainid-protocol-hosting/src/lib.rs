@@ -1,6 +1,7 @@
 pub mod app_account;
 pub mod authentication;
 pub mod cas_hosting;
+pub mod consent;
 pub mod csrf_policy;
 pub mod error;
 pub mod form_hosting;
@@ -33,6 +34,7 @@ pub struct AppState {
     pub rabbitmq: Option<brainid_core::message::rabbitmq::RabbitMqPublisherFactory>,
     pub audit: brainid_audit::runtime::AuditRuntime,
     pub protocol_session_limiter: Arc<protocol_support::AnonymousSessionLimiter>,
+    pub consent: Arc<dyn consent::ConsentService>,
 }
 
 pub fn auth_public_base_url() -> String {
@@ -118,6 +120,7 @@ pub(crate) fn test_state_with_store(store: Arc<dyn oidc_client::OidcClientStore>
         oidc_client: oidc_client::OidcClientState::new(store),
         rabbitmq: None,
         protocol_session_limiter,
+        consent: Arc::new(consent::MemoryConsentService::new()),
     }
 }
 

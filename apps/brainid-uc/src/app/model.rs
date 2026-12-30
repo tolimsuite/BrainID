@@ -5,10 +5,13 @@ use brainid_communal::constant::protocol_constants::oidc_endpoint_constants::AUT
 use brainid_communal::entity::app::AppEntity;
 use brainid_communal::entity::app::query::AppGroupQueryParam;
 use brainid_communal::entity::app::row::AppGroupRow;
-use brainid_communal::enums::app::{AppGroupType, AppProtocol, AppType};
+use brainid_communal::enums::app::{
+    AppAccessRequestStatus, AppGroupType, AppProtocol, AppType, AuthorizationType,
+};
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::repository::page::{Page, PageModel, Pagination};
+use chrono::NaiveDateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ApiError;
@@ -40,6 +43,64 @@ pub fn to_query_param(query: &GetAppGroupListQuery) -> AppGroupQueryParam {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AppLoginState {
+    #[default]
+    All,
+    LoggedIn,
+    NeverLoggedIn,
+}
+
+impl AppLoginState {
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code.trim() {
+            "all" => Some(Self::All),
+            "logged_in" => Some(Self::LoggedIn),
+            "never_logged_in" => Some(Self::NeverLoggedIn),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AppAccessStatus {
+    Authorized,
+    Pending,
+    Rejected,
+    Apply,
+}
+
+impl AppAccessStatus {
+    pub const fn code_str(self) -> &'static str {
+        match self {
+            Self::Authorized => "authorized",
+            Self::Pending => "pending",
+            Self::Rejected => "rejected",
+            Self::Apply => "apply",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AppAccessRequestSummary {
+    pub id: Option<String>,
+    pub status: Option<AppAccessRequestStatus>,
+    pub reason: Option<String>,
+    pub review_remark: Option<String>,
+    pub reviewed_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CatalogApp {
+    pub entity: AppEntity,
+    pub group_ids: Vec<String>,
+    pub authorized: bool,
+    pub latest_request: Option<AppAccessRequestSummary>,
+    pub login_count: i64,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct GetAppListResult {
@@ -61,6 +122,19 @@ pub struct GetAppListResult {
     pub init_login_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub authorization_type: Option<AuthorizationType>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access_status: Option<AppAccessStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request_reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_remark: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reviewed_time: Option<NaiveDateTime>,
+    pub login_count: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,19 +216,60 @@ pub fn to_app_list_result(
         icon,
         init_login_url,
         description,
+        authorization_type: entity.authorization_type,
+        access_status: None,
+        request_id: None,
+        request_reason: None,
+        review_remark: None,
+        reviewed_time: None,
+        login_count: 0,
     }
 }
 
-pub fn to_app_list_page(
-    entities: &[AppEntity],
-    page_model: &PageModel,
+pub fn access_status_for(
+    authorized: bool,
+    authorization_type: Option<AuthorizationType>,
+    latest_status: Option<AppAccessRequestStatus>,
+) -> AppAccessStatus {
+    if authorized {
+        return AppAccessStatus::Authorized;
+    }
+    if authorization_type != Some(AuthorizationType::Approval) {
+        return AppAccessStatus::Apply;
+    }
+    match latest_status {
+        Some(AppAccessRequestStatus::Pending) => AppAccessStatus::Pending,
+        Some(AppAccessRequestStatus::Rejected) => AppAccessStatus::Rejected,
+        _ => AppAccessStatus::Apply,
+    }
+}
+
+pub fn to_catalog_app_list_result(
+    app: &CatalogApp,
     catalog: &dyn TemplateCatalog,
     uc_public_base_url: &str,
-) -> Page<GetAppListResult> {
-    let list: Vec<GetAppListResult> = entities
-        .iter()
-        .map(|entity| to_app_list_result(entity, catalog, uc_public_base_url))
-        .collect();
+) -> GetAppListResult {
+    let latest_status = app
+        .latest_request
+        .as_ref()
+        .and_then(|request| request.status);
+    let mut result = to_app_list_result(&app.entity, catalog, uc_public_base_url);
+    result.login_count = app.login_count;
+    result.access_status = Some(access_status_for(
+        app.authorized,
+        app.entity.authorization_type,
+        latest_status,
+    ));
+    if let Some(request) = &app.latest_request {
+        result.request_id = request.id.clone();
+        result.request_reason = request.reason.clone();
+        result.review_remark = request.review_remark.clone();
+        result.reviewed_time = request.reviewed_time;
+    }
+    result
+}
+
+fn paginate_results(list: Vec<GetAppListResult>, page_model: &PageModel) -> Page<GetAppListResult> {
     let current = page_model.current_index();
     let page_size = page_model.page_size.max(1) as usize;
     let start = (current.max(0) as usize).saturating_mul(page_size);
@@ -167,6 +282,32 @@ pub fn to_app_list_page(
     let total = list.len() as i64;
     let total_pages = list.len().div_ceil(page_size) as i32;
     Page::new(slice, Pagination::new(total, total_pages, current + 1))
+}
+
+pub fn to_app_list_page(
+    entities: &[AppEntity],
+    page_model: &PageModel,
+    catalog: &dyn TemplateCatalog,
+    uc_public_base_url: &str,
+) -> Page<GetAppListResult> {
+    let list: Vec<GetAppListResult> = entities
+        .iter()
+        .map(|entity| to_app_list_result(entity, catalog, uc_public_base_url))
+        .collect();
+    paginate_results(list, page_model)
+}
+
+pub fn to_catalog_app_list_page(
+    apps: &[CatalogApp],
+    page_model: &PageModel,
+    catalog: &dyn TemplateCatalog,
+    uc_public_base_url: &str,
+) -> Page<GetAppListResult> {
+    let list: Vec<GetAppListResult> = apps
+        .iter()
+        .map(|app| to_catalog_app_list_result(app, catalog, uc_public_base_url))
+        .collect();
+    paginate_results(list, page_model)
 }
 
 pub fn to_app_group(po: &AppGroupRow) -> Result<AppGroupListResult, ApiError> {
@@ -341,6 +482,56 @@ mod tests {
             result.init_login_url.as_deref(),
             Some("https://example.com/login")
         );
+    }
+
+    #[test]
+    fn catalog_result_serializes_access_fields_in_camel_case() {
+        let mut catalog_app = CatalogApp {
+            entity: app("app-1"),
+            group_ids: Vec::new(),
+            authorized: false,
+            latest_request: Some(AppAccessRequestSummary {
+                id: Some("req-1".to_string()),
+                status: Some(AppAccessRequestStatus::Pending),
+                reason: Some("need access".to_string()),
+                review_remark: None,
+                reviewed_time: Some(
+                    chrono::NaiveDate::from_ymd_opt(2026, 12, 30)
+                        .unwrap()
+                        .and_hms_opt(10, 0, 0)
+                        .unwrap(),
+                ),
+            }),
+            login_count: 3,
+        };
+        catalog_app.entity.authorization_type = Some(AuthorizationType::Approval);
+        let result = to_catalog_app_list_result(
+            &catalog_app,
+            &EmptyTemplateCatalog,
+            "https://uc.example.com",
+        );
+        let value = serde_json::to_value(&result).unwrap();
+        assert_eq!(value["authorizationType"], "approval");
+        assert_eq!(value["accessStatus"], "pending");
+        assert_eq!(value["requestId"], "req-1");
+        assert_eq!(value["requestReason"], "need access");
+        assert!(value["reviewedTime"].is_string());
+        assert_eq!(value["loginCount"], 3);
+        assert!(value.get("reviewRemark").is_none());
+    }
+
+    #[test]
+    fn login_state_parses_the_supported_filter_codes() {
+        assert_eq!(AppLoginState::from_code("all"), Some(AppLoginState::All));
+        assert_eq!(
+            AppLoginState::from_code("logged_in"),
+            Some(AppLoginState::LoggedIn)
+        );
+        assert_eq!(
+            AppLoginState::from_code("never_logged_in"),
+            Some(AppLoginState::NeverLoggedIn)
+        );
+        assert_eq!(AppLoginState::from_code("unknown"), None);
     }
 
     #[test]

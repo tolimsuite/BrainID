@@ -333,6 +333,56 @@ fn request_validator_checks_issuer_time_destination_acs_and_replay() {
 }
 
 #[test]
+fn request_validator_checks_do_not_consume_replay_before_final_validation() {
+    let cache = Arc::new(InMemorySamlReplayCache::new());
+    let validator = SamlRequestValidator::new(cache);
+    let now = Utc::now();
+    let request = SamlAuthnRequest {
+        id: Some("_req-checks".to_string()),
+        issuer: Some("https://sp.example.com".to_string()),
+        destination: Some("https://uc.example.com/sso".to_string()),
+        assertion_consumer_service_url: Some("https://sp.example.com/acs".to_string()),
+        relay_state: None,
+        issue_instant: Some(now),
+        force_authn: false,
+        is_passive: false,
+    };
+    let checks = || {
+        validator.validate_checks_at(
+            &request,
+            "app-id",
+            "https://sp.example.com",
+            "https://sp.example.com/acs",
+            "https://uc.example.com/sso",
+            now,
+        )
+    };
+    checks().expect("checks pass before consent");
+    checks().expect("checks remain side-effect free for resumed request");
+    validator
+        .validate_at(
+            &request,
+            "app-id",
+            "https://sp.example.com",
+            "https://sp.example.com/acs",
+            "https://uc.example.com/sso",
+            now,
+        )
+        .expect("first final validation succeeds");
+    let error = validator
+        .validate_at(
+            &request,
+            "app-id",
+            "https://sp.example.com",
+            "https://sp.example.com/acs",
+            "https://uc.example.com/sso",
+            now,
+        )
+        .expect_err("second final validation is replayed");
+    assert_eq!(error.code(), "REPLAYED_REQUEST");
+}
+
+#[test]
 fn generates_logout_request_and_response_messages() {
     let generator = SamlLogoutMessageGenerator::new();
     let now = Utc::now();
