@@ -120,6 +120,19 @@ These instructions apply to the entire repository.
   `{auth}/connect/{appCode}`, its audience contains the app id and client id, and its `events`
   carries the standard back-channel logout event; apps verify it with `/connect/jwks`. Session-
   to-app participation is recorded in `brainid_session_application`. SAML uses the `saml2` crate.
+- Fine-grained password policies live in `brainid_password_policies` /
+  `brainid_password_policy_subjects` and are evaluated by priority for the target user
+  (`ALL_USERS` or `CUSTOM` users/user groups/organizations, with excluded users), falling back
+  to the global `password.policy.*` settings when no policy matches. Every password change,
+  reset, provisioning and expiry flow applies the effective policy. Administrator console
+  permissions use RBAC roles (`brainid_admin_roles`, `brainid_admin_role_permissions`,
+  `brainid_admin_user_roles`); the seeded built-in `super_admin` role grants wildcard `*` access,
+  and `admin_guard` enforces route-level permissions by default deny. MGT session monitoring and
+  UC self-service list BD-Token sessions across applications/devices and can terminate a single
+  session or device. Interface configuration (unified system name/icon plus login subtitle/background preset, global
+  theme color preset, footer/copyright with defaults, default theme and footer visibility) is
+  stored under `system.config.*` and `system.ui.*` settings, validated by
+  `brainid-core::system_config` / `system_ui_config`, and distributed through `/system/config`.
 - Passwords are hashed with Argon2 (the Rust `argon2` crate); legacy bcrypt/pbkdf2 hashes still
   verify through the `brainid-support::security::password` facade (`verify_bcrypt`,
   `verify_pbkdf2`).
