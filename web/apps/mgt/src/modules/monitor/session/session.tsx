@@ -3,12 +3,12 @@ import { useTranslation } from '@brainid/site-i18n/react';
 import { PageContainer } from '@brainid/site-ui';
 import { ProTable } from '@ant-design/pro-components';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { App, Badge, Popconfirm, Space, Table } from 'antd';
+import { App, Badge, Popconfirm, Space, Table, Tag, Tooltip } from 'antd';
 import { useRef } from 'react';
 import type { ReactElement } from 'react';
 
 import type { SessionList as SessionRow } from './data';
-import { getSessionList, removeByDevice, removeSessions } from './service';
+import { getSessionList, removeAllByUser, removeByDevice, removeSessions } from './service';
 import useStyles from './style';
 
 export const Session = (): ReactElement => {
@@ -34,6 +34,45 @@ export const Session = (): ReactElement => {
         }
       }
     });
+  };
+
+  const confirmTerminateAll = (userId?: string, username?: string): void => {
+    modal.error({
+      title: t('pages.other.session.column.option.terminate_all_confirm_title'),
+      content: t('pages.other.session.column.option.terminate_all_confirm_content'),
+      okText: t('app.confirm'),
+      centered: true,
+      okType: 'primary',
+      okCancel: true,
+      cancelText: t('app.cancel'),
+      onOk: async () => {
+        const { success } = await removeAllByUser({ userId, username });
+        if (success) {
+          message.success(t('app.operation_success'));
+          actionRef.current?.reload();
+        }
+      }
+    });
+  };
+
+  const renderTagList = (
+    values: string[] | undefined,
+    fallback: string | undefined,
+    tooltip: string
+  ): ReactElement | string => {
+    const items = values?.length ? values : fallback ? [fallback] : [];
+    if (!items.length) {
+      return '-';
+    }
+    return (
+      <Tooltip title={tooltip}>
+        <Space size={4} wrap>
+          {items.map((item, index) => (
+            <Tag key={`${item}-${index}`}>{item}</Tag>
+          ))}
+        </Space>
+      </Tooltip>
+    );
   };
 
   const columns: ProColumns<SessionRow>[] = [
@@ -76,22 +115,47 @@ export const Session = (): ReactElement => {
       title: t('pages.other.session.column.app_code'),
       dataIndex: 'appCode',
       ellipsis: true,
-      width: 120,
-      render: (_, record) => record.appCode || '-'
+      width: 180,
+      render: (_, record) =>
+        renderTagList(
+          record.appCodes,
+          record.appCode,
+          t('pages.other.session.column.app_code_tooltip')
+        )
     },
     {
       title: t('pages.other.session.column.login_type'),
       dataIndex: 'loginType',
       ellipsis: true,
-      width: 130,
-      render: (_, record) => record.loginType || '-'
+      width: 180,
+      render: (_, record) =>
+        renderTagList(
+          record.loginTypes,
+          record.loginType,
+          t('pages.other.session.column.login_type_tooltip')
+        )
     },
     {
       title: t('pages.other.session.column.device_id'),
       dataIndex: 'deviceId',
       ellipsis: true,
-      width: 160,
-      render: (_, record) => record.deviceId || '-'
+      width: 200,
+      render: (_, record) => (
+        <Space size={4} wrap>
+          {renderTagList(
+            record.deviceIds,
+            record.deviceId,
+            t('pages.other.session.column.device_id_tooltip')
+          )}
+          {record.current && (
+            <Tooltip title={t('pages.other.session.column.current_device_tooltip')}>
+              <Tag color="processing">
+                {t('pages.other.session.column.current_device')}
+              </Tag>
+            </Tooltip>
+          )}
+        </Space>
+      )
     },
     {
       title: t('pages.other.session.column.ip'),
@@ -175,12 +239,15 @@ export const Session = (): ReactElement => {
     {
       title: t('app.option'),
       valueType: 'option',
-      width: 190,
+      width: 280,
       align: 'center',
       fixed: 'right',
       render: (_, row) => {
         const userId = row.userId;
         const deviceId = row.deviceId;
+        const deviceIds = row.deviceIds?.length ? row.deviceIds.join(',') : deviceId;
+        const username = row.username;
+        const sessionIds = row.sessionIds?.length ? row.sessionIds.join(',') : row.sessionId;
         return (
           <Space>
             <a
@@ -197,7 +264,7 @@ export const Session = (): ReactElement => {
                   okCancel: true,
                   cancelText: t('app.cancel'),
                   onOk: async () => {
-                    const { success } = await removeSessions(row.sessionId);
+                    const { success } = await removeSessions(sessionIds);
                     if (success) {
                       confirmed.destroy();
                       message.success(t('app.operation_success'));
@@ -211,18 +278,33 @@ export const Session = (): ReactElement => {
             >
               {t('pages.other.session.column.option.delete')}
             </a>
-            {userId && deviceId && (
+            {userId && deviceIds && (
               <a
                 key="remove-device"
                 className={styles.dangerLink}
                 onClick={(event) => {
                   event.stopPropagation();
-                  confirmTerminateDevice(userId, deviceId);
+                  confirmTerminateDevice(userId, deviceIds);
                 }}
                 href="#"
                 onClickCapture={(event) => event.preventDefault()}
               >
                 {t('pages.other.session.column.option.terminate_device')}
+              </a>
+            )}
+            {(userId || username) && (
+              <a
+                key="remove-all"
+                className={styles.dangerLink}
+                title={t('pages.other.session.column.option.terminate_all_tooltip')}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  confirmTerminateAll(userId, username);
+                }}
+                href="#"
+                onClickCapture={(event) => event.preventDefault()}
+              >
+                {t('pages.other.session.column.option.terminate_all')}
               </a>
             )}
           </Space>

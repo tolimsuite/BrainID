@@ -11,13 +11,16 @@ import zhCN from '../src/locales/zh-CN/zh-CN';
 
 const mocks = vi.hoisted(() => ({
   getSessionList: vi.fn(),
-  removeByDevice: vi.fn()
+  removeSessions: vi.fn(),
+  removeByDevice: vi.fn(),
+  removeAllByUser: vi.fn()
 }));
 
 vi.mock('../src/modules/monitor/session/service', () => ({
   getSessionList: mocks.getSessionList,
-  removeSessions: vi.fn().mockResolvedValue({ success: true, result: true }),
-  removeByDevice: mocks.removeByDevice
+  removeSessions: mocks.removeSessions,
+  removeByDevice: mocks.removeByDevice,
+  removeAllByUser: mocks.removeAllByUser
 }));
 
 function createTestI18n() {
@@ -37,18 +40,25 @@ function renderWithProviders(node: ReactNode) {
 }
 
 beforeEach(() => {
+  mocks.removeSessions.mockResolvedValue({ success: true, result: true });
   mocks.removeByDevice.mockResolvedValue({ success: true, result: true });
+  mocks.removeAllByUser.mockResolvedValue({ success: true, result: true });
   mocks.getSessionList.mockResolvedValue({
     list: [
       {
         id: 'user-1',
         userId: 'user-1',
         sessionId: 'sess_1000',
+        sessionIds: ['sess_1000', 'sess_1001'],
         username: 'Brenda',
         userType: 'user',
         appCode: 'mgt',
+        appCodes: ['mgt', 'uc'],
         loginType: 'sso_client',
+        loginTypes: ['sso_client', 'sso'],
         deviceId: 'device-1',
+        deviceIds: ['device-1', 'device-2'],
+        current: true,
         geoLocation: { ip: '203.0.113.20', countryName: '中国', provinceName: '山东省', cityName: '青岛市' },
         userAgent: { platform: 'macOS', platformVersion: '14.2', browser: 'Chrome', browserMajorVersion: '141', deviceType: 'Desktop' },
         loginTime: '2026-12-09 09:00:00',
@@ -74,12 +84,40 @@ describe('SessionPage', () => {
     expect(await screen.findByText('Chrome 141')).toBeDefined();
     expect(await screen.findByText('中国.山东省.青岛市')).toBeDefined();
     expect(await screen.findByText('mgt')).toBeDefined();
+    expect(await screen.findByText('uc')).toBeDefined();
     expect(await screen.findByText('sso_client')).toBeDefined();
+    expect(await screen.findByText('sso')).toBeDefined();
+    expect(await screen.findByText('当前设备')).toBeDefined();
     expect(await screen.findByText('device-1')).toBeDefined();
+    expect(await screen.findByText('device-2')).toBeDefined();
     expect(await screen.findByText('下线会话')).toBeDefined();
+    expect(await screen.findByText('全部下线')).toBeDefined();
     await waitFor(() => {
       expect(mocks.getSessionList).toHaveBeenCalled();
     });
+  });
+
+  it('falls back to the single app code and login type when lists are absent', async () => {
+    mocks.getSessionList.mockResolvedValueOnce({
+      list: [
+        {
+          id: 'user-2',
+          userId: 'user-2',
+          sessionId: 'sess_2000',
+          username: 'Alice',
+          appCode: 'legacy-app',
+          loginType: 'cas',
+          loginTime: '2026-12-09 09:00:00',
+          lastRequest: '2026-12-09 18:22:00'
+        }
+      ],
+      total: 1
+    });
+
+    renderWithProviders(<Session />);
+
+    expect(await screen.findByText('legacy-app')).toBeDefined();
+    expect(await screen.findByText('cas')).toBeDefined();
   });
 
   it('terminates a device after confirmation', async () => {
@@ -96,7 +134,41 @@ describe('SessionPage', () => {
     await waitFor(() => {
       expect(mocks.removeByDevice).toHaveBeenCalledWith({
         userId: 'user-1',
-        deviceId: 'device-1'
+        deviceId: 'device-1,device-2'
+      });
+    });
+  });
+
+  it('terminates every grouped session id when terminating a session', async () => {
+    renderWithProviders(<Session />);
+
+    const row = (await screen.findByText('Brenda')).closest('tr');
+    expect(row).not.toBeNull();
+    fireEvent.click(within(row as HTMLElement).getByText('下线会话'));
+
+    const confirmButtons = await screen.findAllByRole('button', { name: /确\s?认/ });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(mocks.removeSessions).toHaveBeenCalledWith('sess_1000,sess_1001');
+    });
+  });
+
+  it('terminates all sessions for a user after confirmation', async () => {
+    renderWithProviders(<Session />);
+
+    const row = (await screen.findByText('Brenda')).closest('tr');
+    expect(row).not.toBeNull();
+    fireEvent.click(within(row as HTMLElement).getByText('全部下线'));
+
+    expect((await screen.findAllByText('确定要下线该用户的全部会话吗？')).length).toBeGreaterThan(0);
+    const confirmButtons = await screen.findAllByRole('button', { name: /确\s?认/ });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(mocks.removeAllByUser).toHaveBeenCalledWith({
+        userId: 'user-1',
+        username: 'Brenda'
       });
     });
   });

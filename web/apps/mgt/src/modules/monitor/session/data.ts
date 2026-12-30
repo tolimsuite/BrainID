@@ -21,10 +21,16 @@ export interface SessionList {
   appCode?: string;
   loginType?: string;
   deviceId?: string;
+  deviceIds?: string[];
   authType?: string;
   geoLocation?: SessionGeoLocation;
   userAgent?: SessionUserAgent;
   loginTime: string;
   lastRequest: string;
   sessionId: string;
+  sessionIds?: string[];
+  appCodes?: string[];
+  loginTypes?: string[];
+  current?: boolean;
+  expireTime?: string;
 }
