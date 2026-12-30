@@ -1186,6 +1186,8 @@ pub fn administrator_list_result(
                 .as_deref()
                 .is_some_and(|name| name.eq_ignore_ascii_case(DEFAULT_ADMIN_USERNAME)),
         ),
+        role_ids: Vec::new(),
+        roles: Vec::new(),
     }
 }
 
@@ -1223,6 +1225,8 @@ pub fn administrator_result(
                 .is_some_and(|name| name.eq_ignore_ascii_case(DEFAULT_ADMIN_USERNAME)),
         ),
         remark: entity.base.remark.clone(),
+        role_ids: Vec::new(),
+        roles: Vec::new(),
     }
 }
 

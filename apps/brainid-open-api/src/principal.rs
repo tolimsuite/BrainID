@@ -474,6 +474,8 @@ pub async fn inject_mgt_identity(mut request: Request, next: Next) -> Response {
             session_id: format!("openapi:{}", principal.token_hash),
             user_type: user_type.to_string(),
             auth_type: Some("open_api".to_string()),
+            roles: Vec::new(),
+            permissions: Vec::new(),
         });
     }
     next.run(request).await

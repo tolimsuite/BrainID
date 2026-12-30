@@ -12,6 +12,7 @@ pub mod openapi_tags;
 pub mod security;
 pub mod setting;
 pub mod system_config;
+pub mod system_ui_config;
 pub mod user_group;
 pub mod web;
 

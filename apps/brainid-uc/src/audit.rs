@@ -76,7 +76,14 @@ pub static SPECS: &[AuditSpec] = &[
         path: "/session/remove",
         event_type: EventType::DownLineSession,
         body_param: None,
-        query_params: &["sessionIds"],
+        query_params: &["sessionIds", "deviceId", "deviceIds"],
+    },
+    AuditSpec {
+        method: "DELETE",
+        path: "/session/device/remove",
+        event_type: EventType::DownLineSession,
+        body_param: None,
+        query_params: &["deviceId", "deviceIds"],
     },
     body_spec(
         "PUT",
@@ -526,14 +533,28 @@ async fn resolve_targets(
             ]
         }
         EventType::DownLineSession => {
-            let Some(raw) = query.get("sessionIds") else {
-                return Vec::new();
-            };
-            raw.split(',')
-                .map(str::trim)
-                .filter(|id| !id.is_empty() && *id != actor.session_id)
-                .map(|id| Target::new(id.to_string(), String::new(), TargetType::Session))
-                .collect()
+            let mut targets = Vec::new();
+            if let Some(raw) = query.get("sessionIds") {
+                targets.extend(
+                    raw.split(',')
+                        .map(str::trim)
+                        .filter(|id| !id.is_empty() && *id != actor.session_id)
+                        .map(|id| Target::new(id.to_string(), String::new(), TargetType::Session)),
+                );
+            }
+            for key in ["deviceIds", "deviceId"] {
+                if let Some(raw) = query.get(key) {
+                    targets.extend(
+                        raw.split(',')
+                            .map(str::trim)
+                            .filter(|id| !id.is_empty())
+                            .map(|id| {
+                                Target::new(id.to_string(), String::new(), TargetType::Session)
+                            }),
+                    );
+                }
+            }
+            targets
         }
         _ => Vec::new(),
     }
@@ -545,13 +566,18 @@ mod tests {
 
     #[test]
     fn every_legacy_audit_route_has_a_uc_spec() {
-        assert_eq!(SPECS.len(), 14);
+        assert_eq!(SPECS.len(), 15);
         assert_eq!(
             find_spec("PUT", "/apis/brainid.tolim.cn/v1/account/change_info")
                 .map(|spec| spec.event_type),
             Some(EventType::ModifyAccountInfoUc)
         );
         assert!(find_spec("GET", "/apis/brainid.tolim.cn/v1/account/change_info").is_none());
+        assert_eq!(
+            find_spec("DELETE", "/apis/brainid.tolim.cn/v1/session/device/remove")
+                .map(|spec| spec.event_type),
+            Some(EventType::DownLineSession)
+        );
     }
 
     #[test]

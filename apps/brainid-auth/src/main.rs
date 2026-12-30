@@ -1343,10 +1343,11 @@ async fn complete_login(state: &AppState, request: LoginCompletionRequest) -> Re
             Some(request.provider_type.as_str()),
         );
         return match build_mfa_service(state)
-            .start_challenge(
+            .start_challenge_with_allowed_methods(
                 &request.session_id,
                 &authentication,
                 request.remember_me,
+                decision.mfa_methods(),
                 Utc::now(),
             )
             .await

@@ -32,6 +32,8 @@ pub struct AuthenticationPolicyResult {
     #[serde(default)]
     pub region_codes: Vec<String>,
     pub require_mfa: Option<bool>,
+    #[serde(default)]
+    pub mfa_methods: Vec<MfaMethod>,
     pub enabled: Option<bool>,
     pub create_time: Option<NaiveDateTime>,
     pub update_time: Option<NaiveDateTime>,
@@ -60,6 +62,8 @@ pub struct AuthenticationPolicySaveParam {
     pub region_scope: Option<AuthenticationPolicyRegionScope>,
     pub region_codes: Option<Vec<String>>,
     pub require_mfa: Option<bool>,
+    #[serde(default)]
+    pub mfa_methods: Vec<MfaMethod>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

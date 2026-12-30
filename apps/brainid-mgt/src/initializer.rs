@@ -197,6 +197,15 @@ async fn ensure_default_administrator(pool: &PgPool) -> Result<(), String> {
         return Ok(());
     }
     sqlx::query(
+        "INSERT INTO brainid_admin_user_roles (id_, user_id, role_id, create_time, update_time) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (user_id, role_id) DO NOTHING",
+    )
+    .bind(Uuid::new_v4().to_string())
+    .bind(&admin_id)
+    .bind(brainid_core::security::admin_rbac::SUPER_ADMIN_ROLE_ID)
+    .execute(&mut *tx)
+    .await
+    .map_err(|error| format!("initialize default administrator: {error}"))?;
+    sqlx::query(
         "INSERT INTO brainid_organization_member (id_, org_id, user_id, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, $4, CURRENT_TIMESTAMP, NULL, FALSE) ON CONFLICT DO NOTHING",
     )
     .bind(Uuid::new_v4().to_string())

@@ -1,5 +1,5 @@
 use axum::Router;
-use axum::extract::{DefaultBodyLimit, Extension, Multipart, State};
+use axum::extract::{DefaultBodyLimit, Extension, Json, Multipart, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use brainid_core::system_config::{
@@ -14,7 +14,9 @@ use brainid_support::i18n::Messages;
 use crate::admin_guard::AdminIdentity;
 use crate::handlers::db;
 use crate::handlers::{ApiError, ApiResult};
+use crate::models::system_ui_config::{SystemUiConfigResult, SystemUiConfigSaveParam};
 use crate::services::setting as svc;
+use crate::services::system_ui_config as ui_svc;
 use crate::services::wire::ok_response;
 use crate::state::AppState;
 
@@ -74,6 +76,14 @@ pub fn admin_router() -> Router<AppState> {
         .route(
             &format!("{V1_API_PATH}/setting/system/refresh_cache"),
             post(refresh_cache),
+        )
+        .route(
+            &format!("{V1_API_PATH}/setting/system/ui"),
+            get(admin_ui_config).post(save_system_ui_config),
+        )
+        .route(
+            &format!("{V1_API_PATH}/setting/system/ui/restore"),
+            post(restore_system_ui_defaults),
         )
         .layer(DefaultBodyLimit::max(SYSTEM_CONFIG_BODY_LIMIT))
 }
@@ -183,6 +193,40 @@ async fn restore_system_defaults(
 }
 
 async fn refresh_cache(State(state): State<AppState>) -> ApiResult<Response> {
+    notify_system_config_changed(state.rabbitmq.as_ref());
+    Ok(ok_response(true))
+}
+
+async fn admin_ui_config(State(state): State<AppState>) -> ApiResult<Response> {
+    let config = load_system_config(&state.pool).await?;
+    let result = SystemUiConfigResult::from(config.ui_config());
+    Ok(ok_response(result))
+}
+
+fn ui_save_error(error: ui_svc::SystemUiConfigSaveError) -> ApiError {
+    match error {
+        ui_svc::SystemUiConfigSaveError::Validation(error) => {
+            ApiError(ui_svc::validation_exception(error))
+        }
+        ui_svc::SystemUiConfigSaveError::Database(error) => ApiError::from(error),
+    }
+}
+
+async fn save_system_ui_config(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Json(param): Json<SystemUiConfigSaveParam>,
+) -> ApiResult<Response> {
+    let actor = actor(&identity);
+    ui_svc::save_system_ui_config(&state.pool, &param, &actor)
+        .await
+        .map_err(ui_save_error)?;
+    notify_system_config_changed(state.rabbitmq.as_ref());
+    Ok(ok_response(true))
+}
+
+async fn restore_system_ui_defaults(State(state): State<AppState>) -> ApiResult<Response> {
+    ui_svc::restore_system_ui_config(&state.pool).await?;
     notify_system_config_changed(state.rabbitmq.as_ref());
     Ok(ok_response(true))
 }

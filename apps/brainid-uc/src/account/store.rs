@@ -10,9 +10,10 @@ use brainid_core::security::password::manager::{
     DefaultPasswordPolicyManager, UserHistoryPasswordRepository, UserInfo,
     UserRepository as PolicyUserRepository,
 };
+use brainid_core::security::password::resolution::effective_password_policy_settings_for_optional_user;
 use brainid_core::setting::password_policy_setting_constants::{
     PASSWORD_POLICY_DEFAULT_SETTINGS, PASSWORD_POLICY_HISTORY_PASSWORD_CHECK,
-    PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT, PASSWORD_POLICY_KEYS,
+    PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT,
 };
 use brainid_core::setting::{SettingRepository, parse_bool, parse_usize_setting, value_or_default};
 use brainid_support::repository::base::BaseEntity;
@@ -261,20 +262,11 @@ impl PostgresPasswordPolicy {
 #[async_trait]
 impl PasswordPolicy for PostgresPasswordPolicy {
     async fn validate(&self, user: &UserEntity, password: &str) -> Result<(), ApiError> {
-        let keys: Vec<String> = PASSWORD_POLICY_KEYS
-            .iter()
-            .map(|key| (*key).to_string())
-            .collect();
-        let rows: Vec<(String, Option<String>)> = sqlx::query_as(
-            "SELECT name_, value_ FROM brainid_setting WHERE name_ = ANY($1) AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        let values = effective_password_policy_settings_for_optional_user(
+            &self.pool,
+            user.base.id.as_deref(),
         )
-        .bind(&keys)
-        .fetch_all(&self.pool)
         .await?;
-        let values: HashMap<String, String> = rows
-            .into_iter()
-            .filter_map(|(name, value)| value.map(|value| (name, value)))
-            .collect();
         let snapshot = SnapshotSettings { values };
         let history_enabled_value = value_or_default(
             &snapshot,

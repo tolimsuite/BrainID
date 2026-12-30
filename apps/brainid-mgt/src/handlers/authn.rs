@@ -74,7 +74,7 @@ fn total_pages(total: i64, page_size: i32) -> i32 {
     }
 }
 
-const POLICY_COLUMNS: &str = "id_, name_, priority_, effect_, user_scope, time_scope, start_time, end_time, region_scope, require_mfa, is_enabled, create_by, update_by, remark_, create_time, update_time";
+const POLICY_COLUMNS: &str = "id_, name_, priority_, effect_, user_scope, time_scope, start_time, end_time, region_scope, require_mfa, mfa_methods, is_enabled, create_by, update_by, remark_, create_time, update_time";
 const SUBJECT_COLUMNS: &str = "id_, policy_id, subject_type, subject_id, excluded, create_by, update_by, remark_, create_time, update_time";
 const REGION_COLUMNS: &str =
     "id_, policy_id, region_code, create_by, update_by, remark_, create_time, update_time";
@@ -83,7 +83,7 @@ const IDP_COLUMNS: &str = "id_, name_, code_, type_, config_::text AS config_, c
 fn policy_from_row(row: &PgRow) -> Result<AuthenticationPolicyEntity, sqlx::Error> {
     use brainid_communal::enums::authn::{
         AuthenticationPolicyEffect, AuthenticationPolicyRegionScope, AuthenticationPolicyTimeScope,
-        AuthenticationPolicyUserScope,
+        AuthenticationPolicyUserScope, MfaMethod,
     };
     let effect: Option<String> = row.try_get("effect_")?;
     let user_scope: Option<String> = row.try_get("user_scope")?;
@@ -91,6 +91,7 @@ fn policy_from_row(row: &PgRow) -> Result<AuthenticationPolicyEntity, sqlx::Erro
     let region_scope: Option<String> = row.try_get("region_scope")?;
     let start: Option<chrono::NaiveDateTime> = row.try_get("start_time")?;
     let end: Option<chrono::NaiveDateTime> = row.try_get("end_time")?;
+    let mfa_methods: Option<String> = row.try_get("mfa_methods")?;
     Ok(AuthenticationPolicyEntity {
         base: brainid_support::repository::base::BaseEntity {
             id: row.try_get("id_")?,
@@ -117,6 +118,8 @@ fn policy_from_row(row: &PgRow) -> Result<AuthenticationPolicyEntity, sqlx::Erro
             .as_deref()
             .and_then(AuthenticationPolicyRegionScope::from_code),
         require_mfa: row.try_get("require_mfa")?,
+        mfa_methods: MfaMethod::parse_storage_list(mfa_methods.as_deref())
+            .map_err(|error| sqlx::Error::Decode(Box::new(error)))?,
         enabled: row.try_get("is_enabled")?,
     })
 }
@@ -367,9 +370,11 @@ async fn policy_create(
     let entity = svc::build_authentication_policy(&param, None);
     let id = uuid::Uuid::new_v4().to_string();
     let actor = actor(&identity);
+    let mfa_methods =
+        brainid_communal::enums::authn::MfaMethod::format_storage_list(&entity.mfa_methods);
     let mut tx = state.pool.begin().await?;
     sqlx::query(
-        "INSERT INTO brainid_authentication_policies (id_, name_, priority_, effect_, user_scope, time_scope, start_time, end_time, region_scope, require_mfa, is_enabled, create_by, update_by, remark_, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE, $11, $11, $12, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        "INSERT INTO brainid_authentication_policies (id_, name_, priority_, effect_, user_scope, time_scope, start_time, end_time, region_scope, require_mfa, mfa_methods, is_enabled, create_by, update_by, remark_, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE, $12, $12, $13, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
     )
     .bind(&id)
     .bind(entity.name.clone())
@@ -381,6 +386,7 @@ async fn policy_create(
     .bind(entity.end_time.map(|value| value.naive_utc()))
     .bind(entity.region_scope.map(|value| value.code_str()))
     .bind(entity.require_mfa)
+    .bind(mfa_methods)
     .bind(&actor)
     .bind(entity.base.remark.clone())
     .execute(&mut *tx)
@@ -413,9 +419,11 @@ async fn policy_update(
     let existing = policy_from_row(&row)?;
     let entity = svc::build_authentication_policy(&param, Some(&existing));
     let actor = actor(&identity);
+    let mfa_methods =
+        brainid_communal::enums::authn::MfaMethod::format_storage_list(&entity.mfa_methods);
     let mut tx = state.pool.begin().await?;
     sqlx::query(
-        "UPDATE brainid_authentication_policies SET name_ = $1, priority_ = $2, effect_ = $3, user_scope = $4, time_scope = $5, start_time = $6, end_time = $7, region_scope = $8, require_mfa = $9, update_by = $10, remark_ = $11, update_time = CURRENT_TIMESTAMP WHERE id_ = $12",
+        "UPDATE brainid_authentication_policies SET name_ = $1, priority_ = $2, effect_ = $3, user_scope = $4, time_scope = $5, start_time = $6, end_time = $7, region_scope = $8, require_mfa = $9, mfa_methods = $10, update_by = $11, remark_ = $12, update_time = CURRENT_TIMESTAMP WHERE id_ = $13",
     )
     .bind(entity.name.clone())
     .bind(entity.priority)
@@ -426,6 +434,7 @@ async fn policy_update(
     .bind(entity.end_time.map(|value| value.naive_utc()))
     .bind(entity.region_scope.map(|value| value.code_str()))
     .bind(entity.require_mfa)
+    .bind(mfa_methods)
     .bind(&actor)
     .bind(entity.base.remark.clone())
     .bind(&id)

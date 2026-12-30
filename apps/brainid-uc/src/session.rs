@@ -4,6 +4,7 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
+use brainid_bd_token::session::{CLIENT_LOGIN_TYPE, SessionStore};
 use brainid_communal::entity::account::UserEntity;
 use brainid_core::security::session::StoredSession;
 use brainid_core::web;
@@ -80,7 +81,15 @@ pub struct OnlineSessionResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub app_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub login_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub geo_location: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -302,12 +311,23 @@ pub fn select_sessions_to_expire(
 }
 
 pub fn to_online_session(view: &SessionView) -> OnlineSessionResult {
+    to_online_session_with_device(view, None)
+}
+
+pub fn to_online_session_with_device(
+    view: &SessionView,
+    device_id: Option<String>,
+) -> OnlineSessionResult {
     let format_time = |value: Option<NaiveDateTime>| {
         value.map(|time| time.format("%Y-%m-%d %H:%M:%S").to_string())
     };
     OnlineSessionResult {
         id: Some(view.id.clone()),
+        user_id: Some(view.id.clone()),
         username: Some(view.username.clone()),
+        app_code: Some("uc".to_string()),
+        login_type: Some(CLIENT_LOGIN_TYPE.to_string()),
+        device_id,
         geo_location: view.geo_location.clone(),
         user_agent: view.user_agent.clone(),
         auth_type: view.authentication_provider.clone(),
@@ -510,16 +530,21 @@ pub async fn session_list_handler(
     let sessions = load_principal_sessions(&mut redis, &auth.user.username)
         .await
         .map_err(|error| error.into_response())?;
-    let list = sessions
-        .iter()
-        .filter_map(session_view)
-        .filter_map(|parsed| match parsed {
-            ParsedAuthentication::User(view) if view.session_id != auth.session_id => {
-                Some(to_online_session(&view))
-            }
-            _ => None,
-        })
-        .collect::<Vec<_>>();
+    let token_store = SessionStore::from_redis_for_login_type(redis.clone(), CLIENT_LOGIN_TYPE);
+    let mut list = Vec::new();
+    for session in &sessions {
+        let Some(ParsedAuthentication::User(view)) = session_view(session) else {
+            continue;
+        };
+        if view.session_id == auth.session_id {
+            continue;
+        }
+        let device_id = token_store
+            .session_device_id(&view.session_id)
+            .await
+            .map_err(|error| ApiError::from(error).into_response())?;
+        list.push(to_online_session_with_device(&view, device_id));
+    }
     Ok(web::json_response(&ApiRestResult::ok(list)))
 }
 
@@ -533,21 +558,178 @@ pub async fn session_remove_handler(
         ApiError::rejection(axum::http::StatusCode::BAD_REQUEST, rejection.body_text())
             .into_response()
     })?;
+    let device_selection =
+        !parse_device_ids(query.device_ids.as_deref(), query.device_id.as_deref()).is_empty();
+    let selected = selected_owned_sessions(&state, &auth, &query, false).await?;
+    if device_selection {
+        revoke_owned_device_sessions(&state, &auth.user.id, &auth.user.username, &selected)
+            .await
+            .map_err(|error| error.into_response())?;
+    } else {
+        revoke_owned_sessions(&state, &auth.user.username, &selected)
+            .await
+            .map_err(|error| error.into_response())?;
+    }
+    Ok(web::json_response(&ApiRestResult::<()>::ok_empty()))
+}
+
+pub async fn session_device_remove_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    query: Result<Query<SessionRemoveQuery>, axum::extract::rejection::QueryRejection>,
+) -> Result<Response, Response> {
+    let auth = authenticate(&state, &headers).await?;
+    let Query(query) = query.map_err(|rejection| {
+        ApiError::rejection(axum::http::StatusCode::BAD_REQUEST, rejection.body_text())
+            .into_response()
+    })?;
+    let selected = selected_owned_sessions(&state, &auth, &query, true).await?;
+    revoke_owned_device_sessions(&state, &auth.user.id, &auth.user.username, &selected)
+        .await
+        .map_err(|error| error.into_response())?;
+    Ok(web::json_response(&ApiRestResult::<()>::ok_empty()))
+}
+
+pub fn parse_device_ids(device_ids: Option<&str>, device_id: Option<&str>) -> Vec<String> {
+    let mut values = Vec::new();
+    let mut seen = HashSet::new();
+    for raw in [device_ids, device_id].into_iter().flatten() {
+        for value in raw.split(',').map(str::trim) {
+            if !value.is_empty() && seen.insert(value.to_string()) {
+                values.push(value.to_string());
+            }
+        }
+    }
+    values
+}
+
+pub fn select_device_sessions(
+    device_ids: &[String],
+    current_session_id: Option<&str>,
+    owned_sessions: &[(String, Option<String>)],
+) -> Vec<String> {
+    if device_ids.is_empty() {
+        return Vec::new();
+    }
+    let devices: HashSet<&str> = device_ids.iter().map(String::as_str).collect();
+    let mut selected = Vec::new();
+    for (session_id, device_id) in owned_sessions {
+        if Some(session_id.as_str()) == current_session_id {
+            continue;
+        }
+        let Some(device_id) = device_id.as_deref() else {
+            continue;
+        };
+        if devices.contains(device_id) && !selected.iter().any(|id| id == session_id) {
+            selected.push(session_id.clone());
+        }
+    }
+    selected
+}
+
+async fn owned_session_device_ids(
+    token_store: &SessionStore,
+    sessions: &[StoredSession],
+) -> Result<Vec<(String, Option<String>)>, ApiError> {
+    let mut owned = Vec::with_capacity(sessions.len());
+    for session in sessions {
+        let device_id = token_store.session_device_id(&session.id).await?;
+        owned.push((session.id.clone(), device_id));
+    }
+    Ok(owned)
+}
+
+async fn selected_owned_sessions(
+    state: &AppState,
+    auth: &AuthContext,
+    query: &SessionRemoveQuery,
+    device_only: bool,
+) -> Result<Vec<String>, Response> {
     let mut redis = state.redis.clone();
     let owned = load_principal_sessions(&mut redis, &auth.user.username)
         .await
         .map_err(|error| error.into_response())?;
     let owned_ids: Vec<String> = owned.iter().map(|session| session.id.clone()).collect();
-    let selected = select_sessions_to_expire(
-        query.session_ids.as_deref(),
-        Some(&auth.session_id),
-        &owned_ids,
-    )
-    .map_err(|error| ApiError::from(error).into_response())?;
-    revoke_owned_sessions(&state, &auth.user.username, &selected)
-        .await
-        .map_err(|error| error.into_response())?;
-    Ok(web::json_response(&ApiRestResult::<()>::ok_empty()))
+    let device_ids = parse_device_ids(query.device_ids.as_deref(), query.device_id.as_deref());
+    let has_session_ids = query
+        .session_ids
+        .as_deref()
+        .is_some_and(|value| !value.trim().is_empty());
+    if device_only && device_ids.is_empty() {
+        return Err(ApiError::from(BrainIdException::with_status(
+            Messages::get0("error.uc.session.device_id_required"),
+            400,
+        ))
+        .into_response());
+    }
+    if !device_only && !has_session_ids && device_ids.is_empty() {
+        return Err(ApiError::from(BrainIdException::with_status(
+            Messages::get0("error.uc.session.id_required"),
+            400,
+        ))
+        .into_response());
+    }
+    let mut selected = Vec::new();
+    if !device_only && has_session_ids {
+        selected = select_sessions_to_expire(
+            query.session_ids.as_deref(),
+            Some(&auth.session_id),
+            &owned_ids,
+        )
+        .map_err(|error| ApiError::from(error).into_response())?;
+    }
+    if !device_ids.is_empty() {
+        let token_store = SessionStore::from_redis_for_login_type(redis.clone(), CLIENT_LOGIN_TYPE);
+        let owned_devices = owned_session_device_ids(&token_store, &owned)
+            .await
+            .map_err(|error| error.into_response())?;
+        selected.extend(select_device_sessions(
+            &device_ids,
+            Some(&auth.session_id),
+            &owned_devices,
+        ));
+    }
+    selected.sort();
+    selected.dedup();
+    Ok(selected)
+}
+
+async fn notify_and_enqueue_uc_revoked_sessions(state: &AppState, session_ids: &[String]) {
+    let mut ids: Vec<String> = session_ids
+        .iter()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .collect();
+    ids.sort();
+    ids.dedup();
+    if ids.is_empty() {
+        return;
+    }
+    let notifier = state
+        .rabbitmq
+        .as_ref()
+        .map(|factory| factory.session_revoked_notifier());
+    for session_id in &ids {
+        brainid_core::security::session_termination::notify_session_revoked(
+            notifier.as_deref(),
+            session_id,
+        );
+    }
+    for session_id in &ids {
+        if let Err(error) =
+            brainid_core::logout_notification::enqueue_logout_notifications(&state.pool, session_id)
+                .await
+        {
+            tracing::warn!(
+                %error,
+                "{}",
+                Messages::get(
+                    "log.uc.logout_notification.enqueue_failed",
+                    &[error.to_string()]
+                )
+            );
+        }
+    }
 }
 
 async fn revoke_owned_sessions(
@@ -556,10 +738,51 @@ async fn revoke_owned_sessions(
     session_ids: &[String],
 ) -> Result<(), ApiError> {
     let mut redis = state.redis.clone();
+    let mut revoked = Vec::new();
     for session_id in session_ids {
         crate::logout_notification::terminate_central_session(state, session_id, username).await;
         delete_session(&mut redis, session_id, username).await?;
+        revoked.push(session_id.clone());
     }
+    notify_and_enqueue_uc_revoked_sessions(state, &revoked).await;
+    Ok(())
+}
+
+async fn revoke_owned_device_sessions(
+    state: &AppState,
+    user_id: &str,
+    username: &str,
+    session_ids: &[String],
+) -> Result<(), ApiError> {
+    let mut redis = state.redis.clone();
+    let token_store = SessionStore::from_redis_for_login_type(redis.clone(), CLIENT_LOGIN_TYPE);
+    let mut device_ids = Vec::new();
+    for session_id in session_ids {
+        let Some(device_id) = token_store
+            .session_device_id(session_id)
+            .await
+            .map_err(ApiError::from)?
+        else {
+            continue;
+        };
+        if !device_ids.contains(&device_id) {
+            device_ids.push(device_id);
+        }
+    }
+    let mut revoked = Vec::new();
+    for device_id in device_ids {
+        let ids = token_store
+            .terminate_device_sessions(user_id, &device_id)
+            .await
+            .map_err(ApiError::from)?;
+        revoked.extend(ids);
+    }
+    for session_id in session_ids {
+        crate::logout_notification::terminate_central_session(state, session_id, username).await;
+        delete_session(&mut redis, session_id, username).await?;
+        revoked.push(session_id.clone());
+    }
+    notify_and_enqueue_uc_revoked_sessions(state, &revoked).await;
     Ok(())
 }
 
@@ -567,6 +790,10 @@ async fn revoke_owned_sessions(
 pub struct SessionRemoveQuery {
     #[serde(default, rename = "sessionIds")]
     pub session_ids: Option<String>,
+    #[serde(default, rename = "deviceIds")]
+    pub device_ids: Option<String>,
+    #[serde(default, rename = "deviceId")]
+    pub device_id: Option<String>,
 }
 
 #[cfg(test)]
@@ -685,6 +912,63 @@ mod tests {
                 Messages::get0("error.uc.session.id_required")
             );
         }
+    }
+
+    #[test]
+    fn selects_only_owned_device_sessions_and_skips_the_current_session() {
+        let owned = vec![
+            ("current".to_string(), Some("device-a".to_string())),
+            ("other-a".to_string(), Some("device-a".to_string())),
+            ("other-b".to_string(), Some("device-b".to_string())),
+            ("unknown-device".to_string(), None),
+        ];
+        let selected = select_device_sessions(
+            &["device-a".to_string(), "device-b".to_string()],
+            Some("current"),
+            &owned,
+        );
+        assert_eq!(selected, vec!["other-a".to_string(), "other-b".to_string()]);
+        assert!(
+            select_device_sessions(&["foreign-device".to_string()], Some("current"), &owned)
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn parses_device_ids_from_both_query_parameters() {
+        assert_eq!(
+            parse_device_ids(Some(" device-a, device-b "), Some("device-b,device-c")),
+            vec![
+                "device-a".to_string(),
+                "device-b".to_string(),
+                "device-c".to_string()
+            ]
+        );
+        assert!(parse_device_ids(None, Some(" ")).is_empty());
+    }
+
+    #[test]
+    fn online_session_exposes_device_and_identity_fields() {
+        let view = SessionView {
+            id: "user-1".to_string(),
+            username: "alice".to_string(),
+            session_id: "session-1".to_string(),
+            need_change_password: None,
+            login_time: None,
+            authentication_provider: Some("oidc".to_string()),
+            geo_location: None,
+            user_agent: None,
+            last_request: None,
+        };
+        let json = serde_json::to_value(to_online_session_with_device(
+            &view,
+            Some("device-1".to_string()),
+        ))
+        .unwrap();
+        assert_eq!(json["userId"], "user-1");
+        assert_eq!(json["appCode"], "uc");
+        assert_eq!(json["loginType"], "sso_client");
+        assert_eq!(json["deviceId"], "device-1");
     }
 
     #[test]

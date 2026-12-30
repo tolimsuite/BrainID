@@ -108,8 +108,23 @@ impl MfaChallengeService {
         remember_me: bool,
         now: DateTime<Utc>,
     ) -> Result<MfaChallengeState, BrainIdException> {
+        self.start_challenge_with_allowed_methods(session_id, authentication, remember_me, &[], now)
+            .await
+    }
+
+    pub async fn start_challenge_with_allowed_methods(
+        &self,
+        session_id: &str,
+        authentication: &MfaAuthenticationSnapshot,
+        remember_me: bool,
+        allowed_methods: &[MfaMethod],
+        now: DateTime<Utc>,
+    ) -> Result<MfaChallengeState, BrainIdException> {
         let user = self.find_user(&authentication.user_id).await?;
         let mut enabled = self.config.enabled_methods().await?;
+        if !allowed_methods.is_empty() {
+            enabled.retain(|method| allowed_methods.contains(method));
+        }
         enabled.sort_by_key(mfa_sort_rank);
         enabled.dedup();
         let methods = resolve_methods(
@@ -117,6 +132,10 @@ impl MfaChallengeService {
             &user,
             authentication.primary_factor_type.as_deref(),
         );
+        if methods.is_empty() {
+            self.clear_challenge(session_id).await?;
+            return Err(bad_request("error.auth.mfa.no_available_method"));
+        }
         let state = MfaChallengeState {
             challenge_id: uuid::Uuid::new_v4().to_string(),
             authentication: authentication.clone(),
@@ -827,6 +846,7 @@ mod tests {
     }
 
     struct Fixture {
+        config: Arc<FakeConfig>,
         otp: Arc<FakeOtp>,
         credentials: Arc<FakeCredentials>,
         sessions: Arc<FakeSessions>,
@@ -864,6 +884,7 @@ mod tests {
             "brainid",
         );
         Fixture {
+            config,
             otp,
             credentials,
             sessions,
@@ -891,6 +912,182 @@ mod tests {
         assert!(state.remember_me);
         assert_eq!(state.expires_at, now() + Duration::minutes(5));
         assert!(fixture.state("session-1").await.is_some());
+    }
+
+    #[tokio::test]
+    async fn restricts_challenge_methods_to_the_global_and_policy_intersection() {
+        let fixture = fixture();
+        let state = fixture
+            .service
+            .start_challenge_with_allowed_methods(
+                "session-1",
+                &password_authentication(),
+                false,
+                &[MfaMethod::Email, MfaMethod::Otp],
+                now(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(state.methods, vec![MfaMethod::Email, MfaMethod::Otp]);
+        let result = fixture
+            .service
+            .get_challenge("session-1", now())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(result.methods, vec![MfaMethod::Email, MfaMethod::Otp]);
+    }
+
+    #[tokio::test]
+    async fn empty_policy_methods_keep_every_globally_enabled_method_available() {
+        let fixture = fixture();
+        let state = fixture
+            .service
+            .start_challenge_with_allowed_methods(
+                "session-1",
+                &password_authentication(),
+                false,
+                &[],
+                now(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            state.methods,
+            vec![MfaMethod::Sms, MfaMethod::Email, MfaMethod::Otp]
+        );
+    }
+
+    #[tokio::test]
+    async fn fails_closed_when_no_enabled_method_matches_the_policy() {
+        let fixture = fixture();
+        fixture
+            .service
+            .start_challenge("session-1", &password_authentication(), false, now())
+            .await
+            .unwrap();
+        *fixture.config.methods.lock().unwrap() = vec![MfaMethod::Sms];
+        let error = fixture
+            .service
+            .start_challenge_with_allowed_methods(
+                "session-1",
+                &password_authentication(),
+                false,
+                &[MfaMethod::Email],
+                now(),
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), 400);
+        assert_eq!(
+            error.description(),
+            &Messages::get0("error.auth.mfa.no_available_method")
+        );
+        assert!(fixture.state("session-1").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn fails_closed_when_the_allowed_method_is_unavailable_to_the_user() {
+        let fixture = fixture();
+        let error = fixture
+            .service
+            .start_challenge_with_allowed_methods(
+                "session-1",
+                &MfaAuthenticationSnapshot::new("user-1", "alice", Some("mail")),
+                false,
+                &[MfaMethod::Email],
+                now(),
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), 400);
+        assert_eq!(
+            error.description(),
+            &Messages::get0("error.auth.mfa.no_available_method")
+        );
+        assert!(fixture.state("session-1").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn rejects_verification_with_a_method_excluded_by_the_matched_policy() {
+        let fixture = fixture();
+        fixture
+            .service
+            .start_challenge_with_allowed_methods(
+                "session-1",
+                &password_authentication(),
+                false,
+                &[MfaMethod::Email],
+                now(),
+            )
+            .await
+            .unwrap();
+        let error = fixture
+            .service
+            .verify("session-1", MfaMethod::Sms, Some("123456"), now())
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), 400);
+        assert_eq!(
+            error.description(),
+            &Messages::get0("error.auth.mfa.method_not_allowed")
+        );
+        assert!(fixture.otp.checks.lock().unwrap().is_empty());
+        assert!(fixture.attempts.increments.lock().unwrap().is_empty());
+        assert!(fixture.state("session-1").await.is_some());
+    }
+
+    #[tokio::test]
+    async fn rejects_sending_a_code_for_a_method_excluded_by_the_matched_policy() {
+        let fixture = fixture();
+        fixture
+            .service
+            .start_challenge_with_allowed_methods(
+                "session-1",
+                &password_authentication(),
+                false,
+                &[MfaMethod::Email],
+                now(),
+            )
+            .await
+            .unwrap();
+        let error = fixture
+            .service
+            .send_code("session-1", MfaMethod::Sms, now())
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), 400);
+        assert_eq!(
+            error.description(),
+            &Messages::get0("error.auth.mfa.method_not_allowed")
+        );
+        assert!(fixture.otp.sends.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn rejects_totp_setup_when_the_matched_policy_excludes_otp() {
+        let fixture = fixture();
+        fixture
+            .service
+            .start_challenge_with_allowed_methods(
+                "session-1",
+                &password_authentication(),
+                false,
+                &[MfaMethod::Sms],
+                now(),
+            )
+            .await
+            .unwrap();
+        let error = fixture
+            .service
+            .setup_totp("session-1", now())
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), 400);
+        assert_eq!(
+            error.description(),
+            &Messages::get0("error.auth.mfa.method_not_allowed")
+        );
     }
 
     #[tokio::test]

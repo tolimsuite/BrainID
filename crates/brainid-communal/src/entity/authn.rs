@@ -21,6 +21,8 @@ pub struct AuthenticationPolicyEntity {
     pub end_time: Option<DateTime<Utc>>,
     pub region_scope: Option<AuthenticationPolicyRegionScope>,
     pub require_mfa: Option<bool>,
+    #[serde(default)]
+    pub mfa_methods: Vec<MfaMethod>,
     pub enabled: Option<bool>,
 }
 
@@ -96,6 +98,7 @@ mod tests {
             start_time: Some(start),
             region_scope: Some(AuthenticationPolicyRegionScope::Inside),
             require_mfa: Some(true),
+            mfa_methods: vec![MfaMethod::Sms, MfaMethod::Otp],
             enabled: Some(true),
             ..AuthenticationPolicyEntity::default()
         };
@@ -106,6 +109,7 @@ mod tests {
         assert_eq!(json["regionScope"], "INSIDE");
         assert_eq!(json["startTime"], "2026-12-22T02:30:15Z");
         assert_eq!(json["requireMfa"], true);
+        assert_eq!(json["mfaMethods"], serde_json::json!(["SMS", "OTP"]));
         let decoded: AuthenticationPolicyEntity =
             serde_json::from_value(json).expect("policy deserializes");
         assert_eq!(decoded, entity);

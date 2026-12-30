@@ -524,3 +524,242 @@ async fn establish_login_with_device_records_the_device_id_on_the_token() {
         .await
         .expect("cleanup");
 }
+
+#[tokio::test]
+async fn lists_sessions_across_login_types_with_metadata_and_filters() {
+    let (manager, auth_store) = memory_store();
+    let client_store = SessionStore::from_manager_for_login_type(
+        manager.clone(),
+        brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+    );
+    let auth_session = uuid::Uuid::new_v4().to_string();
+    let client_session = uuid::Uuid::new_v4().to_string();
+    let other_session = uuid::Uuid::new_v4().to_string();
+    auth_store
+        .establish_login_with_device(
+            &auth_session,
+            "user-1",
+            Some(json!({
+                "username": "alice",
+                "service": "auth",
+                "providerType": "password",
+                "deviceId": "device-1"
+            })),
+            Some("device-1"),
+        )
+        .await
+        .expect("auth login");
+    auth_store
+        .set_attribute(
+            &auth_session,
+            "brainid.auth.authentication",
+            json!({
+                "authenticated": true,
+                "username": "alice",
+                "userType": {"type": "user", "name": "User"},
+                "providerType": "password"
+            }),
+        )
+        .await
+        .expect("auth attribute");
+    client_store
+        .establish_login_with_device(
+            &client_session,
+            "user-1",
+            Some(json!({
+                "username": "alice",
+                "service": "mgt",
+                "serviceUrl": "http://mgt",
+                "deviceId": "device-1"
+            })),
+            Some("device-1"),
+        )
+        .await
+        .expect("client login");
+    client_store
+        .set_attribute(
+            &client_session,
+            "brainid.client.session",
+            json!({
+                "id": client_session,
+                "service": "mgt",
+                "creationTime": 1_700_000_000_000_i64,
+                "lastAccessedTime": 1_700_000_001_000_i64,
+                "maxInactiveIntervalSeconds": 3600,
+                "attributes": {
+                    "BRAINID_SECURITY_CONTEXT": {
+                        "authentication": {
+                            "authenticated": true,
+                            "principal": {
+                                "id": "user-1",
+                                "username": "alice",
+                                "userType": {"type": "admin", "name": "Administrator"}
+                            },
+                            "details": {
+                                "authenticationProvider": {"type": "oidc", "name": "OIDC"},
+                                "geoLocation": {"ip": "127.0.0.1"},
+                                "userAgent": {"browser": "Chrome"}
+                            }
+                        }
+                    }
+                }
+            }),
+        )
+        .await
+        .expect("client attribute");
+    auth_store
+        .establish_login_with_device(
+            &other_session,
+            "user-2",
+            Some(json!({"username": "bob", "service": "uc"})),
+            Some("device-2"),
+        )
+        .await
+        .expect("other login");
+
+    let store = SessionStore::from_manager(manager.clone());
+    let all = store
+        .list_active_sessions(&brainid_bd_token::session::SessionFilter::default())
+        .await
+        .expect("list sessions");
+    assert_eq!(all.len(), 3);
+    let auth = all
+        .iter()
+        .find(|session| session.session_id == auth_session)
+        .expect("auth session listed");
+    assert_eq!(auth.user_id, "user-1");
+    assert_eq!(auth.username.as_deref(), Some("alice"));
+    assert_eq!(auth.app_code.as_deref(), Some("auth"));
+    assert_eq!(auth.login_type, brainid_bd_token::session::AUTH_LOGIN_TYPE);
+    assert_eq!(auth.device_id.as_deref(), Some("device-1"));
+    assert_eq!(auth.user_type.as_deref(), Some("user"));
+    assert_eq!(auth.auth_type.as_deref(), Some("password"));
+    let client = all
+        .iter()
+        .find(|session| session.session_id == client_session)
+        .expect("client session listed");
+    assert_eq!(client.app_code.as_deref(), Some("mgt"));
+    assert_eq!(
+        client.login_type,
+        brainid_bd_token::session::CLIENT_LOGIN_TYPE
+    );
+    assert_eq!(client.device_id.as_deref(), Some("device-1"));
+    assert_eq!(client.user_type.as_deref(), Some("admin"));
+    assert_eq!(
+        client
+            .geo_location
+            .as_ref()
+            .and_then(|value| value.get("ip")),
+        Some(&json!("127.0.0.1"))
+    );
+    assert_eq!(
+        client
+            .user_agent
+            .as_ref()
+            .and_then(|value| value.get("browser")),
+        Some(&json!("Chrome"))
+    );
+    assert_eq!(
+        client.last_accessed_time.timestamp_millis(),
+        1_700_000_001_000
+    );
+
+    let filtered = store
+        .list_active_sessions(&brainid_bd_token::session::SessionFilter {
+            username: Some("alice".to_string()),
+            user_type: Some("admin".to_string()),
+            app_code: Some("mgt".to_string()),
+            login_type: Some(brainid_bd_token::session::CLIENT_LOGIN_TYPE.to_string()),
+            device_id: Some("device-1".to_string()),
+            ..brainid_bd_token::session::SessionFilter::default()
+        })
+        .await
+        .expect("filtered sessions");
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].session_id, client_session);
+    assert_eq!(
+        store
+            .active_session(&auth_session)
+            .await
+            .expect("active auth")
+            .and_then(|session| session.username),
+        Some("alice".to_string())
+    );
+}
+
+#[tokio::test]
+async fn terminates_single_session_and_device_scoped_sessions() {
+    let (manager, auth_store) = memory_store();
+    let client_store = SessionStore::from_manager_for_login_type(
+        manager.clone(),
+        brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+    );
+    let auth_a = uuid::Uuid::new_v4().to_string();
+    let uc_a = uuid::Uuid::new_v4().to_string();
+    let auth_b = uuid::Uuid::new_v4().to_string();
+    let mgt_b = uuid::Uuid::new_v4().to_string();
+    for (store, session_id, service) in [
+        (&auth_store, &auth_a, "auth"),
+        (&auth_store, &auth_b, "auth"),
+    ] {
+        store
+            .establish_login_with_device(
+                session_id,
+                "user-1",
+                Some(json!({"username": "alice", "service": service})),
+                Some(if session_id == &auth_a {
+                    "device-a"
+                } else {
+                    "device-b"
+                }),
+            )
+            .await
+            .expect("auth login");
+    }
+    for (session_id, service, device) in [(&uc_a, "uc", "device-a"), (&mgt_b, "mgt", "device-b")] {
+        client_store
+            .establish_login_with_device(
+                session_id,
+                "user-1",
+                Some(json!({"username": "alice", "service": service})),
+                Some(device),
+            )
+            .await
+            .expect("client login");
+    }
+    let store = SessionStore::from_manager(manager.clone());
+    let terminated = store
+        .terminate_session(&auth_a)
+        .await
+        .expect("terminate single")
+        .expect("summary");
+    assert_eq!(terminated.session_id, auth_a);
+    assert!(!auth_store.is_logged_in(&auth_a).await);
+    assert!(auth_store.is_logged_in(&auth_b).await);
+    assert!(client_store.is_logged_in(&uc_a).await);
+
+    let revoked = store
+        .terminate_device_sessions("user-1", "device-b")
+        .await
+        .expect("terminate device");
+    let mut expected = vec![auth_b.clone(), mgt_b.clone()];
+    expected.sort();
+    assert_eq!(revoked, expected);
+    assert!(!auth_store.is_logged_in(&auth_b).await);
+    assert!(!client_store.is_logged_in(&mgt_b).await);
+    assert!(client_store.is_logged_in(&uc_a).await);
+
+    let revoked = store
+        .terminate_device_sessions("user-1", "device-a")
+        .await
+        .expect("terminate remaining device");
+    assert_eq!(revoked, vec![uc_a.clone()]);
+    assert!(!client_store.is_logged_in(&uc_a).await);
+    assert!(
+        store
+            .list_active_sessions(&brainid_bd_token::session::SessionFilter::default())
+            .await
+            .expect("remaining sessions")
+            .is_empty()
+    );
+}

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use brainid_communal::enums::{MailType, SmsType, UserStatus};
@@ -28,6 +29,17 @@ fn invalid_days(name: &str, days: i64) -> CoreError {
         name: name.to_string(),
         value: days.to_string(),
     }
+}
+
+fn effective_expire_days(
+    setting_repository: &dyn SettingRepository,
+    user_settings: Option<&HashMap<String, String>>,
+    name: &str,
+) -> Result<i64, CoreError> {
+    if let Some(value) = user_settings.and_then(|values| values.get(name)) {
+        return parse_i64_setting(name, value);
+    }
+    expire_days(setting_repository, name)
 }
 
 pub fn password_expiry_date(
@@ -76,17 +88,32 @@ impl PasswordExpireLockTask {
             "{}",
             Messages::get0("log.core.task.password_expire_lock.started")
         );
-        let days = expire_days(self.setting_repository.as_ref(), PASSWORD_POLICY_VALID_DAYS)?;
-        let delta = TimeDelta::try_days(days)
-            .ok_or_else(|| invalid_days(PASSWORD_POLICY_VALID_DAYS, days))?;
-        let cutoff = now
-            .checked_sub_signed(delta)
-            .ok_or_else(|| invalid_days(PASSWORD_POLICY_VALID_DAYS, days))?;
-        self.user_repository.lock_password_expired_users(
-            UserStatus::ExpiredLocked,
-            UserStatus::PasswordExpiredLocked,
-            cutoff,
-        )?;
+        let users = self
+            .user_repository
+            .find_enabled_users_for_password_expiry(UserStatus::ExpiredLocked)?;
+        let user_ids: Vec<String> = users.iter().map(|user| user.id.clone()).collect();
+        let settings_by_user = self
+            .user_repository
+            .effective_password_policy_settings_for_users(&user_ids)?;
+        for user in users {
+            let days = effective_expire_days(
+                self.setting_repository.as_ref(),
+                settings_by_user.get(&user.id),
+                PASSWORD_POLICY_VALID_DAYS,
+            )?;
+            let delta = TimeDelta::try_days(days)
+                .ok_or_else(|| invalid_days(PASSWORD_POLICY_VALID_DAYS, days))?;
+            let cutoff = now
+                .checked_sub_signed(delta)
+                .ok_or_else(|| invalid_days(PASSWORD_POLICY_VALID_DAYS, days))?;
+            if user.last_update_password_time < cutoff {
+                self.user_repository.lock_password_expired_user(
+                    &user.id,
+                    UserStatus::ExpiredLocked,
+                    UserStatus::PasswordExpiredLocked,
+                )?;
+            }
+        }
         tracing::info!(
             "{}",
             Messages::get0("log.core.task.password_expire_lock.finished")
@@ -133,24 +160,41 @@ impl PasswordExpireWarnTask {
             "{}",
             Messages::get0("log.core.task.password_expire_warn.started")
         );
-        let valid_days = expire_days(self.setting_repository.as_ref(), PASSWORD_POLICY_VALID_DAYS)?;
-        let warn_days = expire_days(
-            self.setting_repository.as_ref(),
-            PASSWORD_POLICY_VALID_WARN_BEFORE_DAYS,
-        )?;
-        let delta = TimeDelta::try_days(warn_days)
-            .ok_or_else(|| invalid_days(PASSWORD_POLICY_VALID_WARN_BEFORE_DAYS, warn_days))?;
-        let before = now
-            .checked_sub_signed(delta)
-            .ok_or_else(|| invalid_days(PASSWORD_POLICY_VALID_WARN_BEFORE_DAYS, warn_days))?;
         let users = self
             .user_repository
-            .find_enabled_users_with_last_password_update_before(UserStatus::Enabled, before)?;
+            .find_enabled_users_for_password_expiry(UserStatus::Enabled)?;
+        let user_ids: Vec<String> = users.iter().map(|user| user.id.clone()).collect();
+        let settings_by_user = self
+            .user_repository
+            .effective_password_policy_settings_for_users(&user_ids)?;
         let today = now.date();
         for user in users {
+            let user_settings = settings_by_user.get(&user.id);
+            let valid_days = effective_expire_days(
+                self.setting_repository.as_ref(),
+                user_settings,
+                PASSWORD_POLICY_VALID_DAYS,
+            )?;
+            let warn_days = effective_expire_days(
+                self.setting_repository.as_ref(),
+                user_settings,
+                PASSWORD_POLICY_VALID_WARN_BEFORE_DAYS,
+            )?;
+            if TimeDelta::try_days(valid_days).is_none() {
+                return Err(invalid_days(PASSWORD_POLICY_VALID_DAYS, valid_days));
+            }
+            if TimeDelta::try_days(warn_days).is_none() {
+                return Err(invalid_days(
+                    PASSWORD_POLICY_VALID_WARN_BEFORE_DAYS,
+                    warn_days,
+                ));
+            }
             let remaining =
                 password_expiry_days_remaining(user.last_update_password_time, valid_days, today)
                     .ok_or_else(|| invalid_days(PASSWORD_POLICY_VALID_DAYS, valid_days))?;
+            if remaining < 0 || remaining > warn_days {
+                continue;
+            }
             if has_text(&user.email) {
                 tracing::info!(
                     "{}",
@@ -241,9 +285,10 @@ mod tests {
 
     #[derive(Default)]
     struct RecordingRepository {
-        locked: Mutex<Vec<(UserStatus, UserStatus, NaiveDateTime)>>,
+        locked: Mutex<Vec<(String, UserStatus, UserStatus)>>,
         users: Vec<PasswordExpiryUser>,
-        before: Mutex<Option<NaiveDateTime>>,
+        settings_by_user: HashMap<String, HashMap<String, String>>,
+        queried_status: Mutex<Option<UserStatus>>,
     }
 
     impl SecurityTaskRepository for RecordingRepository {
@@ -262,24 +307,55 @@ mod tests {
 
         fn lock_password_expired_users(
             &self,
-            expired_locked: UserStatus,
-            password_expired_locked: UserStatus,
-            cutoff: NaiveDateTime,
+            _expired_locked: UserStatus,
+            _password_expired_locked: UserStatus,
+            _cutoff: NaiveDateTime,
         ) -> Result<usize, CoreError> {
-            self.locked
-                .lock()
-                .unwrap()
-                .push((expired_locked, password_expired_locked, cutoff));
-            Ok(1)
+            panic!("unexpected bulk password expiry lock")
         }
 
         fn find_enabled_users_with_last_password_update_before(
             &self,
             _status: UserStatus,
-            before: NaiveDateTime,
+            _before: NaiveDateTime,
         ) -> Result<Vec<PasswordExpiryUser>, CoreError> {
-            *self.before.lock().unwrap() = Some(before);
+            panic!("unexpected password expiry query")
+        }
+
+        fn effective_password_policy_settings_for_users(
+            &self,
+            user_ids: &[String],
+        ) -> Result<HashMap<String, HashMap<String, String>>, CoreError> {
+            Ok(user_ids
+                .iter()
+                .filter_map(|id| {
+                    self.settings_by_user
+                        .get(id)
+                        .map(|settings| (id.clone(), settings.clone()))
+                })
+                .collect())
+        }
+
+        fn find_enabled_users_for_password_expiry(
+            &self,
+            status: UserStatus,
+        ) -> Result<Vec<PasswordExpiryUser>, CoreError> {
+            *self.queried_status.lock().unwrap() = Some(status);
             Ok(self.users.clone())
+        }
+
+        fn lock_password_expired_user(
+            &self,
+            user_id: &str,
+            expired_locked: UserStatus,
+            password_expired_locked: UserStatus,
+        ) -> Result<usize, CoreError> {
+            self.locked.lock().unwrap().push((
+                user_id.to_string(),
+                expired_locked,
+                password_expired_locked,
+            ));
+            Ok(1)
         }
     }
 
@@ -348,29 +424,52 @@ mod tests {
             .unwrap()
     }
 
+    fn expiry_user(id: &str, last_update_password_time: NaiveDateTime) -> PasswordExpiryUser {
+        PasswordExpiryUser {
+            id: id.to_string(),
+            username: id.to_string(),
+            email: format!("{id}@example.com"),
+            phone: String::new(),
+            last_update_password_time,
+        }
+    }
+
     #[test]
-    fn locks_expired_passwords_with_one_database_update() {
-        let repository = Arc::new(RecordingRepository::default());
+    fn locks_expired_passwords_using_per_user_policy_days() {
+        let now = fixed_time();
+        let repository = Arc::new(RecordingRepository {
+            users: vec![
+                expiry_user("policy-30", now - TimeDelta::days(40)),
+                expiry_user("default-120", now - TimeDelta::days(40)),
+                expiry_user("expired-default", now - TimeDelta::days(121)),
+            ],
+            settings_by_user: HashMap::from([(
+                "policy-30".to_string(),
+                HashMap::from([(PASSWORD_POLICY_VALID_DAYS.to_string(), "30".to_string())]),
+            )]),
+            ..Default::default()
+        });
         let settings = Arc::new(MemorySettings::default());
         let task = PasswordExpireLockTask::new(settings, repository.clone());
-        let now = fixed_time();
         task.execute_at(now).unwrap();
         let locked = repository.locked.lock().unwrap().clone();
-        assert_eq!(locked.len(), 1);
-        assert_eq!(locked[0].0, UserStatus::ExpiredLocked);
-        assert_eq!(locked[0].1, UserStatus::PasswordExpiredLocked);
-        assert_eq!(locked[0].2, now - TimeDelta::days(120));
+        assert_eq!(locked.len(), 2);
+        assert_eq!(locked[0].0, "policy-30");
+        assert_eq!(locked[0].1, UserStatus::ExpiredLocked);
+        assert_eq!(locked[0].2, UserStatus::PasswordExpiredLocked);
+        assert_eq!(locked[1].0, "expired-default");
+        assert_eq!(
+            *repository.queried_status.lock().unwrap(),
+            Some(UserStatus::ExpiredLocked)
+        );
     }
 
     #[test]
     fn reminds_enabled_users_whose_password_expires_inside_warning_window() {
         let now = fixed_time();
-        let expiring = PasswordExpiryUser {
-            username: "expiring".to_string(),
-            email: "expiring@example.com".to_string(),
-            phone: String::new(),
-            last_update_password_time: now - TimeDelta::days(119),
-        };
+        let mut expiring = expiry_user("expiring", now - TimeDelta::days(119));
+        expiring.username = "expiring".to_string();
+        expiring.email = "expiring@example.com".to_string();
         let repository = Arc::new(RecordingRepository {
             users: vec![expiring],
             ..RecordingRepository::default()
@@ -388,20 +487,17 @@ mod tests {
         assert_eq!(calls[0].2.get(EXPIRE_DAYS), Some(&"1".to_string()));
         assert!(sms.calls.lock().unwrap().is_empty());
         assert_eq!(
-            *repository.before.lock().unwrap(),
-            Some(now - TimeDelta::days(7))
+            *repository.queried_status.lock().unwrap(),
+            Some(UserStatus::Enabled)
         );
     }
 
     #[test]
     fn warns_by_sms_when_only_a_phone_is_present_and_uses_configured_days() {
         let now = fixed_time();
-        let expiring = PasswordExpiryUser {
-            username: "phone-user".to_string(),
-            email: String::new(),
-            phone: "13800138000".to_string(),
-            last_update_password_time: now - TimeDelta::days(25),
-        };
+        let mut expiring = expiry_user("phone-user", now - TimeDelta::days(25));
+        expiring.email = String::new();
+        expiring.phone = "13800138000".to_string();
         let repository = Arc::new(RecordingRepository {
             users: vec![expiring],
             ..RecordingRepository::default()
@@ -417,6 +513,50 @@ mod tests {
         assert_eq!(calls[0].0, SmsType::PasswordSoonExpiredRemind);
         assert_eq!(calls[0].1, "13800138000");
         assert_eq!(calls[0].2.get(EXPIRE_DAYS), Some(&"5".to_string()));
+    }
+
+    #[test]
+    fn warns_using_each_users_effective_validity_and_warning_days() {
+        let now = fixed_time();
+        let repository = Arc::new(RecordingRepository {
+            users: vec![
+                expiry_user("short-policy", now - TimeDelta::days(26)),
+                expiry_user("default-policy", now - TimeDelta::days(26)),
+                expiry_user("already-expired", now - TimeDelta::days(18)),
+            ],
+            settings_by_user: HashMap::from([
+                (
+                    "short-policy".to_string(),
+                    HashMap::from([
+                        (PASSWORD_POLICY_VALID_DAYS.to_string(), "30".to_string()),
+                        (
+                            PASSWORD_POLICY_VALID_WARN_BEFORE_DAYS.to_string(),
+                            "5".to_string(),
+                        ),
+                    ]),
+                ),
+                (
+                    "already-expired".to_string(),
+                    HashMap::from([
+                        (PASSWORD_POLICY_VALID_DAYS.to_string(), "10".to_string()),
+                        (
+                            PASSWORD_POLICY_VALID_WARN_BEFORE_DAYS.to_string(),
+                            "2".to_string(),
+                        ),
+                    ]),
+                ),
+            ]),
+            ..Default::default()
+        });
+        let mail = Arc::new(RecordingMailPublisher::default());
+        let sms = Arc::new(RecordingSmsPublisher::default());
+        let settings = Arc::new(MemorySettings::default());
+        let task = PasswordExpireWarnTask::new(settings, repository, mail.clone(), sms);
+        task.execute_at(now).unwrap();
+        let calls = mail.calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].1, "short-policy@example.com");
+        assert_eq!(calls[0].2.get(EXPIRE_DAYS), Some(&"4".to_string()));
     }
 
     #[test]
