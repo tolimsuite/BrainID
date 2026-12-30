@@ -7,6 +7,7 @@ export type UpdateOrganizationFormProps = {
     type?: string;
     order?: number;
     desc?: string;
+    customFields?: Record<string, unknown>;
   }) => Promise<boolean | void>;
   currentNode?: string;
 };

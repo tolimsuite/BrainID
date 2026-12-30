@@ -10,6 +10,7 @@ import {
   changeConditionField,
   changeConditionOperator,
   collectOrganizationIds,
+  collectPositionIds,
   collectUserGroupIds,
   countRuleConditions,
   createCondition,
@@ -240,6 +241,52 @@ describe('rule helpers', () => {
         'group-3': '外部组'
       })
     ).toBe('属于用户组 研发组、测试组 且 不属于用户组 外部组');
+  });
+
+  it('supports position conditions with array ids and resolved summary names', () => {
+    const rule: RuleGroup = {
+      match: 'all',
+      conditions: [
+        { field: 'position', operator: 'in', value: ['position-1', 'position-2'] },
+        { field: 'position', operator: 'not_in', value: ['position-3'] }
+      ]
+    };
+
+    expect(fieldType('position')).toBe('position');
+    expect(operatorsForField('position')).toEqual(['in', 'not_in']);
+    expect(valueKind('position', 'in')).toBe('position');
+    expect(createCondition('position')).toEqual({
+      field: 'position',
+      operator: 'in',
+      value: []
+    });
+    expect(changeConditionField(createCondition('status'), 'position')).toEqual({
+      field: 'position',
+      operator: 'in',
+      value: []
+    });
+    expect(changeConditionOperator(createCondition('position'), 'not_in')).toEqual({
+      field: 'position',
+      operator: 'not_in',
+      value: []
+    });
+    expect(collectPositionIds(rule)).toEqual(['position-1', 'position-2', 'position-3']);
+    expect(
+      summarizeRule(rule, translator(), {}, {}, {
+        'position-1': '研发工程师',
+        'position-2': '产品经理',
+        'position-3': '外部顾问'
+      })
+    ).toBe('属于岗位 研发工程师、产品经理 且 不属于岗位 外部顾问');
+    expect(
+      summarizeRule(rule, translator('en-US'), {}, {}, {
+        'position-1': 'Software Engineer',
+        'position-2': 'Product Manager',
+        'position-3': 'External Consultant'
+      })
+    ).toBe(
+      'belongs to position Software Engineer, Product Manager and does not belong to position External Consultant'
+    );
   });
 
   it('supports customField with a key that survives operator changes', () => {

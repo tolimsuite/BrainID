@@ -884,6 +884,7 @@ impl DefaultIdentitySourceEventPostProcessor {
                 data_origin: Some(data_origin.clone()),
                 leaf: Some(true),
                 enabled: Some(true),
+                custom_fields: None,
             };
             create_organizations.push(entity.clone());
             add_record(

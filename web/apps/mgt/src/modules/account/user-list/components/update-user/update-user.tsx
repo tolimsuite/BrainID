@@ -1,6 +1,6 @@
 import { useTranslation } from '@brainid/site-i18n/react';
 import { FormPhoneAreaCodeSelect } from '@brainid/site-ui';
-import type { UserUpdateParam } from '@brainid/api-client';
+import type { UserResult, UserUpdateParam } from '@brainid/api-client';
 import {
   ProFormDatePicker,
   ProFormDependency,
@@ -17,6 +17,12 @@ import dayjs from 'dayjs';
 
 import { USER_DRAWER_FORM_ITEM_LAYOUT } from '../../constant';
 import { getUser, updateUser, userParamCheck } from '../../requests';
+import {
+  CustomFieldFormItems,
+  customFieldsToFormValues,
+  normalizeCustomFieldsForUpdate,
+  useCustomFieldDefinitions
+} from '@/components/custom-fields';
 import { phoneIsValidNumber, phoneParseNumber } from '@/utils/validators';
 import type { UpdateUserProps } from './data';
 
@@ -30,6 +36,7 @@ interface UpdateUserFormValues {
   email?: string;
   expireDate?: Dayjs;
   remark?: string;
+  customFields?: Record<string, unknown>;
 }
 
 const useStyle = createStyles(({ css, prefixCls }) => {
@@ -55,6 +62,9 @@ export const UpdateUser = ({
   const [submitLoading, setSubmitLoading] = useState(false);
   const [getUserLoading, setGetUserLoading] = useState(false);
   const [phoneChanged, setPhoneChanged] = useState(false);
+  const [loadedUser, setLoadedUser] = useState<UserResult>();
+  const { definitions: customFieldDefinitions, loading: customFieldsLoading } =
+    useCustomFieldDefinitions('USER');
   const { styles } = useStyle();
 
   const disabledDate: RangePickerProps['disabledDate'] = (current) =>
@@ -70,9 +80,11 @@ export const UpdateUser = ({
   useEffect(() => {
     if (visible && id) {
       setGetUserLoading(true);
+      setLoadedUser(undefined);
       void getUser(id)
         .then((result) => {
           if (result) {
+            setLoadedUser(result);
             form.setFieldsValue({
               id: result.id,
               username: result.username,
@@ -98,11 +110,21 @@ export const UpdateUser = ({
     }
   }, [visible, id, form]);
 
+  useEffect(() => {
+    if (!visible || !loadedUser) {
+      return;
+    }
+    form.setFieldsValue({
+      customFields: customFieldsToFormValues(loadedUser.customFields, customFieldDefinitions)
+    });
+  }, [visible, loadedUser, customFieldDefinitions, form]);
+
   const cancel = (): void => {
     if (onCancel) {
       onCancel();
     }
     setSubmitLoading(false);
+    setLoadedUser(undefined);
     form.resetFields();
   };
 
@@ -139,7 +161,12 @@ export const UpdateUser = ({
                 expireDate: values.expireDate
                   ? values.expireDate.format('YYYY-MM-DD')
                   : undefined,
-                remark: values.remark
+                remark: values.remark,
+                customFields: normalizeCustomFieldsForUpdate(
+                  values.customFields,
+                  loadedUser?.customFields,
+                  customFieldDefinitions
+                )
               };
               try {
                 const { success } = await updateUser(params);
@@ -167,7 +194,7 @@ export const UpdateUser = ({
         }
       }}
     >
-      <Spin spinning={submitLoading || getUserLoading}>
+      <Spin spinning={submitLoading || getUserLoading || customFieldsLoading}>
         <Form
           labelAlign="right"
           layout="horizontal"
@@ -325,6 +352,7 @@ export const UpdateUser = ({
               showCount: true
             }}
           />
+          <CustomFieldFormItems definitions={customFieldDefinitions} scope="USER" />
         </Form>
       </Spin>
     </Drawer>

@@ -17,7 +17,8 @@ const mocks = vi.hoisted(() => ({
   enablePolicy: vi.fn(),
   disablePolicy: vi.fn(),
   getRegionOptions: vi.fn(),
-  fetchPolicyUserGroups: vi.fn()
+  fetchPolicyUserGroups: vi.fn(),
+  fetchPolicyPositions: vi.fn()
 }));
 
 vi.mock('../src/modules/authn/authentication-policy/service', () => ({
@@ -32,6 +33,7 @@ vi.mock('../src/modules/authn/authentication-policy/service', () => ({
   searchPolicyUsers: vi.fn().mockResolvedValue([]),
   fetchPolicyUsersByIds: vi.fn().mockResolvedValue([]),
   fetchPolicyUserGroups: mocks.fetchPolicyUserGroups,
+  fetchPolicyPositions: mocks.fetchPolicyPositions,
   fetchPolicyOrgRoot: vi.fn(),
   fetchPolicyOrgChildren: vi.fn()
 }));
@@ -94,6 +96,7 @@ beforeEach(() => {
   mocks.enablePolicy.mockResolvedValue({ success: true, result: true });
   mocks.disablePolicy.mockResolvedValue({ success: true, result: true });
   mocks.fetchPolicyUserGroups.mockResolvedValue({ data: [], total: 0 });
+  mocks.fetchPolicyPositions.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -192,6 +195,28 @@ describe('AuthenticationPolicyConfig', () => {
 
     expect(await screen.findByText('研发用户组')).toBeDefined();
     expect(screen.queryByText('请选择用户')).toBeNull();
+  });
+
+  it('resolves position names for a custom position subject', async () => {
+    mocks.getPolicyList.mockResolvedValue({
+      list: [
+        {
+          ...existingPolicy,
+          userScope: 'CUSTOM',
+          subjects: [{ subjectType: 'POSITION', subjectId: 'position-1' }],
+          requireMfa: false
+        }
+      ],
+      total: 1
+    });
+    mocks.fetchPolicyPositions.mockResolvedValue([
+      { id: 'position-1', name: '研发工程师', code: 'dev_engineer' }
+    ]);
+    renderWithProviders(<AuthenticationPolicyConfig />);
+    await editPolicy('管理员二次验证');
+
+    expect(await screen.findByText('研发工程师')).toBeDefined();
+    await waitFor(() => expect(mocks.fetchPolicyPositions).toHaveBeenCalled());
   });
 
   it('switches the target picker from users to user groups when the subject type changes', async () => {

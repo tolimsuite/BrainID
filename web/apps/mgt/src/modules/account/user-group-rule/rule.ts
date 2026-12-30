@@ -28,7 +28,8 @@ export type RuleFieldType =
   | 'date'
   | 'datetime'
   | 'organization'
-  | 'userGroup';
+  | 'userGroup'
+  | 'position';
 
 export type RuleValueKind =
   | 'text'
@@ -40,6 +41,7 @@ export type RuleValueKind =
   | 'datetime'
   | 'organization'
   | 'userGroup'
+  | 'position'
   | 'none';
 
 interface RuleFieldDefinition {
@@ -90,6 +92,7 @@ const RULE_FIELD_DEFINITIONS: Record<string, RuleFieldDefinition> = {
   expireDate: { type: 'date', operators: DATE_OPERATORS },
   organization: { type: 'organization', operators: ORGANIZATION_OPERATORS },
   userGroup: { type: 'userGroup', operators: ['in', 'not_in'] },
+  position: { type: 'position', operators: ['in', 'not_in'] },
   customField: { type: 'text', operators: TEXT_OPERATORS }
 };
 
@@ -122,6 +125,9 @@ export function operatorLabelKey(field: string, operator: string): string {
   if (type === 'userGroup') {
     return `pages.account.user_group_rule.operator.userGroup.${operator}`;
   }
+  if (type === 'position') {
+    return `pages.account.user_group_rule.operator.position.${operator}`;
+  }
   return `pages.account.user_group_rule.operator.${operator}`;
 }
 
@@ -143,6 +149,8 @@ export function valueKind(field: string, operator: string): RuleValueKind {
       return 'organization';
     case 'userGroup':
       return 'userGroup';
+    case 'position':
+      return 'position';
     case 'date':
     case 'datetime':
       return operator === 'within_days' || operator === 'not_within_days' ? 'days' : type;
@@ -160,6 +168,8 @@ function initialValue(field: string, operator: string): unknown {
     case 'organization':
       return [];
     case 'userGroup':
+      return [];
+    case 'position':
       return [];
     default:
       return undefined;
@@ -260,6 +270,15 @@ export function collectUserGroupIds(node: RuleNode): string[] {
   return Array.from(new Set(node.conditions.flatMap(collectUserGroupIds)));
 }
 
+export function collectPositionIds(node: RuleNode): string[] {
+  if (!isRuleGroup(node)) {
+    return node.field === 'position' && Array.isArray(node.value)
+      ? node.value.map(String)
+      : [];
+  }
+  return Array.from(new Set(node.conditions.flatMap(collectPositionIds)));
+}
+
 export type RuleTranslator = (key: string, params?: MessageParams) => string;
 
 function summarizeNode(
@@ -267,13 +286,14 @@ function summarizeNode(
   t: RuleTranslator,
   organizationNames: Record<string, string>,
   userGroupNames: Record<string, string>,
+  positionNames: Record<string, string>,
   isRoot: boolean
 ): string {
   if (!isRuleGroup(node)) {
-    return summarizeCondition(node, t, organizationNames, userGroupNames);
+    return summarizeCondition(node, t, organizationNames, userGroupNames, positionNames);
   }
   const parts = node.conditions.map((child) =>
-    summarizeNode(child, t, organizationNames, userGroupNames, false)
+    summarizeNode(child, t, organizationNames, userGroupNames, positionNames, false)
   );
   if (parts.length === 0) {
     return t('pages.account.user_group_rule.summary.empty');
@@ -297,13 +317,20 @@ function summarizeCondition(
   condition: RuleCondition,
   t: RuleTranslator,
   organizationNames: Record<string, string>,
-  userGroupNames: Record<string, string>
+  userGroupNames: Record<string, string>,
+  positionNames: Record<string, string>
 ): string {
   const field =
     condition.field === 'customField'
       ? t('pages.account.user_group_rule.summary.custom_field', { key: condition.key ?? '' })
       : t(`pages.account.user_group_rule.field.${condition.field}`);
-  const value = formatConditionValue(condition, t, organizationNames, userGroupNames);
+  const value = formatConditionValue(
+    condition,
+    t,
+    organizationNames,
+    userGroupNames,
+    positionNames
+  );
   const type = fieldType(condition.field);
   if (type === 'status') {
     return t(`pages.account.user_group_rule.summary.status.${condition.operator}`, {
@@ -323,6 +350,12 @@ function summarizeCondition(
       value
     });
   }
+  if (type === 'position') {
+    return t(`pages.account.user_group_rule.summary.position.${condition.operator}`, {
+      field,
+      value
+    });
+  }
   if (type === 'boolean') {
     return t('pages.account.user_group_rule.summary.boolean', { field, value });
   }
@@ -333,7 +366,8 @@ function formatConditionValue(
   condition: RuleCondition,
   t: RuleTranslator,
   organizationNames: Record<string, string>,
-  userGroupNames: Record<string, string>
+  userGroupNames: Record<string, string>,
+  positionNames: Record<string, string>
 ): string {
   const kind = valueKind(condition.field, condition.operator);
   const value = condition.value;
@@ -358,6 +392,12 @@ function formatConditionValue(
       .map((entry) => userGroupNames[entry] ?? entry)
       .join(t('pages.account.user_group_rule.summary.separator'));
   }
+  if (kind === 'position') {
+    const values = Array.isArray(value) ? value.map(String) : [];
+    return values
+      .map((entry) => positionNames[entry] ?? entry)
+      .join(t('pages.account.user_group_rule.summary.separator'));
+  }
   if (kind === 'boolean') {
     return value === true
       ? t('pages.account.user_group_rule.summary.boolean.true')
@@ -370,7 +410,8 @@ export function summarizeRule(
   rule: RuleGroup,
   t: RuleTranslator,
   organizationNames: Record<string, string> = {},
-  userGroupNames: Record<string, string> = {}
+  userGroupNames: Record<string, string> = {},
+  positionNames: Record<string, string> = {}
 ): string {
-  return summarizeNode(rule, t, organizationNames, userGroupNames, true);
+  return summarizeNode(rule, t, organizationNames, userGroupNames, positionNames, true);
 }

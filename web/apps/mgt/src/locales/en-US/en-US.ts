@@ -2,6 +2,8 @@ import userDetailLocales from '../../modules/account/user-detail/locales/en-US';
 import userGroupDetailLocales from '../../modules/account/user-group-detail/locales/en-US';
 import userGroupListLocales from '../../modules/account/user-group-list/locales/en-US';
 import userGroupRuleLocales from '../../modules/account/user-group-rule/locales/en-US';
+import positionLocales from '../../modules/account/position/locales/en-US';
+import customFieldLocales from '../../modules/account/custom-field/locales/en-US';
 import identitySourceDetailLocales from '../../modules/account/identity-source-detail/locales/en-US';
 import identitySourceListLocales from '../../modules/account/identity-source-list/locales/en-US';
 import identityProviderLocales from '../../modules/authn/identity-provider/locales/en-US';
@@ -23,12 +25,16 @@ import storageSettingLocales from '../../modules/setting/storage/locales/en-US';
 import systemSettingLocales from '../../modules/setting/system/locales/en-US';
 import userListLocales from '../../modules/account/user-list/locales/en-US';
 import resetPasswordLocales from '../../modules/reset-password/locales/en-US';
+import customFieldsComponentLocales from '../../components/custom-fields/locales/en-US';
 
 export default {
   ...userListLocales,
+  ...customFieldsComponentLocales,
   ...userDetailLocales,
   ...userGroupListLocales,
   ...userGroupRuleLocales,
+  ...positionLocales,
+  ...customFieldLocales,
   ...userGroupDetailLocales,
   ...identitySourceListLocales,
   ...identitySourceDetailLocales,
@@ -75,6 +81,8 @@ export default {
   'menu.dashboard': 'Dashboard',
   'menu.account.user-group': 'User groups',
   'menu.account.user-group.detail': 'User group detail',
+  'menu.account.position': 'Positions',
+  'menu.account.custom-field': 'Extension fields',
   'menu.account.identity-source.detail': 'Identity source detail',
   'app.detail': 'Detail',
   'app.create': 'Create',

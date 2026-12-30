@@ -119,11 +119,14 @@ export default {
   'pages.setting.security.password_policy.form.subject_type.user_group': 'User group',
   'pages.setting.security.password_policy.form.subject_type.organization':
     'Organization',
+  'pages.setting.security.password_policy.form.subject_type.position': 'Position',
   'pages.setting.security.password_policy.form.subject_ids.placeholder': 'Select users',
   'pages.setting.security.password_policy.form.subject_ids.user_group.placeholder':
     'Select user groups',
   'pages.setting.security.password_policy.form.subject_ids.organization.placeholder':
     'Select organizations',
+  'pages.setting.security.password_policy.form.subject_ids.position.placeholder':
+    'Select positions',
   'pages.setting.security.password_policy.form.subject_ids.required':
     'Select at least one target',
   'pages.setting.security.password_policy.form.add_subject':

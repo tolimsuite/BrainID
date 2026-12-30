@@ -4,7 +4,7 @@
  * BrainID
  * BrainID identity and authorization API
  *
- * The version of the OpenAPI document: 0.1.12-ga
+ * The version of the OpenAPI document: 0.1.13-ga
  *
  *
  * This file is part of the checked-in BrainID API client.
@@ -20,6 +20,10 @@ import type { PasswordInitializeConfig } from './password-initialize-config';
  * Create User request
  */
 export interface UserCreateParam {
+    /**
+     * Custom fields
+     */
+    'customFields'?: Record<string, unknown>;
     /**
      * Email
      */

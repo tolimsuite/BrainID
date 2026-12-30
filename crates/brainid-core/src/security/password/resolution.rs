@@ -30,6 +30,7 @@ pub struct PasswordPolicyMembership {
     pub user_id: String,
     pub user_group_ids: BTreeSet<String>,
     pub organization_ids: BTreeSet<String>,
+    pub position_ids: BTreeSet<String>,
 }
 
 pub fn subject_matches_membership(
@@ -46,6 +47,9 @@ pub fn subject_matches_membership(
         }
         Some(AuthenticationPolicySubjectType::Organization) => {
             membership.organization_ids.contains(subject_id)
+        }
+        Some(AuthenticationPolicySubjectType::Position) => {
+            membership.position_ids.contains(subject_id)
         }
         None => false,
     }
@@ -350,6 +354,29 @@ async fn load_organization_memberships(
     Ok(memberships)
 }
 
+async fn load_position_memberships(
+    pool: &PgPool,
+    user_ids: &[String],
+) -> Result<HashMap<String, BTreeSet<String>>, CoreError> {
+    let rows = sqlx::query(
+        "SELECT m.user_id, m.position_id FROM brainid_position_member m INNER JOIN brainid_position p ON p.id_ = m.position_id WHERE m.user_id = ANY($1) AND (m.is_deleted IS NULL OR m.is_deleted = FALSE) AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) AND p.is_enabled = TRUE",
+    )
+    .bind(user_ids)
+    .fetch_all(pool)
+    .await
+    .map_err(CoreError::dependency)?;
+    let mut memberships: HashMap<String, BTreeSet<String>> = HashMap::new();
+    for row in rows {
+        let user_id: Option<String> = row.try_get("user_id").map_err(CoreError::dependency)?;
+        let position_id: Option<String> =
+            row.try_get("position_id").map_err(CoreError::dependency)?;
+        if let (Some(user_id), Some(position_id)) = (user_id, position_id) {
+            memberships.entry(user_id).or_default().insert(position_id);
+        }
+    }
+    Ok(memberships)
+}
+
 pub async fn global_password_policy_settings(
     pool: &PgPool,
 ) -> Result<HashMap<String, String>, CoreError> {
@@ -380,12 +407,17 @@ pub async fn effective_password_policy_settings_for_users(
     let subjects = load_subjects(pool, &policy_ids).await?;
     let group_memberships = load_group_memberships(pool, user_ids).await?;
     let organization_memberships = load_organization_memberships(pool, user_ids).await?;
+    let position_memberships = load_position_memberships(pool, user_ids).await?;
     let mut result = HashMap::with_capacity(user_ids.len());
     for user_id in user_ids {
         let membership = PasswordPolicyMembership {
             user_id: user_id.clone(),
             user_group_ids: group_memberships.get(user_id).cloned().unwrap_or_default(),
             organization_ids: organization_memberships
+                .get(user_id)
+                .cloned()
+                .unwrap_or_default(),
+            position_ids: position_memberships
                 .get(user_id)
                 .cloned()
                 .unwrap_or_default(),
@@ -475,6 +507,14 @@ mod tests {
             user_id: user_id.to_string(),
             user_group_ids: groups.iter().map(|id| (*id).to_string()).collect(),
             organization_ids: organizations.iter().map(|id| (*id).to_string()).collect(),
+            position_ids: BTreeSet::new(),
+        }
+    }
+
+    fn membership_with_positions(user_id: &str, positions: &[&str]) -> PasswordPolicyMembership {
+        PasswordPolicyMembership {
+            position_ids: positions.iter().map(|id| (*id).to_string()).collect(),
+            ..membership(user_id, &[], &[])
         }
     }
 
@@ -541,6 +581,46 @@ mod tests {
             &custom,
             &subjects,
             &membership("user-other", &["group-2"], &["org-2"])
+        ));
+    }
+
+    #[test]
+    fn custom_policy_matches_position_membership() {
+        let custom = policy("custom", 10, AuthenticationPolicyUserScope::Custom);
+        let subjects = vec![subject(
+            "custom",
+            AuthenticationPolicySubjectType::Position,
+            "position-1",
+            false,
+        )];
+        assert!(policy_matches_membership(
+            &custom,
+            &subjects,
+            &membership_with_positions("user-position", &["position-1"])
+        ));
+        assert!(!policy_matches_membership(
+            &custom,
+            &subjects,
+            &membership_with_positions("user-other", &["position-2"])
+        ));
+        let excluded = vec![
+            subject(
+                "custom",
+                AuthenticationPolicySubjectType::Position,
+                "position-1",
+                false,
+            ),
+            subject(
+                "custom",
+                AuthenticationPolicySubjectType::Position,
+                "position-1",
+                true,
+            ),
+        ];
+        assert!(!policy_matches_membership(
+            &custom,
+            &excluded,
+            &membership_with_positions("user-position", &["position-1"])
         ));
     }
 

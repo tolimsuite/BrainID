@@ -1,6 +1,11 @@
 use async_trait::async_trait;
 use brainid_communal::entity::account::OrganizationEntity;
+use brainid_communal::enums::account::CustomFieldScope;
 use brainid_communal::enums::app::OpenApiScope;
+use brainid_communal::validation::ValidationViolation;
+use brainid_core::custom_field::{
+    CustomFieldDefinition, serialize_custom_fields, validate_and_merge_custom_fields,
+};
 use brainid_support::repository::page::PageModel;
 use uuid::Uuid;
 
@@ -13,9 +18,7 @@ use crate::converters::{
     org_create_param_to_entity, org_update_param_to_entity, organization_to_result,
     organizations_to_child_results,
 };
-#[cfg(test)]
-use crate::error::ServiceError;
-use crate::error::ServiceResult;
+use crate::error::{ServiceError, ServiceResult};
 use crate::service::Paged;
 use crate::status::OpenApiStatus;
 
@@ -42,6 +45,17 @@ pub trait OrganizationStore: Send + Sync {
         &self,
         external_id: &str,
     ) -> Result<Option<OrganizationEntity>, sqlx::Error>;
+    async fn load_custom_field_definitions(
+        &self,
+        scope: CustomFieldScope,
+    ) -> Result<Vec<CustomFieldDefinition>, sqlx::Error>;
+}
+
+fn custom_fields_validation_error() -> ServiceError {
+    ServiceError::Validation(vec![ValidationViolation::new(
+        "customFields",
+        "validation.open_api.custom_fields_invalid",
+    )])
 }
 
 pub struct OrganizationService<'a> {
@@ -54,7 +68,19 @@ impl OrganizationService<'_> {
         self.access
             .require_scope(OpenApiScope::OrganizationWrite)
             .await?;
+        let definitions = self
+            .store
+            .load_custom_field_definitions(CustomFieldScope::Organization)
+            .await?;
+        let custom_fields = validate_and_merge_custom_fields(
+            None,
+            param.custom_fields.as_ref(),
+            &definitions,
+            true,
+        )
+        .map_err(|_| custom_fields_validation_error())?;
         let mut entity = org_create_param_to_entity(param);
+        entity.custom_fields = Some(custom_fields);
         let parent_id = param.parent_id.clone().unwrap_or_default();
         let parent = self
             .store
@@ -109,6 +135,21 @@ impl OrganizationService<'_> {
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| id.clone());
         self.access.require_organization_allowed(&entity_id).await?;
+        if param.custom_fields.is_some() {
+            let definitions = self
+                .store
+                .load_custom_field_definitions(CustomFieldScope::Organization)
+                .await?;
+            let existing_raw = entity.custom_fields.as_ref().map(serialize_custom_fields);
+            let merged = validate_and_merge_custom_fields(
+                existing_raw.as_deref(),
+                param.custom_fields.as_ref(),
+                &definitions,
+                true,
+            )
+            .map_err(|_| custom_fields_validation_error())?;
+            entity.custom_fields = Some(merged);
+        }
         let name = param.name.clone().unwrap_or_default();
         if entity.name.as_deref() != Some(name.as_str()) {
             entity.display_path = Some(get_new_display_path(
@@ -342,6 +383,7 @@ mod tests {
         paged_calls: Mutex<Vec<(String, i64, i64)>>,
         member_count: Mutex<i64>,
         find_calls: Mutex<Vec<String>>,
+        custom_field_definitions: Mutex<Vec<CustomFieldDefinition>>,
     }
 
     #[async_trait]
@@ -472,6 +514,13 @@ mod tests {
                 .iter()
                 .find(|organization| organization.external_id.as_deref() == Some(external_id))
                 .cloned())
+        }
+
+        async fn load_custom_field_definitions(
+            &self,
+            _scope: CustomFieldScope,
+        ) -> Result<Vec<CustomFieldDefinition>, sqlx::Error> {
+            Ok(self.custom_field_definitions.lock().unwrap().clone())
         }
     }
 
@@ -838,6 +887,75 @@ mod tests {
             error,
             ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::DepartmentNotExist
         ));
+    }
+
+    #[tokio::test]
+    async fn create_and_update_validate_and_persist_custom_fields() {
+        let store = FakeStore::default();
+        store
+            .organizations
+            .lock()
+            .unwrap()
+            .push(organization("org-1", "Root", true));
+        *store.custom_field_definitions.lock().unwrap() = vec![CustomFieldDefinition {
+            key: "level".to_string(),
+            label: "Level".to_string(),
+            field_type: brainid_communal::enums::account::CustomFieldType::Number,
+            required: true,
+            options: Vec::new(),
+            enabled: true,
+        }];
+        let access = read_write(&["organization:write"], &["org-1"]);
+        let service = OrganizationService {
+            store: &store,
+            access: &access,
+        };
+        let mut param = create_param("org-1", "Child");
+        param.custom_fields = Some(
+            serde_json::json!({"level": "3"})
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        service.create_org(&param).await.unwrap();
+        let inserted = store.inserted.lock().unwrap().clone();
+        assert_eq!(
+            inserted[0]
+                .custom_fields
+                .as_ref()
+                .and_then(|fields| fields.get("level")),
+            Some(&serde_json::json!(3))
+        );
+
+        let mut invalid = create_param("org-1", "Other");
+        invalid.custom_fields = Some(
+            serde_json::json!({"unknown": 1})
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        let error = service.create_org(&invalid).await.unwrap_err();
+        assert!(matches!(
+            error,
+            ServiceError::Validation(violations)
+                if violations.len() == 1
+                    && violations[0].message_key() == "validation.open_api.custom_fields_invalid"
+        ));
+
+        let mut existing = organization("org-1", "Root", true);
+        existing.custom_fields = Some(serde_json::json!({"level": 3}).as_object().unwrap().clone());
+        *store.organizations.lock().unwrap() = vec![existing];
+        let mut update = update_param("org-1", "Root");
+        update.custom_fields = Some(serde_json::json!({"level": 4}).as_object().unwrap().clone());
+        service.update_org(&update).await.unwrap();
+        let updated = store.updated.lock().unwrap().clone();
+        assert_eq!(
+            updated
+                .last()
+                .and_then(|entity| entity.custom_fields.as_ref())
+                .and_then(|fields| fields.get("level")),
+            Some(&serde_json::json!(4))
+        );
     }
 
     #[test]

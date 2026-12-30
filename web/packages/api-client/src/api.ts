@@ -4,7 +4,7 @@
  * BrainID
  * BrainID identity and authorization API
  *
- * The version of the OpenAPI document: 0.1.12-ga
+ * The version of the OpenAPI document: 0.1.13-ga
  *
  *
  * This file is part of the checked-in BrainID API client.
@@ -25,6 +25,7 @@ export * from './api/app-template-api';
 export * from './api/authentication-policy-api';
 export * from './api/current-session-status-api';
 export * from './api/current-user-api';
+export * from './api/custom-field-api';
 export * from './api/email-template-api';
 export * from './api/geo-ip-database-api';
 export * from './api/identity-provider-api';
@@ -39,6 +40,7 @@ export * from './api/mail-provider-api';
 export * from './api/organization-api';
 export * from './api/password-policy-configuration-api';
 export * from './api/password-reset-api';
+export * from './api/position-api';
 export * from './api/public-secret-api';
 export * from './api/security-basic-settings-api';
 export * from './api/security-defense-policy-api';

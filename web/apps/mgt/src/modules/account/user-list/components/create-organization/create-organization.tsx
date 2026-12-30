@@ -10,6 +10,11 @@ import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { createStyles } from 'antd-style';
 
+import {
+  CustomFieldFormItems,
+  normalizeCustomFieldsForSubmit,
+  useCustomFieldDefinitions
+} from '@/components/custom-fields';
 import type { CreateOrganizationFormProps, OrganizationFormValues } from './data';
 
 const useStyle = createStyles(({ css, prefixCls }) => {
@@ -31,6 +36,8 @@ export const CreateOrganization = ({
   const t = useTranslation();
   const [submitLoading, setSubmitLoading] = useState(false);
   const [form] = Form.useForm<OrganizationFormValues>();
+  const { definitions: customFieldDefinitions, loading: customFieldsLoading } =
+    useCustomFieldDefinitions('ORGANIZATION');
   const { styles } = useStyle();
 
   useEffect(() => {
@@ -52,7 +59,11 @@ export const CreateOrganization = ({
       setSubmitLoading(false);
       return;
     }
-    const result = await onFinish(form.getFieldsValue());
+    const values = form.getFieldsValue();
+    const result = await onFinish({
+      ...values,
+      customFields: normalizeCustomFieldsForSubmit(values.customFields, customFieldDefinitions)
+    });
     if (result) {
       form.resetFields();
     }
@@ -84,7 +95,7 @@ export const CreateOrganization = ({
         </Space>
       }
     >
-      <Spin spinning={submitLoading}>
+      <Spin spinning={submitLoading || customFieldsLoading}>
         <Form
           labelAlign="right"
           layout="horizontal"
@@ -170,6 +181,7 @@ export const CreateOrganization = ({
           >
             <Input.TextArea autoComplete="off" />
           </ProForm.Item>
+          <CustomFieldFormItems definitions={customFieldDefinitions} scope="ORGANIZATION" />
         </Form>
       </Spin>
     </Drawer>

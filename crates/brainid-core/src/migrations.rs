@@ -65,6 +65,10 @@ const MIGRATION_FILES: &[(&str, &str)] = &[
         "db/1.9.0-changelog.xml",
         include_str!("../../../migrations/db/1.9.0-changelog.xml"),
     ),
+    (
+        "db/1.10.0-changelog.xml",
+        include_str!("../../../migrations/db/1.10.0-changelog.xml"),
+    ),
 ];
 
 const MIGRATION_LOCK_KEY: i64 = 0x0042_5241_494e_4944;
@@ -610,7 +614,7 @@ mod tests {
     #[test]
     fn renders_all_changesets_without_unresolved_properties() {
         let changesets = load_changesets().expect("valid migrations");
-        assert_eq!(changesets.len(), 17);
+        assert_eq!(changesets.len(), 18);
         assert_eq!(
             changesets
                 .iter()
@@ -634,6 +638,7 @@ mod tests {
                 "1.7.0-user-group-v2-and-logout-notifications",
                 "1.8.0-open-api-integrations",
                 "1.9.0-password-policy-mfa-rbac",
+                "1.10.0-position-custom-field",
             ]
         );
         let statements: Vec<&str> = changesets

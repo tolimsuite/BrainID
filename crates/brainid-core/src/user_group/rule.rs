@@ -69,6 +69,7 @@ pub enum RuleField {
     ExpireDate,
     Organization,
     UserGroup,
+    Position,
     CustomField,
 }
 
@@ -173,6 +174,7 @@ fn validate_condition(condition: &RuleCondition, path: &str) -> Result<(), Dynam
         }
         RuleField::Organization => validate_organization_value(condition, path),
         RuleField::UserGroup => validate_user_group_value(condition, path),
+        RuleField::Position => validate_position_value(condition, path),
     }
 }
 
@@ -203,7 +205,7 @@ fn supports(field: RuleField, operator: RuleOperator) -> bool {
             After | Before | WithinDays | NotWithinDays | IsEmpty | IsNotEmpty
         ),
         RuleField::Organization => matches!(operator, In | NotIn | InSubtree | NotInSubtree),
-        RuleField::UserGroup => matches!(operator, In | NotIn),
+        RuleField::UserGroup | RuleField::Position => matches!(operator, In | NotIn),
     }
 }
 
@@ -390,6 +392,29 @@ fn validate_user_group_value(
     Ok(())
 }
 
+fn validate_position_value(condition: &RuleCondition, path: &str) -> Result<(), DynamicGroupError> {
+    let value = present_value(condition, path)?;
+    let Some(items) = value.as_array() else {
+        return Err(invalid(format!(
+            "{path}: value for field `position` must be an array of position ids"
+        )));
+    };
+    if items.is_empty() {
+        return Err(invalid(format!(
+            "{path}: value for field `position` must not be empty"
+        )));
+    }
+    for item in items {
+        let Some(id) = item.as_str() else {
+            return Err(invalid(format!("{path}: position id must be a string")));
+        };
+        if id.trim().is_empty() {
+            return Err(invalid(format!("{path}: position id must not be blank")));
+        }
+    }
+    Ok(())
+}
+
 fn present_value<'a>(
     condition: &'a RuleCondition,
     path: &str,
@@ -504,6 +529,7 @@ mod tests {
             "expireDate",
             "organization",
             "userGroup",
+            "position",
             "customField",
         ] {
             let field: RuleField = serde_json::from_value(json!(name)).expect("known field");
@@ -952,6 +978,32 @@ mod tests {
             assert!(validate_rule(&with(RuleOperator::In, value)).is_err());
         }
         assert!(validate_rule(&with(RuleOperator::Eq, json!(["group-1"]))).is_err());
+    }
+
+    #[test]
+    fn validates_position_reference_arrays_and_operators() {
+        let with = |operator: RuleOperator, value: Value| {
+            group(
+                RuleMatch::All,
+                vec![condition(RuleField::Position, operator, Some(value))],
+            )
+        };
+        validate_rule(&with(RuleOperator::In, json!(["position-1"])))
+            .expect("in with ids is valid");
+        validate_rule(&with(
+            RuleOperator::NotIn,
+            json!(["position-1", "position-2"]),
+        ))
+        .expect("not_in with ids is valid");
+        for value in [
+            json!("position-1"),
+            json!([]),
+            json!(["position-1", 2]),
+            json!(["  "]),
+        ] {
+            assert!(validate_rule(&with(RuleOperator::In, value)).is_err());
+        }
+        assert!(validate_rule(&with(RuleOperator::Eq, json!(["position-1"]))).is_err());
     }
 
     #[test]

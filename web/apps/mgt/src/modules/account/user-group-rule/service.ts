@@ -1,5 +1,5 @@
 import { apiClient } from '@brainid/api-client';
-import type { OrgTreeNode } from '@brainid/site-ui';
+import type { OrgTreeNode, PositionOption } from '@brainid/site-ui';
 
 import { getUserGroupList } from '../user-list/requests';
 
@@ -47,6 +47,37 @@ export async function fetchRuleUserGroupOptions(): Promise<RuleUserGroupOption[]
       }
     }
     const total = page.pagination?.total;
+    if (list.length < pageSize || (total !== undefined && options.length >= total)) {
+      break;
+    }
+    current += 1;
+  }
+  return options;
+}
+
+export async function fetchRulePositionOptions(): Promise<PositionOption[]> {
+  const options: PositionOption[] = [];
+  const pageSize = 200;
+  let current = 1;
+  for (;;) {
+    const { data } = await apiClient.position.mgtPositionGetPositionList({
+      current,
+      pageSize
+    });
+    if (!data.success || !data.result) {
+      return options;
+    }
+    const list = data.result.list ?? [];
+    for (const position of list) {
+      if (position.id) {
+        options.push({
+          id: position.id,
+          name: position.name ?? position.code ?? position.id,
+          code: position.code
+        });
+      }
+    }
+    const total = data.result.pagination?.total;
     if (list.length < pageSize || (total !== undefined && options.length >= total)) {
       break;
     }

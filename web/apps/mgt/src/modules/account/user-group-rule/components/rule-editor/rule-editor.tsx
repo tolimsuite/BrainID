@@ -1,6 +1,6 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
-import { OrgTreeSelect } from '@brainid/site-ui';
+import { OrgTreeSelect, PositionSelect } from '@brainid/site-ui';
 import { Button, DatePicker, Flex, Input, InputNumber, Radio, Select, Typography } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
@@ -23,7 +23,11 @@ import {
   valueKind
 } from '../../rule';
 import type { RuleCondition, RuleGroup, RuleNode } from '../../rule';
-import { fetchRuleOrganizationChildren, fetchRuleOrganizationRoot } from '../../service';
+import {
+  fetchRuleOrganizationChildren,
+  fetchRuleOrganizationRoot,
+  fetchRulePositionOptions
+} from '../../service';
 import type { RuleUserGroupOption } from '../../service';
 import useStyles from './style';
 import { useUserGroupOptions } from './use-user-group-options';
@@ -150,6 +154,19 @@ function ConditionValueEditor({
         options={userGroupOptions.map((group) => ({ value: group.id, label: group.name }))}
         onChange={(values: string[]) => updateValue(values)}
         placeholder={t('pages.account.user_group_rule.editor.value.user_group.placeholder')}
+      />
+    );
+  }
+  if (kind === 'position') {
+    const selected = Array.isArray(condition.value) ? condition.value.map(String) : [];
+    return (
+      <PositionSelect
+        className={styles.valueControl}
+        mode="multiple"
+        value={selected}
+        fetchPositions={fetchRulePositionOptions}
+        onChange={(values) => updateValue(Array.isArray(values) ? values : [])}
+        placeholder={t('pages.account.user_group_rule.editor.value.position.placeholder')}
       />
     );
   }

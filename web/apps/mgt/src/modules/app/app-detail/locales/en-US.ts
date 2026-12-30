@@ -366,6 +366,8 @@ export default {
     'User Group',
   'pages.app.config.detail.protocol_config.access_policy.columns.subject_type.value_enum.organization':
     'Organization',
+  'pages.app.config.detail.protocol_config.access_policy.columns.subject_type.value_enum.position':
+    'Position',
   'pages.app.config.detail.protocol_config.access_policy.columns.enabled': 'Status',
   'pages.app.config.detail.protocol_config.access_policy.columns.enabled.false': 'Disabled',
   'pages.app.config.detail.protocol_config.access_policy.columns.enabled.true': 'Enabled',
@@ -406,6 +408,12 @@ export default {
     'Authorized Organizations',
   'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_organization.rule.0.message':
     'Please select organization nodes',
+  'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_position':
+    'Authorized Positions',
+  'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_position.rule.0.message':
+    'Please select authorized positions',
+  'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_position.placeholder':
+    'Select positions',
   'pages.app.config.detail.protocol_config.cas': 'CAS Single Sign-On',
   'pages.app.config.detail.protocol_config.cas.basic_config': 'Basic Configuration',
   'pages.app.config.detail.protocol_config.cas.service_urls': 'Allowed Service URLs',

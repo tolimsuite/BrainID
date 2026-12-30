@@ -121,6 +121,7 @@ enum_with_code! {
         Organization => "ORGANIZATION",
         UserGroup => "USER_GROUP",
         Client => "CLIENT",
+        Position => "POSITION",
     }
 }
 
@@ -136,6 +137,7 @@ impl BaseEnum for AppPolicySubjectType {
             Self::Organization => "Organization",
             Self::UserGroup => "Group",
             Self::Client => "Client",
+            Self::Position => "Position",
         }
         .to_string()
     }
@@ -540,11 +542,13 @@ mod tests {
                 AppPolicySubjectType::Organization,
                 AppPolicySubjectType::UserGroup,
                 AppPolicySubjectType::Client,
+                AppPolicySubjectType::Position,
             ],
             |value| value.code_str(),
             AppPolicySubjectType::from_code,
         );
         assert_eq!(AppPolicySubjectType::UserGroup.desc(), "Group");
+        assert_eq!(AppPolicySubjectType::Position.desc(), "Position");
     }
 
     #[test]

@@ -97,6 +97,8 @@ pub enum TargetType {
     Uc,
     UserIdp,
     SystemConfig,
+    Position,
+    CustomField,
 }
 
 impl TargetType {
@@ -124,6 +126,8 @@ impl TargetType {
         TargetType::Uc,
         TargetType::UserIdp,
         TargetType::SystemConfig,
+        TargetType::Position,
+        TargetType::CustomField,
     ];
 
     pub const fn code_str(self) -> &'static str {
@@ -151,6 +155,8 @@ impl TargetType {
             Self::Uc => "uc",
             Self::UserIdp => "user_idp",
             Self::SystemConfig => "system_config",
+            Self::Position => "position",
+            Self::CustomField => "custom_field",
         }
     }
 
@@ -299,7 +305,7 @@ mod tests {
 
     #[test]
     fn target_type_round_trips_through_its_code() {
-        assert_eq!(TargetType::ALL.len(), 23);
+        assert_eq!(TargetType::ALL.len(), 25);
         for target_type in TargetType::ALL {
             assert_eq!(
                 TargetType::from_code(target_type.code_str()),

@@ -6,7 +6,12 @@ use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use brainid_communal::entity::account::row::UserRow;
 use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
+use brainid_communal::enums::account::CustomFieldScope;
 use brainid_communal::enums::{CheckValidityType, UserStatus};
+use brainid_core::custom_field::{
+    CustomFieldValueError, load_custom_field_definitions, serialize_custom_fields,
+    validate_and_merge_custom_fields,
+};
 use brainid_core::user_group::{DynamicGroupError, GROUP_TYPE_DYNAMIC, GROUP_TYPE_STATIC};
 use brainid_core::web::API_PREFIX;
 use brainid_support::exception::BrainIdException;
@@ -37,6 +42,12 @@ fn actor(identity: &AdminIdentity) -> String {
         .clone()
         .or_else(|| identity.user_id.clone())
         .unwrap_or_else(|| "SYSTEM".to_string())
+}
+
+fn custom_field_value_error(error: CustomFieldValueError) -> ApiError {
+    ApiError(crate::services::setting::constraint_violation(&[
+        Messages::get(error.message_key(), &[error.key().to_string()]),
+    ]))
 }
 
 fn parse_ids(raw: Option<String>, key: &str) -> Vec<String> {
@@ -502,9 +513,13 @@ async fn user_not_in_group_list(
 async fn user_get(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<Response> {
     let user = load_user(&state.pool, &id).await?;
     let detail = load_user_detail(&state.pool, &id).await?;
-    let result = user
+    let mut result = user
         .as_ref()
         .map(|user| svc::get_user_result(user, detail.as_ref()));
+    if let Some(result) = result.as_mut() {
+        result.positions =
+            Some(crate::handlers::position::position_list_for_user(&state.pool, &id).await?);
+    }
     Ok(ok_response(result))
 }
 
@@ -714,11 +729,27 @@ async fn user_update(
     let today = chrono::Utc::now().date_naive();
     let disabling =
         param.status == Some(UserStatus::Disabled) && user.status != Some(UserStatus::Disabled);
-    let merged = svc::merge_user_update(&user, &param, today)?;
+    let mut merged = svc::merge_user_update(&user, &param, today)?;
+    if param.custom_fields.is_some() {
+        let definitions =
+            load_custom_field_definitions(&state.pool, CustomFieldScope::User).await?;
+        let merged_fields = validate_and_merge_custom_fields(
+            user.expand.as_deref(),
+            param.custom_fields.as_ref(),
+            &definitions,
+            true,
+        )
+        .map_err(custom_field_value_error)?;
+        merged.expand = if merged_fields.is_empty() {
+            None
+        } else {
+            Some(serialize_custom_fields(&merged_fields))
+        };
+    }
     let actor = actor(&identity);
     let mut tx = state.pool.begin().await?;
     sqlx::query(
-        "UPDATE brainid_user SET email_ = $1, phone_ = $2, phone_area_code = $3, full_name = $4, nick_name = $5, avatar_ = $6, status_ = $7, expire_date = $8, remark_ = $9, email_verified = $10, phone_verified = $11, update_by = $12, update_time = CURRENT_TIMESTAMP WHERE id_ = $13",
+        "UPDATE brainid_user SET email_ = $1, phone_ = $2, phone_area_code = $3, full_name = $4, nick_name = $5, avatar_ = $6, status_ = $7, expire_date = $8, remark_ = $9, email_verified = $10, phone_verified = $11, expand_ = $12, update_by = $13, update_time = CURRENT_TIMESTAMP WHERE id_ = $14",
     )
     .bind(merged.email.clone())
     .bind(merged.phone.clone())
@@ -731,6 +762,7 @@ async fn user_update(
     .bind(merged.base.remark.clone())
     .bind(merged.email_verified)
     .bind(merged.phone_verified)
+    .bind(merged.expand.as_deref())
     .bind(&actor)
     .bind(&id)
     .execute(&mut *tx)
@@ -1726,7 +1758,16 @@ async fn user_create(
     let encoded = crate::password::Argon2PasswordEncoder
         .encode(param.password.as_deref().unwrap_or_default())?;
     let now = chrono::Local::now().naive_local();
-    let entity = svc::user_create_entity(&param, encoded.clone(), now)?;
+    let mut entity = svc::user_create_entity(&param, encoded.clone(), now)?;
+    let definitions = load_custom_field_definitions(&state.pool, CustomFieldScope::User).await?;
+    let custom_fields =
+        validate_and_merge_custom_fields(None, param.custom_fields.as_ref(), &definitions, true)
+            .map_err(custom_field_value_error)?;
+    entity.expand = if custom_fields.is_empty() {
+        None
+    } else {
+        Some(serialize_custom_fields(&custom_fields))
+    };
     crate::password::validate_password_policy(
         &state.pool,
         &entity,
@@ -1736,7 +1777,7 @@ async fn user_create(
     let id = uuid::Uuid::new_v4().to_string();
     let actor = actor(&identity);
     let mut tx = state.pool.begin().await?;
-    sqlx::query("INSERT INTO brainid_user (id_, username_, user_type, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, email_verified, phone_verified, expire_date, status_, auth_total, last_update_password_time, create_by, update_by, remark_, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 0, $16, $17, $17, $18, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+    sqlx::query("INSERT INTO brainid_user (id_, username_, user_type, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, email_verified, phone_verified, expire_date, status_, auth_total, last_update_password_time, create_by, update_by, remark_, expand_, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 0, $16, $17, $17, $18, $19, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
         .bind(&id)
         .bind(entity.username.as_deref())
         .bind(entity.user_type.as_ref().map(|value| value.r#type.as_str()))
@@ -1755,6 +1796,7 @@ async fn user_create(
         .bind(entity.last_update_password_time)
         .bind(&actor)
         .bind(entity.base.remark.as_deref())
+        .bind(entity.expand.as_deref())
         .execute(&mut *tx)
         .await?;
     sqlx::query("INSERT INTO brainid_user_detail (id_, user_id, create_by, update_by, is_deleted, remark_, create_time, update_time) VALUES ($1, $2, $3, $3, FALSE, '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
@@ -1947,6 +1989,17 @@ async fn user_merge(
         .bind(&actor)
         .execute(&mut *tx)
         .await?;
+    sqlx::query("UPDATE brainid_position_member s SET is_deleted = TRUE WHERE s.user_id = $1 AND EXISTS (SELECT 1 FROM brainid_position_member t WHERE t.user_id = $2 AND t.position_id = s.position_id AND (t.is_deleted IS NULL OR t.is_deleted = FALSE)) AND (s.is_deleted IS NULL OR s.is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE brainid_position_member SET user_id = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)")
+        .bind(&source_id)
+        .bind(&target_id)
+        .bind(&actor)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("UPDATE brainid_user_idp_bind s SET is_deleted = TRUE WHERE s.user_id = $1 AND EXISTS (SELECT 1 FROM brainid_user_idp_bind t WHERE t.user_id = $2 AND t.third_party_user_id = s.third_party_user_id AND (t.is_deleted IS NULL OR t.is_deleted = FALSE)) AND (s.is_deleted IS NULL OR s.is_deleted = FALSE)")
         .bind(&source_id)
         .bind(&target_id)
@@ -2079,7 +2132,17 @@ async fn user_merge(
             data_origin = source.data_origin.clone();
         }
     }
-    sqlx::query("UPDATE brainid_user SET email_ = $2, email_verified = $3, phone_ = $4, phone_area_code = $5, phone_verified = $6, full_name = $7, nick_name = $8, avatar_ = $9, identity_source_id = $10, external_id = $11, data_origin = $12, update_by = $13, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+    let mut merged_expand =
+        brainid_core::custom_field::parse_custom_fields(target.expand.as_deref());
+    for (key, value) in brainid_core::custom_field::parse_custom_fields(source.expand.as_deref()) {
+        merged_expand.entry(key).or_insert(value);
+    }
+    let expand = if merged_expand.is_empty() {
+        target.expand.clone()
+    } else {
+        Some(serialize_custom_fields(&merged_expand))
+    };
+    sqlx::query("UPDATE brainid_user SET email_ = $2, email_verified = $3, phone_ = $4, phone_area_code = $5, phone_verified = $6, full_name = $7, nick_name = $8, avatar_ = $9, identity_source_id = $10, external_id = $11, data_origin = $12, expand_ = $13, update_by = $14, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
         .bind(&target_id)
         .bind(email.as_deref())
         .bind(email_verified)
@@ -2092,6 +2155,7 @@ async fn user_merge(
         .bind(identity_source_id.as_deref())
         .bind(external_id.as_deref())
         .bind(data_origin.as_deref())
+        .bind(expand.as_deref())
         .bind(&actor)
         .execute(&mut *tx)
         .await?;

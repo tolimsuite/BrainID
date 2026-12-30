@@ -7,6 +7,7 @@ export interface OrganizationFormValues {
   order?: number;
   desc?: string;
   id?: string;
+  customFields?: Record<string, unknown>;
 }
 
 export type CreateOrganizationFormProps = {

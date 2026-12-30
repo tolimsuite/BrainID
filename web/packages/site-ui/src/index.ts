@@ -10,6 +10,7 @@ export * from './components/icon-font';
 export * from './components/org-cascader';
 export * from './components/org-tree-select';
 export * from './components/page-container';
+export * from './components/position-select';
 export * from './components/page-loading';
 export * from './components/right-content';
 export * from './components/session-unavailable';

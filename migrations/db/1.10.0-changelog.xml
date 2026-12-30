@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.10.0-position-custom-field">
+        <sql>CREATE TABLE ${brainid_table_prefix}position (id_ VARCHAR(64) NOT NULL PRIMARY KEY, name_ VARCHAR(100) NOT NULL, code_ VARCHAR(64) NOT NULL, sort_ INTEGER NOT NULL DEFAULT 100, is_enabled BOOLEAN NOT NULL DEFAULT TRUE, create_by VARCHAR(64) NOT NULL, create_time TIMESTAMP NOT NULL, update_by VARCHAR(64) NOT NULL, update_time TIMESTAMP NOT NULL, remark_ TEXT, is_deleted BOOLEAN DEFAULT FALSE)</sql>
+        <sql>CREATE UNIQUE INDEX uq_position_code ON ${brainid_table_prefix}position (code_) WHERE is_deleted IS NULL OR is_deleted = FALSE</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}position_member (id_ VARCHAR(64) NOT NULL PRIMARY KEY, position_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL, create_by VARCHAR(64) NOT NULL, create_time TIMESTAMP NOT NULL, update_by VARCHAR(64) NOT NULL, update_time TIMESTAMP NOT NULL, remark_ TEXT, is_deleted BOOLEAN DEFAULT FALSE)</sql>
+        <sql>CREATE UNIQUE INDEX uq_position_member ON ${brainid_table_prefix}position_member (position_id, user_id) WHERE is_deleted IS NULL OR is_deleted = FALSE</sql>
+        <sql>CREATE INDEX idx_position_member_user ON ${brainid_table_prefix}position_member (user_id)</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}position_member ADD CONSTRAINT fk_position_member_position FOREIGN KEY (position_id) REFERENCES ${brainid_table_prefix}position (id_) ON DELETE CASCADE</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}position_member ADD CONSTRAINT fk_position_member_user FOREIGN KEY (user_id) REFERENCES ${brainid_table_prefix}user (id_) ON DELETE CASCADE</sql>
+        <sql>CREATE TABLE ${brainid_table_prefix}custom_field (id_ VARCHAR(64) NOT NULL PRIMARY KEY, scope VARCHAR(16) NOT NULL, field_key VARCHAR(64) NOT NULL, label_ VARCHAR(128) NOT NULL, field_type VARCHAR(16) NOT NULL, is_required BOOLEAN NOT NULL DEFAULT FALSE, options_ TEXT, is_enabled BOOLEAN NOT NULL DEFAULT TRUE, sort_ INTEGER NOT NULL DEFAULT 100, create_by VARCHAR(64) NOT NULL, create_time TIMESTAMP NOT NULL, update_by VARCHAR(64) NOT NULL, update_time TIMESTAMP NOT NULL, remark_ TEXT, is_deleted BOOLEAN DEFAULT FALSE)</sql>
+        <sql>CREATE UNIQUE INDEX uq_custom_field_scope_key ON ${brainid_table_prefix}custom_field (scope, field_key) WHERE is_deleted IS NULL OR is_deleted = FALSE</sql>
+        <sql>ALTER TABLE ${brainid_table_prefix}organization ADD COLUMN custom_fields TEXT</sql>
+    </changeSet>
+</databaseChangeLog>

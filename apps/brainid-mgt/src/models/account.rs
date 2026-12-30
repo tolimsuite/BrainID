@@ -58,6 +58,10 @@ pub struct UserResult {
     pub update_time: Option<NaiveDateTime>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remark: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub positions: Option<Vec<crate::models::position::PositionListResult>>,
 }
 
 pub type BatchUserResult = UserResult;
@@ -247,6 +251,8 @@ pub struct OrganizationResult {
     pub r#type: Option<OrganizationType>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remark: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 pub type BatchOrganizationResult = OrganizationResult;
@@ -263,6 +269,8 @@ pub struct UserCreateParam {
     pub nick_name: Option<String>,
     pub remark: Option<String>,
     pub expire_date: Option<NaiveDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password_initialize_config: Option<PasswordInitializeConfig>,
 }
@@ -290,6 +298,8 @@ pub struct UserUpdateParam {
     pub remark: Option<String>,
     pub expire_date: Option<NaiveDate>,
     pub status: Option<UserStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -369,6 +379,8 @@ pub struct OrganizationCreateParam {
     pub desc: Option<String>,
     pub order: Option<String>,
     pub enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -380,6 +392,8 @@ pub struct OrganizationUpdateParam {
     pub desc: Option<String>,
     pub order: Option<String>,
     pub enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -405,12 +419,4 @@ pub struct PasswordResetConfig {
 pub struct UserMergeParam {
     pub source_user_id: Option<String>,
     pub target_user_id: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct PositionUpdateParam {
-    pub id: Option<String>,
-    pub name: Option<String>,
-    pub remark: Option<String>,
 }

@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
-import { OrgCascader, UserGroupSelect, UserSelect } from '@brainid/site-ui';
+import { OrgCascader, PositionSelect, UserGroupSelect, UserSelect } from '@brainid/site-ui';
 import type {
   AppAccessPolicyResult,
   AppAccessPolicyCreateParam,
@@ -23,6 +23,7 @@ import {
   createAppAccessPolicy,
   disableAppAccessPolicy,
   enableAppAccessPolicy,
+  fetchPositions,
   fetchUserGroups,
   fetchUsersByIds,
   getAppAccessPolicyList,
@@ -34,7 +35,8 @@ import { getChildOrganization, getRootOrganization } from '../../../../account/u
 const AccessPolicyType = {
   USER: 'USER',
   USER_GROUP: 'USER_GROUP',
-  ORGANIZATION: 'ORGANIZATION'
+  ORGANIZATION: 'ORGANIZATION',
+  POSITION: 'POSITION'
 } as const;
 
 type SubjectType = (typeof AccessPolicyType)[keyof typeof AccessPolicyType];
@@ -119,6 +121,11 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
         ORGANIZATION: {
           text: t(
             'pages.app.config.detail.protocol_config.access_policy.columns.subject_type.value_enum.organization'
+          )
+        },
+        POSITION: {
+          text: t(
+            'pages.app.config.detail.protocol_config.access_policy.columns.subject_type.value_enum.position'
           )
         }
       }
@@ -365,6 +372,12 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
               label: t(
                 'pages.app.config.detail.protocol_config.access_policy.columns.subject_type.value_enum.organization'
               )
+            },
+            {
+              value: AccessPolicyType.POSITION,
+              label: t(
+                'pages.app.config.detail.protocol_config.access_policy.columns.subject_type.value_enum.position'
+              )
             }
           ]}
           rules={[
@@ -452,6 +465,32 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
                     fetchChildren={fetchOrgChildren}
                     placeholder={t(
                       'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_organization.rule.0.message'
+                    )}
+                  />
+                </Form.Item>
+              );
+            }
+            if (subjectType === AccessPolicyType.POSITION) {
+              return (
+                <Form.Item
+                  label={t(
+                    'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_position'
+                  )}
+                  name="subjectIds"
+                  rules={[
+                    {
+                      required: true,
+                      message: t(
+                        'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_position.rule.0.message'
+                      )
+                    }
+                  ]}
+                >
+                  <PositionSelect
+                    fetchPositions={fetchPositions}
+                    mode="multiple"
+                    placeholder={t(
+                      'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_position.placeholder'
                     )}
                   />
                 </Form.Item>

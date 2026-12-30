@@ -5,10 +5,12 @@ pub mod analysis;
 pub mod app;
 pub mod audit;
 pub mod authn;
+pub mod custom_field;
 pub mod db;
 pub mod identity_source;
 pub mod organization;
 pub mod password_policy;
+pub mod position;
 pub mod profile;
 pub mod session;
 pub mod setting;
@@ -72,6 +74,8 @@ pub fn router() -> Router<AppState> {
         .merge(storage_file::router())
         .merge(system_config::admin_router())
         .merge(account::router())
+        .merge(custom_field::router())
+        .merge(position::router())
         .merge(administrator::router())
         .merge(admin_role::router())
         .merge(organization::router())
@@ -91,6 +95,8 @@ pub fn router_without_app_list() -> Router<AppState> {
         .merge(storage_file::router())
         .merge(system_config::admin_router())
         .merge(account::router())
+        .merge(custom_field::router())
+        .merge(position::router())
         .merge(administrator::router())
         .merge(admin_role::router())
         .merge(organization::router())

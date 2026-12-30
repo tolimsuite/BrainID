@@ -4,7 +4,7 @@
  * BrainID
  * BrainID identity and authorization API
  *
- * The version of the OpenAPI document: 0.1.12-ga
+ * The version of the OpenAPI document: 0.1.13-ga
  *
  *
  * This file is part of the checked-in BrainID API client.
@@ -31,6 +31,7 @@ export const AuthenticationPolicySubjectParamSubjectTypeEnum = {
     User: 'USER',
     UserGroup: 'USER_GROUP',
     Organization: 'ORGANIZATION',
+    Position: 'POSITION',
 } as const;
 
 export type AuthenticationPolicySubjectParamSubjectTypeEnum = typeof AuthenticationPolicySubjectParamSubjectTypeEnum[keyof typeof AuthenticationPolicySubjectParamSubjectTypeEnum];

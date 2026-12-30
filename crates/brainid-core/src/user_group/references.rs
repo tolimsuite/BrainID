@@ -33,6 +33,22 @@ pub async fn validate_rule_references(
             )));
         }
     }
+    let position_references = collect_position_references(rule);
+    if !position_references.is_empty() {
+        let ids: Vec<String> = position_references.iter().cloned().collect();
+        let found: Vec<String> = sqlx::query_scalar(
+            "SELECT id_ FROM brainid_position WHERE id_ = ANY($1) AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        )
+        .bind(&ids)
+        .fetch_all(&mut *conn)
+        .await?;
+        let found: BTreeSet<String> = found.into_iter().collect();
+        if let Some(missing) = position_references.iter().find(|id| !found.contains(*id)) {
+            return Err(DynamicGroupError::InvalidRule(format!(
+                "position `{missing}` does not exist"
+            )));
+        }
+    }
     let rows = sqlx::query(
         "SELECT id_, filter_rule FROM brainid_user_group WHERE group_type = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY id_",
     )
@@ -69,11 +85,15 @@ pub fn collect_references(rule: &GroupRule) -> BTreeSet<String> {
 }
 
 fn collect_group_references(rule: &GroupRule, references: &mut BTreeSet<String>) {
+    collect_field_references(rule, RuleField::UserGroup, references);
+}
+
+fn collect_field_references(rule: &GroupRule, field: RuleField, references: &mut BTreeSet<String>) {
     for node in &rule.conditions {
         match node {
-            RuleNode::Group(group) => collect_group_references(group, references),
+            RuleNode::Group(group) => collect_field_references(group, field, references),
             RuleNode::Condition(condition) => {
-                if condition.field != RuleField::UserGroup {
+                if condition.field != field {
                     continue;
                 }
                 let Some(items) = condition.value.as_ref().and_then(|value| value.as_array())
@@ -91,6 +111,12 @@ fn collect_group_references(rule: &GroupRule, references: &mut BTreeSet<String>)
             }
         }
     }
+}
+
+pub fn collect_position_references(rule: &GroupRule) -> BTreeSet<String> {
+    let mut references = BTreeSet::new();
+    collect_field_references(rule, RuleField::Position, &mut references);
+    references
 }
 
 fn detect_cycle(graph: &BTreeMap<String, BTreeSet<String>>) -> Option<Vec<String>> {
@@ -149,6 +175,21 @@ mod tests {
         assert_eq!(
             collect_references(&rule),
             BTreeSet::from(["a".to_string(), "b".to_string(), "c".to_string()])
+        );
+    }
+
+    #[test]
+    fn collects_position_references_separately_from_group_references() {
+        let rule = parse(
+            r#"{"match":"all","conditions":[{"field":"position","operator":"in","value":["p1"," p2 "]},{"field":"userGroup","operator":"in","value":["g1"]},{"match":"any","conditions":[{"field":"position","operator":"not_in","value":["p3"]}]}]}"#,
+        );
+        assert_eq!(
+            collect_references(&rule),
+            BTreeSet::from(["g1".to_string()])
+        );
+        assert_eq!(
+            collect_position_references(&rule),
+            BTreeSet::from(["p1".to_string(), "p2".to_string(), "p3".to_string()])
         );
     }
 

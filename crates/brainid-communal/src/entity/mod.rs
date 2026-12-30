@@ -3,6 +3,7 @@ pub mod admin;
 pub mod app;
 pub mod authn;
 pub(crate) mod big_integer;
+pub mod custom_field;
 pub(crate) mod duration;
 pub mod identitysource;
 pub mod message;
@@ -37,6 +38,8 @@ mod tests {
         assert_default_json_round_trip::<account::UserEntity>();
         assert_default_json_round_trip::<account::UserGroupEntity>();
         assert_default_json_round_trip::<account::UserGroupMemberEntity>();
+        assert_default_json_round_trip::<account::PositionEntity>();
+        assert_default_json_round_trip::<account::PositionMemberEntity>();
         assert_default_json_round_trip::<account::UserHistoryPasswordEntity>();
         assert_default_json_round_trip::<account::UserIdpBindEntity>();
         assert_default_json_round_trip::<account::row::OrganizationMemberRow>();
@@ -79,6 +82,7 @@ mod tests {
         assert_default_json_round_trip::<authn::AuthenticationPolicySubjectEntity>();
         assert_default_json_round_trip::<authn::IdentityProviderEntity>();
         assert_default_json_round_trip::<authn::UserMfaCredentialEntity>();
+        assert_default_json_round_trip::<custom_field::CustomFieldEntity>();
 
         assert_default_json_round_trip::<identitysource::IdentitySourceEntity>();
         assert_default_json_round_trip::<identitysource::IdentitySourceEventRecordEntity>();

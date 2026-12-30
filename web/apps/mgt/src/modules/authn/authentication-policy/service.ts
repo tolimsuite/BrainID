@@ -9,7 +9,7 @@ import type {
   OrganizationRootResult,
   RegionOptionResult
 } from '@brainid/api-client';
-import type { OrgTreeNode, UserData, UserGroup, UserGroupPage } from '@brainid/site-ui';
+import type { OrgTreeNode, PositionOption, UserData, UserGroup, UserGroupPage } from '@brainid/site-ui';
 import { searchUsers } from '@/utils/user-search';
 
 export interface PolicyListQuery {
@@ -123,6 +123,37 @@ export async function fetchPolicyUserGroups(page: {
     name: group.name
   }));
   return { data: list, total: data.result?.pagination?.total ?? 0 };
+}
+
+export async function fetchPolicyPositions(): Promise<PositionOption[]> {
+  const options: PositionOption[] = [];
+  const pageSize = 200;
+  let current = 1;
+  for (;;) {
+    const { data } = await apiClient.position.mgtPositionGetPositionList({
+      current,
+      pageSize
+    });
+    if (!data.success || !data.result) {
+      return options;
+    }
+    const list = data.result.list ?? [];
+    for (const position of list) {
+      if (position.id) {
+        options.push({
+          id: position.id,
+          name: position.name ?? position.code ?? position.id,
+          code: position.code
+        });
+      }
+    }
+    const total = data.result.pagination?.total;
+    if (list.length < pageSize || (total !== undefined && options.length >= total)) {
+      break;
+    }
+    current += 1;
+  }
+  return options;
 }
 
 function toOrgTreeNode(

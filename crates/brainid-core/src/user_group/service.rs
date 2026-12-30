@@ -248,6 +248,7 @@ async fn load_candidates(connection: &mut PgConnection) -> Result<Vec<UserCandid
             avatar: row.try_get("avatar_")?,
             organizations: Vec::new(),
             user_group_ids: HashSet::new(),
+            position_ids: HashSet::new(),
             expand: row.try_get("expand_")?,
         };
         index.insert(candidate.id.clone(), candidates.len());
@@ -288,6 +289,18 @@ async fn load_candidates(connection: &mut PgConnection) -> Result<Vec<UserCandid
         if let Some(position) = index.get(user_id.as_str()) {
             let group_id: String = row.try_get("group_id")?;
             candidates[*position].user_group_ids.insert(group_id);
+        }
+    }
+    let position_memberships = sqlx::query(
+        "SELECT m.user_id, m.position_id FROM brainid_position_member m JOIN brainid_position p ON p.id_ = m.position_id AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) AND p.is_enabled = TRUE WHERE (m.is_deleted IS NULL OR m.is_deleted = FALSE)",
+    )
+    .fetch_all(&mut *connection)
+    .await?;
+    for row in &position_memberships {
+        let user_id: String = row.try_get("user_id")?;
+        if let Some(position) = index.get(user_id.as_str()) {
+            let position_id: String = row.try_get("position_id")?;
+            candidates[*position].position_ids.insert(position_id);
         }
     }
     Ok(candidates)

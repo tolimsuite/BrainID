@@ -421,6 +421,7 @@ impl DefaultIdentitySourceDeptPostProcessor {
                         order: third_party.order,
                         leaf: Some(modal.children.is_empty()),
                         enabled: Some(true),
+                        custom_fields: None,
                     };
                     if !create_set.contains(&entity) {
                         create_set.push(entity.clone());
@@ -569,6 +570,7 @@ impl DefaultIdentitySourceDeptPostProcessor {
             order: None,
             leaf: Some(is_leaf),
             enabled: Some(true),
+            custom_fields: None,
         };
         self.organization_repository.save(entity).await
     }

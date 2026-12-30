@@ -1,6 +1,9 @@
 use async_trait::async_trait;
 use brainid_communal::entity::account::OrganizationEntity;
-use brainid_communal::enums::account::OrganizationType;
+use brainid_communal::enums::account::{CustomFieldScope, OrganizationType};
+use brainid_core::custom_field::{
+    CustomFieldDefinition, load_custom_field_definitions, serialize_custom_fields,
+};
 use brainid_support::repository::base::BaseEntity;
 use chrono::NaiveDateTime;
 use sqlx::{FromRow, PgPool};
@@ -20,7 +23,7 @@ impl SqlxOrganizationStore {
     }
 }
 
-const ORGANIZATION_COLUMNS: &str = "id_, name_::text AS name_, code_::text AS code_, type_, parent_id, path_, display_path, external_id, data_origin, identity_source_id, order_, is_leaf, is_enabled, create_by, create_time, update_by, update_time, remark_";
+const ORGANIZATION_COLUMNS: &str = "id_, name_::text AS name_, code_::text AS code_, type_, parent_id, path_, display_path, external_id, data_origin, identity_source_id, order_, is_leaf, is_enabled, create_by, create_time, update_by, update_time, remark_, custom_fields";
 
 #[derive(FromRow)]
 struct OrganizationRow {
@@ -42,10 +45,32 @@ struct OrganizationRow {
     update_by: Option<String>,
     update_time: Option<NaiveDateTime>,
     remark_: Option<String>,
+    custom_fields: Option<String>,
 }
 
-fn row_to_organization(row: OrganizationRow) -> OrganizationEntity {
-    OrganizationEntity {
+fn parse_custom_fields_column(
+    raw: Option<String>,
+) -> Result<Option<serde_json::Map<String, serde_json::Value>>, sqlx::Error> {
+    match raw {
+        Some(raw) if !raw.trim().is_empty() && !raw.trim().eq_ignore_ascii_case("null") => {
+            let map: serde_json::Map<String, serde_json::Value> =
+                serde_json::from_str(&raw).map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
+            Ok(if map.is_empty() { None } else { Some(map) })
+        }
+        _ => Ok(None),
+    }
+}
+
+fn serialize_entity_custom_fields(entity: &OrganizationEntity) -> Option<String> {
+    entity
+        .custom_fields
+        .as_ref()
+        .filter(|fields| !fields.is_empty())
+        .map(serialize_custom_fields)
+}
+
+fn row_to_organization(row: OrganizationRow) -> Result<OrganizationEntity, sqlx::Error> {
+    Ok(OrganizationEntity {
         base: BaseEntity {
             id: Some(row.id_),
             remark: row.remark_,
@@ -66,7 +91,8 @@ fn row_to_organization(row: OrganizationRow) -> OrganizationEntity {
         order: row.order_,
         leaf: row.is_leaf,
         enabled: row.is_enabled,
-    }
+        custom_fields: parse_custom_fields_column(row.custom_fields)?,
+    })
 }
 
 fn type_code(entity: &OrganizationEntity) -> Option<String> {
@@ -85,12 +111,13 @@ impl OrganizationStore for SqlxOrganizationStore {
             .bind(id)
             .fetch_optional(&self.pool)
             .await?;
-        Ok(row.map(row_to_organization))
+        row.map(row_to_organization).transpose()
     }
 
     async fn insert(&self, entity: &OrganizationEntity) -> Result<(), sqlx::Error> {
+        let custom_fields = serialize_entity_custom_fields(entity);
         sqlx::query(
-            "INSERT INTO brainid_organization (id_, name_, code_, type_, parent_id, path_, display_path, external_id, data_origin, identity_source_id, order_, is_leaf, is_enabled, create_by, update_by, remark_, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, FALSE)",
+            "INSERT INTO brainid_organization (id_, name_, code_, type_, parent_id, path_, display_path, external_id, data_origin, identity_source_id, order_, is_leaf, is_enabled, create_by, update_by, remark_, custom_fields, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, FALSE)",
         )
         .bind(entity.base.id.as_deref())
         .bind(entity.name.as_deref())
@@ -108,6 +135,7 @@ impl OrganizationStore for SqlxOrganizationStore {
         .bind(AUDIT_USER)
         .bind(AUDIT_USER)
         .bind(entity.base.remark.as_deref())
+        .bind(custom_fields)
         .bind(now())
         .bind(now())
         .execute(&self.pool)
@@ -116,8 +144,9 @@ impl OrganizationStore for SqlxOrganizationStore {
     }
 
     async fn update(&self, entity: &OrganizationEntity) -> Result<(), sqlx::Error> {
+        let custom_fields = serialize_entity_custom_fields(entity);
         sqlx::query(
-            "UPDATE brainid_organization SET name_ = $2, type_ = $3, order_ = $4, is_enabled = $5, remark_ = $6, display_path = $7, update_by = $8, update_time = $9 WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+            "UPDATE brainid_organization SET name_ = $2, type_ = $3, order_ = $4, is_enabled = $5, remark_ = $6, display_path = $7, custom_fields = $8, update_by = $9, update_time = $10 WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
         )
         .bind(entity.base.id.as_deref())
         .bind(entity.name.as_deref())
@@ -126,6 +155,7 @@ impl OrganizationStore for SqlxOrganizationStore {
         .bind(entity.enabled)
         .bind(entity.base.remark.as_deref())
         .bind(entity.display_path.as_deref())
+        .bind(custom_fields)
         .bind(AUDIT_USER)
         .bind(now())
         .execute(&self.pool)
@@ -170,7 +200,7 @@ impl OrganizationStore for SqlxOrganizationStore {
             .bind(parent_id)
             .fetch_all(&self.pool)
             .await?;
-        Ok(rows.into_iter().map(row_to_organization).collect())
+        rows.into_iter().map(row_to_organization).collect()
     }
 
     async fn find_by_parent_id_paged(
@@ -195,7 +225,10 @@ impl OrganizationStore for SqlxOrganizationStore {
         .fetch_one(&self.pool)
         .await?;
         Ok(Paged {
-            items: rows.into_iter().map(row_to_organization).collect(),
+            items: rows
+                .into_iter()
+                .map(row_to_organization)
+                .collect::<Result<Vec<_>, _>>()?,
             total,
         })
     }
@@ -220,6 +253,13 @@ impl OrganizationStore for SqlxOrganizationStore {
             .bind(external_id)
             .fetch_optional(&self.pool)
             .await?;
-        Ok(row.map(row_to_organization))
+        row.map(row_to_organization).transpose()
+    }
+
+    async fn load_custom_field_definitions(
+        &self,
+        scope: CustomFieldScope,
+    ) -> Result<Vec<CustomFieldDefinition>, sqlx::Error> {
+        load_custom_field_definitions(&self.pool, scope).await
     }
 }

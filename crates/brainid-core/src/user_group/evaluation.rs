@@ -29,6 +29,7 @@ pub struct UserCandidate {
     pub avatar: Option<String>,
     pub organizations: Vec<CandidateOrganization>,
     pub user_group_ids: HashSet<String>,
+    pub position_ids: HashSet<String>,
     pub expand: Option<String>,
 }
 
@@ -132,7 +133,8 @@ fn evaluate_condition(
             now,
         ),
         RuleField::Organization => evaluate_organization(operator, &candidate.organizations, value),
-        RuleField::UserGroup => evaluate_user_group(operator, &candidate.user_group_ids, value),
+        RuleField::UserGroup => evaluate_membership_ids(operator, &candidate.user_group_ids, value),
+        RuleField::Position => evaluate_membership_ids(operator, &candidate.position_ids, value),
         RuleField::CustomField => evaluate_custom_field(condition, candidate),
     }
 }
@@ -266,9 +268,9 @@ fn within_days(actual: DateTime<Utc>, days: i64, now: DateTime<Utc>) -> bool {
     actual >= window_start && actual <= now
 }
 
-fn evaluate_user_group(
+fn evaluate_membership_ids(
     operator: RuleOperator,
-    user_group_ids: &HashSet<String>,
+    membership_ids: &HashSet<String>,
     value: Option<&Value>,
 ) -> bool {
     let Some(items) = value.and_then(Value::as_array) else {
@@ -285,7 +287,7 @@ fn evaluate_user_group(
     }
     let belongs = targets
         .iter()
-        .any(|group_id| user_group_ids.contains(*group_id));
+        .any(|target| membership_ids.contains(*target));
     match operator {
         RuleOperator::In => belongs,
         RuleOperator::NotIn => !belongs,
@@ -1244,6 +1246,59 @@ mod tests {
                 RuleField::UserGroup,
                 RuleOperator::NotIn,
                 json!(["group-a"])
+            ),
+            &none
+        ));
+    }
+
+    #[test]
+    fn position_operators_use_current_memberships() {
+        let candidate = UserCandidate {
+            position_ids: HashSet::from(["position-a".to_string(), "position-b".to_string()]),
+            ..Default::default()
+        };
+        assert!(matches(
+            &single(RuleField::Position, RuleOperator::In, json!(["position-a"])),
+            &candidate
+        ));
+        assert!(matches(
+            &single(
+                RuleField::Position,
+                RuleOperator::In,
+                json!(["position-c", "position-b"])
+            ),
+            &candidate
+        ));
+        assert!(!matches(
+            &single(RuleField::Position, RuleOperator::In, json!(["position-c"])),
+            &candidate
+        ));
+        assert!(matches(
+            &single(
+                RuleField::Position,
+                RuleOperator::NotIn,
+                json!(["position-c"])
+            ),
+            &candidate
+        ));
+        assert!(!matches(
+            &single(
+                RuleField::Position,
+                RuleOperator::NotIn,
+                json!(["position-b"])
+            ),
+            &candidate
+        ));
+        let none = UserCandidate::default();
+        assert!(!matches(
+            &single(RuleField::Position, RuleOperator::In, json!(["position-a"])),
+            &none
+        ));
+        assert!(matches(
+            &single(
+                RuleField::Position,
+                RuleOperator::NotIn,
+                json!(["position-a"])
             ),
             &none
         ));

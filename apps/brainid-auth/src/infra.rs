@@ -437,6 +437,25 @@ pub async fn load_policy_snapshot(
     if !group_ids.is_empty() {
         user_groups.insert(user_id.to_string(), group_ids);
     }
+    let position_rows = sqlx::query(
+        "SELECT m.position_id FROM brainid_position_member m INNER JOIN brainid_position p ON p.id_ = m.position_id WHERE m.user_id = $1 AND COALESCE(m.is_deleted, false) = false AND COALESCE(p.is_deleted, false) = false AND p.is_enabled = TRUE",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await
+    .map_err(storage_error)?;
+    let mut user_positions = HashMap::new();
+    let position_ids: Vec<String> = position_rows
+        .iter()
+        .filter_map(|row| {
+            row.try_get::<Option<String>, _>("position_id")
+                .ok()
+                .flatten()
+        })
+        .collect();
+    if !position_ids.is_empty() {
+        user_positions.insert(user_id.to_string(), position_ids);
+    }
     let organization_ids: HashSet<String> = subjects
         .iter()
         .filter(|subject| {
@@ -464,6 +483,7 @@ pub async fn load_policy_snapshot(
         subjects,
         regions,
         user_groups,
+        user_positions,
         organization_users,
     })
 }

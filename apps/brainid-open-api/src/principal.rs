@@ -126,6 +126,8 @@ pub fn required_scope(method: &Method, suffix: &str, user_principal: bool) -> Op
     let category = if suffix.starts_with("/user/")
         || suffix.starts_with("/user_group/")
         || suffix.starts_with("/organization/")
+        || suffix.starts_with("/position/")
+        || suffix.starts_with("/custom_field/")
     {
         (OpenApiScope::DirectoryRead, OpenApiScope::DirectoryWrite)
     } else if suffix.starts_with("/app/") {
@@ -510,6 +512,7 @@ fn affects_dynamic_group_members(path: &str) -> bool {
         "/user",
         "/organization",
         "/user_group",
+        "/position",
         "/identity_source",
         "/setting/administrator",
         "/synchronizer/event_receive",

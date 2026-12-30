@@ -47,6 +47,16 @@ WHERE a.is_enabled = TRUE
               AND (o.is_deleted IS NULL OR o.is_deleted = FALSE)
               AND o.is_enabled = TRUE
           ))
+          OR (p.subject_type = 'POSITION' AND EXISTS (
+            SELECT 1
+            FROM brainid_position_member m
+            INNER JOIN brainid_position po ON po.id_ = m.position_id
+            WHERE m.user_id = $1
+              AND m.position_id = p.subject_id
+              AND (m.is_deleted IS NULL OR m.is_deleted = FALSE)
+              AND (po.is_deleted IS NULL OR po.is_deleted = FALSE)
+              AND po.is_enabled = TRUE
+          ))
         )
     )
   )

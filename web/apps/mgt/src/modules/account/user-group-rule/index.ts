@@ -4,7 +4,7 @@ export { default as RuleSummary } from './components/rule-summary';
 export { default as RefreshStatusTag } from './components/refresh-status-tag';
 export { readApiErrorMessage } from './error';
 export { REFRESH_POLL_INTERVAL_MS, isRefreshPending } from './refresh-status';
-export { fetchRuleUserGroupOptions } from './service';
+export { fetchRulePositionOptions, fetchRuleUserGroupOptions } from './service';
 export type { RuleUserGroupOption } from './service';
 export {
   RULE_MAX_CONDITIONS,
@@ -14,6 +14,7 @@ export {
   changeConditionField,
   changeConditionOperator,
   collectOrganizationIds,
+  collectPositionIds,
   collectUserGroupIds,
   countRuleConditions,
   createCondition,
