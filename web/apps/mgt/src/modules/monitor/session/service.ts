@@ -8,16 +8,28 @@ export interface SessionListQuery {
   pageSize?: number;
   username?: string;
   userType?: string;
+  userId?: string;
+  appCode?: string;
+  loginType?: string;
+  deviceId?: string;
+}
+
+export interface RemoveSessionByDeviceParams {
+  userId?: string;
+  username?: string;
+  deviceId: string;
 }
 
 export async function getSessionList(
   query: SessionListQuery = {}
 ): Promise<{ list: SessionList[]; total: number }> {
   const { data } = await apiClient.sessionManagement.ucSessionManageList({
-    params: {
-      username: query.username || undefined,
-      userType: query.userType || undefined
-    }
+    username: query.username || undefined,
+    userType: query.userType || undefined,
+    userId: query.userId || undefined,
+    appCode: query.appCode || undefined,
+    loginType: query.loginType || undefined,
+    deviceId: query.deviceId || undefined
   });
   const all = (data.success && Array.isArray(data.result) ? data.result : []) as SessionList[];
   const current = query.current ?? 1;
@@ -28,7 +40,18 @@ export async function getSessionList(
 
 export async function removeSessions(sessionIds: string): Promise<ApiRestResultBoolean> {
   const { data } = await apiClient.sessionManagement.ucSessionManageRemove({
-    params: { sessionIds }
+    sessionIds
+  });
+  return data;
+}
+
+export async function removeByDevice(
+  params: RemoveSessionByDeviceParams
+): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.sessionManagement.mgtSessionManageRemoveByDevice({
+    userId: params.userId,
+    username: params.username,
+    deviceId: params.deviceId
   });
   return data;
 }

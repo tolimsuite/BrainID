@@ -53,5 +53,92 @@ export default {
   'pages.setting.security.password_policy.other_weak_passwords':
     'Other Weak Passwords',
   'pages.setting.security.password_policy.other_weak_passwords.extra':
-    'One weak password per line'
+    'One weak password per line',
+  'pages.setting.security.password_policy.tabs.global': 'Global default policy',
+  'pages.setting.security.password_policy.tabs.fine_grained': 'Fine-grained policies',
+  'pages.setting.security.password_policy.fine_grained.create': 'Create policy',
+  'pages.setting.security.password_policy.fine_grained.search.name.placeholder':
+    'Search by policy name',
+  'pages.setting.security.password_policy.fine_grained.columns.name': 'Policy name',
+  'pages.setting.security.password_policy.fine_grained.columns.description': 'Description',
+  'pages.setting.security.password_policy.fine_grained.columns.priority': 'Priority',
+  'pages.setting.security.password_policy.fine_grained.columns.user_scope': 'User scope',
+  'pages.setting.security.password_policy.fine_grained.columns.user_scope.all_users':
+    'All users',
+  'pages.setting.security.password_policy.fine_grained.columns.user_scope.custom':
+    '{count} condition(s)',
+  'pages.setting.security.password_policy.fine_grained.columns.enabled': 'Status',
+  'pages.setting.security.password_policy.fine_grained.columns.enabled.yes': 'Enabled',
+  'pages.setting.security.password_policy.fine_grained.columns.enabled.no': 'Disabled',
+  'pages.setting.security.password_policy.fine_grained.columns.update_time': 'Updated',
+  'pages.setting.security.password_policy.fine_grained.columns.actions': 'Actions',
+  'pages.setting.security.password_policy.fine_grained.actions.edit': 'Edit',
+  'pages.setting.security.password_policy.fine_grained.actions.enable': 'Enable',
+  'pages.setting.security.password_policy.fine_grained.actions.disable': 'Disable',
+  'pages.setting.security.password_policy.fine_grained.actions.delete': 'Delete',
+  'pages.setting.security.password_policy.fine_grained.actions.move_up': 'Move up',
+  'pages.setting.security.password_policy.fine_grained.actions.move_down': 'Move down',
+  'pages.setting.security.password_policy.fine_grained.actions.delete_title':
+    'Delete password policy',
+  'pages.setting.security.password_policy.fine_grained.actions.delete_confirm':
+    'Delete policy "{name}"? This action cannot be undone.',
+  'pages.setting.security.password_policy.fine_grained.actions.delete_success':
+    'Policy deleted',
+  'pages.setting.security.password_policy.fine_grained.actions.status_success':
+    'Policy status updated',
+  'pages.setting.security.password_policy.fine_grained.actions.sort_success':
+    'Policy order updated',
+  'pages.setting.security.password_policy.fine_grained.actions.save_failed':
+    'Operation failed',
+  'pages.setting.security.password_policy.form.title.create': 'Create password policy',
+  'pages.setting.security.password_policy.form.title.edit': 'Edit password policy',
+  'pages.setting.security.password_policy.form.back': 'Back to policies',
+  'pages.setting.security.password_policy.form.name': 'Policy name',
+  'pages.setting.security.password_policy.form.name.placeholder': 'Enter a policy name',
+  'pages.setting.security.password_policy.form.name.required': 'Enter a policy name',
+  'pages.setting.security.password_policy.form.name.too_long':
+    'Policy name must not exceed 128 characters',
+  'pages.setting.security.password_policy.form.description': 'Description',
+  'pages.setting.security.password_policy.form.description.placeholder':
+    'Optional description of the policy',
+  'pages.setting.security.password_policy.form.priority': 'Priority',
+  'pages.setting.security.password_policy.form.priority.tooltip':
+    'Lower values are evaluated first.',
+  'pages.setting.security.password_policy.form.priority.required': 'Enter a priority',
+  'pages.setting.security.password_policy.form.user_scope': 'User scope',
+  'pages.setting.security.password_policy.form.user_scope.required':
+    'Select a user scope',
+  'pages.setting.security.password_policy.form.user_scope.help':
+    'With "All users", the policy applies to every user except excluded users. With "Custom", it applies to users matching any condition.',
+  'pages.setting.security.password_policy.form.user_scope.all_users': 'All users',
+  'pages.setting.security.password_policy.form.user_scope.custom': 'Custom',
+  'pages.setting.security.password_policy.form.subject_type': 'Condition type',
+  'pages.setting.security.password_policy.form.subject_type.required':
+    'Select a condition type',
+  'pages.setting.security.password_policy.form.subject_type.user': 'User',
+  'pages.setting.security.password_policy.form.subject_type.user_group': 'User group',
+  'pages.setting.security.password_policy.form.subject_type.organization':
+    'Organization',
+  'pages.setting.security.password_policy.form.subject_ids.placeholder': 'Select users',
+  'pages.setting.security.password_policy.form.subject_ids.user_group.placeholder':
+    'Select user groups',
+  'pages.setting.security.password_policy.form.subject_ids.organization.placeholder':
+    'Select organizations',
+  'pages.setting.security.password_policy.form.subject_ids.required':
+    'Select at least one target',
+  'pages.setting.security.password_policy.form.add_subject':
+    'Add user scope condition',
+  'pages.setting.security.password_policy.form.remove_subject': 'Remove condition',
+  'pages.setting.security.password_policy.form.custom_scope.required':
+    'At least one condition is required for a custom user scope',
+  'pages.setting.security.password_policy.form.excluded_users': 'Excluded users',
+  'pages.setting.security.password_policy.form.excluded_users.placeholder':
+    'Search users by username',
+  'pages.setting.security.password_policy.form.excluded_users.help':
+    'Excluded users are not subject to this policy.',
+  'pages.setting.security.password_policy.form.cancel': 'Cancel',
+  'pages.setting.security.password_policy.form.submit': 'Save policy',
+  'pages.setting.security.password_policy.form.save_success': 'Password policy saved',
+  'pages.setting.security.password_policy.form.save_failed':
+    'Failed to save the password policy'
 };

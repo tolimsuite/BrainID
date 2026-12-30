@@ -96,6 +96,12 @@ export default {
   'pages.authn.authentication_policy.form.mfa.smart': 'Adaptive mode (not supported)',
   'pages.authn.authentication_policy.form.mfa.always.help': 'In always mode, every sign-in requires MFA.',
   'pages.authn.authentication_policy.form.mfa.smart.help': 'Adaptive mode would decide per sign-in; it is not supported yet.',
+  'pages.authn.authentication_policy.form.mfa_methods': 'MFA methods',
+  'pages.authn.authentication_policy.form.mfa_methods.help':
+    'Leave unchecked to allow all enabled MFA methods.',
+  'pages.authn.authentication_policy.form.mfa_methods.sms': 'SMS code',
+  'pages.authn.authentication_policy.form.mfa_methods.email': 'Email code',
+  'pages.authn.authentication_policy.form.mfa_methods.otp': 'Authenticator (OTP)',
   'pages.authn.authentication_policy.form.submit': 'Save policy',
   'pages.authn.authentication_policy.form.cancel': 'Cancel',
   'pages.authn.authentication_policy.form.load_failed': 'Failed to load the authentication policy',

@@ -13,6 +13,12 @@ export interface AdministratorListQuery {
 
 export interface AdministratorCreateValues {
   userId: string;
+  roleIds?: string[];
+}
+
+export interface AdministratorAssignRolesValues {
+  userId: string;
+  roleIds: string[];
 }
 
 export interface AdministratorUpdateValues {

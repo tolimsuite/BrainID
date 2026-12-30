@@ -7,8 +7,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { SESSION_STATUS } from '../constant';
+import { resolveRoutePermission } from '../layouts/menu';
+import { ForbiddenPage } from '../modules/error';
 import { fetchSessionStatus } from '../requests';
 import { RESET_PASSWORD_PATH } from '../utils/redirect';
+import { useAdministratorPermission } from './administrator-permission';
 
 interface SessionStatusCheck {
   currentUser: CurrentUserResult;
@@ -18,6 +21,7 @@ interface SessionStatusCheck {
 
 export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): ReactElement => {
   const { currentUser, loading, refresh, sessionError } = useAuth();
+  const { hasPermission, loading: permissionLoading } = useAdministratorPermission();
   const t = useTranslation();
   const pathname = useSyncExternalStore(
     (onStoreChange) => history.listen(onStoreChange),
@@ -118,6 +122,16 @@ export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): Rea
     pathname !== RESET_PASSWORD_PATH
   ) {
     return <PageLoading />;
+  }
+
+  const requiredPermission = resolveRoutePermission(pathname);
+  if (requiredPermission && pathname !== RESET_PASSWORD_PATH) {
+    if (permissionLoading) {
+      return <PageLoading />;
+    }
+    if (!hasPermission(requiredPermission)) {
+      return <ForbiddenPage />;
+    }
   }
 
   return <>{children}</>;

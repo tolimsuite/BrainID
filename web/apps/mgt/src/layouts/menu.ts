@@ -8,15 +8,56 @@ function findLayoutRoutes(items: AppRoute[]): AppRoute[] {
   return layout?.routes ?? [];
 }
 
-export function buildMenuData(translate: (key: string) => string): MenuDataItem[] {
+function normalizePath(pathname: string): string {
+  if (pathname.length > 1 && pathname.endsWith('/')) {
+    return pathname.replace(/\/+$/, '');
+  }
+  return pathname || '/';
+}
+
+function findRouteByPath(nodes: AppRoute[], pathname: string): AppRoute | undefined {
+  for (const node of nodes) {
+    if (node.path === pathname) {
+      return node;
+    }
+    if (node.routes) {
+      const nested = findRouteByPath(node.routes, pathname);
+      if (nested) {
+        return nested;
+      }
+    }
+  }
+  return undefined;
+}
+
+export function resolveRoutePermission(pathname: string): string | undefined {
+  return findRouteByPath(findLayoutRoutes(routes), normalizePath(pathname))?.permission;
+}
+
+export function buildMenuData(
+  translate: (key: string) => string,
+  hasPermission: (code: string) => boolean = () => false
+): MenuDataItem[] {
   const convert = (nodes: AppRoute[]): MenuDataItem[] =>
-    nodes
-      .filter((node) => node.path && !node.redirect && !node.hideInMenu && node.name)
-      .map((node) => ({
-        path: node.path,
-        name: translate(node.name as string),
-        icon: node.icon,
-        children: node.routes ? convert(node.routes) : undefined
-      }));
+    nodes.flatMap((node) => {
+      if (!node.path || node.redirect || node.hideInMenu || !node.name) {
+        return [];
+      }
+      if (node.permission && !hasPermission(node.permission)) {
+        return [];
+      }
+      const children = node.routes ? convert(node.routes) : undefined;
+      if (node.routes && (!children || children.length === 0)) {
+        return [];
+      }
+      return [
+        {
+          path: node.path,
+          name: translate(node.name as string),
+          icon: node.icon,
+          children
+        }
+      ];
+    });
   return convert(findLayoutRoutes(routes));
 }

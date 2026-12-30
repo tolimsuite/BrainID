@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   fetchSessionStatus: vi.fn(),
   useAuth: vi.fn(),
+  hasPermission: vi.fn(),
+  permissionLoading: false,
   pathname: '/',
   replace: vi.fn(),
   listeners: [] as Array<() => void>
@@ -12,6 +14,16 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@brainid/site-authentication/react', () => ({
   useAuth: mocks.useAuth
+}));
+
+vi.mock('../src/components/administrator-permission', () => ({
+  useAdministratorPermission: () => ({
+    roles: [],
+    permissions: [],
+    status: mocks.permissionLoading ? 'loading' : 'ready',
+    loading: mocks.permissionLoading,
+    hasPermission: mocks.hasPermission
+  })
 }));
 
 vi.mock('../src/requests', () => ({
@@ -62,6 +74,9 @@ function guardElement() {
 beforeEach(() => {
   mocks.pathname = '/';
   mocks.listeners.length = 0;
+  mocks.permissionLoading = false;
+  mocks.hasPermission.mockReset();
+  mocks.hasPermission.mockReturnValue(true);
   mocks.fetchSessionStatus.mockReset();
   mocks.fetchSessionStatus.mockResolvedValue({ status: 'normal' });
   mocks.useAuth.mockReturnValue(authenticatedAuth());
@@ -230,5 +245,30 @@ describe('RouteGuard', () => {
 
     expect(await screen.findByText('出错了')).toBeDefined();
     expect(screen.queryByText('protected page')).toBeNull();
+  });
+
+  it('renders the forbidden page for a direct route without permission', async () => {
+    mocks.pathname = '/account/user';
+    mocks.hasPermission.mockImplementation((code: string) => code !== 'account:user:view');
+
+    render(guardElement());
+
+    expect(await screen.findByText('无权限访问')).toBeDefined();
+    expect(mocks.hasPermission).toHaveBeenCalledWith('account:user:view');
+    expect(screen.queryByText('protected page')).toBeNull();
+  });
+
+  it('waits for administrator permissions before rendering a guarded route', async () => {
+    mocks.pathname = '/dashboard';
+    mocks.permissionLoading = true;
+
+    const { rerender } = render(guardElement());
+    await waitFor(() => expect(mocks.fetchSessionStatus).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('protected page')).toBeNull();
+
+    mocks.permissionLoading = false;
+    rerender(guardElement());
+
+    expect(await screen.findByText('protected page')).toBeDefined();
   });
 });

@@ -11,6 +11,7 @@ import { history } from '@@/core/history';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactElement } from 'react';
 
+import { useAdministratorPermission } from '../components/administrator-permission';
 import { LocaleSwitch } from '../components/locale-switch';
 import { UserMenu } from '../components/user-menu';
 import { buildMenuData } from './menu';
@@ -68,11 +69,15 @@ export const BasicLayout = (): ReactElement => {
   const { styles, cx } = useStyles();
   const { message } = App.useApp();
   const { currentUser, loading, logout } = useAuth();
+  const { hasPermission } = useAdministratorPermission();
   const { name: systemName, iconUrl: systemIconUrl } = useSystemConfig();
   const { pathname } = useLocation();
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const [scrollbarGutter, setScrollbarGutter] = useState(0);
-  const menuData = useMemo(() => buildMenuData(t), [t]);
+  const menuData = useMemo(
+    () => buildMenuData(t, hasPermission),
+    [hasPermission, t]
+  );
   const name = currentUser?.fullName || currentUser?.username || '';
 
   useLayoutEffect(() => {

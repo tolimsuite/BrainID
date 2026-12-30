@@ -3,15 +3,17 @@ import { useTranslation } from '@brainid/site-i18n/react';
 import { PageContainer, UserAvatar } from '@brainid/site-ui';
 import { ProTable, TableDropdown } from '@ant-design/pro-components';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { App, Badge, Button, Space, Switch, Table } from 'antd';
+import { App, Badge, Button, Space, Switch, Table, Tag } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import AssignRoles from './components/assign-roles';
 import CreateAdministrator from './components/create-administrator';
 import ResetAdministratorPassword from './components/reset-administrator-password';
 import UpdateAdministrator from './components/update-administrator';
 import type { Administrator, AdministratorListQuery } from './data';
 import {
+  assignRoles,
   createAdministrator,
   deleteAdministrator,
   disableAdministrator,
@@ -28,6 +30,11 @@ export const AdministratorPage = (): ReactElement => {
   const [addAdministratorVisible, setAddAdministratorVisible] = useState(false);
   const [editAdministratorVisible, setEditAdministratorVisible] = useState(false);
   const [resetPasswordVisible, setResetPasswordVisible] = useState(false);
+  const [assignRolesVisible, setAssignRolesVisible] = useState(false);
+  const [assignRolesTarget, setAssignRolesTarget] = useState<{
+    id: string;
+    roleIds?: string[];
+  }>();
   const [id, setId] = useState<string>();
   const [loading, setLoading] = useState(false);
 
@@ -50,6 +57,28 @@ export const AdministratorPage = (): ReactElement => {
       dataIndex: 'fullName',
       align: 'left',
       ellipsis: true
+    },
+    {
+      title: t('pages.setting.administrator.table.columns.roles'),
+      dataIndex: 'roles',
+      search: false,
+      width: 200,
+      ellipsis: true,
+      render: (_, row) => {
+        const roles = row.roles ?? [];
+        if (roles.length === 0) {
+          return '-';
+        }
+        return (
+          <Space size={[0, 4]} wrap>
+            {roles.map((role) => (
+              <Tag key={role.id ?? role.code ?? role.name}>
+                {role.name ?? role.code ?? role.id}
+              </Tag>
+            ))}
+          </Space>
+        );
+      }
     },
     {
       title: t('pages.setting.administrator.table.columns.phone'),
@@ -185,7 +214,7 @@ export const AdministratorPage = (): ReactElement => {
       title: t('pages.setting.administrator.table.columns.center'),
       align: 'center',
       valueType: 'option',
-      width: 150,
+      width: 240,
       fixed: 'right',
       render: (_text, row) => (
         <Space>
@@ -197,6 +226,21 @@ export const AdministratorPage = (): ReactElement => {
             }}
            href="#" onClickCapture={(event) => event.preventDefault()}>
             {t('app.update')}
+          </a>
+          <a
+            key="assign-roles"
+            onClick={() => {
+              const roleIds =
+                row.roleIds && row.roleIds.length > 0
+                  ? row.roleIds
+                  : (row.roles ?? [])
+                      .map((role) => role.id)
+                      .filter((value): value is string => Boolean(value));
+              setAssignRolesTarget({ id: row.id ?? '', roleIds });
+              setAssignRolesVisible(true);
+            }}
+           href="#" onClickCapture={(event) => event.preventDefault()}>
+            {t('pages.setting.administrator.assign_roles')}
           </a>
           <a
             key="reset-password"
@@ -268,7 +312,7 @@ export const AdministratorPage = (): ReactElement => {
           showQuickJumper: true,
           defaultPageSize: 10
         }}
-        scroll={{ x: 1280 }}
+        scroll={{ x: 1540 }}
         request={async (params) => {
           const { list, total } = await getAdministratorList(params);
           return {
@@ -321,6 +365,30 @@ export const AdministratorPage = (): ReactElement => {
           }
           setAddAdministratorVisible(false);
           return true;
+        }}
+      />
+      <AssignRoles
+        key={`assign-roles-${assignRolesTarget?.id ?? 'none'}`}
+        open={assignRolesVisible}
+        roleIds={assignRolesTarget?.roleIds}
+        onCancel={() => {
+          setAssignRolesVisible(false);
+          setAssignRolesTarget(undefined);
+        }}
+        onFinish={async (roleIds) => {
+          if (!assignRolesTarget?.id) {
+            return false;
+          }
+          const { success } = await assignRoles(assignRolesTarget.id, roleIds);
+          if (success) {
+            message.success(t('app.update_success'));
+            actionRef.current?.reload();
+            setAssignRolesVisible(false);
+            setAssignRolesTarget(undefined);
+            return true;
+          }
+          message.error(t('app.update_fail'));
+          return false;
         }}
       />
       {id && (

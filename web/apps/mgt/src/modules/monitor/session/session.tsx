@@ -8,12 +8,33 @@ import { useRef } from 'react';
 import type { ReactElement } from 'react';
 
 import type { SessionList as SessionRow } from './data';
-import { getSessionList, removeSessions } from './service';
+import { getSessionList, removeByDevice, removeSessions } from './service';
+import useStyles from './style';
 
 export const Session = (): ReactElement => {
   const t = useTranslation();
   const actionRef = useRef<ActionType>(undefined);
   const { message, modal } = App.useApp();
+  const { styles } = useStyles();
+
+  const confirmTerminateDevice = (userId: string, deviceId: string): void => {
+    modal.error({
+      title: t('pages.other.session.column.option.terminate_device_confirm_title'),
+      content: t('pages.other.session.column.option.terminate_device_confirm_content'),
+      okText: t('app.confirm'),
+      centered: true,
+      okType: 'primary',
+      okCancel: true,
+      cancelText: t('app.cancel'),
+      onOk: async () => {
+        const { success } = await removeByDevice({ userId, deviceId });
+        if (success) {
+          message.success(t('app.operation_success'));
+          actionRef.current?.reload();
+        }
+      }
+    });
+  };
 
   const columns: ProColumns<SessionRow>[] = [
     {
@@ -24,6 +45,13 @@ export const Session = (): ReactElement => {
       align: 'center',
       width: 150,
       fixed: 'left',
+      search: false
+    },
+    {
+      title: t('pages.other.session.column.user_id'),
+      dataIndex: 'userId',
+      ellipsis: true,
+      width: 150,
       search: false
     },
     {
@@ -43,6 +71,27 @@ export const Session = (): ReactElement => {
         admin: { text: t('pages.other.session.column.user_type.admin') },
         user: { text: t('pages.other.session.column.user_type.user') }
       }
+    },
+    {
+      title: t('pages.other.session.column.app_code'),
+      dataIndex: 'appCode',
+      ellipsis: true,
+      width: 120,
+      render: (_, record) => record.appCode || '-'
+    },
+    {
+      title: t('pages.other.session.column.login_type'),
+      dataIndex: 'loginType',
+      ellipsis: true,
+      width: 130,
+      render: (_, record) => record.loginType || '-'
+    },
+    {
+      title: t('pages.other.session.column.device_id'),
+      dataIndex: 'deviceId',
+      ellipsis: true,
+      width: 160,
+      render: (_, record) => record.deviceId || '-'
     },
     {
       title: t('pages.other.session.column.ip'),
@@ -126,39 +175,59 @@ export const Session = (): ReactElement => {
     {
       title: t('app.option'),
       valueType: 'option',
-      width: 110,
+      width: 190,
       align: 'center',
       fixed: 'right',
-      render: (_, row) => (
-        <Space>
-          <a
-            key="remove"
-            style={{ color: 'red' }}
-            onClick={(event) => {
-              event.stopPropagation();
-              const confirmed = modal.error({
-                title: t('pages.other.session.column.option.delete_confirm_title'),
-                content: t('pages.other.session.column.option.delete_confirm_content'),
-                okText: t('app.confirm'),
-                centered: true,
-                okType: 'primary',
-                okCancel: true,
-                cancelText: t('app.cancel'),
-                onOk: async () => {
-                  const { success } = await removeSessions(row.sessionId);
-                  if (success) {
-                    confirmed.destroy();
-                    message.success(t('app.operation_success'));
-                    actionRef.current?.reload();
+      render: (_, row) => {
+        const userId = row.userId;
+        const deviceId = row.deviceId;
+        return (
+          <Space>
+            <a
+              key="remove"
+              className={styles.dangerLink}
+              onClick={(event) => {
+                event.stopPropagation();
+                const confirmed = modal.error({
+                  title: t('pages.other.session.column.option.delete_confirm_title'),
+                  content: t('pages.other.session.column.option.delete_confirm_content'),
+                  okText: t('app.confirm'),
+                  centered: true,
+                  okType: 'primary',
+                  okCancel: true,
+                  cancelText: t('app.cancel'),
+                  onOk: async () => {
+                    const { success } = await removeSessions(row.sessionId);
+                    if (success) {
+                      confirmed.destroy();
+                      message.success(t('app.operation_success'));
+                      actionRef.current?.reload();
+                    }
                   }
-                }
-              });
-            }}
-           href="#" onClickCapture={(event) => event.preventDefault()}>
-            {t('pages.other.session.column.option.delete')}
-          </a>
-        </Space>
-      )
+                });
+              }}
+              href="#"
+              onClickCapture={(event) => event.preventDefault()}
+            >
+              {t('pages.other.session.column.option.delete')}
+            </a>
+            {userId && deviceId && (
+              <a
+                key="remove-device"
+                className={styles.dangerLink}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  confirmTerminateDevice(userId, deviceId);
+                }}
+                href="#"
+                onClickCapture={(event) => event.preventDefault()}
+              >
+                {t('pages.other.session.column.option.terminate_device')}
+              </a>
+            )}
+          </Space>
+        );
+      }
     }
   ];
 
@@ -166,8 +235,8 @@ export const Session = (): ReactElement => {
     <PageContainer content={<span>{t('pages.other.session.desc')}</span>}>
       <ProTable<SessionRow>
         options={{ density: false, setting: true, reload: true }}
-        scroll={{ x: 700 }}
-        search={{}}
+        scroll={{ x: 1600 }}
+        search={{ labelWidth: 'auto' }}
         columns={columns}
         rowSelection={{
           selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
@@ -187,7 +256,7 @@ export const Session = (): ReactElement => {
             <Popconfirm
               title={t('pages.other.session.batch-delete.confirm')}
               placement="bottomRight"
-              icon={<QuestionCircleOutlined style={{ color: 'red' }} />}
+              icon={<QuestionCircleOutlined className={styles.dangerIcon} />}
               onConfirm={async () => {
                 const { success } = await removeSessions(selectedRowKeys.join(','));
                 if (success) {
@@ -200,7 +269,7 @@ export const Session = (): ReactElement => {
               cancelText={t('app.no')}
               key="offline"
             >
-              <a key="remove" style={{ color: 'red' }} href="#" onClickCapture={(event) => event.preventDefault()}>
+              <a key="remove" className={styles.dangerLink} href="#" onClickCapture={(event) => event.preventDefault()}>
                 {t('pages.other.session.batch-delete')}
               </a>
             </Popconfirm>
@@ -221,7 +290,10 @@ export const Session = (): ReactElement => {
             current: params.current,
             pageSize: params.pageSize,
             username: params.username as string | undefined,
-            userType: params.userType as string | undefined
+            userType: params.userType as string | undefined,
+            appCode: params.appCode as string | undefined,
+            loginType: params.loginType as string | undefined,
+            deviceId: params.deviceId as string | undefined
           });
           return { data: list, success: true, total };
         }}

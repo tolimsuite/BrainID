@@ -16,6 +16,7 @@ import sessionLocales from '../../modules/monitor/session/locales/en-US';
 import securitySettingLocales from '../../modules/security/setting/locales/en-US';
 import passwordPolicyLocales from '../../modules/security/password-policy/locales/en-US';
 import administratorLocales from '../../modules/security/administrator/locales/en-US';
+import roleLocales from '../../modules/security/role/locales/en-US';
 import messageSettingLocales from '../../modules/setting/message/locales/en-US';
 import geoIpLocales from '../../modules/setting/geoip/locales/en-US';
 import storageSettingLocales from '../../modules/setting/storage/locales/en-US';
@@ -43,6 +44,7 @@ export default {
   ...securitySettingLocales,
   ...passwordPolicyLocales,
   ...administratorLocales,
+  ...roleLocales,
   ...messageSettingLocales,
   ...geoIpLocales,
   ...storageSettingLocales,

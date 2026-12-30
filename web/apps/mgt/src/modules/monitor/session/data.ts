@@ -15,8 +15,12 @@ export interface SessionUserAgent {
 
 export interface SessionList {
   id: string;
+  userId?: string;
   username: string;
   userType?: string;
+  appCode?: string;
+  loginType?: string;
+  deviceId?: string;
   authType?: string;
   geoLocation?: SessionGeoLocation;
   userAgent?: SessionUserAgent;
