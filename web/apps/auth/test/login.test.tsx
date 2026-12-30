@@ -1,7 +1,7 @@
 import { I18nProvider } from '@brainid/site-i18n/react';
 import { SystemConfigProvider } from '@brainid/site-ui';
 import type { SystemBranding } from '@brainid/site-ui';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/requests', () => ({
@@ -102,7 +102,12 @@ beforeEach(() => {
   mocked.fetchLoginConfig.mockResolvedValue([]);
 });
 
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+});
 
 describe('LoginPage', () => {
   it('renders the login form for anonymous visitors', async () => {
