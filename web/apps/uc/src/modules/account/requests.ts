@@ -12,6 +12,10 @@ import type {
   UpdateUserInfoRequest
 } from '@brainid/api-client';
 
+import type { LoginRecordPage } from './model';
+
+export type AccountOnlineSession = OnlineSession;
+
 export async function fetchBoundIdpList(): Promise<BoundIdpListResult[]> {
   const { data } = await apiClient.account.ucAccountGetBoundIdpList();
   return data.success ? (data.result ?? []) : [];
@@ -87,9 +91,12 @@ export async function uploadAvatar(file: File): Promise<string | undefined> {
   return typeof result === 'string' && result ? result : undefined;
 }
 
-export async function fetchOnlineSessions(): Promise<OnlineSession[]> {
+export async function fetchOnlineSessions(): Promise<AccountOnlineSession[]> {
   const { data } = await apiClient.sessionManagement.ucSessionManageList({});
-  return data.success ? (data.result ?? []) : [];
+  if (!data.success) {
+    throw new Error(data.message || 'session_list_request_failed');
+  }
+  return data.result ?? [];
 }
 
 export async function removeSessionDevice(deviceId: string): Promise<ApiRestResultBoolean> {
@@ -97,7 +104,29 @@ export async function removeSessionDevice(deviceId: string): Promise<ApiRestResu
   return data;
 }
 
-export async function removeSession(sessionId: string): Promise<ApiRestResultBoolean> {
-  const { data } = await apiClient.sessionManagement.ucSessionManageRemove({ sessionIds: sessionId });
+export async function removeSession(sessionIds: string): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.sessionManagement.ucSessionManageRemove({ sessionIds });
   return data;
+}
+
+export interface LoginRecordQuery {
+  current: number;
+  pageSize: number;
+}
+
+export async function fetchLoginRecords(query: LoginRecordQuery): Promise<LoginRecordPage> {
+  const { data } = await apiClient.account.ucAccountGetLoginRecordList({
+    current: query.current,
+    pageSize: query.pageSize
+  });
+  if (!data.success) {
+    throw new Error(data.message || 'login_record_request_failed');
+  }
+  const result = data.result;
+  const items = Array.isArray(result?.list) ? result.list : [];
+  return {
+    items,
+    total: result?.pagination?.total ?? items.length,
+    current: result?.pagination?.current ?? query.current
+  };
 }

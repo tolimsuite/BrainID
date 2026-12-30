@@ -7,33 +7,9 @@ export default createStyles(({ css }) => ({
     minHeight: '100vh',
     backgroundColor: 'var(--brainid-bg)'
   }),
-  header: css({
-    position: 'sticky',
-    top: 0,
-    zIndex: 20,
-    borderBottom: '1px solid var(--brainid-border-subtle)',
-    background: 'var(--brainid-glass)',
-    backdropFilter: 'blur(16px)'
-  }),
-  headerInner: css({
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 16,
-    width: '100%',
-    maxWidth: 1120,
-    height: 64,
-    margin: '0 auto',
-    padding: '0 24px'
-  }),
-  headerActions: css({
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8
-  }),
   shell: css({
     width: '100%',
-    maxWidth: 1120,
+    maxWidth: 1240,
     margin: '0 auto',
     padding: '40px 24px 64px',
     '@media (max-width: 767px)': {
@@ -118,5 +94,8 @@ export default createStyles(({ css }) => ({
   contentBody: css({
     width: '100%',
     maxWidth: 760
+  }),
+  contentBodyWide: css({
+    maxWidth: 'none'
   })
 }));

@@ -1,40 +1,65 @@
-import { LinkOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
+import {
+  AppstoreOutlined,
+  DesktopOutlined,
+  HistoryOutlined,
+  LinkOutlined,
+  SafetyOutlined,
+  UserOutlined
+} from '@ant-design/icons';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { useAuth } from '@brainid/site-authentication/react';
 import { PageTransition, Reveal } from '@brainid/site-motion';
-import { ThemeToggle } from '@brainid/site-ui';
 import { Menu, Skeleton } from 'antd';
 import type { MenuProps } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
-import { Brand } from '../../components/brand';
-import { LocaleSwitch } from '../../components/locale-switch';
-import { UserMenu } from '../../components/user-menu';
+import { UcHeader } from '../../components/uc-header';
 import { getPageQuery } from '../../utils';
+import { AppsView } from '../apps/components/apps-view';
 import { BaseView } from './components/base';
 import { BindingView } from './components/bind';
+import { DevicesView } from './components/devices';
+import { LoginRecordsView } from './components/login-records';
 import { SecurityView } from './components/security';
-import { AccountSettingsStateKey } from './model';
+import {
+  ACCOUNT_SETTINGS_ORDER,
+  AccountSettingsStateKey,
+  accountMenuLabelKey,
+  readStateKey
+} from './model';
 import useStyles from './style';
 
-function readStateKey(): AccountSettingsStateKey {
-  const { type } = getPageQuery();
-  if (type === AccountSettingsStateKey.security || type === AccountSettingsStateKey.bind) {
-    return type;
-  }
-  return AccountSettingsStateKey.base;
-}
+const WIDE_SECTIONS = new Set<AccountSettingsStateKey>([
+  AccountSettingsStateKey.apps,
+  AccountSettingsStateKey.devices,
+  AccountSettingsStateKey.loginRecords
+]);
+
+const MENU_ICONS: Record<AccountSettingsStateKey, ReactElement> = {
+  [AccountSettingsStateKey.apps]: <AppstoreOutlined aria-hidden="true" />,
+  [AccountSettingsStateKey.base]: <UserOutlined aria-hidden="true" />,
+  [AccountSettingsStateKey.bind]: <LinkOutlined aria-hidden="true" />,
+  [AccountSettingsStateKey.security]: <SafetyOutlined aria-hidden="true" />,
+  [AccountSettingsStateKey.devices]: <DesktopOutlined aria-hidden="true" />,
+  [AccountSettingsStateKey.loginRecords]: <HistoryOutlined aria-hidden="true" />
+};
 
 export const AccountPage = (): ReactElement => {
   const t = useTranslation();
-  const { styles } = useStyles();
+  const { styles, cx } = useStyles();
   const { currentUser, loading, refresh } = useAuth();
   const [selectKey, setSelectKey] = useState<AccountSettingsStateKey>(readStateKey);
   const [mode, setMode] = useState<'inline' | 'horizontal'>('inline');
   const dom = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (
+      window.location.pathname === '/apps' ||
+      window.location.pathname.startsWith('/apps/')
+    ) {
+      return;
+    }
     if (getPageQuery().type !== selectKey) {
       window.history.replaceState(null, '', `?type=${selectKey}`);
     }
@@ -59,37 +84,43 @@ export const AccountPage = (): ReactElement => {
     };
   }, []);
 
-  const menu: MenuProps['items'] = [
-    {
-      key: AccountSettingsStateKey.base,
-      icon: <UserOutlined aria-hidden="true" />,
-      label: t(`page.account.menu.${AccountSettingsStateKey.base}`)
-    },
-    {
-      key: AccountSettingsStateKey.security,
-      icon: <SafetyOutlined aria-hidden="true" />,
-      label: t(`page.account.menu.${AccountSettingsStateKey.security}`)
-    },
-    {
-      key: AccountSettingsStateKey.bind,
-      icon: <LinkOutlined aria-hidden="true" />,
-      label: t(`page.account.menu.${AccountSettingsStateKey.bind}`)
-    }
-  ];
+  const menu: MenuProps['items'] = ACCOUNT_SETTINGS_ORDER.map((key) => ({
+    key,
+    icon: MENU_ICONS[key],
+    label: t(accountMenuLabelKey(key))
+  }));
 
-  const currentLabel = t(`page.account.menu.${selectKey}`);
+  const currentLabel = t(accountMenuLabelKey(selectKey));
+  const isWide = WIDE_SECTIONS.has(selectKey);
+
+  const selectSection = (key: string): void => {
+    const next = key as AccountSettingsStateKey;
+    setSelectKey(next);
+    window.history.replaceState(null, '', `/account?type=${next}`);
+  };
 
   const renderChildren = (): ReactElement | null => {
-    if (loading) {
-      return <Skeleton active paragraph={{ rows: 8 }} />;
-    }
     switch (selectKey) {
+      case AccountSettingsStateKey.apps:
+        return <AppsView />;
       case AccountSettingsStateKey.base:
-        return <BaseView user={currentUser} onRefresh={refresh} />;
+        return loading ? (
+          <Skeleton active paragraph={{ rows: 8 }} />
+        ) : (
+          <BaseView user={currentUser} onRefresh={refresh} />
+        );
       case AccountSettingsStateKey.security:
-        return <SecurityView user={currentUser} onRefresh={refresh} />;
+        return loading ? (
+          <Skeleton active paragraph={{ rows: 8 }} />
+        ) : (
+          <SecurityView user={currentUser} onRefresh={refresh} />
+        );
       case AccountSettingsStateKey.bind:
         return <BindingView />;
+      case AccountSettingsStateKey.devices:
+        return <DevicesView />;
+      case AccountSettingsStateKey.loginRecords:
+        return <LoginRecordsView />;
       default:
         return null;
     }
@@ -97,16 +128,7 @@ export const AccountPage = (): ReactElement => {
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.headerInner}>
-          <Brand />
-          <div className={styles.headerActions}>
-            <ThemeToggle />
-            <LocaleSwitch inline compact />
-            <UserMenu />
-          </div>
-        </div>
-      </header>
+      <UcHeader activeKey="account" />
       <main className={styles.shell}>
         <Reveal className={styles.heading}>
           <h1 className={styles.title}>{t('menu.account')}</h1>
@@ -121,10 +143,7 @@ export const AccountPage = (): ReactElement => {
                 mode={mode}
                 disabledOverflow={mode === 'horizontal'}
                 selectedKeys={[selectKey]}
-                onClick={({ key }) => {
-                  setSelectKey(key as AccountSettingsStateKey);
-                  window.history.replaceState(null, '', `?type=${key}`);
-                }}
+                onClick={({ key }) => selectSection(key)}
                 items={menu}
               />
             </Reveal>
@@ -135,7 +154,10 @@ export const AccountPage = (): ReactElement => {
                 {currentLabel}
               </h2>
             </Reveal>
-            <PageTransition className={styles.contentBody} transitionKey={selectKey}>
+            <PageTransition
+              className={cx(styles.contentBody, isWide && styles.contentBodyWide)}
+              transitionKey={selectKey}
+            >
               {renderChildren()}
             </PageTransition>
           </section>
