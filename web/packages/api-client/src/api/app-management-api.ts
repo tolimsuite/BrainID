@@ -417,6 +417,7 @@ export const AppManagementApiAxiosParamCreator = function (configuration?: Confi
          * @param {string} [name] App name
          * @param {string} [groupId] App group ID
          * @param {UcAppGetAppListProtocolEnum} [protocol] App protocol
+         * @param {UcAppGetAppListLoginStateEnum} [loginState] Login history filter
          * @param {number} [current] Current page, defaults to the first page
          * @param {number} [pageSize] Page size, defaults to ten
          * @param {Array<Sort>} [sorts] Sort
@@ -424,7 +425,7 @@ export const AppManagementApiAxiosParamCreator = function (configuration?: Confi
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        ucAppGetAppList: async (name?: string, groupId?: string, protocol?: UcAppGetAppListProtocolEnum, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        ucAppGetAppList: async (name?: string, groupId?: string, protocol?: UcAppGetAppListProtocolEnum, loginState?: UcAppGetAppListLoginStateEnum, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             const localVarPath = `/apis/brainid.tolim.cn/v1/app/list`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
@@ -447,6 +448,10 @@ export const AppManagementApiAxiosParamCreator = function (configuration?: Confi
 
             if (protocol !== undefined) {
                 localVarQueryParameter['protocol'] = protocol;
+            }
+
+            if (loginState !== undefined) {
+                localVarQueryParameter['loginState'] = loginState;
             }
 
             if (current !== undefined) {
@@ -624,6 +629,7 @@ export const AppManagementApiFp = function(configuration?: Configuration) {
          * @param {string} [name] App name
          * @param {string} [groupId] App group ID
          * @param {UcAppGetAppListProtocolEnum} [protocol] App protocol
+         * @param {UcAppGetAppListLoginStateEnum} [loginState] Login history filter
          * @param {number} [current] Current page, defaults to the first page
          * @param {number} [pageSize] Page size, defaults to ten
          * @param {Array<Sort>} [sorts] Sort
@@ -631,8 +637,8 @@ export const AppManagementApiFp = function(configuration?: Configuration) {
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async ucAppGetAppList(name?: string, groupId?: string, protocol?: UcAppGetAppListProtocolEnum, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageGetAppListResult>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppGetAppList(name, groupId, protocol, current, pageSize, sorts, filters, options);
+        async ucAppGetAppList(name?: string, groupId?: string, protocol?: UcAppGetAppListProtocolEnum, loginState?: UcAppGetAppListLoginStateEnum, current?: number, pageSize?: number, sorts?: Array<Sort>, filters?: Array<Filter>, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultPageGetAppListResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.ucAppGetAppList(name, groupId, protocol, loginState, current, pageSize, sorts, filters, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['AppManagementApi.ucAppGetAppList']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -754,7 +760,7 @@ export const AppManagementApiFactory = function (configuration?: Configuration, 
          * @throws {RequiredError}
          */
         ucAppGetAppList(requestParameters: AppManagementApiUcAppGetAppListRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultPageGetAppListResult> {
-            return localVarFp.ucAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.protocol, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(axios, basePath));
+            return localVarFp.ucAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.protocol, requestParameters.loginState, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -865,6 +871,11 @@ export interface AppManagementApiUcAppGetAppListRequest {
      * App protocol
      */
     readonly protocol?: UcAppGetAppListProtocolEnum
+
+    /**
+     * Login history filter
+     */
+    readonly loginState?: UcAppGetAppListLoginStateEnum
 
     /**
      * Current page, defaults to the first page
@@ -1009,7 +1020,7 @@ export class AppManagementApi extends BaseAPI {
      * @throws {RequiredError}
      */
     public ucAppGetAppList(requestParameters: AppManagementApiUcAppGetAppListRequest = {}, options?: RawAxiosRequestConfig) {
-        return AppManagementApiFp(this.configuration).ucAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.protocol, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(this.axios, this.basePath));
+        return AppManagementApiFp(this.configuration).ucAppGetAppList(requestParameters.name, requestParameters.groupId, requestParameters.protocol, requestParameters.loginState, requestParameters.current, requestParameters.pageSize, requestParameters.sorts, requestParameters.filters, options).then((request) => request(this.axios, this.basePath));
     }
 }
 
@@ -1026,3 +1037,9 @@ export const UcAppGetAppListProtocolEnum = {
     Saml: 'SAML',
 } as const;
 export type UcAppGetAppListProtocolEnum = typeof UcAppGetAppListProtocolEnum[keyof typeof UcAppGetAppListProtocolEnum];
+export const UcAppGetAppListLoginStateEnum = {
+    All: 'all',
+    LoggedIn: 'logged_in',
+    NeverLoggedIn: 'never_logged_in',
+} as const;
+export type UcAppGetAppListLoginStateEnum = typeof UcAppGetAppListLoginStateEnum[keyof typeof UcAppGetAppListLoginStateEnum];

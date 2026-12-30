@@ -24,14 +24,26 @@ import type { UserAgent } from './user-agent';
  */
 export interface OnlineSession {
     'appCode'?: string;
+    'appCodes'?: Array<string>;
     'authType'?: string;
+    'current'?: boolean;
     'deviceId'?: string;
+    /**
+     * Unified session device IDs
+     */
+    'deviceIds'?: Array<string>;
+    /**
+     * Session expiry time
+     */
+    'expireTime'?: string;
     'geoLocation'?: GeoLocation;
     'id'?: string;
     'lastRequest'?: string;
     'loginTime'?: string;
     'loginType'?: string;
+    'loginTypes'?: Array<string>;
     'sessionId'?: string;
+    'sessionIds'?: Array<string>;
     'userAgent'?: UserAgent;
     'userId'?: string;
     'username'?: string;

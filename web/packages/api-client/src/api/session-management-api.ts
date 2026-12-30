@@ -136,6 +136,46 @@ export const SessionManagementApiAxiosParamCreator = function (configuration?: C
         },
         /**
          *
+         * @summary Terminate all user sessions
+         * @param {string} [userId] User ID
+         * @param {string} [username] Username
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtSessionManageRemoveAll: async (userId?: string, username?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/apis/brainid.tolim.cn/v1/session/remove_all`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (userId !== undefined) {
+                localVarQueryParameter['userId'] = userId;
+            }
+
+            if (username !== undefined) {
+                localVarQueryParameter['username'] = username;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         *
          * @summary Terminate user sessions by device
          * @param {string} [userId] User ID
          * @param {string} [username] Username
@@ -268,6 +308,20 @@ export const SessionManagementApiFp = function(configuration?: Configuration) {
         },
         /**
          *
+         * @summary Terminate all user sessions
+         * @param {string} [userId] User ID
+         * @param {string} [username] Username
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async mgtSessionManageRemoveAll(userId?: string, username?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<ApiRestResultBoolean>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.mgtSessionManageRemoveAll(userId, username, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['SessionManagementApi.mgtSessionManageRemoveAll']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         *
          * @summary Terminate user sessions by device
          * @param {string} [userId] User ID
          * @param {string} [username] Username
@@ -324,6 +378,16 @@ export const SessionManagementApiFactory = function (configuration?: Configurati
          */
         ucSessionManageRemove(requestParameters: SessionManagementApiUcSessionManageRemoveRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
             return localVarFp.ucSessionManageRemove(requestParameters.sessionIds, requestParameters.deviceId, requestParameters.deviceIds, options).then((request) => request(axios, basePath));
+        },
+        /**
+         *
+         * @summary Terminate all user sessions
+         * @param {SessionManagementApiMgtSessionManageRemoveAllRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        mgtSessionManageRemoveAll(requestParameters: SessionManagementApiMgtSessionManageRemoveAllRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<ApiRestResultBoolean> {
+            return localVarFp.mgtSessionManageRemoveAll(requestParameters.userId, requestParameters.username, options).then((request) => request(axios, basePath));
         },
         /**
          *
@@ -404,6 +468,21 @@ export interface SessionManagementApiUcSessionManageRemoveRequest {
 }
 
 /**
+ * Request parameters for mgtSessionManageRemoveAll operation in SessionManagementApi.
+ */
+export interface SessionManagementApiMgtSessionManageRemoveAllRequest {
+    /**
+     * User ID
+     */
+    readonly userId?: string
+
+    /**
+     * Username
+     */
+    readonly username?: string
+}
+
+/**
  * Request parameters for mgtSessionManageRemoveByDevice operation in SessionManagementApi.
  */
 export interface SessionManagementApiMgtSessionManageRemoveByDeviceRequest {
@@ -467,6 +546,17 @@ export class SessionManagementApi extends BaseAPI {
      */
     public ucSessionManageRemove(requestParameters: SessionManagementApiUcSessionManageRemoveRequest = {}, options?: RawAxiosRequestConfig) {
         return SessionManagementApiFp(this.configuration).ucSessionManageRemove(requestParameters.sessionIds, requestParameters.deviceId, requestParameters.deviceIds, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     *
+     * @summary Terminate all user sessions
+     * @param {SessionManagementApiMgtSessionManageRemoveAllRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public mgtSessionManageRemoveAll(requestParameters: SessionManagementApiMgtSessionManageRemoveAllRequest = {}, options?: RawAxiosRequestConfig) {
+        return SessionManagementApiFp(this.configuration).mgtSessionManageRemoveAll(requestParameters.userId, requestParameters.username, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
