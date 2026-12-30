@@ -8,6 +8,7 @@ test.describe('auth login buttons', () => {
     const errors = watchConsole(page);
     await page.goto('/login');
     await expect(page.getByRole('button', { name: /登\s?录/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('一个身份');
 
     await page.getByRole('button', { name: '切换主题', exact: true }).click();
     await expect(page.locator('[role="menuitem"]:visible').first()).toBeVisible();

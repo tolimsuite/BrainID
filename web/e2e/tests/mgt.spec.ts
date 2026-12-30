@@ -57,6 +57,54 @@ test.describe('console pages', () => {
   }
 
 
+  test('renders interface configuration defaults, presets and no reset button', async ({
+    page
+  }) => {
+    const errors = watchConsole(page);
+
+    await page.goto('/setting/system');
+    await expect(page.locator('main')).toContainText('界面配置');
+    await expect(page.getByPlaceholder('请输入系统名称')).not.toHaveValue('');
+    await expect(page.getByPlaceholder('请输入登录页副标题')).toHaveValue(
+      '一个身份，连接每一次访问'
+    );
+    await expect(page.getByPlaceholder('请输入页脚文案')).toHaveValue(
+      '如遇登录问题，请联系系统管理员。'
+    );
+    await expect(page.getByPlaceholder('请输入版权信息')).toHaveValue(
+      '© BrainID 保留所有权利'
+    );
+    await expect(page.getByText('全局主题色')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /品牌视频/ })).toBeChecked();
+    await expect(page.getByRole('radio', { name: /暖橙/ })).toBeChecked();
+    await expect(page.getByRole('button', { name: /重\s?置/ })).toHaveCount(0);
+    await expect(
+      page.locator('.ant-form-item-label').filter({ hasText: '主题模式' }).locator('.ant-form-item-required')
+    ).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
+
+    expectNoConsoleErrors(errors);
+  });
+
+  test('renders password policy user scope labels in the fine-grained editor', async ({
+    page
+  }) => {
+    const errors = watchConsole(page);
+
+    await page.goto('/security/password-policy');
+    await page.getByRole('tab', { name: '细粒度策略' }).click();
+    await page.getByRole('button', { name: /新建策略/ }).click();
+    await expect(page.getByText('用户范围')).toBeVisible();
+    await expect(page.getByText('所有用户', { exact: true })).toBeVisible();
+    await expect(page.getByText('自定义', { exact: true })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(
+      'pages.setting.security.password_policy.'
+    );
+    await page.waitForLoadState('networkidle');
+
+    expectNoConsoleErrors(errors);
+  });
+
   test('renders the not-found page', async ({ page }) => {
     const errors = watchConsole(page);
 
