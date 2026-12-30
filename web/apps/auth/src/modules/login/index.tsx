@@ -1,6 +1,6 @@
 import { useTranslation } from '@brainid/site-i18n/react';
 import { Fade, PageTransition, Reveal } from '@brainid/site-motion';
-import { ICON_LIST, useReducedMotion } from '@brainid/site-ui';
+import { ICON_LIST, useReducedMotion, useSystemConfig } from '@brainid/site-ui';
 import { ProForm, ProFormCheckbox } from '@ant-design/pro-components';
 import type { ProFormInstance } from '@ant-design/pro-components';
 import { Avatar, Flex, message, Space, Spin, Tabs, Tooltip } from 'antd';
@@ -20,7 +20,14 @@ import useStyles from './style';
 
 export const LoginPage = (): ReactElement => {
   const t = useTranslation();
-  const { styles } = useStyles();
+  const { styles, cx } = useStyles();
+  const {
+    loginSubtitle,
+    loginBackground,
+    footerText,
+    copyright,
+    showFooter
+  } = useSystemConfig();
   const formRef = useRef<ProFormInstance>(undefined);
   const [loginType, setLoginType] = useState<LoginType>('account');
   const [forgetPassword, setForgetPassword] = useState(false);
@@ -58,6 +65,19 @@ export const LoginPage = (): ReactElement => {
         : forgetPassword
           ? 'forget'
           : 'form';
+  const heroTitle = loginSubtitle || t('pages.login.hero.title');
+  const backgroundClass =
+    loginBackground === 'warm'
+      ? styles.visualWarm
+      : loginBackground === 'ocean'
+        ? styles.visualOcean
+        : loginBackground === 'forest'
+          ? styles.visualForest
+          : loginBackground === 'night'
+            ? styles.visualNight
+            : undefined;
+  const hasPresetBackground = Boolean(backgroundClass);
+  const showFooterContent = showFooter && Boolean(footerText || copyright);
 
   return (
     <div className={styles.page}>
@@ -66,27 +86,37 @@ export const LoginPage = (): ReactElement => {
           <Brand className={styles.brand} />
           <AuthUtilities />
         </header>
-        <section className={styles.visual} aria-labelledby="login-hero-title">
-          <video
-            aria-hidden="true"
-            autoPlay={!shouldReduceMotion}
-            className={styles.video}
-            loop={!shouldReduceMotion}
-            muted
-            playsInline
-            poster="/ui-assets/login-visual-poster.jpg"
-            preload="auto"
-            src="/ui-assets/login-visual.mp4"
-          />
-          <img
-            alt=""
-            aria-hidden="true"
-            className={styles.poster}
-            src="/ui-assets/login-visual-poster.jpg"
-          />
+        <section
+          className={cx(
+            styles.visual,
+            hasPresetBackground && [styles.visualCustom, backgroundClass]
+          )}
+          aria-labelledby="login-hero-title"
+        >
+          {!hasPresetBackground && (
+            <>
+              <video
+                aria-hidden="true"
+                autoPlay={!shouldReduceMotion}
+                className={styles.video}
+                loop={!shouldReduceMotion}
+                muted
+                playsInline
+                poster="/ui-assets/login-visual-poster.jpg"
+                preload="auto"
+                src="/ui-assets/login-visual.mp4"
+              />
+              <img
+                alt=""
+                aria-hidden="true"
+                className={styles.poster}
+                src="/ui-assets/login-visual-poster.jpg"
+              />
+            </>
+          )}
           <Reveal delay={0.06}>
             <h1 className={styles.heroTitle} id="login-hero-title">
-              {t('pages.login.hero.title')}
+              {heroTitle}
             </h1>
           </Reveal>
         </section>
@@ -192,6 +222,12 @@ export const LoginPage = (): ReactElement => {
           </Reveal>
         </section>
       </main>
+      {showFooterContent && (
+        <footer className={styles.footer}>
+          {footerText && <span>{footerText}</span>}
+          {copyright && <span>{copyright}</span>}
+        </footer>
+      )}
     </div>
   );
 };

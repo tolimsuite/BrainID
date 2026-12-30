@@ -4,6 +4,7 @@ export default createStyles(({ css }) => ({
   page: css({
     position: 'relative',
     display: 'flex',
+    flexDirection: 'column',
     minHeight: '100dvh',
     padding: 'var(--brainid-space-6)',
     overflowX: 'hidden',
@@ -18,10 +19,10 @@ export default createStyles(({ css }) => ({
   shell: css({
     position: 'relative',
     display: 'grid',
+    flex: '1 1 auto',
     gridTemplateColumns: 'minmax(0, 1.05fr) minmax(420px, 0.95fr)',
     width: '100%',
     maxWidth: 1600,
-    height: 'calc(100dvh - 48px)',
     minHeight: 640,
     margin: '0 auto',
     overflow: 'hidden',
@@ -31,7 +32,6 @@ export default createStyles(({ css }) => ({
     boxShadow: 'var(--brainid-shadow-panel)',
     '@media (max-width: 980px)': {
       gridTemplateColumns: 'minmax(0, 1fr)',
-      height: 'auto',
       minHeight: 0
     }
   }),
@@ -103,6 +103,28 @@ export default createStyles(({ css }) => ({
       padding: 'var(--brainid-space-4)'
     }
   }),
+  visualWarm: css({
+    background:
+      'linear-gradient(135deg, color-mix(in srgb, #ff7f16 55%, var(--brainid-surface)) 0%, var(--brainid-surface) 100%)'
+  }),
+  visualOcean: css({
+    background:
+      'linear-gradient(135deg, color-mix(in srgb, #1677ff 55%, var(--brainid-surface)) 0%, var(--brainid-surface) 100%)'
+  }),
+  visualForest: css({
+    background:
+      'linear-gradient(135deg, color-mix(in srgb, #2f9e77 55%, var(--brainid-surface)) 0%, var(--brainid-surface) 100%)'
+  }),
+  visualNight: css({
+    background:
+      'linear-gradient(135deg, color-mix(in srgb, #1f2937 45%, var(--brainid-surface)) 0%, var(--brainid-surface) 100%)'
+  }),
+  visualCustom: css({
+    '&::after': {
+      background:
+        'linear-gradient(180deg, color-mix(in srgb, var(--brainid-surface) 18%, transparent) 0%, color-mix(in srgb, var(--brainid-surface) 24%, transparent) 38%, color-mix(in srgb, var(--brainid-surface) 90%, transparent) 100%)'
+    }
+  }),
   video: css({
     position: 'absolute',
     inset: 0,
@@ -143,6 +165,16 @@ export default createStyles(({ css }) => ({
     '@media (max-width: 980px)': {
       fontSize: 'clamp(34px, 6vw, 46px)'
     }
+  }),
+  footer: css({
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 'var(--brainid-space-2) var(--brainid-space-4)',
+    padding: 'var(--brainid-space-4) var(--brainid-space-4) 0',
+    color: 'var(--brainid-text-secondary)',
+    fontSize: 12,
+    lineHeight: 1.6
   }),
   authPanel: css({
     display: 'flex',

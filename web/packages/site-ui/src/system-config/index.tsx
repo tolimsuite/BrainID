@@ -1,9 +1,39 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
+import { normalizeHexColor, normalizeThemeMode, useThemeStore } from '../theme/theme';
+import type { ThemeMode } from '../theme/theme';
+
+export type LoginBackgroundPreset = 'default' | 'warm' | 'ocean' | 'forest' | 'night';
+
+export const LOGIN_BACKGROUND_PRESETS: readonly LoginBackgroundPreset[] = [
+  'default',
+  'warm',
+  'ocean',
+  'forest',
+  'night'
+];
+
+export const THEME_COLOR_PRESETS = [
+  '#ff7f16',
+  '#1677ff',
+  '#2f9e77',
+  '#8c6ab2',
+  '#e5484d'
+] as const;
+
+export type ThemeColorPreset = (typeof THEME_COLOR_PRESETS)[number];
+
 export interface SystemBranding {
   name: string;
   iconUrl: string;
+  loginSubtitle: string;
+  loginBackground: LoginBackgroundPreset;
+  primaryColor: string;
+  footerText: string;
+  copyright: string;
+  themeMode: ThemeMode;
+  showFooter: boolean;
 }
 
 export type SystemBrandingLoader = () => Promise<Partial<SystemBranding> | SystemBranding>;
@@ -15,8 +45,40 @@ export interface SystemConfigContextValue extends SystemBranding {
 
 export const DEFAULT_SYSTEM_BRANDING: SystemBranding = {
   name: 'BrainID',
-  iconUrl: '/ui-assets/BrainID.svg'
+  iconUrl: '/ui-assets/BrainID.svg',
+  loginSubtitle: '',
+  loginBackground: 'default',
+  primaryColor: '',
+  footerText: '',
+  copyright: '',
+  themeMode: 'system',
+  showFooter: true
 };
+
+const SYSTEM_UI_TITLE_MAX_LENGTH = 120;
+const SYSTEM_UI_TEXT_MAX_LENGTH = 300;
+
+function normalizeUiText(value: unknown, maxLength: number): string {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  const trimmed = value.trim();
+  if (
+    !trimmed ||
+    [...trimmed].length > maxLength ||
+    /[\u0000-\u001f\u007f-\u009f<>]/.test(trimmed)
+  ) {
+    return '';
+  }
+  return trimmed;
+}
+
+function normalizeLoginBackground(value: unknown): LoginBackgroundPreset {
+  return typeof value === 'string' &&
+    (LOGIN_BACKGROUND_PRESETS as readonly string[]).includes(value)
+    ? (value as LoginBackgroundPreset)
+    : 'default';
+}
 
 const SystemConfigContext = createContext<SystemConfigContextValue | null>(null);
 
@@ -25,7 +87,14 @@ export function normalizeSystemBranding(value?: Partial<SystemBranding> | null):
   const iconUrl = typeof value?.iconUrl === 'string' ? value.iconUrl.trim() : '';
   return {
     name: name || DEFAULT_SYSTEM_BRANDING.name,
-    iconUrl: iconUrl || DEFAULT_SYSTEM_BRANDING.iconUrl
+    iconUrl: iconUrl || DEFAULT_SYSTEM_BRANDING.iconUrl,
+    loginSubtitle: normalizeUiText(value?.loginSubtitle, SYSTEM_UI_TITLE_MAX_LENGTH),
+    loginBackground: normalizeLoginBackground(value?.loginBackground),
+    primaryColor: normalizeHexColor(value?.primaryColor),
+    footerText: normalizeUiText(value?.footerText, SYSTEM_UI_TEXT_MAX_LENGTH),
+    copyright: normalizeUiText(value?.copyright, SYSTEM_UI_TEXT_MAX_LENGTH),
+    themeMode: normalizeThemeMode(value?.themeMode),
+    showFooter: typeof value?.showFooter === 'boolean' ? value.showFooter : true
   };
 }
 
@@ -89,6 +158,14 @@ export function SystemConfigProvider({
     applySystemBranding(initial);
     void reload();
   }, [initialBranding, reload]);
+
+  useEffect(() => {
+    if (!loading) {
+      useThemeStore
+        .getState()
+        .applySystemTheme(branding.themeMode, branding.primaryColor);
+    }
+  }, [branding.primaryColor, branding.themeMode, loading]);
 
   const value = useMemo<SystemConfigContextValue>(
     () => ({

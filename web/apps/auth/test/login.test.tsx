@@ -1,4 +1,6 @@
 import { I18nProvider } from '@brainid/site-i18n/react';
+import { SystemConfigProvider } from '@brainid/site-ui';
+import type { SystemBranding } from '@brainid/site-ui';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,6 +56,17 @@ function renderLogin() {
   return render(
     <I18nProvider i18n={i18n}>
       <LoginPage />
+    </I18nProvider>
+  );
+}
+
+function renderBrandedLogin(branding: Partial<SystemBranding>) {
+  window.history.replaceState({}, '', '/login');
+  return render(
+    <I18nProvider i18n={i18n}>
+      <SystemConfigProvider loader={() => Promise.resolve(branding)}>
+        <LoginPage />
+      </SystemConfigProvider>
     </I18nProvider>
   );
 }
@@ -557,6 +570,52 @@ describe('LoginPage', () => {
         value: originalOpener
       });
     }
+  });
+
+  it('applies configured login branding, background and footer', async () => {
+    renderBrandedLogin({
+      name: 'Acme',
+      iconUrl: '/assets/login-logo.png',
+      loginSubtitle: 'Sign in to continue to Acme',
+      loginBackground: 'ocean',
+      footerText: 'Need help?',
+      copyright: '© Acme',
+      showFooter: true
+    });
+
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Sign in to continue to Acme'
+    });
+    expect(heading.id).toBe('login-hero-title');
+    expect(document.querySelector('header img')?.getAttribute('src')).toBe(
+      '/assets/login-logo.png'
+    );
+    expect(document.querySelector('video')).toBeNull();
+    const visual = document.querySelector(
+      'section[aria-labelledby="login-hero-title"]'
+    ) as HTMLElement;
+    expect(visual.className).not.toBe('');
+    expect(visual.getAttribute('style')).toBeNull();
+    expect(screen.getByText('Need help?')).toBeDefined();
+    expect(screen.getByText('© Acme')).toBeDefined();
+    expect(document.querySelector('footer')).not.toBeNull();
+  });
+
+  it('hides the footer when disabled and keeps default hero copy without configured text', async () => {
+    renderBrandedLogin({
+      name: 'Acme',
+      loginBackground: 'warm',
+      footerText: 'Hidden help',
+      copyright: '© Acme',
+      showFooter: false
+    });
+
+    const heading = await screen.findByRole('heading', { level: 1, name: /一个身份/ });
+    expect(heading.textContent).toBe('一个身份，\n连接每一次访问');
+    expect(screen.queryByText('Hidden help')).toBeNull();
+    expect(document.querySelector('footer')).toBeNull();
+    expect(document.querySelector('video')).toBeNull();
   });
 
   it('shows the looping video hero with only the brand and the single heading', async () => {

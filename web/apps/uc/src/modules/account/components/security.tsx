@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 import { ModifyEmail } from './modify-email';
 import { ModifyPassword } from './modify-password';
 import { ModifyPhone } from './modify-phone';
+import { SessionManagement } from './sessions';
 
 export interface SecurityViewProps {
   user?: CurrentUserResult;
@@ -72,6 +73,7 @@ export const SecurityView = ({ user, onRefresh }: SecurityViewProps): ReactEleme
           )}
         />
       </Reveal>
+      <SessionManagement />
       <ModifyPassword visible={passwordVisible} user={user} setVisible={setPasswordVisible} />
       <ModifyPhone visible={phoneVisible} setVisible={setPhoneVisible} onSaved={onRefresh} />
       <ModifyEmail visible={emailVisible} setVisible={setEmailVisible} onSaved={onRefresh} />

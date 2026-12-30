@@ -6,8 +6,16 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 
-function normalizeThemeMode(value: unknown): ThemeMode {
+export function normalizeThemeMode(value: unknown): ThemeMode {
   return value === 'light' || value === 'dark' || value === 'system' ? value : 'system';
+}
+
+export function normalizeHexColor(value: unknown): string {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  const trimmed = value.trim();
+  return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(trimmed) ? trimmed : '';
 }
 
 export const SITE_CHART_PALETTE: Record<ResolvedTheme, readonly string[]> = {
@@ -24,23 +32,49 @@ export const THEME_STORAGE_KEY = 'brainid-theme';
 
 export interface ThemePreferenceState {
   mode: ThemeMode;
+  explicit: boolean;
+  primaryColor: string;
   setMode: (mode: ThemeMode) => void;
+  applySystemTheme: (mode: unknown, primaryColor: unknown) => void;
+}
+
+function isThemeMode(value: unknown): value is ThemeMode {
+  return value === 'light' || value === 'dark' || value === 'system';
 }
 
 export const useThemeStore = create<ThemePreferenceState>()(
   persist(
     (set) => ({
       mode: 'system',
-      setMode: (mode) => set({ mode })
+      explicit: false,
+      primaryColor: '',
+      setMode: (mode) => set({ mode: normalizeThemeMode(mode), explicit: true }),
+      applySystemTheme: (mode, primaryColor) =>
+        set((state) => ({
+          mode: state.explicit ? state.mode : normalizeThemeMode(mode),
+          primaryColor: normalizeHexColor(primaryColor)
+        }))
     }),
     {
       name: THEME_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ mode: state.mode }),
-      merge: (persisted, current) => ({
-        ...current,
-        mode: normalizeThemeMode((persisted as { mode?: unknown } | undefined)?.mode)
-      }),
+      partialize: (state) => ({ mode: state.mode, explicit: state.explicit }),
+      merge: (persisted, current) => {
+        const persistedState = persisted as
+          | { mode?: unknown; explicit?: unknown }
+          | undefined;
+        const rawMode = persistedState?.mode;
+        const mode: ThemeMode = isThemeMode(rawMode) ? rawMode : current.mode;
+        const explicit =
+          typeof persistedState?.explicit === 'boolean'
+            ? persistedState.explicit
+            : isThemeMode(rawMode);
+        return {
+          ...current,
+          mode,
+          explicit
+        };
+      },
       version: 1
     }
   )
@@ -123,8 +157,133 @@ export function resolveThemeMode(mode: unknown, prefersDark: boolean): ResolvedT
   return normalized;
 }
 
-export function getSiteThemeConfig(resolved: ResolvedTheme): ThemeConfig {
-  const palette = PALETTE[resolved];
+interface RgbColor {
+  r: number;
+  g: number;
+  b: number;
+}
+
+function parseHexColor(hex: string): RgbColor | null {
+  const normalized = normalizeHexColor(hex);
+  if (!normalized) {
+    return null;
+  }
+  const value = normalized.slice(1);
+  const expanded =
+    value.length === 3
+      ? value
+          .split('')
+          .map((character) => `${character}${character}`)
+          .join('')
+      : value;
+  return {
+    r: Number.parseInt(expanded.slice(0, 2), 16),
+    g: Number.parseInt(expanded.slice(2, 4), 16),
+    b: Number.parseInt(expanded.slice(4, 6), 16)
+  };
+}
+
+function toHexComponent(value: number): string {
+  return Math.round(Math.min(255, Math.max(0, value)))
+    .toString(16)
+    .padStart(2, '0');
+}
+
+function rgbToHex(color: RgbColor): string {
+  return `#${toHexComponent(color.r)}${toHexComponent(color.g)}${toHexComponent(color.b)}`;
+}
+
+function mixHex(from: string, to: string, fromWeight: number): string {
+  const source = parseHexColor(from);
+  const target = parseHexColor(to);
+  if (!source || !target) {
+    return from;
+  }
+  return rgbToHex({
+    r: source.r * fromWeight + target.r * (1 - fromWeight),
+    g: source.g * fromWeight + target.g * (1 - fromWeight),
+    b: source.b * fromWeight + target.b * (1 - fromWeight)
+  });
+}
+
+function createConfiguredPalette(resolved: ResolvedTheme, primaryColor: string) {
+  const base = PALETTE[resolved];
+  const dark = resolved === 'dark';
+  const accent = primaryColor;
+  const hoverTarget = '#ffffff';
+  const activeTarget = dark ? '#ffffff' : '#000000';
+  const bgTarget = dark ? base.surface : '#ffffff';
+  const borderTarget = dark ? base.surface : '#ffffff';
+  const accentText = mixHex(accent, hoverTarget, dark ? 0.72 : 0.74);
+  return {
+    ...base,
+    accent,
+    accentHover: mixHex(accent, hoverTarget, 0.85),
+    accentActive: mixHex(accent, activeTarget, 0.68),
+    accentText,
+    accentTextHover: mixHex(accent, hoverTarget, dark ? 0.6 : 0.62),
+    accentBg: mixHex(accent, bgTarget, dark ? 0.2 : 0.1),
+    accentBgHover: mixHex(accent, bgTarget, dark ? 0.26 : 0.15),
+    accentBorder: mixHex(accent, borderTarget, dark ? 0.5 : 0.5),
+    accentBorderHover: mixHex(accent, borderTarget, 0.4),
+    link: accentText,
+    linkHover: mixHex(accent, hoverTarget, dark ? 0.6 : 0.62),
+    linkActive: mixHex(accent, activeTarget, dark ? 0.55 : 0.48)
+  };
+}
+
+const ACCENT_CSS_VARIABLE_NAMES = [
+  '--brainid-accent',
+  '--brainid-accent-hover',
+  '--brainid-accent-active',
+  '--brainid-accent-text',
+  '--brainid-accent-soft',
+  '--brainid-accent-soft-hover',
+  '--brainid-accent-border',
+  '--brainid-accent-faint'
+] as const;
+
+export type SiteAccentCssVariableName = (typeof ACCENT_CSS_VARIABLE_NAMES)[number];
+export type SiteAccentCssVariables = Record<SiteAccentCssVariableName, string>;
+
+export const SITE_ACCENT_CSS_VARIABLES = ACCENT_CSS_VARIABLE_NAMES;
+
+export function getSiteAccentCssVariables(
+  resolved: ResolvedTheme,
+  primaryColor?: string | null
+): SiteAccentCssVariables | null {
+  const normalized = normalizeHexColor(primaryColor);
+  const rgb = normalized ? parseHexColor(normalized) : null;
+  if (!normalized || !rgb) {
+    return null;
+  }
+  const palette = createConfiguredPalette(resolved, normalized);
+  return {
+    '--brainid-accent': palette.accent,
+    '--brainid-accent-hover': palette.accentHover,
+    '--brainid-accent-active': palette.accentActive,
+    '--brainid-accent-text': palette.accentText,
+    '--brainid-accent-soft': palette.accentBg,
+    '--brainid-accent-soft-hover': palette.accentBgHover,
+    '--brainid-accent-border': palette.accentBorder,
+    '--brainid-accent-faint': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${resolved === 'dark' ? 0.08 : 0.05})`
+  };
+}
+
+export function getSiteThemeConfig(
+  resolved: ResolvedTheme,
+  primaryColor?: string | null
+): ThemeConfig {
+  const normalizedPrimaryColor = normalizeHexColor(primaryColor);
+  const configured = normalizedPrimaryColor !== '';
+  const palette = configured
+    ? createConfiguredPalette(resolved, normalizedPrimaryColor)
+    : PALETTE[resolved];
+  const accentRgb = configured ? parseHexColor(normalizedPrimaryColor) : null;
+  const accentAlpha = (alpha: number): string =>
+    accentRgb
+      ? `rgba(${accentRgb.r}, ${accentRgb.g}, ${accentRgb.b}, ${alpha})`
+      : `rgba(255, 127, 22, ${alpha})`;
   const dark = resolved === 'dark';
   const fontFamily =
     'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -178,7 +337,7 @@ export function getSiteThemeConfig(resolved: ResolvedTheme): ThemeConfig {
       controlHeightLG: 44,
       boxShadow: palette.shadow,
       boxShadowSecondary: palette.shadowSecondary,
-      controlOutline: 'rgba(255, 127, 22, 0.18)',
+      controlOutline: accentAlpha(0.18),
       controlOutlineWidth: 2
     },
     components: {
@@ -186,7 +345,7 @@ export function getSiteThemeConfig(resolved: ResolvedTheme): ThemeConfig {
         fontWeight: 500,
         primaryColor: palette.buttonText,
         solidTextColor: palette.buttonText,
-        primaryShadow: '0 4px 12px rgba(255, 127, 22, 0.2)',
+        primaryShadow: `0 4px 12px ${accentAlpha(0.2)}`,
         defaultShadow: 'none',
         dangerShadow: 'none'
       },
