@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   fetchOnlineSessions: vi.fn(),
   removeSessionDevice: vi.fn(),
   removeSession: vi.fn(),
+  fetchLoginRecords: vi.fn(),
   changeBaseInfo: vi.fn()
 }));
 
@@ -24,6 +25,7 @@ vi.mock('../src/modules/account/requests', () => ({
   fetchOnlineSessions: mocks.fetchOnlineSessions,
   removeSessionDevice: mocks.removeSessionDevice,
   removeSession: mocks.removeSession,
+  fetchLoginRecords: mocks.fetchLoginRecords,
   changeBaseInfo: mocks.changeBaseInfo,
   prepareChangePassword: vi.fn(),
   changePassword: vi.fn(),
@@ -70,6 +72,8 @@ beforeEach(() => {
   mocks.fetchOnlineSessions.mockResolvedValue([]);
   mocks.removeSessionDevice.mockResolvedValue({ success: true });
   mocks.removeSession.mockResolvedValue({ success: true });
+  mocks.fetchLoginRecords.mockResolvedValue({ items: [], total: 0, current: 1 });
+  mocks.fetchBoundIdpList.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -103,80 +107,37 @@ describe('AccountPage', () => {
     expect(screen.getByText('账户密码')).toBeDefined();
   });
 
-  it('lists active sessions and signs out a device as a whole', async () => {
+  it('does not render session management inside security settings', async () => {
     mocks.getCurrentUser.mockResolvedValue(user);
-    const sessions = [
-      {
-        id: 'user-1',
-        sessionId: 'sess-1',
-        deviceId: 'dev-1',
-        appCode: 'uc',
-        loginType: 'sso_client',
-        username: 'alice',
-        userAgent: {
-          browser: 'Chrome',
-          browserMajorVersion: '120',
-          platform: 'macOS',
-          deviceType: 'desktop'
-        },
-        geoLocation: {
-          ip: '127.0.0.1',
-          countryName: 'China',
-          provinceName: 'Guangdong',
-          cityName: 'Shenzhen'
-        },
-        loginTime: '2026-01-01 12:00:00',
-        lastRequest: '2026-01-01 12:05:00'
-      }
-    ];
-    mocks.fetchOnlineSessions.mockResolvedValueOnce(sessions).mockResolvedValueOnce([]);
     renderPage('/account?type=security');
 
-    expect(
-      await screen.findByRole('heading', { level: 3, name: '登录设备管理' })
-    ).toBeDefined();
-    expect(await screen.findByText('Chrome 120 · macOS · desktop')).toBeDefined();
-    expect(screen.getByText('uc')).toBeDefined();
-    expect(screen.getByText('sso_client')).toBeDefined();
-    expect(screen.getByText('IP：127.0.0.1')).toBeDefined();
-    expect(screen.getByText('位置：China / Guangdong / Shenzhen')).toBeDefined();
-    expect(screen.getByText('登录时间：2026-01-01 12:00:00')).toBeDefined();
-    expect(screen.getByText('最近活动：2026-01-01 12:05:00')).toBeDefined();
-    expect(screen.getByText('设备 ID：dev-1')).toBeDefined();
-    expect(screen.getByText('会话 ID：sess-1')).toBeDefined();
-
-    fireEvent.click(screen.getByRole('button', { name: /退出登录/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /确\s?认/ }));
-
-    await waitFor(() => {
-      expect(mocks.removeSessionDevice).toHaveBeenCalledWith('dev-1');
-    });
-    await waitFor(() => {
-      expect(mocks.fetchOnlineSessions).toHaveBeenCalledTimes(2);
-    });
-    expect(await screen.findByText('暂无其他登录会话')).toBeDefined();
+    expect(await screen.findByText('账户密码')).toBeDefined();
+    expect(screen.queryByText('登录设备管理')).toBeNull();
+    expect(mocks.fetchOnlineSessions).not.toHaveBeenCalled();
   });
 
-  it('falls back to session-level logout when a session has no device id', async () => {
+  it('renders the device management section', async () => {
     mocks.getCurrentUser.mockResolvedValue(user);
-    mocks.fetchOnlineSessions.mockResolvedValue([
-      {
-        id: 'user-1',
-        sessionId: 'sess-legacy',
-        username: 'alice',
-        loginTime: '2026-01-01 12:00:00'
-      }
-    ]);
-    renderPage('/account?type=security');
+    renderPage('/account?type=devices');
 
-    expect(await screen.findByText('未知设备')).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: /退出登录/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /确\s?认/ }));
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '设备管理' })
+    ).toBeDefined();
+    expect(
+      await screen.findByText('当前账号正在 0 个设备在线，你可以选择注销其中一些设备端的登录')
+    ).toBeDefined();
+    expect(mocks.fetchOnlineSessions).toHaveBeenCalledTimes(1);
+  });
 
-    await waitFor(() => {
-      expect(mocks.removeSession).toHaveBeenCalledWith('sess-legacy');
-    });
-    expect(mocks.removeSessionDevice).not.toHaveBeenCalled();
+  it('renders the login records section', async () => {
+    mocks.getCurrentUser.mockResolvedValue(user);
+    renderPage('/account?type=loginRecords');
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '登录记录' })
+    ).toBeDefined();
+    expect(await screen.findByText('暂无登录记录')).toBeDefined();
+    expect(mocks.fetchLoginRecords).toHaveBeenCalledWith({ current: 1, pageSize: 10 });
   });
 
   it('lists identity providers on the binding settings', async () => {
@@ -221,14 +182,35 @@ describe('AccountPage', () => {
     expect(mocks.fetchBoundIdpList).toHaveBeenCalled();
   });
 
-  it('renders a borderless navigation menu inside the account card', async () => {
+  it('renders the six account sections in order inside the account card', async () => {
     mocks.getCurrentUser.mockResolvedValue(user);
     renderPage('/account');
 
     await screen.findByDisplayValue('alice');
     const menu = screen.getByRole('menu');
     expect(menu.style.borderInlineEnd).toBe('0px');
-    expect(screen.getAllByRole('menuitem')).toHaveLength(3);
+    const items = screen.getAllByRole('menuitem');
+    expect(items).toHaveLength(6);
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      '我的应用',
+      '基本设置',
+      '账号绑定',
+      '安全设置',
+      '设备管理',
+      '登录记录'
+    ]);
+  });
+
+  it('renders the header capsule navigation with the account section active', async () => {
+    mocks.getCurrentUser.mockResolvedValue(user);
+    renderPage('/account');
+
+    await screen.findByDisplayValue('alice');
+    expect(screen.getByRole('navigation', { name: '主导航' })).toBeDefined();
+    expect(screen.getByRole('link', { name: '我的账户' }).getAttribute('aria-current')).toBe(
+      'page'
+    );
+    expect(screen.getByRole('link', { name: '应用中心' }).getAttribute('href')).toBe('/apps');
   });
 
   it('refreshes the current user after saving the basic settings', async () => {

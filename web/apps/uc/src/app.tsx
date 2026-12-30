@@ -3,6 +3,7 @@ import { I18nProvider, useClientLocaleSync, useLocale } from '@brainid/site-i18n
 import { AuthProvider } from '@brainid/site-authentication/react';
 import { SiteMotionProvider } from '@brainid/site-motion';
 import { SiteThemeProvider, SystemConfigProvider } from '@brainid/site-ui';
+import { App } from 'antd';
 import { Component } from 'react';
 import type { ReactNode } from 'react';
 
@@ -35,9 +36,11 @@ function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     <SiteThemeProvider locale={getAntdLocale(locale)}>
       <SiteMotionProvider>
         <SystemConfigProvider loader={fetchSystemBranding}>
-          <AuthProvider service={authService}>
-            <RouteGuard>{children}</RouteGuard>
-          </AuthProvider>
+          <App>
+            <AuthProvider service={authService}>
+              <RouteGuard>{children}</RouteGuard>
+            </AuthProvider>
+          </App>
         </SystemConfigProvider>
       </SiteMotionProvider>
     </SiteThemeProvider>
