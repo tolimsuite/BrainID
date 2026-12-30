@@ -2,6 +2,24 @@
 
 All notable changes to BrainID are documented here.
 
+## [Unreleased]
+
+### New Features
+
+- Add unified application authorization confirmation across OIDC, SAML, CAS, JWT and Form: users confirm an application authorization page before the first sign-in, with system branding, current account, application details, approve/deny actions and account switching. Applications can toggle login authorization confirmation in the console, and approved consents are remembered per user and application.
+- Add application access approval workflow: applications support an approval authorization mode where users browse the user-center application catalog, submit or cancel access requests with a reason, and administrators review pending requests in the console; approval automatically grants the user access to the application, with audit events and OpenAPI client support.
+- Reorganize the user-center account area into six sections: My apps, Basic settings, Account binding, Security settings, Device management and Login records. My apps adds All / Signed in / Never signed in filters and per-application login counts, Device management lists unified online devices across applications with session token, device, IP/location, login/expiry time and per-device sign-out, and Login records shows paginated authentication-center, console and application sign-in history with method, result, device, IP/location and time. The top header retains the capsule navigation between My account and the standalone App Center (`/apps`). Successful OIDC application sign-ins now emit application SSO audit events.
+
+### Improvements
+
+- Admin online-session monitoring merges all authentication and client sessions for the same user across devices into one row with all associated device IDs, session IDs, application codes and login types, and adds a per-user “Sign out all” action backed by `DELETE /apis/brainid.tolim.cn/v1/session/remove_all`.
+
+### Chores
+
+- Add the 1.11.0 database migration for application consent records, application access requests and the application `require_auth_consent` setting.
+- Sync the OpenAPI contract and `@brainid/api-client` to 281 operations for application access requests, application authorization settings and application catalog status fields.
+- Sync the OpenAPI contract and `@brainid/api-client` to 283 operations for account login records, application login counts and login-state filtering, unified online-session fields and terminating all sessions for a user.
+
 ## [0.1.13-ga] - 2026-12-30
 
 ### New Features
