@@ -1,5 +1,6 @@
 import { apiClient } from '@brainid/api-client';
 import type {
+  AdminRoleResult,
   AdministratorCreateParam,
   AdministratorListResult,
   AdministratorResult,
@@ -93,6 +94,40 @@ export async function resetAdministratorPassword(
     await apiClient.systemAdministrator.mgtAdministratorResetAdministratorPassword({
       administratorResetPasswordParam: { id, password }
     });
+  return data;
+}
+
+export async function getRoleList(query: { current?: number; pageSize?: number; name?: string } = {}): Promise<{ list: AdminRoleResult[]; total: number }> {
+  const { data } = await apiClient.systemAdministrator.mgtAdministratorGetRoleList({
+    current: query.current,
+    pageSize: query.pageSize,
+    name: query.name
+  });
+  return data.success && data.result
+    ? { list: data.result.list ?? [], total: data.result.pagination?.total ?? 0 }
+    : { list: [], total: 0 };
+}
+
+export async function getAllRoles(): Promise<AdminRoleResult[]> {
+  const roles: AdminRoleResult[] = [];
+  let current = 1;
+  for (;;) {
+    const { list, total } = await getRoleList({ current, pageSize: 200 });
+    roles.push(...list);
+    if (list.length === 0 || roles.length >= total) {
+      return roles;
+    }
+    current += 1;
+  }
+}
+
+export async function assignRoles(
+  userId: string,
+  roleIds: string[]
+): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.systemAdministrator.mgtAdministratorAssignRoles({
+    administratorAssignRolesParam: { userId, roleIds }
+  });
   return data;
 }
 

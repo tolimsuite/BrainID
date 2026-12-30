@@ -2,7 +2,7 @@ import { createI18n } from '@brainid/site-i18n';
 import { I18nProvider } from '@brainid/site-i18n/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AdministratorPage from '../src/modules/security/administrator';
 import enUS from '../src/locales/en-US/en-US';
@@ -16,7 +16,9 @@ const mocks = vi.hoisted(() => ({
   getAdministrator: vi.fn(),
   resetAdministratorPassword: vi.fn(),
   updateAdministrator: vi.fn(),
-  administratorParamCheck: vi.fn()
+  administratorParamCheck: vi.fn(),
+  getAllRoles: vi.fn(),
+  assignRoles: vi.fn()
 }));
 
 vi.mock('../src/modules/security/administrator/service', () => ({
@@ -29,6 +31,8 @@ vi.mock('../src/modules/security/administrator/service', () => ({
   disableAdministrator: mocks.disableAdministrator,
   resetAdministratorPassword: mocks.resetAdministratorPassword,
   administratorParamCheck: mocks.administratorParamCheck,
+  getAllRoles: mocks.getAllRoles,
+  assignRoles: mocks.assignRoles,
   searchCandidateUsers: vi.fn(async () => [])
 }));
 
@@ -47,7 +51,9 @@ const administratorsPage = {
       authTotal: 128,
       lastAuthIp: '203.0.113.10',
       lastAuthTime: '2026-12-09 18:22:00',
-      remark: '系统初始化管理员'
+      remark: '系统初始化管理员',
+      roleIds: ['builtin-super-admin'],
+      roles: [{ id: 'builtin-super-admin', name: '超级管理员', code: 'super_admin' }]
     },
     {
       id: 'admin-2',
@@ -62,7 +68,9 @@ const administratorsPage = {
       authTotal: 23,
       lastAuthIp: '',
       lastAuthTime: '2026-12-08 15:10:00',
-      remark: '运维管理员'
+      remark: '运维管理员',
+      roleIds: ['role-viewer'],
+      roles: [{ id: 'role-viewer', name: '只读角色', code: 'viewer' }]
     }
   ],
   total: 2
@@ -86,6 +94,28 @@ function renderPage() {
   );
 }
 
+beforeEach(() => {
+  mocks.getAllRoles.mockResolvedValue([
+    {
+      id: 'builtin-super-admin',
+      name: '超级管理员',
+      code: 'super_admin',
+      builtin: true,
+      enabled: true,
+      permissions: ['*']
+    },
+    {
+      id: 'role-viewer',
+      name: '只读角色',
+      code: 'viewer',
+      builtin: false,
+      enabled: true,
+      permissions: ['app:view']
+    }
+  ]);
+  mocks.assignRoles.mockResolvedValue({ success: true, result: true });
+});
+
 afterEach(() => {
   cleanup();
   document.body.innerHTML = '';
@@ -102,6 +132,8 @@ describe('AdministratorPage', () => {
     expect(screen.getByText('张三')).toBeDefined();
     expect(screen.getByText('李四')).toBeDefined();
     expect(screen.getByText('系统初始化管理员')).toBeDefined();
+    expect(screen.getAllByText('超级管理员').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('只读角色').length).toBeGreaterThan(0);
     await waitFor(() => {
       expect(mocks.getAdministratorList).toHaveBeenCalledWith(
         expect.objectContaining({ current: 1, pageSize: 10 })
@@ -138,7 +170,36 @@ describe('AdministratorPage', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('选择用户')).toBeDefined();
-    expect(await within(dialog).findByRole('combobox')).toBeDefined();
+    expect(await within(dialog).findByText('角色')).toBeDefined();
+    expect(
+      await within(dialog).findByText('留空时默认授予内置超级管理员角色。')
+    ).toBeDefined();
+    expect((await within(dialog).findAllByRole('combobox')).length).toBeGreaterThanOrEqual(2);
+    await waitFor(() => expect(mocks.getAllRoles).toHaveBeenCalled());
+  });
+
+  it('assigns roles from the row action modal', async () => {
+    mocks.getAdministratorList.mockResolvedValue(administratorsPage);
+    renderPage();
+
+    await screen.findByText('ops_admin');
+    const secondRow = screen.getByText('ops_admin').closest('tr');
+    expect(secondRow).not.toBeNull();
+    fireEvent.click(within(secondRow as HTMLElement).getByText('分配角色'));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('分配角色')).toBeDefined();
+    await waitFor(() => expect(mocks.getAllRoles).toHaveBeenCalled());
+
+    const submitButton = within(dialog)
+      .getAllByRole('button')
+      .find((button) => button.textContent?.includes('确'));
+    expect(submitButton).toBeDefined();
+    fireEvent.click(submitButton!);
+
+    await waitFor(() => {
+      expect(mocks.assignRoles).toHaveBeenCalledWith('admin-2', ['role-viewer']);
+    });
   });
 
   it('keeps the reset password dialog open when the reset fails', async () => {

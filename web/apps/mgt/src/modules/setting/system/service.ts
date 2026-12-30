@@ -2,7 +2,9 @@ import { apiClient } from '@brainid/api-client';
 import type {
   ApiRestResultBoolean,
   SystemConfigResult,
-  SystemConfigSaveParam
+  SystemConfigSaveParam,
+  SystemUiConfigResult,
+  SystemUiConfigSaveParam
 } from '@brainid/api-client';
 
 export async function getSystemConfig(): Promise<SystemConfigResult | undefined> {
@@ -26,5 +28,24 @@ export async function restoreSystemDefaults(): Promise<ApiRestResultBoolean> {
 
 export async function refreshSystemConfigCache(): Promise<ApiRestResultBoolean> {
   const { data } = await apiClient.systemConfiguration.mgtSystemRefreshCache();
+  return data;
+}
+
+export async function getSystemUiConfig(): Promise<SystemUiConfigResult | undefined> {
+  const { data } = await apiClient.systemConfiguration.mgtSystemGetUiConfig();
+  return data.success ? data.result : undefined;
+}
+
+export async function saveSystemUiConfig(
+  param: SystemUiConfigSaveParam
+): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.systemConfiguration.mgtSystemSaveUiConfig({
+    systemUiConfigSaveParam: param
+  });
+  return data;
+}
+
+export async function restoreSystemUiDefaults(): Promise<ApiRestResultBoolean> {
+  const { data } = await apiClient.systemConfiguration.mgtSystemRestoreUiConfig();
   return data;
 }

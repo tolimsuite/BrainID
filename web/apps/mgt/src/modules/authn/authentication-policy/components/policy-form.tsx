@@ -7,6 +7,7 @@ import { FooterToolbar, ProCard } from '@ant-design/pro-components';
 import {
   App,
   Button,
+  Checkbox,
   DatePicker,
   Divider,
   Form,
@@ -26,6 +27,7 @@ import SubjectRow from './subject-row';
 import type { AuthenticationPolicyFormValues } from '../data';
 import {
   INITIAL_POLICY_FORM_VALUES,
+  POLICY_MFA_METHODS,
   toPolicyFormValues,
   toPolicySaveParam
 } from '../data';
@@ -160,7 +162,10 @@ export const PolicyForm = ({ policy, onCancel, onSaved }: PolicyFormProps): Reac
           initialValues={INITIAL_POLICY_FORM_VALUES}
           onValuesChange={(changed: Partial<AuthenticationPolicyFormValues>) => {
             if (changed.effect === 'DENY') {
-              form.setFieldValue('requireMfa', false);
+              form.setFieldsValue({ requireMfa: false, mfaMethods: [] });
+            }
+            if (changed.requireMfa === false) {
+              form.setFieldValue('mfaMethods', []);
             }
           }}
           onFinish={(values) => void handleFinish(values)}
@@ -441,6 +446,21 @@ export const PolicyForm = ({ policy, onCancel, onSaved }: PolicyFormProps): Reac
                     {t('pages.authn.authentication_policy.form.mfa.smart.help')}
                   </Typography.Text>
                 </div>
+                <Form.Item
+                  name="mfaMethods"
+                  label={t('pages.authn.authentication_policy.form.mfa_methods')}
+                  extra={t('pages.authn.authentication_policy.form.mfa_methods.help')}
+                  style={{ marginBottom: 0, marginTop: 16 }}
+                >
+                  <Checkbox.Group
+                    options={POLICY_MFA_METHODS.map((method) => ({
+                      value: method,
+                      label: t(
+                        `pages.authn.authentication_policy.form.mfa_methods.${method.toLowerCase()}`
+                      )
+                    }))}
+                  />
+                </Form.Item>
               </div>
             )}
           </Form.Item>

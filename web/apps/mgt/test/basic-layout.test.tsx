@@ -5,11 +5,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
+  hasPermission: vi.fn((code: string) => Boolean(code)),
   push: vi.fn()
 }));
 
 vi.mock('@brainid/site-authentication/react', () => ({
   useAuth: mocks.useAuth
+}));
+
+vi.mock('../src/components/administrator-permission', () => ({
+  useAdministratorPermission: () => ({
+    roles: [],
+    permissions: ['*'],
+    status: 'ready',
+    loading: false,
+    hasPermission: mocks.hasPermission
+  })
 }));
 
 vi.mock('@@/exports', () => ({

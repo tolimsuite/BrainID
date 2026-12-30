@@ -7,6 +7,7 @@ import { App } from 'antd';
 import { Component } from 'react';
 import type { ReactNode } from 'react';
 
+import { AdministratorPermissionProvider } from '@/components/administrator-permission';
 import { RouteGuard } from '@/components/route-guard';
 import { useApiErrorFeedback, useUnauthorizedRedirect } from '@/hooks';
 import { i18n } from '@/locales';
@@ -44,7 +45,9 @@ function AppShell({ children }: Readonly<{ children: ReactNode }>) {
           <App>
             <ApiErrorFeedback />
             <AuthProvider service={authService}>
-              <RouteGuard>{children}</RouteGuard>
+              <AdministratorPermissionProvider>
+                <RouteGuard>{children}</RouteGuard>
+              </AdministratorPermissionProvider>
             </AuthProvider>
           </App>
         </SystemConfigProvider>

@@ -2,6 +2,7 @@ import {
   AppstoreOutlined,
   AuditOutlined,
   HomeOutlined,
+  KeyOutlined,
   MonitorOutlined,
   SafetyCertificateOutlined,
   SafetyOutlined,
@@ -19,6 +20,7 @@ export interface AppRoute {
   name?: string;
   icon?: ReactNode;
   hideInMenu?: boolean;
+  permission?: string;
   routes?: AppRoute[];
 }
 
@@ -34,6 +36,7 @@ const routes: AppRoute[] = [
         path: '/dashboard',
         name: 'menu.dashboard',
         icon: <HomeOutlined />,
+        permission: 'dashboard:view',
         component: '@/modules/dashboard'
       },
       {
@@ -45,34 +48,40 @@ const routes: AppRoute[] = [
           {
             path: '/account/user',
             name: 'menu.account.user',
+            permission: 'account:user:view',
             component: '@/modules/account/user-list'
           },
           {
             path: '/account/user/detail',
             hideInMenu: true,
             name: 'menu.account.user.detail',
+            permission: 'account:user:view',
             component: '@/modules/account/user-detail'
           },
           {
             path: '/account/user-group',
             name: 'menu.account.user-group',
+            permission: 'account:user_group:view',
             component: '@/modules/account/user-group-list'
           },
           {
             path: '/account/user-group/detail',
             hideInMenu: true,
             name: 'menu.account.user-group.detail',
+            permission: 'account:user_group:view',
             component: '@/modules/account/user-group-detail'
           },
           {
             path: '/account/identity-source',
             name: 'menu.account.identity-source',
+            permission: 'account:identity_source:view',
             component: '@/modules/account/identity-source-list'
           },
           {
             path: '/account/identity-source/detail',
             hideInMenu: true,
             name: 'menu.account.identity-source.detail',
+            permission: 'account:identity_source:view',
             component: '@/modules/account/identity-source-detail'
           }
         ]
@@ -86,12 +95,14 @@ const routes: AppRoute[] = [
           {
             path: '/authn/identity-provider',
             name: 'menu.authn.identity-provider',
+            permission: 'authn:view',
             component: '@/modules/authn/identity-provider'
           },
           {
             path: '/authn/mfa',
             name: 'menu.authn.mfa',
             icon: <SafetyOutlined />,
+            permission: 'authn:view',
             component: '@/modules/authn/mfa'
           },
           {
@@ -110,22 +121,26 @@ const routes: AppRoute[] = [
           {
             path: '/app/list',
             name: 'menu.app.list',
+            permission: 'app:view',
             component: '@/modules/app/app-list'
           },
           {
             path: '/app/create',
             name: 'menu.app.create',
+            permission: 'app:view',
             component: '@/modules/app/app-create'
           },
           {
             path: '/app/list/detail',
             hideInMenu: true,
             name: 'menu.app.list.detail',
+            permission: 'app:view',
             component: '@/modules/app/app-detail'
           },
           {
             path: '/app/group',
             name: 'menu.app.group',
+            permission: 'app:view',
             component: '@/modules/app/app-group'
           }
         ]
@@ -134,12 +149,14 @@ const routes: AppRoute[] = [
         path: '/audit',
         name: 'menu.audit',
         icon: <AuditOutlined />,
+        permission: 'audit:view',
         component: '@/modules/audit'
       },
       {
         path: '/monitor/session',
         name: 'menu.session',
         icon: <MonitorOutlined />,
+        permission: 'session:view',
         component: '@/modules/monitor/session'
       },
       {
@@ -151,17 +168,27 @@ const routes: AppRoute[] = [
           {
             path: '/security/setting',
             name: 'menu.security.setting',
+            permission: 'security:setting:view',
             component: '@/modules/security/setting'
           },
           {
             path: '/security/password-policy',
             name: 'menu.security.password-policy',
+            permission: 'security:password_policy:view',
             component: '@/modules/security/password-policy'
           },
           {
             path: '/security/administrator',
             name: 'menu.security.administrator',
+            permission: 'security:administrator:view',
             component: '@/modules/security/administrator'
+          },
+          {
+            path: '/security/role',
+            name: 'menu.security.role',
+            icon: <KeyOutlined />,
+            permission: 'security:administrator:view',
+            component: '@/modules/security/role'
           }
         ]
       },
@@ -174,21 +201,25 @@ const routes: AppRoute[] = [
           {
             path: '/setting/message',
             name: 'menu.setting.message',
+            permission: 'setting:view',
             component: '@/modules/setting/message'
           },
           {
             path: '/setting/geoip',
             name: 'menu.setting.geoip',
+            permission: 'setting:view',
             component: '@/modules/setting/geoip'
           },
           {
             path: '/setting/storage',
             name: 'menu.setting.storage',
+            permission: 'setting:view',
             component: '@/modules/setting/storage'
           },
           {
             path: '/setting/system',
             name: 'menu.setting.system',
+            permission: 'setting:view',
             component: '@/modules/setting/system'
           }
         ]

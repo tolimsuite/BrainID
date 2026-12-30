@@ -5,14 +5,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import type { AdministratorCreateValues } from '../../data';
-import { searchCandidateUsers } from '../../service';
+import { getAllRoles, searchCandidateUsers } from '../../service';
 import { useStyles } from '../../style';
 
 interface CreateAdministratorFormValues {
   userId?: string;
+  roleIds?: string[];
 }
 
-interface UserOption {
+interface Option {
   label: string;
   value: string;
 }
@@ -30,7 +31,8 @@ export const CreateAdministrator = ({
 }: CreateAdministratorProps): ReactElement => {
   const t = useTranslation();
   const [form] = Form.useForm<CreateAdministratorFormValues>();
-  const [options, setOptions] = useState<UserOption[]>([]);
+  const [options, setOptions] = useState<Option[]>([]);
+  const [roleOptions, setRoleOptions] = useState<Option[]>([]);
   const [fetching, setFetching] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { styles } = useStyles();
@@ -45,11 +47,34 @@ export const CreateAdministrator = ({
   }, []);
 
   useEffect(() => {
-    if (open) {
-      setOptions([]);
-      void loadUsers();
+    if (!open) {
+      return undefined;
     }
+    setOptions([]);
+    setRoleOptions([]);
+    void loadUsers();
+    let active = true;
+    void getAllRoles()
+      .then((roles) => {
+        if (!active) {
+          return;
+        }
+        setRoleOptions(
+          roles
+            .filter((role): role is typeof role & { id: string } => Boolean(role.id))
+            .map((role) => ({
+              value: role.id,
+              label: role.name ?? role.code ?? role.id
+            }))
+        );
+      })
+      .catch(() => {
+        if (active) {
+          setRoleOptions([]);
+        }
+      });
     return () => {
+      active = false;
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
       }
@@ -84,7 +109,8 @@ export const CreateAdministrator = ({
         if (!values.userId) {
           return false;
         }
-        const result = await onFinish({ userId: values.userId });
+        const roleIds = values.roleIds?.length ? values.roleIds : undefined;
+        const result = await onFinish({ userId: values.userId, roleIds });
         return Boolean(result);
       }}
     >
@@ -105,6 +131,19 @@ export const CreateAdministrator = ({
           allowClear: true,
           loading: fetching,
           onSearch: handleSearch
+        }}
+      />
+      <ProFormSelect
+        name="roleIds"
+        label={t('pages.setting.administrator.modal.from.roles')}
+        placeholder={t('pages.setting.administrator.modal.from.roles.placeholder')}
+        extra={t('pages.setting.administrator.modal.from.roles.extra')}
+        options={roleOptions}
+        fieldProps={{
+          mode: 'multiple',
+          showSearch: true,
+          optionFilterProp: 'label',
+          allowClear: true
         }}
       />
     </ModalForm>

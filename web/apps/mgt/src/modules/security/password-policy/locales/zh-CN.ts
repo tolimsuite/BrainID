@@ -42,5 +42,84 @@ export default {
     '弱密码通常是指容易被别人猜测到或被破解工具破解的密码。在设置或修改密码时，如果密码是弱密码字典中的密码，则系统会强制用户重新设置，以提升用户密码的安全性。',
   'pages.setting.security.password_policy.weak_password_checking.password_library': '内置弱密码库',
   'pages.setting.security.password_policy.other_weak_passwords': '其他弱密码',
-  'pages.setting.security.password_policy.other_weak_passwords.extra': '每行代表一条弱密码'
+  'pages.setting.security.password_policy.other_weak_passwords.extra': '每行代表一条弱密码',
+  'pages.setting.security.password_policy.tabs.global': '全局默认策略',
+  'pages.setting.security.password_policy.tabs.fine_grained': '细粒度策略',
+  'pages.setting.security.password_policy.fine_grained.create': '新建策略',
+  'pages.setting.security.password_policy.fine_grained.search.name.placeholder':
+    '按策略名称搜索',
+  'pages.setting.security.password_policy.fine_grained.columns.name': '策略名称',
+  'pages.setting.security.password_policy.fine_grained.columns.description': '描述',
+  'pages.setting.security.password_policy.fine_grained.columns.priority': '优先级',
+  'pages.setting.security.password_policy.fine_grained.columns.user_scope': '用户范围',
+  'pages.setting.security.password_policy.fine_grained.columns.user_scope.all_users':
+    '所有用户',
+  'pages.setting.security.password_policy.fine_grained.columns.user_scope.custom':
+    '自定义 {count} 项',
+  'pages.setting.security.password_policy.fine_grained.columns.enabled': '状态',
+  'pages.setting.security.password_policy.fine_grained.columns.enabled.yes': '已启用',
+  'pages.setting.security.password_policy.fine_grained.columns.enabled.no': '已停用',
+  'pages.setting.security.password_policy.fine_grained.columns.update_time': '更新时间',
+  'pages.setting.security.password_policy.fine_grained.columns.actions': '操作',
+  'pages.setting.security.password_policy.fine_grained.actions.edit': '编辑',
+  'pages.setting.security.password_policy.fine_grained.actions.enable': '启用',
+  'pages.setting.security.password_policy.fine_grained.actions.disable': '停用',
+  'pages.setting.security.password_policy.fine_grained.actions.delete': '删除',
+  'pages.setting.security.password_policy.fine_grained.actions.move_up': '上移',
+  'pages.setting.security.password_policy.fine_grained.actions.move_down': '下移',
+  'pages.setting.security.password_policy.fine_grained.actions.delete_title':
+    '删除密码策略',
+  'pages.setting.security.password_policy.fine_grained.actions.delete_confirm':
+    '确定删除策略“{name}”吗？此操作无法撤销。',
+  'pages.setting.security.password_policy.fine_grained.actions.delete_success':
+    '策略已删除',
+  'pages.setting.security.password_policy.fine_grained.actions.status_success':
+    '策略状态已更新',
+  'pages.setting.security.password_policy.fine_grained.actions.sort_success':
+    '策略顺序已更新',
+  'pages.setting.security.password_policy.fine_grained.actions.save_failed':
+    '操作失败',
+  'pages.setting.security.password_policy.form.title.create': '新建密码策略',
+  'pages.setting.security.password_policy.form.title.edit': '编辑密码策略',
+  'pages.setting.security.password_policy.form.back': '返回策略列表',
+  'pages.setting.security.password_policy.form.name': '策略名称',
+  'pages.setting.security.password_policy.form.name.placeholder': '请输入策略名称',
+  'pages.setting.security.password_policy.form.name.required': '请输入策略名称',
+  'pages.setting.security.password_policy.form.name.too_long': '策略名称不能超过 128 个字符',
+  'pages.setting.security.password_policy.form.description': '描述',
+  'pages.setting.security.password_policy.form.description.placeholder': '可选，说明策略的用途',
+  'pages.setting.security.password_policy.form.priority': '优先级',
+  'pages.setting.security.password_policy.form.priority.tooltip':
+    '数值越小越先匹配，按优先级顺序执行。',
+  'pages.setting.security.password_policy.form.priority.required': '请输入优先级',
+  'pages.setting.security.password_policy.form.user_scope': '用户范围',
+  'pages.setting.security.password_policy.form.user_scope.required': '请选择用户范围',
+  'pages.setting.security.password_policy.form.user_scope.help':
+    '选择“所有用户”时，策略对除排除用户外的所有用户生效；选择“自定义”时，用户满足任意一个条件即可命中。',
+  'pages.setting.security.password_policy.form.user_scope.all_users': '所有用户',
+  'pages.setting.security.password_policy.form.user_scope.custom': '自定义',
+  'pages.setting.security.password_policy.form.subject_type': '条件类型',
+  'pages.setting.security.password_policy.form.subject_type.required': '请选择条件类型',
+  'pages.setting.security.password_policy.form.subject_type.user': '用户',
+  'pages.setting.security.password_policy.form.subject_type.user_group': '用户组',
+  'pages.setting.security.password_policy.form.subject_type.organization': '组织机构',
+  'pages.setting.security.password_policy.form.subject_ids.placeholder': '请选择用户',
+  'pages.setting.security.password_policy.form.subject_ids.user_group.placeholder':
+    '请选择用户组',
+  'pages.setting.security.password_policy.form.subject_ids.organization.placeholder':
+    '请选择组织机构',
+  'pages.setting.security.password_policy.form.subject_ids.required': '请选择范围对象',
+  'pages.setting.security.password_policy.form.add_subject': '添加用户范围',
+  'pages.setting.security.password_policy.form.remove_subject': '删除条件',
+  'pages.setting.security.password_policy.form.custom_scope.required':
+    '自定义用户范围至少需要一个条件',
+  'pages.setting.security.password_policy.form.excluded_users': '排除用户',
+  'pages.setting.security.password_policy.form.excluded_users.placeholder':
+    '请输入用户名搜索用户',
+  'pages.setting.security.password_policy.form.excluded_users.help':
+    '排除的用户不应用此策略。',
+  'pages.setting.security.password_policy.form.cancel': '取消',
+  'pages.setting.security.password_policy.form.submit': '保存策略',
+  'pages.setting.security.password_policy.form.save_success': '密码策略已保存',
+  'pages.setting.security.password_policy.form.save_failed': '密码策略保存失败'
 };

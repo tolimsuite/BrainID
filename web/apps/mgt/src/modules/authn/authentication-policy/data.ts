@@ -7,6 +7,9 @@ export type PolicyUserScope = NonNullable<AuthenticationPolicyResult['userScope'
 export type PolicyTimeScope = NonNullable<AuthenticationPolicyResult['timeScope']>;
 export type PolicyRegionScope = NonNullable<AuthenticationPolicyResult['regionScope']>;
 export type PolicySubjectType = 'USER' | 'USER_GROUP' | 'ORGANIZATION';
+export type PolicyMfaMethod = 'SMS' | 'EMAIL' | 'OTP';
+
+export const POLICY_MFA_METHODS: PolicyMfaMethod[] = ['SMS', 'EMAIL', 'OTP'];
 
 export interface PolicySubjectRow {
   subjectType?: PolicySubjectType;
@@ -26,6 +29,7 @@ export interface AuthenticationPolicyFormValues {
   regionScope?: PolicyRegionScope;
   regionCodes?: string[];
   requireMfa?: boolean;
+  mfaMethods?: PolicyMfaMethod[];
 }
 
 export const INITIAL_POLICY_FORM_VALUES: Partial<AuthenticationPolicyFormValues> = {
@@ -37,7 +41,8 @@ export const INITIAL_POLICY_FORM_VALUES: Partial<AuthenticationPolicyFormValues>
   timeScope: 'UNLIMITED',
   regionScope: 'UNLIMITED',
   regionCodes: [],
-  requireMfa: false
+  requireMfa: false,
+  mfaMethods: []
 };
 
 export function toPolicyFormValues(
@@ -75,7 +80,10 @@ export function toPolicyFormValues(
         : undefined,
     regionScope: result.regionScope,
     regionCodes: result.regionCodes ?? [],
-    requireMfa: result.requireMfa ?? false
+    requireMfa: result.requireMfa ?? false,
+    mfaMethods: (result.mfaMethods ?? []).filter((method): method is PolicyMfaMethod =>
+      POLICY_MFA_METHODS.includes(method as PolicyMfaMethod)
+    )
   };
 }
 
@@ -91,6 +99,12 @@ export function toPolicySaveParam(
           }))
         )
       : [];
+  const requireMfa = values.effect === 'DENY' ? false : Boolean(values.requireMfa);
+  const mfaMethods = requireMfa
+    ? (values.mfaMethods ?? []).filter((method): method is PolicyMfaMethod =>
+        POLICY_MFA_METHODS.includes(method)
+      )
+    : [];
   return {
     name: (values.name ?? '').trim(),
     description: values.description?.trim() || undefined,
@@ -110,6 +124,7 @@ export function toPolicySaveParam(
         : undefined,
     regionScope: values.regionScope as PolicyRegionScope,
     regionCodes: values.regionScope === 'UNLIMITED' ? [] : values.regionCodes ?? [],
-    requireMfa: values.effect === 'DENY' ? false : Boolean(values.requireMfa)
+    requireMfa,
+    mfaMethods
   };
 }

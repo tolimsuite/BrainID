@@ -232,6 +232,30 @@ describe('AuthenticationPolicyConfig', () => {
     );
   });
 
+  it('shows and saves the selected MFA methods for an allowed policy', async () => {
+    mocks.getPolicyList.mockResolvedValue({
+      list: [{ ...existingPolicy, mfaMethods: ['SMS'] }],
+      total: 1
+    });
+    renderWithProviders(<AuthenticationPolicyConfig />);
+    await editPolicy('管理员二次验证');
+
+    expect(await screen.findByText('二次认证方式')).toBeDefined();
+    expect(screen.getByText('不勾选表示允许所有已启用的二次认证方式。')).toBeDefined();
+    fireEvent.click(await screen.findByRole('checkbox', { name: '邮箱验证码' }));
+    fireEvent.click(screen.getByRole('button', { name: /保存策略/ }));
+
+    await waitFor(() =>
+      expect(mocks.updatePolicy).toHaveBeenCalledWith(
+        'policy-1',
+        expect.objectContaining({
+          requireMfa: true,
+          mfaMethods: ['SMS', 'EMAIL']
+        })
+      )
+    );
+  });
+
   it('enables, disables, and deletes the selected policy from the list', async () => {
     renderWithProviders(<AuthenticationPolicyConfig />);
 

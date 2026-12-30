@@ -24,7 +24,8 @@ describe('authentication policy form mapping', () => {
       timeRange: [dayjs('2026-01-01T00:00:00Z'), dayjs('2026-01-02T00:00:00Z')],
       regionScope: 'INSIDE',
       regionCodes: ['220000'],
-      requireMfa: true
+      requireMfa: true,
+      mfaMethods: ['SMS', 'OTP']
     });
 
     expect(param.name).toBe('策略 A');
@@ -38,6 +39,23 @@ describe('authentication policy form mapping', () => {
     expect(param.endTime).toBe('2026-01-02T00:00:00.000Z');
     expect(param.regionCodes).toEqual(['220000']);
     expect(param.requireMfa).toBe(true);
+    expect(param.mfaMethods).toEqual(['SMS', 'OTP']);
+  });
+
+  it('clears MFA methods when MFA is not required', () => {
+    const param = toPolicySaveParam({
+      name: '不需要二次认证',
+      priority: 100,
+      effect: 'ALLOW',
+      userScope: 'ALL_USERS',
+      timeScope: 'UNLIMITED',
+      regionScope: 'UNLIMITED',
+      requireMfa: false,
+      mfaMethods: ['SMS', 'EMAIL']
+    });
+
+    expect(param.requireMfa).toBe(false);
+    expect(param.mfaMethods).toEqual([]);
   });
 
   it('clears hidden conditions and disables MFA for a deny policy', () => {
@@ -51,7 +69,8 @@ describe('authentication policy form mapping', () => {
       timeRange: [dayjs('2026-01-01T00:00:00Z'), dayjs('2026-01-02T00:00:00Z')],
       regionScope: 'UNLIMITED',
       regionCodes: ['220000'],
-      requireMfa: true
+      requireMfa: true,
+      mfaMethods: ['EMAIL']
     });
 
     expect(param.subjects).toEqual([]);
@@ -59,6 +78,7 @@ describe('authentication policy form mapping', () => {
     expect(param.endTime).toBeUndefined();
     expect(param.regionCodes).toEqual([]);
     expect(param.requireMfa).toBe(false);
+    expect(param.mfaMethods).toEqual([]);
   });
 
   it('groups persisted subjects by type for editing', () => {
@@ -80,6 +100,7 @@ describe('authentication policy form mapping', () => {
       regionScope: 'OUTSIDE',
       regionCodes: ['220000'],
       requireMfa: true,
+      mfaMethods: ['SMS', 'FINGERPRINT'],
       enabled: true
     });
 
@@ -89,5 +110,6 @@ describe('authentication policy form mapping', () => {
     ]);
     expect(values.timeRange?.[0].toISOString()).toBe('2026-01-01T00:00:00.000Z');
     expect(values.regionCodes).toEqual(['220000']);
+    expect(values.mfaMethods).toEqual(['SMS']);
   });
 });

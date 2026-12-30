@@ -12,6 +12,7 @@ export default {
   'pages.setting.administrator.table.columns.update_time': 'Update time',
   'pages.setting.administrator.table.columns.status': 'Status',
   'pages.setting.administrator.table.columns.remark': 'Remark',
+  'pages.setting.administrator.table.columns.roles': 'Roles',
   'pages.security.administrator.columns.option.disable_confirm_title':
     'Disable this administrator?',
   'pages.security.administrator.columns.option.disable_confirm_content':
@@ -27,10 +28,16 @@ export default {
   'pages.setting.administrator.table.columns.center': 'Actions',
   'pages.setting.administrator.table.columns.option.reset_password': 'Reset password',
   'pages.setting.administrator.add_administrator': 'Add administrator',
+  'pages.setting.administrator.assign_roles': 'Assign roles',
   'pages.setting.administrator.modal.from.user': 'User',
   'pages.setting.administrator.modal.from.user.placeholder':
     'Search by username, name, phone or email',
   'pages.setting.administrator.modal.from.user.rule.0.message': 'Please select a user',
+  'pages.setting.administrator.modal.from.roles': 'Roles',
+  'pages.setting.administrator.modal.from.roles.placeholder': 'Select roles',
+  'pages.setting.administrator.modal.from.roles.extra':
+    'Leave empty to grant the built-in Super Administrator role by default.',
+  'pages.setting.administrator.modal.from.roles.required': 'Select at least one role',
   'pages.setting.administrator.edit_administrator': 'Edit administrator',
   'pages.setting.administrator.modal.base_info_form': 'Basic information',
   'pages.setting.administrator.modal.from.full_name': 'Full Name',

@@ -16,6 +16,7 @@ import sessionLocales from '../../modules/monitor/session/locales/zh-CN';
 import securitySettingLocales from '../../modules/security/setting/locales/zh-CN';
 import passwordPolicyLocales from '../../modules/security/password-policy/locales/zh-CN';
 import administratorLocales from '../../modules/security/administrator/locales/zh-CN';
+import roleLocales from '../../modules/security/role/locales/zh-CN';
 import messageSettingLocales from '../../modules/setting/message/locales/zh-CN';
 import geoIpLocales from '../../modules/setting/geoip/locales/zh-CN';
 import storageSettingLocales from '../../modules/setting/storage/locales/zh-CN';
@@ -43,6 +44,7 @@ export default {
   ...securitySettingLocales,
   ...passwordPolicyLocales,
   ...administratorLocales,
+  ...roleLocales,
   ...messageSettingLocales,
   ...geoIpLocales,
   ...storageSettingLocales,

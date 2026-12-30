@@ -14,18 +14,56 @@ const useStyles = createStyles(({ prefixCls, token }) => ({
   historyPasswordCheck: {
     marginBottom: '0px !important'
   },
+  historyPasswordCheckCountRow: {
+    marginBottom: token.marginMD
+  },
   historyPasswordCheckCount: {
-    padding: '15px !important',
+    padding: token.paddingMD,
     backgroundColor: token.colorFillAlter
   },
   passwordComplexity: {
-    [`.${prefixCls}-pro-field-radio-vertical .${prefixCls}-radio-wrapper`]: {
+    [`.${prefixCls}-radio-group`]: {
       display: 'flex',
-      alignItems: 'center',
-      height: '30px',
-      marginBottom: '5px',
-      lineHeight: '30px'
+      flexDirection: 'column',
+      gap: token.marginXXS
+    },
+    [`.${prefixCls}-radio-wrapper`]: {
+      marginInlineEnd: 0
     }
+  },
+  softPanel: {
+    marginTop: token.marginMD,
+    padding: token.paddingLG,
+    backgroundColor: token.colorFillQuaternary,
+    borderRadius: token.borderRadiusSM
+  },
+  subjectRow: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: token.marginSM,
+    marginBottom: token.margin
+  },
+  subjectType: {
+    flex: '0 0 22%',
+    minWidth: 150,
+    maxWidth: 260,
+    marginBottom: 0
+  },
+  subjectIds: {
+    flex: 1,
+    minWidth: 0,
+    marginBottom: 0
+  },
+  removeSubject: {
+    flex: 'none',
+    alignSelf: 'center'
+  },
+  dangerLink: {
+    color: token.colorError
+  },
+  disabledLink: {
+    color: token.colorTextDisabled,
+    cursor: 'not-allowed'
   }
 }));
 
