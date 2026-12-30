@@ -11,6 +11,8 @@ import type {
   AppUpdateParam
 } from '@brainid/api-client';
 
+import type { PositionOption } from '@brainid/site-ui';
+
 import type { GetApp } from './data';
 
 export async function getApp(id: string): Promise<GetApp | undefined> {
@@ -101,7 +103,7 @@ export interface AppAccessPolicyQuery {
   current?: number;
   pageSize?: number;
   subjectName?: string;
-  subjectType?: 'ROLE' | 'USER' | 'ORGANIZATION' | 'USER_GROUP' | 'CLIENT';
+  subjectType?: 'ROLE' | 'USER' | 'ORGANIZATION' | 'USER_GROUP' | 'POSITION' | 'CLIENT';
 }
 
 export async function getAppAccessPolicyList(
@@ -224,4 +226,35 @@ export async function fetchUserGroups(page: {
       .map((item) => ({ id: item.id as string, name: item.name ?? '' })),
     total: data.result?.pagination?.total ?? 0
   };
+}
+
+export async function fetchPositions(): Promise<PositionOption[]> {
+  const positions: PositionOption[] = [];
+  const pageSize = 200;
+  let current = 1;
+  for (;;) {
+    const { data } = await apiClient.position.mgtPositionGetPositionList({
+      current,
+      pageSize
+    });
+    if (!data.success || !data.result) {
+      return positions;
+    }
+    const list = data.result.list ?? [];
+    for (const position of list) {
+      if (position.id) {
+        positions.push({
+          id: position.id,
+          name: position.name ?? position.code ?? position.id,
+          code: position.code
+        });
+      }
+    }
+    const total = data.result.pagination?.total;
+    if (list.length < pageSize || (total !== undefined && positions.length >= total)) {
+      break;
+    }
+    current += 1;
+  }
+  return positions;
 }

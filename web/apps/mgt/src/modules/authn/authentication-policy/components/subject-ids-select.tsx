@@ -1,4 +1,4 @@
-import { OrgTreeSelect, UserGroupSelect, UserSelect } from '@brainid/site-ui';
+import { OrgTreeSelect, PositionSelect, UserGroupSelect, UserSelect } from '@brainid/site-ui';
 import type { SelectProps } from 'antd';
 import { useTranslation } from '@brainid/site-i18n/react';
 import type { ReactElement } from 'react';
@@ -7,6 +7,7 @@ import type { PolicySubjectType } from '../data';
 import {
   fetchPolicyOrgChildren,
   fetchPolicyOrgRoot,
+  fetchPolicyPositions,
   fetchPolicyUserGroups,
   fetchPolicyUsersByIds,
   searchPolicyUsers
@@ -29,6 +30,16 @@ export const SubjectIdsSelect = ({
         fetchPage={fetchPolicyUserGroups}
         mode="multiple"
         placeholder={t('pages.authn.authentication_policy.form.subject_ids.user_group.placeholder')}
+      />
+    );
+  }
+  if (subjectType === 'POSITION') {
+    return (
+      <PositionSelect
+        {...rest}
+        fetchPositions={fetchPolicyPositions}
+        mode="multiple"
+        placeholder={t('pages.authn.authentication_policy.form.subject_ids.position.placeholder')}
       />
     );
   }

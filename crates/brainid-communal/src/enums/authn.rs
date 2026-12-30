@@ -49,6 +49,7 @@ enum_with_code! {
         User => "USER",
         UserGroup => "USER_GROUP",
         Organization => "ORGANIZATION",
+        Position => "POSITION",
     }
 }
 
@@ -208,6 +209,7 @@ mod tests {
             AuthenticationPolicySubjectType::User,
             AuthenticationPolicySubjectType::UserGroup,
             AuthenticationPolicySubjectType::Organization,
+            AuthenticationPolicySubjectType::Position,
         ];
         assert_code_round_trip(
             &values,
@@ -215,6 +217,7 @@ mod tests {
             AuthenticationPolicySubjectType::from_code,
         );
         assert_eq!(AuthenticationPolicySubjectType::UserGroup.desc(), "用户组");
+        assert_eq!(AuthenticationPolicySubjectType::Position.desc(), "岗位");
     }
 
     #[test]
@@ -284,6 +287,7 @@ mod tests {
             AuthenticationPolicySubjectType::User,
             AuthenticationPolicySubjectType::UserGroup,
             AuthenticationPolicySubjectType::Organization,
+            AuthenticationPolicySubjectType::Position,
         ] {
             assert_message_key(&format!(
                 "display.authn.policy.subject_type.{}",

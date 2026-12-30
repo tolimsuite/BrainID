@@ -87,6 +87,7 @@ pub trait AuthenticationPolicyRepository: Send + Sync {
         policy_ids: &[String],
     ) -> Result<Vec<AuthenticationPolicyRegionEntity>, BrainIdException>;
     fn user_group_ids(&self, user_id: &str) -> Result<Vec<String>, BrainIdException>;
+    fn position_ids(&self, user_id: &str) -> Result<Vec<String>, BrainIdException>;
     fn organization_user_ids(&self, organization_id: &str)
     -> Result<Vec<String>, BrainIdException>;
 }
@@ -97,6 +98,7 @@ pub struct PolicySnapshot {
     pub subjects: Vec<AuthenticationPolicySubjectEntity>,
     pub regions: Vec<AuthenticationPolicyRegionEntity>,
     pub user_groups: HashMap<String, Vec<String>>,
+    pub user_positions: HashMap<String, Vec<String>>,
     pub organization_users: HashMap<String, Vec<String>>,
 }
 
@@ -141,6 +143,14 @@ impl AuthenticationPolicyRepository for PolicySnapshot {
 
     fn user_group_ids(&self, user_id: &str) -> Result<Vec<String>, BrainIdException> {
         Ok(self.user_groups.get(user_id).cloned().unwrap_or_default())
+    }
+
+    fn position_ids(&self, user_id: &str) -> Result<Vec<String>, BrainIdException> {
+        Ok(self
+            .user_positions
+            .get(user_id)
+            .cloned()
+            .unwrap_or_default())
     }
 
     fn organization_user_ids(
@@ -198,6 +208,7 @@ impl<'a> AuthenticationPolicyEvaluator<'a> {
             }
         }
         let mut group_ids: Option<HashSet<String>> = None;
+        let mut position_ids: Option<HashSet<String>> = None;
         for policy in &policies {
             let id = policy_id(policy);
             let subjects = subjects_by_policy
@@ -220,7 +231,16 @@ impl<'a> AuthenticationPolicyEvaluator<'a> {
                         group_ids.as_ref().expect("just loaded")
                     }
                 };
-                if !self.matches_subjects(user_id, groups, policy, subjects)? {
+                let positions = match &position_ids {
+                    Some(positions) => positions,
+                    None => {
+                        let loaded: HashSet<String> =
+                            self.repository.position_ids(user_id)?.into_iter().collect();
+                        position_ids = Some(loaded);
+                        position_ids.as_ref().expect("just loaded")
+                    }
+                };
+                if !self.matches_subjects(user_id, groups, positions, policy, subjects)? {
                     continue;
                 }
             }
@@ -247,6 +267,7 @@ impl<'a> AuthenticationPolicyEvaluator<'a> {
         &self,
         user_id: &str,
         group_ids: &HashSet<String>,
+        position_ids: &HashSet<String>,
         _policy: &AuthenticationPolicyEntity,
         subjects: &[AuthenticationPolicySubjectEntity],
     ) -> Result<bool, BrainIdException> {
@@ -282,7 +303,12 @@ impl<'a> AuthenticationPolicyEvaluator<'a> {
                         return Ok(true);
                     }
                 }
-                None => {}
+                Some(AuthenticationPolicySubjectType::Position)
+                    if position_ids.contains(subject_id) =>
+                {
+                    return Ok(true);
+                }
+                Some(AuthenticationPolicySubjectType::Position) | None => {}
             }
         }
         Ok(false)
@@ -388,6 +414,9 @@ mod tests {
         fn user_group_ids(&self, user_id: &str) -> Result<Vec<String>, BrainIdException> {
             *self.group_calls.lock().unwrap() += 1;
             self.snapshot.user_group_ids(user_id)
+        }
+        fn position_ids(&self, user_id: &str) -> Result<Vec<String>, BrainIdException> {
+            self.snapshot.position_ids(user_id)
         }
         fn organization_user_ids(
             &self,
@@ -570,6 +599,38 @@ mod tests {
             .unwrap();
         assert!(!decision.allowed());
         assert_eq!(decision.matched_policy_id(), Some("org-deny"));
+    }
+
+    #[test]
+    fn matches_a_position_policy_through_user_positions() {
+        let mut repository = RecordingRepository::default();
+        repository.snapshot.policies = vec![AuthenticationPolicyEntity {
+            user_scope: Some(AuthenticationPolicyUserScope::Custom),
+            ..policy("position-deny", AuthenticationPolicyEffect::Deny)
+        }];
+        repository.snapshot.subjects.push(subject(
+            "position-deny",
+            AuthenticationPolicySubjectType::Position,
+            "position-1",
+        ));
+        repository
+            .snapshot
+            .user_positions
+            .insert("user-1".into(), vec!["position-1".into()]);
+        let evaluator = AuthenticationPolicyEvaluator::new(&repository);
+        let decision = evaluator
+            .evaluate("user-1", Some(&location("110000")), now())
+            .unwrap();
+        assert!(!decision.allowed());
+        assert_eq!(decision.matched_policy_id(), Some("position-deny"));
+
+        repository.snapshot.user_positions.remove("user-1");
+        let evaluator = AuthenticationPolicyEvaluator::new(&repository);
+        let decision = evaluator
+            .evaluate("user-1", Some(&location("110000")), now())
+            .unwrap();
+        assert!(decision.allowed());
+        assert!(decision.matched_policy_id().is_none());
     }
 
     #[test]

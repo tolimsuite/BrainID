@@ -57,6 +57,12 @@ These instructions apply to the entire repository.
   Unmatched sign-in is allowed. MFA methods are configured in mgt: SMS code, email code and OTP
   codes (SHA-256 TOTP) are integrated; face and fingerprint settings are shown as not integrated.
   Policies apply to new interactive logins, not retroactively to existing sessions or other grants.
+- Positions live in `brainid_position` / `brainid_position_member` and are managed by MGT under
+  `/position/*`; they participate as `POSITION` subjects in application access policies,
+  authentication policies, password policies and dynamic user group rules. Extension field
+  definitions live in `brainid_custom_field` with `USER` and `ORGANIZATION` scopes and are
+  validated by `brainid_core::custom_field`; user values are stored in `brainid_user.expand_` and
+  organization values in `brainid_organization.custom_fields`.
 - `apps/brainid-uc` and `apps/brainid-mgt` are OIDC clients of the auth service and keep local
   sessions; they never authenticate passwords directly. The UC reads its client secret from
   `BRAINID_AUTH_UC_CLIENT_SECRET` and the console from `BRAINID_AUTH_MGT_CLIENT_SECRET`;

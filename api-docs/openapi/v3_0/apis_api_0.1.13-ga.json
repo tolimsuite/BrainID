@@ -3,7 +3,7 @@
   "info" : {
     "title" : "BrainID",
     "description" : "BrainID identity and authorization API",
-    "version" : "0.1.12-ga"
+    "version" : "0.1.13-ga"
   },
   "servers" : [
     {
@@ -46,6 +46,9 @@
       "name" : "Current user"
     },
     {
+      "name" : "Custom field"
+    },
+    {
       "name" : "Email template"
     },
     {
@@ -83,6 +86,9 @@
     },
     {
       "name" : "Password reset"
+    },
+    {
+      "name" : "Position"
     },
     {
       "name" : "Public secret"
@@ -1991,7 +1997,8 @@
                 "USER",
                 "ORGANIZATION",
                 "USER_GROUP",
-                "CLIENT"
+                "CLIENT",
+                "POSITION"
               ]
             }
           },
@@ -11745,6 +11752,816 @@
           }
         ]
       }
+    },
+    "/apis/brainid.tolim.cn/v1/position/list" : {
+      "get" : {
+        "operationId" : "mgtPositionGetPositionList",
+        "parameters" : [
+          {
+            "description" : "Current page, defaults to the first page",
+            "in" : "query",
+            "name" : "current",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page",
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Page size, defaults to ten",
+            "in" : "query",
+            "name" : "pageSize",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Page size, defaults to ten",
+              "maximum" : 200,
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Position name",
+            "in" : "query",
+            "name" : "name",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Position code",
+            "in" : "query",
+            "name" : "code",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Enabled state",
+            "in" : "query",
+            "name" : "enabled",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean",
+              "description" : "Enabled state"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultPagePositionResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get position list",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/position/create" : {
+      "post" : {
+        "operationId" : "mgtPositionCreatePosition",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PositionCreateParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Create position",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/position/update" : {
+      "put" : {
+        "operationId" : "mgtPositionUpdatePosition",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PositionUpdateParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Update position",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/position/get/{id}" : {
+      "get" : {
+        "operationId" : "mgtPositionGetPosition",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultPositionResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get position details",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/position/delete/{id}" : {
+      "delete" : {
+        "operationId" : "mgtPositionDeletePosition",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Delete position",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/position/enable/{id}" : {
+      "put" : {
+        "operationId" : "mgtPositionEnablePosition",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Enable position",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/position/disable/{id}" : {
+      "put" : {
+        "operationId" : "mgtPositionDisablePosition",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Disable position",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/position/{id}/member_list" : {
+      "get" : {
+        "operationId" : "mgtPositionGetPositionMembers",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Current page, defaults to the first page",
+            "in" : "query",
+            "name" : "current",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page",
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Page size, defaults to ten",
+            "in" : "query",
+            "name" : "pageSize",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Page size, defaults to ten",
+              "maximum" : 200,
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Full name",
+            "in" : "query",
+            "name" : "fullName",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "Keyword",
+            "in" : "query",
+            "name" : "keyword",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultPagePositionMemberListResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get position members",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/position/add_member/{id}" : {
+      "post" : {
+        "operationId" : "mgtPositionAddPositionMembers",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "User ID list",
+            "in" : "query",
+            "name" : "userIds",
+            "required" : true,
+            "schema" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string"
+              }
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Add position members",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/position/remove_member/{id}" : {
+      "delete" : {
+        "operationId" : "mgtPositionRemovePositionMembers",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "User ID list",
+            "in" : "query",
+            "name" : "userIds",
+            "required" : true,
+            "schema" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string"
+              }
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Remove position members",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/position/user/{id}" : {
+      "get" : {
+        "operationId" : "mgtPositionGetUserPositions",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultListPositionResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get user positions",
+        "tags" : [
+          "Position"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/custom_field/list" : {
+      "get" : {
+        "operationId" : "mgtCustomFieldGetCustomFieldList",
+        "parameters" : [
+          {
+            "description" : "Current page, defaults to the first page",
+            "in" : "query",
+            "name" : "current",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Current page, defaults to the first page",
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Page size, defaults to ten",
+            "in" : "query",
+            "name" : "pageSize",
+            "required" : false,
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32",
+              "description" : "Page size, defaults to ten",
+              "maximum" : 200,
+              "minimum" : 1
+            }
+          },
+          {
+            "description" : "Scope",
+            "in" : "query",
+            "name" : "scope",
+            "required" : false,
+            "schema" : {
+              "type" : "string",
+              "description" : "Scope",
+              "enum" : [
+                "USER",
+                "ORGANIZATION"
+              ]
+            }
+          },
+          {
+            "description" : "Enabled state",
+            "in" : "query",
+            "name" : "enabled",
+            "required" : false,
+            "schema" : {
+              "type" : "boolean",
+              "description" : "Enabled state"
+            }
+          },
+          {
+            "description" : "Keyword",
+            "in" : "query",
+            "name" : "keyword",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultPageCustomFieldResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get custom field list",
+        "tags" : [
+          "Custom field"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/custom_field/get/{id}" : {
+      "get" : {
+        "operationId" : "mgtCustomFieldGetCustomField",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultCustomFieldResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get custom field details",
+        "tags" : [
+          "Custom field"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/custom_field/create" : {
+      "post" : {
+        "operationId" : "mgtCustomFieldCreateCustomField",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomFieldCreateParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Create custom field",
+        "tags" : [
+          "Custom field"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/custom_field/update" : {
+      "put" : {
+        "operationId" : "mgtCustomFieldUpdateCustomField",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomFieldUpdateParam"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Update custom field",
+        "tags" : [
+          "Custom field"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/custom_field/delete/{id}" : {
+      "delete" : {
+        "operationId" : "mgtCustomFieldDeleteCustomField",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Delete custom field",
+        "tags" : [
+          "Custom field"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/custom_field/enable/{id}" : {
+      "put" : {
+        "operationId" : "mgtCustomFieldEnableCustomField",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Enable custom field",
+        "tags" : [
+          "Custom field"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
+    },
+    "/apis/brainid.tolim.cn/v1/custom_field/disable/{id}" : {
+      "put" : {
+        "operationId" : "mgtCustomFieldDisableCustomField",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiRestResultBoolean"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Disable custom field",
+        "tags" : [
+          "Custom field"
+        ],
+        "security" : [
+          {
+            "accessToken" : [ ]
+          }
+        ]
+      }
     }
   },
   "components" : {
@@ -13949,7 +14766,8 @@
               "USER",
               "ORGANIZATION",
               "USER_GROUP",
-              "CLIENT"
+              "CLIENT",
+              "POSITION"
             ]
           }
         },
@@ -14016,7 +14834,8 @@
               "USER",
               "ORGANIZATION",
               "USER_GROUP",
-              "CLIENT"
+              "CLIENT",
+              "POSITION"
             ]
           }
         }
@@ -14924,7 +15743,8 @@
             "enum" : [
               "USER",
               "USER_GROUP",
-              "ORGANIZATION"
+              "ORGANIZATION",
+              "POSITION"
             ]
           }
         },
@@ -14947,7 +15767,8 @@
             "enum" : [
               "USER",
               "USER_GROUP",
-              "ORGANIZATION"
+              "ORGANIZATION",
+              "POSITION"
             ]
           }
         }
@@ -17126,6 +17947,11 @@
             "type" : "string",
             "description" : "Code"
           },
+          "customFields" : {
+            "type" : "object",
+            "description" : "Custom fields",
+            "additionalProperties" : true
+          },
           "desc" : {
             "type" : "string",
             "description" : "Organization description"
@@ -17176,6 +18002,11 @@
           "code" : {
             "type" : "string",
             "description" : "Code"
+          },
+          "customFields" : {
+            "type" : "object",
+            "description" : "Custom fields",
+            "additionalProperties" : true
           },
           "displayPath" : {
             "type" : "string",
@@ -17263,6 +18094,11 @@
         "type" : "object",
         "description" : "Update Organization request",
         "properties" : {
+          "customFields" : {
+            "type" : "object",
+            "description" : "Custom fields",
+            "additionalProperties" : true
+          },
           "desc" : {
             "type" : "string",
             "description" : "Organization description"
@@ -18525,6 +19361,11 @@
         "type" : "object",
         "description" : "Create User request",
         "properties" : {
+          "customFields" : {
+            "type" : "object",
+            "description" : "Custom fields",
+            "additionalProperties" : true
+          },
           "email" : {
             "type" : "string",
             "format" : "email",
@@ -19085,6 +19926,11 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "customFields" : {
+            "type" : "object",
+            "description" : "Custom fields",
+            "additionalProperties" : true
+          },
           "dataOrigin" : {
             "type" : "string"
           },
@@ -19126,6 +19972,13 @@
           "phoneVerified" : {
             "type" : "boolean"
           },
+          "positions" : {
+            "type" : "array",
+            "description" : "Positions",
+            "items" : {
+              "$ref" : "#/components/schemas/PositionResult"
+            }
+          },
           "remark" : {
             "type" : "string"
           },
@@ -19156,6 +20009,11 @@
           "avatar" : {
             "type" : "string",
             "description" : "Avatar URL"
+          },
+          "customFields" : {
+            "type" : "object",
+            "description" : "Custom fields",
+            "additionalProperties" : true
           },
           "email" : {
             "type" : "string",
@@ -20066,7 +20924,8 @@
             "enum" : [
               "USER",
               "USER_GROUP",
-              "ORGANIZATION"
+              "ORGANIZATION",
+              "POSITION"
             ]
           }
         },
@@ -20089,7 +20948,8 @@
             "enum" : [
               "USER",
               "USER_GROUP",
-              "ORGANIZATION"
+              "ORGANIZATION",
+              "POSITION"
             ]
           }
         }
@@ -20291,6 +21151,541 @@
               "dark",
               "system"
             ]
+          }
+        }
+      },
+      "PositionResult" : {
+        "type" : "object",
+        "description" : "Position response",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Position ID"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Position name"
+          },
+          "code" : {
+            "type" : "string",
+            "description" : "Position code"
+          },
+          "sort" : {
+            "type" : "integer",
+            "description" : "Sort order",
+            "format" : "int32"
+          },
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "Enabled"
+          },
+          "remark" : {
+            "type" : "string",
+            "description" : "Remark"
+          },
+          "memberCount" : {
+            "type" : "integer",
+            "description" : "Member count",
+            "format" : "int64"
+          },
+          "createTime" : {
+            "type" : "string",
+            "description" : "Created time",
+            "format" : "date-time"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "description" : "Updated time",
+            "format" : "date-time"
+          }
+        }
+      },
+      "PositionCreateParam" : {
+        "type" : "object",
+        "description" : "Create position request",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "Position name"
+          },
+          "code" : {
+            "type" : "string",
+            "description" : "Position code"
+          },
+          "sort" : {
+            "type" : "integer",
+            "description" : "Sort order",
+            "format" : "int32"
+          },
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "Enabled"
+          },
+          "remark" : {
+            "type" : "string",
+            "description" : "Remark"
+          }
+        }
+      },
+      "PositionUpdateParam" : {
+        "type" : "object",
+        "description" : "Update position request",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Position ID"
+          },
+          "name" : {
+            "type" : "string",
+            "description" : "Position name"
+          },
+          "code" : {
+            "type" : "string",
+            "description" : "Position code"
+          },
+          "sort" : {
+            "type" : "integer",
+            "description" : "Sort order",
+            "format" : "int32"
+          },
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "Enabled"
+          },
+          "remark" : {
+            "type" : "string",
+            "description" : "Remark"
+          }
+        }
+      },
+      "PositionMemberListResult" : {
+        "type" : "object",
+        "description" : "Position member response",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "ID"
+          },
+          "username" : {
+            "type" : "string",
+            "description" : "Username"
+          },
+          "fullName" : {
+            "type" : "string",
+            "description" : "Full name"
+          },
+          "email" : {
+            "type" : "string",
+            "description" : "Email"
+          },
+          "phone" : {
+            "type" : "string",
+            "description" : "Phone number"
+          },
+          "avatar" : {
+            "type" : "string",
+            "description" : "Avatar URL"
+          },
+          "orgDisplayPath" : {
+            "type" : "string",
+            "description" : "Organization display path"
+          }
+        }
+      },
+      "CustomFieldResult" : {
+        "type" : "object",
+        "description" : "Custom field response",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Custom field ID"
+          },
+          "scope" : {
+            "type" : "string",
+            "description" : "Scope",
+            "enum" : [
+              "USER",
+              "ORGANIZATION"
+            ]
+          },
+          "key" : {
+            "type" : "string",
+            "description" : "Field key"
+          },
+          "label" : {
+            "type" : "string",
+            "description" : "Field label"
+          },
+          "fieldType" : {
+            "type" : "string",
+            "description" : "Field type",
+            "enum" : [
+              "TEXT",
+              "NUMBER",
+              "DATE",
+              "BOOLEAN",
+              "SELECT"
+            ]
+          },
+          "required" : {
+            "type" : "boolean",
+            "description" : "Required"
+          },
+          "options" : {
+            "type" : "array",
+            "description" : "Options",
+            "items" : {
+              "type" : "string",
+              "description" : "Option"
+            }
+          },
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "Enabled"
+          },
+          "sort" : {
+            "type" : "integer",
+            "description" : "Sort order",
+            "format" : "int32"
+          },
+          "remark" : {
+            "type" : "string",
+            "description" : "Remark"
+          },
+          "createTime" : {
+            "type" : "string",
+            "description" : "Created time",
+            "format" : "date-time"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "description" : "Updated time",
+            "format" : "date-time"
+          }
+        },
+        "required" : [
+          "scope",
+          "fieldType",
+          "required",
+          "options",
+          "enabled",
+          "sort"
+        ]
+      },
+      "CustomFieldCreateParam" : {
+        "type" : "object",
+        "description" : "Create custom field request",
+        "properties" : {
+          "scope" : {
+            "type" : "string",
+            "description" : "Scope",
+            "enum" : [
+              "USER",
+              "ORGANIZATION"
+            ]
+          },
+          "key" : {
+            "type" : "string",
+            "description" : "Field key"
+          },
+          "label" : {
+            "type" : "string",
+            "description" : "Field label"
+          },
+          "fieldType" : {
+            "type" : "string",
+            "description" : "Field type",
+            "enum" : [
+              "TEXT",
+              "NUMBER",
+              "DATE",
+              "BOOLEAN",
+              "SELECT"
+            ]
+          },
+          "required" : {
+            "type" : "boolean",
+            "description" : "Required"
+          },
+          "options" : {
+            "type" : "array",
+            "description" : "Options",
+            "items" : {
+              "type" : "string",
+              "description" : "Option"
+            }
+          },
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "Enabled"
+          },
+          "sort" : {
+            "type" : "integer",
+            "description" : "Sort order",
+            "format" : "int32"
+          },
+          "remark" : {
+            "type" : "string",
+            "description" : "Remark"
+          }
+        },
+        "required" : [
+          "scope",
+          "fieldType"
+        ]
+      },
+      "CustomFieldUpdateParam" : {
+        "type" : "object",
+        "description" : "Update custom field request",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "description" : "Custom field ID"
+          },
+          "label" : {
+            "type" : "string",
+            "description" : "Field label"
+          },
+          "fieldType" : {
+            "type" : "string",
+            "description" : "Field type",
+            "enum" : [
+              "TEXT",
+              "NUMBER",
+              "DATE",
+              "BOOLEAN",
+              "SELECT"
+            ]
+          },
+          "required" : {
+            "type" : "boolean",
+            "description" : "Required"
+          },
+          "options" : {
+            "type" : "array",
+            "description" : "Options",
+            "items" : {
+              "type" : "string",
+              "description" : "Option"
+            }
+          },
+          "enabled" : {
+            "type" : "boolean",
+            "description" : "Enabled"
+          },
+          "sort" : {
+            "type" : "integer",
+            "description" : "Sort order",
+            "format" : "int32"
+          },
+          "remark" : {
+            "type" : "string",
+            "description" : "Remark"
+          }
+        },
+        "required" : [
+          "id"
+        ]
+      },
+      "PagePositionResult" : {
+        "type" : "object",
+        "description" : "Response body",
+        "properties" : {
+          "list" : {
+            "type" : "array",
+            "description" : "Data items",
+            "items" : {
+              "$ref" : "#/components/schemas/PositionResult"
+            }
+          },
+          "pagination" : {
+            "$ref" : "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "PagePositionMemberListResult" : {
+        "type" : "object",
+        "description" : "Response body",
+        "properties" : {
+          "list" : {
+            "type" : "array",
+            "description" : "Data items",
+            "items" : {
+              "$ref" : "#/components/schemas/PositionMemberListResult"
+            }
+          },
+          "pagination" : {
+            "$ref" : "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "PageCustomFieldResult" : {
+        "type" : "object",
+        "description" : "Response body",
+        "properties" : {
+          "list" : {
+            "type" : "array",
+            "description" : "Data items",
+            "items" : {
+              "$ref" : "#/components/schemas/CustomFieldResult"
+            }
+          },
+          "pagination" : {
+            "$ref" : "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "ApiRestResultPositionResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/PositionResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "ApiRestResultPagePositionResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/PagePositionResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "ApiRestResultPagePositionMemberListResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/PagePositionMemberListResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "ApiRestResultListPositionResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "type" : "array",
+            "description" : "Response body",
+            "items" : {
+              "$ref" : "#/components/schemas/PositionResult"
+            }
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "ApiRestResultCustomFieldResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/CustomFieldResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
+          }
+        }
+      },
+      "ApiRestResultPageCustomFieldResult" : {
+        "type" : "object",
+        "description" : "API REST",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "Message"
+          },
+          "requestId" : {
+            "type" : "string",
+            "description" : "Request ID"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/PageCustomFieldResult"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "Status"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "Whether successful"
           }
         }
       }

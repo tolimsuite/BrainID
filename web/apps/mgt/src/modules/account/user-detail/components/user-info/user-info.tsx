@@ -6,11 +6,12 @@ import {
   ProTable
 } from '@ant-design/pro-components';
 import type { ActionType, ProColumns, ProDescriptionsColumn } from '@ant-design/pro-components';
-import { App, Avatar, Skeleton, Space } from 'antd';
+import { App, Avatar, Skeleton, Space, Tag, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Dayjs } from 'dayjs';
 
+import { CustomFieldsView, useCustomFieldDefinitions } from '@/components/custom-fields';
 import { phoneIsValidFullNumber } from '@/utils/validators';
 
 import { getUser, getUserIdpBind, unbindIdp, updateUser, userParamCheck } from '../../../user-list/requests';
@@ -36,7 +37,8 @@ export function toUserUpdateParam(record: UserResult): UserUpdateParam {
     phone: record.phone,
     email: record.email,
     remark: record.remark,
-    expireDate
+    expireDate,
+    customFields: record.customFields
   };
 }
 
@@ -47,6 +49,7 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<UserResult>();
   const actionRef = useRef<ActionType>(undefined);
+  const { definitions: customFieldDefinitions } = useCustomFieldDefinitions('USER');
 
   useEffect(() => {
     let active = true;
@@ -397,6 +400,30 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
               columns={descriptionColumns}
             />
           </div>
+          <div className={`${prefixCls}-section`}>
+            <Typography.Title level={5}>
+              {t('pages.account.user_detail.user_info.custom_fields')}
+            </Typography.Title>
+            <CustomFieldsView
+              definitions={customFieldDefinitions}
+              scope="USER"
+              values={user?.customFields}
+            />
+          </div>
+          {user?.positions && user.positions.length > 0 && (
+            <div className={`${prefixCls}-section`}>
+              <Typography.Title level={5}>
+                {t('pages.account.user_detail.user_info.positions')}
+              </Typography.Title>
+              <Space wrap>
+                {user.positions.map((position, index) => (
+                  <Tag key={position.id ?? position.code ?? String(index)}>
+                    {position.name ?? position.code ?? ''}
+                  </Tag>
+                ))}
+              </Space>
+            </div>
+          )}
         </Skeleton>
       </ProCard>
       <br />

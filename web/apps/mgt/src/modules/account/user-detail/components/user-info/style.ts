@@ -11,6 +11,9 @@ const useStyle = createStyles(({ prefixCls, token }) => {
             paddingBottom: '16px'
           }
       },
+      [`.${prefix}-section`]: {
+        marginTop: token.marginMD
+      },
       [`.${prefix}-content`]: {
         width: '100%',
         display: 'flex',

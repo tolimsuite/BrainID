@@ -327,6 +327,8 @@ export default {
     '用户组',
   'pages.app.config.detail.protocol_config.access_policy.columns.subject_type.value_enum.organization':
     '组织机构',
+  'pages.app.config.detail.protocol_config.access_policy.columns.subject_type.value_enum.position':
+    '岗位',
   'pages.app.config.detail.protocol_config.access_policy.columns.enabled': '状态',
   'pages.app.config.detail.protocol_config.access_policy.columns.enabled.false': '禁用',
   'pages.app.config.detail.protocol_config.access_policy.columns.enabled.true': '启用',
@@ -364,6 +366,12 @@ export default {
     '授权组织',
   'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_organization.rule.0.message':
     '请选择组织节点',
+  'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_position':
+    '授权岗位',
+  'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_position.rule.0.message':
+    '请选择授权岗位',
+  'pages.app.config.detail.protocol_config.access_policy.create_policy.modal_form.subject_type.auth_position.placeholder':
+    '请选择岗位',
   'pages.app.config.detail.protocol_config.cas': 'CAS 单点登录',
   'pages.app.config.detail.protocol_config.cas.basic_config': '基础配置',
   'pages.app.config.detail.protocol_config.cas.service_urls': '允许的服务地址',

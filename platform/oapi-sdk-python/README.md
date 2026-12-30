@@ -1,6 +1,6 @@
 # OAPI SDK for Python（BrainID 平台接入 SDK）
 
-Python SDK（发行包名 `oapi-sdk-python`，导入模块 `oapi_sdk`，版本 `0.1.12`），用于业务系统接入 BrainID 的**统一登录（五种协议：OIDC / SAML 2.0 / CAS / JWT / Form）**、**统一登出（OIDC Back-Channel Logout）**、L1/L2 上线验证以及 Open API 客户端。
+Python SDK（发行包名 `oapi-sdk-python`，导入模块 `oapi_sdk`，版本 `0.1.13`），用于业务系统接入 BrainID 的**统一登录（五种协议：OIDC / SAML 2.0 / CAS / JWT / Form）**、**统一登出（OIDC Back-Channel Logout）**、L1/L2 上线验证以及 Open API 客户端。
 
 - 要求 Python >= 3.10。
 - **核心零第三方依赖**：仅使用 Python 标准库（`urllib`、`hashlib`、`hmac`、`http.server`、`json`、`base64`、`threading` 等）。

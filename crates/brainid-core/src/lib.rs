@@ -2,6 +2,7 @@ pub mod config;
 pub mod context;
 pub mod cron_expression;
 pub mod csrf;
+pub mod custom_field;
 pub mod error;
 pub mod frontend;
 pub mod lock;

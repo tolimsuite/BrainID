@@ -4,7 +4,7 @@
  * BrainID
  * BrainID identity and authorization API
  *
- * The version of the OpenAPI document: 0.1.12-ga
+ * The version of the OpenAPI document: 0.1.13-ga
  *
  *
  * This file is part of the checked-in BrainID API client.
@@ -12,6 +12,10 @@
  */
 
 
+
+// May contain unused imports in some cases
+// @ts-ignore
+import type { PositionResult } from './position-result';
 
 /**
  * User response by ID
@@ -21,6 +25,10 @@ export interface UserResult {
     'authTotal'?: string;
     'avatar'?: string;
     'createTime'?: string;
+    /**
+     * Custom fields
+     */
+    'customFields'?: Record<string, unknown>;
     'dataOrigin'?: string;
     'email'?: string;
     'emailVerified'?: boolean;
@@ -34,6 +42,10 @@ export interface UserResult {
     'nickName'?: string;
     'phone'?: string;
     'phoneVerified'?: boolean;
+    /**
+     * Positions
+     */
+    'positions'?: Array<PositionResult>;
     'remark'?: string;
     'status'?: string;
     'updateTime'?: string;

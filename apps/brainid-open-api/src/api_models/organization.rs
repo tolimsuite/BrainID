@@ -59,6 +59,8 @@ pub struct OrganizationResult {
     pub r#type: Option<OrganizationType>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remark: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,6 +75,8 @@ pub struct OrganizationCreateParam {
     pub desc: Option<String>,
     pub order: Option<String>,
     pub enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 impl OrganizationCreateParam {
@@ -109,6 +113,8 @@ pub struct OrganizationUpdateParam {
     pub desc: Option<String>,
     pub order: Option<String>,
     pub enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 impl OrganizationUpdateParam {

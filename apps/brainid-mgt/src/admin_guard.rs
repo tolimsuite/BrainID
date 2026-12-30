@@ -91,6 +91,16 @@ pub fn required_route_access(method: &str, path: &str) -> RouteAccess {
     if starts_with_segment(suffix, "/user_group") {
         return view_or_manage(read, "account:user_group:view", "account:user_group:manage");
     }
+    if starts_with_segment(suffix, "/position") {
+        return view_or_manage(read, "account:position:view", "account:position:manage");
+    }
+    if starts_with_segment(suffix, "/custom_field") {
+        return view_or_manage(
+            read,
+            "account:custom_field:view",
+            "account:custom_field:manage",
+        );
+    }
     if starts_with_segment(suffix, "/user") || starts_with_segment(suffix, "/organization") {
         return view_or_manage(read, "account:user:view", "account:user:manage");
     }
@@ -518,6 +528,26 @@ mod tests {
                 "GET",
                 "/user_group/list",
                 RouteAccess::Require("account:user_group:view"),
+            ),
+            (
+                "GET",
+                "/position/list",
+                RouteAccess::Require("account:position:view"),
+            ),
+            (
+                "POST",
+                "/position/create",
+                RouteAccess::Require("account:position:manage"),
+            ),
+            (
+                "GET",
+                "/custom_field/list",
+                RouteAccess::Require("account:custom_field:view"),
+            ),
+            (
+                "POST",
+                "/custom_field/create",
+                RouteAccess::Require("account:custom_field:manage"),
             ),
             (
                 "GET",

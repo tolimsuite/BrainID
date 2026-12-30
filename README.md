@@ -59,10 +59,12 @@ crates, the in-house BD-Token authentication kernel, and the Liquibase-managed P
   exclusions), and can combine a UTC time range, province-level sign-in regions, allow or deny
   decisions and a mandatory MFA challenge. Enabled policies run in priority order and the first
   match decides; unmatched sign-in is allowed.
-- **Accounts, organizations and dynamic groups.** Manage users, the organization tree, user groups
-  (including rule-based dynamic groups over attributes, account status, time, departments, linked
-  identities and nested groups, with asynchronous recalculation, exceptions and change history),
-  applications, application groups, credentials, scopes and permissions.
+- **Accounts, organizations, positions and dynamic groups.** Manage users, the organization tree,
+  positions and their members, user groups (including rule-based dynamic groups over attributes,
+  account status, time, departments, linked identities, positions and nested groups, with
+  asynchronous recalculation, exceptions and change history), extension fields for organizations
+  and users, applications, application groups, credentials, scopes and permissions. Positions and
+  extension fields integrate with authorization, authentication and password policies.
 - **Identity source sync.** Departments and users are pulled from DingTalk and Feishu and
   reconciled by origin, source and external identity.
 - **Business Open API and integration.** The committed OpenAPI contract under

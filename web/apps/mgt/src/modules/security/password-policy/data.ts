@@ -20,7 +20,7 @@ export interface PasswordPolicyConfig {
 }
 
 export type PasswordPolicyUserScope = 'ALL_USERS' | 'CUSTOM';
-export type PasswordPolicySubjectType = 'USER' | 'USER_GROUP' | 'ORGANIZATION';
+export type PasswordPolicySubjectType = 'USER' | 'USER_GROUP' | 'ORGANIZATION' | 'POSITION';
 export type PasswordPolicyComplexity = '0' | '1' | '2' | '3' | '4' | '5';
 
 export interface PasswordPolicySubjectRow {

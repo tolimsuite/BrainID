@@ -168,6 +168,8 @@ pub struct UserResult {
     pub update_time: Option<NaiveDateTime>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remark: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,6 +197,8 @@ pub struct UserCreateParam {
     pub nick_name: Option<String>,
     pub remark: Option<String>,
     pub expire_date: Option<NaiveDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
     pub password_initialize_config: Option<PasswordInitializeConfig>,
 }
 
@@ -252,6 +256,8 @@ pub struct UserUpdateParam {
     pub remark: Option<String>,
     pub expire_date: Option<NaiveDate>,
     pub status: Option<UserStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 impl UserUpdateParam {

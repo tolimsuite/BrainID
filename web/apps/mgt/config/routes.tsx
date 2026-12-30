@@ -83,6 +83,18 @@ const routes: AppRoute[] = [
             name: 'menu.account.identity-source.detail',
             permission: 'account:identity_source:view',
             component: '@/modules/account/identity-source-detail'
+          },
+          {
+            path: '/account/position',
+            name: 'menu.account.position',
+            permission: 'account:position:view',
+            component: '@/modules/account/position'
+          },
+          {
+            path: '/account/custom-field',
+            name: 'menu.account.custom-field',
+            permission: 'account:custom_field:view',
+            component: '@/modules/account/custom-field'
           }
         ]
       },

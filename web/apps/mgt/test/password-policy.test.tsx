@@ -37,6 +37,7 @@ vi.mock('../src/modules/security/password-policy/service', () => ({
   searchPolicyUsers: vi.fn().mockResolvedValue([]),
   fetchPolicyUsersByIds: vi.fn().mockResolvedValue([]),
   fetchPolicyUserGroups: vi.fn().mockResolvedValue({ data: [], total: 0 }),
+  fetchPolicyPositions: vi.fn().mockResolvedValue([]),
   fetchPolicyOrgRoot: vi.fn(),
   fetchPolicyOrgChildren: vi.fn()
 }));
@@ -207,6 +208,26 @@ describe('PasswordPolicyPage', () => {
 
     expect((await screen.findAllByText('请选择范围对象')).length).toBeGreaterThan(0);
     expect(mocks.createPasswordPolicy).not.toHaveBeenCalled();
+  });
+
+  it('offers positions as a custom scope subject type', async () => {
+    const { container } = renderWithProviders(<PasswordPolicy />);
+
+    fireEvent.click(await screen.findByRole('tab', { name: '细粒度策略' }));
+    fireEvent.click(await screen.findByRole('button', { name: /新建策略/ }));
+    fireEvent.change(await screen.findByPlaceholderText('请输入策略名称'), {
+      target: { value: '岗位策略' }
+    });
+    fireEvent.click(screen.getByRole('radio', { name: '自定义' }));
+    expect(await screen.findByText('请选择用户')).toBeDefined();
+
+    const typeInput = container.querySelector('input[id$="subjects_0_subjectType"]');
+    expect(typeInput).not.toBeNull();
+    fireEvent.mouseDown(typeInput as HTMLInputElement);
+    fireEvent.click((await screen.findAllByTitle('岗位')).at(-1) as HTMLElement);
+
+    await waitFor(() => expect(screen.getByText('请选择岗位')).toBeDefined());
+    expect(screen.queryByText('请选择用户')).toBeNull();
   });
 
   it('toggles and deletes a fine-grained policy after confirmation', async () => {

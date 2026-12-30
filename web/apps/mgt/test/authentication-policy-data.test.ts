@@ -81,6 +81,32 @@ describe('authentication policy form mapping', () => {
     expect(param.mfaMethods).toEqual([]);
   });
 
+  it('maps position subjects for saving and editing', () => {
+    const param = toPolicySaveParam({
+      name: '岗位策略',
+      priority: 100,
+      effect: 'ALLOW',
+      userScope: 'CUSTOM',
+      subjects: [{ subjectType: 'POSITION', subjectIds: ['p1', 'p2'] }],
+      timeScope: 'UNLIMITED',
+      regionScope: 'UNLIMITED'
+    });
+    expect(param.subjects).toEqual([
+      { subjectType: 'POSITION', subjectId: 'p1' },
+      { subjectType: 'POSITION', subjectId: 'p2' }
+    ]);
+
+    const values = toPolicyFormValues({
+      id: 'policy-position',
+      name: '岗位策略',
+      priority: 100,
+      effect: 'ALLOW',
+      userScope: 'CUSTOM',
+      subjects: [{ subjectType: 'POSITION', subjectId: 'p1' }]
+    });
+    expect(values.subjects).toEqual([{ subjectType: 'POSITION', subjectIds: ['p1'] }]);
+  });
+
   it('groups persisted subjects by type for editing', () => {
     const values = toPolicyFormValues({
       id: 'policy-1',

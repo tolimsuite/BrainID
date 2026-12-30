@@ -103,11 +103,14 @@ export default {
   'pages.setting.security.password_policy.form.subject_type.user': '用户',
   'pages.setting.security.password_policy.form.subject_type.user_group': '用户组',
   'pages.setting.security.password_policy.form.subject_type.organization': '组织机构',
+  'pages.setting.security.password_policy.form.subject_type.position': '岗位',
   'pages.setting.security.password_policy.form.subject_ids.placeholder': '请选择用户',
   'pages.setting.security.password_policy.form.subject_ids.user_group.placeholder':
     '请选择用户组',
   'pages.setting.security.password_policy.form.subject_ids.organization.placeholder':
     '请选择组织机构',
+  'pages.setting.security.password_policy.form.subject_ids.position.placeholder':
+    '请选择岗位',
   'pages.setting.security.password_policy.form.subject_ids.required': '请选择范围对象',
   'pages.setting.security.password_policy.form.add_subject': '添加用户范围',
   'pages.setting.security.password_policy.form.remove_subject': '删除条件',

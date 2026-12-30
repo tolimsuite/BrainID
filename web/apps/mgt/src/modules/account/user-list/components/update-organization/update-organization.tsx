@@ -1,3 +1,4 @@
+import type { OrganizationResult } from '@brainid/api-client';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { omit } from '@brainid/site-utils';
 import { ProForm, ProFormSelect, ProFormText } from '@ant-design/pro-components';
@@ -7,6 +8,12 @@ import type { ReactElement } from 'react';
 import { createStyles } from 'antd-style';
 
 import { getOrganization } from '../../requests';
+import {
+  CustomFieldFormItems,
+  customFieldsToFormValues,
+  normalizeCustomFieldsForUpdate,
+  useCustomFieldDefinitions
+} from '@/components/custom-fields';
 import type { OrganizationFormValues } from '../create-organization/data';
 import type { UpdateOrganizationFormProps } from './data';
 
@@ -29,16 +36,28 @@ export const UpdateOrganization = ({
   const t = useTranslation();
   const [submitLoading, setSubmitLoading] = useState(false);
   const [getOrganizationLoading, setGetOrganizationLoading] = useState(false);
+  const [loadedOrganization, setLoadedOrganization] = useState<OrganizationResult>();
   const [form] = Form.useForm<OrganizationFormValues>();
+  const { definitions: customFieldDefinitions, loading: customFieldsLoading } =
+    useCustomFieldDefinitions('ORGANIZATION');
   const { styles } = useStyle();
 
   useEffect(() => {
     if (visible && currentNode) {
       setGetOrganizationLoading(true);
+      setLoadedOrganization(undefined);
       void getOrganization(currentNode)
         .then((result) => {
           if (result) {
-            form.setFieldsValue(omit(result, 'displayPath', 'remark') as unknown as OrganizationFormValues);
+            setLoadedOrganization(result);
+            form.setFieldsValue(
+              omit(
+                result,
+                'displayPath',
+                'remark',
+                'customFields'
+              ) as unknown as OrganizationFormValues
+            );
           }
         })
         .catch(() => undefined)
@@ -48,10 +67,23 @@ export const UpdateOrganization = ({
     }
   }, [currentNode, visible, form]);
 
+  useEffect(() => {
+    if (!visible || !loadedOrganization) {
+      return;
+    }
+    form.setFieldsValue({
+      customFields: customFieldsToFormValues(
+        loadedOrganization.customFields,
+        customFieldDefinitions
+      )
+    });
+  }, [visible, loadedOrganization, customFieldDefinitions, form]);
+
   const cancel = (): void => {
     if (onCancel) {
       onCancel();
     }
+    setLoadedOrganization(undefined);
     form.resetFields();
   };
 
@@ -84,7 +116,12 @@ export const UpdateOrganization = ({
                 name: values.name,
                 type: values.type,
                 order: values.order,
-                desc: values.desc
+                desc: values.desc,
+                customFields: normalizeCustomFieldsForUpdate(
+                  values.customFields,
+                  loadedOrganization?.customFields,
+                  customFieldDefinitions
+                )
               });
               setSubmitLoading(false);
             }}
@@ -94,7 +131,7 @@ export const UpdateOrganization = ({
         </Space>
       }
     >
-      <Spin spinning={submitLoading || getOrganizationLoading}>
+      <Spin spinning={submitLoading || getOrganizationLoading || customFieldsLoading}>
         <Form
           labelAlign="right"
           layout="horizontal"
@@ -162,6 +199,7 @@ export const UpdateOrganization = ({
           >
             <Input.TextArea autoComplete="off" />
           </ProForm.Item>
+          <CustomFieldFormItems definitions={customFieldDefinitions} scope="ORGANIZATION" />
         </Form>
       </Spin>
     </Drawer>

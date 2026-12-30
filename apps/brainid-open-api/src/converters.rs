@@ -129,6 +129,7 @@ pub fn org_create_param_to_entity(param: &OrganizationCreateParam) -> Organizati
         leaf: Some(true),
         enabled: Some(param.enabled.unwrap_or(true)),
         order: Some(parse_order(param.order.as_deref())),
+        custom_fields: param.custom_fields.clone(),
         ..OrganizationEntity::default()
     }
 }
@@ -144,6 +145,7 @@ pub fn org_update_param_to_entity(param: &OrganizationUpdateParam) -> Organizati
         r#type: param.r#type,
         order: Some(parse_order(param.order.as_deref())),
         enabled: param.enabled,
+        custom_fields: param.custom_fields.clone(),
         ..OrganizationEntity::default()
     }
 }
@@ -157,6 +159,7 @@ pub fn organization_to_result(entity: &OrganizationEntity) -> OrganizationResult
         order: entity.order.map(|order| order.to_string()),
         r#type: entity.r#type,
         remark: entity.base.remark.clone(),
+        custom_fields: Some(entity.custom_fields.clone().unwrap_or_default()),
     }
 }
 
@@ -291,6 +294,9 @@ pub fn user_to_result(
                 .map(|value| value.to_string())
                 .unwrap_or_else(|| "0".to_string()),
         ),
+        custom_fields: Some(brainid_core::custom_field::parse_custom_fields(
+            user.expand.as_deref(),
+        )),
         ..UserResult::default()
     };
     if let Some(detail) = detail {
@@ -432,6 +438,7 @@ mod tests {
             desc: Some("note".to_string()),
             order: None,
             enabled: None,
+            custom_fields: None,
         };
         let entity = org_create_param_to_entity(&param);
         assert_eq!(entity.name.as_deref(), Some("Engineering"));
@@ -463,6 +470,7 @@ mod tests {
             desc: None,
             order: Some("10".to_string()),
             enabled: Some(false),
+            custom_fields: None,
         };
         let entity = org_update_param_to_entity(&update);
         assert_eq!(entity.base.id.as_deref(), Some("organization-id"));

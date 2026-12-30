@@ -281,6 +281,15 @@ pub fn organization_from_row(
     use brainid_communal::entity::account::OrganizationEntity;
     use brainid_communal::enums::account::OrganizationType;
     let kind: Option<String> = row.try_get("type_")?;
+    let raw_custom_fields: Option<String> = row.try_get("custom_fields")?;
+    let custom_fields = match raw_custom_fields {
+        Some(raw) if !raw.trim().is_empty() && !raw.trim().eq_ignore_ascii_case("null") => {
+            let map: serde_json::Map<String, serde_json::Value> =
+                serde_json::from_str(&raw).map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
+            if map.is_empty() { None } else { Some(map) }
+        }
+        _ => None,
+    };
     Ok(OrganizationEntity {
         base: brainid_support::repository::base::BaseEntity {
             id: row.try_get("id_")?,
@@ -302,6 +311,7 @@ pub fn organization_from_row(
         order: row.try_get("order_")?,
         leaf: row.try_get("is_leaf")?,
         enabled: row.try_get("is_enabled")?,
+        custom_fields,
     })
 }
 
@@ -339,4 +349,4 @@ pub const USER_COLUMNS: &str = "id_, username_, password_, email_, phone_, phone
 
 pub const USER_DETAIL_COLUMNS: &str = "id_, user_id, id_type, id_card, website_, address_, create_by, update_by, remark_, create_time, update_time";
 
-pub const ORGANIZATION_COLUMNS: &str = "id_, name_, code_, type_, parent_id, path_, display_path, external_id, data_origin, identity_source_id, is_leaf, is_enabled, order_, create_by, update_by, remark_, create_time, update_time";
+pub const ORGANIZATION_COLUMNS: &str = "id_, name_, code_, type_, parent_id, path_, display_path, external_id, data_origin, identity_source_id, is_leaf, is_enabled, order_, create_by, update_by, remark_, create_time, update_time, custom_fields";

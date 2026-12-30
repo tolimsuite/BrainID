@@ -14,7 +14,12 @@ interface SubjectRowProps {
   onRemove: () => void;
 }
 
-const SUBJECT_TYPES: PasswordPolicySubjectType[] = ['USER', 'USER_GROUP', 'ORGANIZATION'];
+const SUBJECT_TYPES: PasswordPolicySubjectType[] = [
+  'USER',
+  'USER_GROUP',
+  'ORGANIZATION',
+  'POSITION'
+];
 
 export const SubjectRow = ({ form, index, onRemove }: SubjectRowProps): ReactElement => {
   const t = useTranslation();

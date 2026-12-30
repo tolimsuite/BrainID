@@ -2,6 +2,8 @@ import userDetailLocales from '../../modules/account/user-detail/locales/zh-CN';
 import userGroupDetailLocales from '../../modules/account/user-group-detail/locales/zh-CN';
 import userGroupListLocales from '../../modules/account/user-group-list/locales/zh-CN';
 import userGroupRuleLocales from '../../modules/account/user-group-rule/locales/zh-CN';
+import positionLocales from '../../modules/account/position/locales/zh-CN';
+import customFieldLocales from '../../modules/account/custom-field/locales/zh-CN';
 import identitySourceDetailLocales from '../../modules/account/identity-source-detail/locales/zh-CN';
 import identitySourceListLocales from '../../modules/account/identity-source-list/locales/zh-CN';
 import identityProviderLocales from '../../modules/authn/identity-provider/locales/zh-CN';
@@ -23,12 +25,16 @@ import storageSettingLocales from '../../modules/setting/storage/locales/zh-CN';
 import systemSettingLocales from '../../modules/setting/system/locales/zh-CN';
 import userListLocales from '../../modules/account/user-list/locales/zh-CN';
 import resetPasswordLocales from '../../modules/reset-password/locales/zh-CN';
+import customFieldsComponentLocales from '../../components/custom-fields/locales/zh-CN';
 
 export default {
   ...userListLocales,
+  ...customFieldsComponentLocales,
   ...userDetailLocales,
   ...userGroupListLocales,
   ...userGroupRuleLocales,
+  ...positionLocales,
+  ...customFieldLocales,
   ...userGroupDetailLocales,
   ...identitySourceListLocales,
   ...identitySourceDetailLocales,
@@ -75,6 +81,8 @@ export default {
   'menu.dashboard': '总览',
   'menu.account.user-group': '用户组管理',
   'menu.account.user-group.detail': '用户组详情',
+  'menu.account.position': '岗位管理',
+  'menu.account.custom-field': '扩展字段',
   'menu.account.identity-source.detail': '身份源详情',
   'app.detail': '详情',
   'app.create': '创建',

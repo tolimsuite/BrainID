@@ -12,7 +12,7 @@
 - **Open API 客户端**：应用 token 获取/缓存/401 自动刷新/自省/吊销/轮换 + 通用鉴权请求
 - **框架适配**：JDK `HttpServer`、Jakarta Servlet 6、Spring Boot 3.5 自动配置
 
-坐标：group `cn.tolim.brainid`，artifact `oapi-sdk-java`，version `0.1.12`。根包名：`cn.tolim.brainid.oapi.sdk`。
+坐标：group `cn.tolim.brainid`，artifact `oapi-sdk-java`，version `0.1.13`。根包名：`cn.tolim.brainid.oapi.sdk`。
 
 ## 目录结构
 
@@ -79,7 +79,7 @@ gradle test
 
 # 构建 jar
 ./gradlew jar
-# 产物：build/libs/oapi-sdk-java-0.1.12.jar
+# 产物：build/libs/oapi-sdk-java-0.1.13.jar
 ```
 
 测试报告位于 `build/reports/tests/test/index.html`。

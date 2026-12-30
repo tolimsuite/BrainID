@@ -47,6 +47,8 @@ export default {
   'pages.account.user_detail.user_info.create_time': 'Create Time',
   'pages.account.user_detail.user_info.update_time': 'Update Time',
   'pages.account.user_detail.user_info.remark': 'Remark',
+  'pages.account.user_detail.user_info.custom_fields': 'Custom Fields',
+  'pages.account.user_detail.user_info.positions': 'Positions',
   'pages.account.user_detail.user_info.account_bound': 'Bound Accounts',
   'pages.account.user_detail.login_audit.columns.app_name': 'Application',
   'pages.account.user_detail.login_audit.columns.client_ip': 'Client IP',

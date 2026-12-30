@@ -3,7 +3,8 @@ use brainid_communal::entity::account::query::UserListQuery;
 use brainid_communal::entity::account::row::UserRow as UserRecord;
 use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
 use brainid_communal::enums::UserStatus;
-use brainid_communal::enums::account::UserIdType;
+use brainid_communal::enums::account::{CustomFieldScope, UserIdType};
+use brainid_core::custom_field::{CustomFieldDefinition, load_custom_field_definitions};
 use brainid_support::repository::base::BaseEntity;
 use brainid_support::security::userdetails::UserType;
 use chrono::{NaiveDate, NaiveDateTime};
@@ -373,7 +374,7 @@ impl UserStore for SqlxUserStore {
 
     async fn insert_user(&self, user: &UserEntity) -> Result<(), sqlx::Error> {
         sqlx::query(
-            "INSERT INTO brainid_user (id_, username_, user_type, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, identity_source_id, email_verified, phone_verified, external_id, expire_date, status_, auth_total, last_update_password_time, create_by, update_by, remark_, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, FALSE)",
+            "INSERT INTO brainid_user (id_, username_, user_type, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, identity_source_id, email_verified, phone_verified, external_id, expire_date, status_, auth_total, last_update_password_time, create_by, update_by, remark_, expand_, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, FALSE)",
         )
         .bind(user.base.id.as_deref())
         .bind(user.username.as_deref())
@@ -397,6 +398,7 @@ impl UserStore for SqlxUserStore {
         .bind(AUDIT_USER)
         .bind(AUDIT_USER)
         .bind(user.base.remark.as_deref())
+        .bind(user.expand.as_deref())
         .bind(now())
         .bind(now())
         .execute(&self.pool)
@@ -406,7 +408,7 @@ impl UserStore for SqlxUserStore {
 
     async fn update_user(&self, user: &UserEntity) -> Result<(), sqlx::Error> {
         sqlx::query(
-            "UPDATE brainid_user SET email_ = $2, email_verified = $3, phone_ = $4, phone_area_code = $5, full_name = $6, nick_name = $7, avatar_ = $8, status_ = $9, expire_date = $10, remark_ = $11, update_by = $12, update_time = $13 WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+            "UPDATE brainid_user SET email_ = $2, email_verified = $3, phone_ = $4, phone_area_code = $5, full_name = $6, nick_name = $7, avatar_ = $8, status_ = $9, expire_date = $10, remark_ = $11, expand_ = $12, update_by = $13, update_time = $14 WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
         )
         .bind(user.base.id.as_deref())
         .bind(user.email.as_deref())
@@ -419,6 +421,7 @@ impl UserStore for SqlxUserStore {
         .bind(user.status.map(|value| value.code_str().to_string()))
         .bind(user.expire_date)
         .bind(user.base.remark.as_deref())
+        .bind(user.expand.as_deref())
         .bind(AUDIT_USER)
         .bind(now())
         .execute(&self.pool)
@@ -474,7 +477,7 @@ impl UserStore for SqlxUserStore {
     ) -> Result<(), sqlx::Error> {
         let mut tx = self.pool.begin().await?;
         sqlx::query(
-            "UPDATE brainid_user SET email_ = $2, email_verified = $3, phone_ = $4, phone_area_code = $5, full_name = $6, nick_name = $7, avatar_ = $8, status_ = $9, expire_date = $10, remark_ = $11, update_by = $12, update_time = $13 WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+            "UPDATE brainid_user SET email_ = $2, email_verified = $3, phone_ = $4, phone_area_code = $5, full_name = $6, nick_name = $7, avatar_ = $8, status_ = $9, expire_date = $10, remark_ = $11, expand_ = $12, update_by = $13, update_time = $14 WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
         )
         .bind(user.base.id.as_deref())
         .bind(user.email.as_deref())
@@ -487,6 +490,7 @@ impl UserStore for SqlxUserStore {
         .bind(user.status.map(|value| value.code_str().to_string()))
         .bind(user.expire_date)
         .bind(user.base.remark.as_deref())
+        .bind(user.expand.as_deref())
         .bind(AUDIT_USER)
         .bind(now())
         .execute(&mut *tx)
@@ -549,7 +553,7 @@ impl UserStore for SqlxUserStore {
     ) -> Result<(), sqlx::Error> {
         let mut tx = self.pool.begin().await?;
         sqlx::query(
-            "INSERT INTO brainid_user (id_, username_, user_type, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, identity_source_id, email_verified, phone_verified, external_id, expire_date, status_, auth_total, last_update_password_time, create_by, update_by, remark_, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, FALSE)",
+            "INSERT INTO brainid_user (id_, username_, user_type, password_, email_, phone_, phone_area_code, full_name, nick_name, avatar_, data_origin, identity_source_id, email_verified, phone_verified, external_id, expire_date, status_, auth_total, last_update_password_time, create_by, update_by, remark_, expand_, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, FALSE)",
         )
         .bind(user.base.id.as_deref())
         .bind(user.username.as_deref())
@@ -573,6 +577,7 @@ impl UserStore for SqlxUserStore {
         .bind(AUDIT_USER)
         .bind(AUDIT_USER)
         .bind(user.base.remark.as_deref())
+        .bind(user.expand.as_deref())
         .bind(now())
         .bind(now())
         .execute(&mut *tx)
@@ -673,5 +678,12 @@ impl UserStore for SqlxUserStore {
         .await?;
         tx.commit().await?;
         Ok(())
+    }
+
+    async fn load_custom_field_definitions(
+        &self,
+        scope: CustomFieldScope,
+    ) -> Result<Vec<CustomFieldDefinition>, sqlx::Error> {
+        load_custom_field_definitions(&self.pool, scope).await
     }
 }

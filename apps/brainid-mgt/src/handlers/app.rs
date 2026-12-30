@@ -723,7 +723,7 @@ fn application_loader(
     )
 }
 
-const POLICY_FROM: &str = "FROM brainid_app_access_policy a INNER JOIN brainid_app app ON a.app_id = app.id_ AND (app.is_deleted IS NULL OR app.is_deleted = FALSE) INNER JOIN (SELECT id_, name_ AS name FROM brainid_user_group WHERE (is_deleted IS NULL OR is_deleted = FALSE) UNION ALL SELECT id_, name_ AS name FROM brainid_organization WHERE (is_deleted IS NULL OR is_deleted = FALSE) UNION ALL SELECT id_, username_ AS name FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE)) subject ON a.subject_id = subject.id_ WHERE (a.is_deleted IS NULL OR a.is_deleted = FALSE)";
+const POLICY_FROM: &str = "FROM brainid_app_access_policy a INNER JOIN brainid_app app ON a.app_id = app.id_ AND (app.is_deleted IS NULL OR app.is_deleted = FALSE) INNER JOIN (SELECT id_, name_ AS name FROM brainid_user_group WHERE (is_deleted IS NULL OR is_deleted = FALSE) UNION ALL SELECT id_, name_ AS name FROM brainid_organization WHERE (is_deleted IS NULL OR is_deleted = FALSE) UNION ALL SELECT id_, username_ AS name FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) UNION ALL SELECT id_, name_ AS name FROM brainid_position WHERE (is_deleted IS NULL OR is_deleted = FALSE)) subject ON a.subject_id = subject.id_ WHERE (a.is_deleted IS NULL OR a.is_deleted = FALSE)";
 
 fn push_policy_filters(builder: &mut QueryBuilder<'_, Postgres>, query: &HashMap<String, String>) {
     if let Some(subject_type) = query

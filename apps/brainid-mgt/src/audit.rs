@@ -210,6 +210,44 @@ pub static SPECS: &[AuditSpec] = &[
         &["exceptionType", "userIds"],
         &["userIds"],
     ),
+    body_spec("POST", "/position/create", EventType::CreatePosition),
+    body_spec("PUT", "/position/update", EventType::UpdatePosition),
+    path_spec("DELETE", "/position/delete/{id}", EventType::DeletePosition),
+    path_spec("PUT", "/position/enable/{id}", EventType::EnablePosition),
+    path_spec("PUT", "/position/disable/{id}", EventType::DisablePosition),
+    spec(
+        "POST",
+        "/position/add_member/{id}",
+        EventType::AddPositionMember,
+        None,
+        &["userIds"],
+        &["userIds"],
+    ),
+    spec(
+        "DELETE",
+        "/position/remove_member/{id}",
+        EventType::RemovePositionMember,
+        None,
+        &["userIds"],
+        &["userIds"],
+    ),
+    body_spec("POST", "/custom_field/create", EventType::CreateCustomField),
+    body_spec("PUT", "/custom_field/update", EventType::UpdateCustomField),
+    path_spec(
+        "DELETE",
+        "/custom_field/delete/{id}",
+        EventType::DeleteCustomField,
+    ),
+    path_spec(
+        "PUT",
+        "/custom_field/enable/{id}",
+        EventType::EnableCustomField,
+    ),
+    path_spec(
+        "PUT",
+        "/custom_field/disable/{id}",
+        EventType::DisableCustomField,
+    ),
     body_spec("POST", "/app/create", EventType::AddApp),
     body_spec("PUT", "/app/update", EventType::UpdateApp),
     body_spec("PUT", "/app/save/config", EventType::UpdateApp),
@@ -573,6 +611,7 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
         &[
             "area",
             "code",
+            "customFields",
             "desc",
             "enabled",
             "externalId",
@@ -584,11 +623,20 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
     ),
     (
         "/organization/update",
-        &["desc", "enabled", "id", "name", "order", "type"],
+        &[
+            "customFields",
+            "desc",
+            "enabled",
+            "id",
+            "name",
+            "order",
+            "type",
+        ],
     ),
     (
         "/user/create",
         &[
+            "customFields",
             "email",
             "expireDate",
             "fullName",
@@ -606,6 +654,7 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
         &[
             "address",
             "avatar",
+            "customFields",
             "email",
             "expireDate",
             "fullName",
@@ -631,6 +680,41 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
     (
         "/user_group/exception/add/{id}",
         &["exceptionType", "userIds"],
+    ),
+    (
+        "/position/create",
+        &["code", "enabled", "name", "remark", "sort"],
+    ),
+    (
+        "/position/update",
+        &["code", "enabled", "id", "name", "remark", "sort"],
+    ),
+    (
+        "/custom_field/create",
+        &[
+            "enabled",
+            "fieldType",
+            "key",
+            "label",
+            "options",
+            "remark",
+            "required",
+            "scope",
+            "sort",
+        ],
+    ),
+    (
+        "/custom_field/update",
+        &[
+            "enabled",
+            "fieldType",
+            "id",
+            "label",
+            "options",
+            "remark",
+            "required",
+            "sort",
+        ],
     ),
     (
         "/app/create",
@@ -1420,6 +1504,33 @@ async fn failure_content_suffix(
                 return Some(description.to_string());
             }
         }
+        EventType::DeletePosition => {
+            if message_is("error.mgt.position.not_found")
+                || message_is("error.mgt.position.delete_contains_users")
+            {
+                return Some(description.to_string());
+            }
+        }
+        EventType::AddPositionMember | EventType::RemovePositionMember => {
+            if message_is("error.mgt.position.not_found")
+                || message_is("error.mgt.position.member_not_found")
+            {
+                return Some(description.to_string());
+            }
+        }
+        EventType::CreateCustomField => {
+            if message_is("error.mgt.custom_field.key_exists") {
+                return Some(description.to_string());
+            }
+        }
+        EventType::UpdateCustomField
+        | EventType::DeleteCustomField
+        | EventType::EnableCustomField
+        | EventType::DisableCustomField => {
+            if message_is("error.mgt.custom_field.not_found") {
+                return Some(description.to_string());
+            }
+        }
         EventType::DeleteIdp | EventType::EnableIdp | EventType::DisableIdp => {
             if message_is("error.mgt.identity_provider.delete_failed_not_found") {
                 return Some(description.to_string());
@@ -1861,6 +1972,128 @@ async fn resolve_targets(
             .flatten();
             id.map(|id| vec![target(id, name, TargetType::UserGroup)])
                 .unwrap_or_default()
+        }
+        EventType::CreatePosition => {
+            let Some(code) = value_string(body, "code") else {
+                return Vec::new();
+            };
+            let id = sqlx::query_scalar::<_, String>(
+                "SELECT id_ FROM brainid_position WHERE code_ = $1 ORDER BY create_time DESC LIMIT 1",
+            )
+            .bind(&code)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten();
+            let name = value_string(body, "name").unwrap_or_default();
+            id.map(|id| vec![target(id, name, TargetType::Position)])
+                .unwrap_or_default()
+        }
+        EventType::UpdatePosition => {
+            let Some(id) = value_string(body, "id") else {
+                return Vec::new();
+            };
+            let name = value_string(body, "name")
+                .or(query_name(
+                    pool,
+                    "SELECT name_ FROM brainid_position WHERE id_ = $1",
+                    &id,
+                )
+                .await)
+                .unwrap_or_default();
+            vec![target(id, name, TargetType::Position)]
+        }
+        EventType::DeletePosition | EventType::EnablePosition | EventType::DisablePosition => {
+            let Some(id) = path_id() else {
+                return Vec::new();
+            };
+            let name = query_name(
+                pool,
+                "SELECT name_ FROM brainid_position WHERE id_ = $1",
+                &id,
+            )
+            .await
+            .unwrap_or_default();
+            vec![target(id, name, TargetType::Position)]
+        }
+        EventType::AddPositionMember | EventType::RemovePositionMember => {
+            let Some(position_id) = path_id() else {
+                return Vec::new();
+            };
+            let mut targets = Vec::new();
+            if let Some(raw) = query.get("userIds") {
+                for user_id in raw
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                {
+                    if let Some(full_name) = query_name(
+                        pool,
+                        "SELECT COALESCE(full_name, username_) FROM brainid_user WHERE id_ = $1",
+                        user_id,
+                    )
+                    .await
+                    {
+                        targets.push(target(user_id.to_string(), full_name, TargetType::User));
+                    }
+                }
+            }
+            let position_name = query_name(
+                pool,
+                "SELECT name_ FROM brainid_position WHERE id_ = $1",
+                &position_id,
+            )
+            .await
+            .unwrap_or_default();
+            targets.push(target(position_id, position_name, TargetType::Position));
+            targets
+        }
+        EventType::CreateCustomField => {
+            let Some(key) = value_string(body, "key") else {
+                return Vec::new();
+            };
+            let scope = value_string(body, "scope").unwrap_or_default();
+            let id = sqlx::query_scalar::<_, String>(
+                "SELECT id_ FROM brainid_custom_field WHERE scope = $1 AND field_key = $2 ORDER BY create_time DESC LIMIT 1",
+            )
+            .bind(&scope)
+            .bind(&key)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten();
+            let label = value_string(body, "label").unwrap_or_default();
+            id.map(|id| vec![target(id, label, TargetType::CustomField)])
+                .unwrap_or_default()
+        }
+        EventType::UpdateCustomField => {
+            let Some(id) = value_string(body, "id") else {
+                return Vec::new();
+            };
+            let label = value_string(body, "label")
+                .or(query_name(
+                    pool,
+                    "SELECT label_ FROM brainid_custom_field WHERE id_ = $1",
+                    &id,
+                )
+                .await)
+                .unwrap_or_default();
+            vec![target(id, label, TargetType::CustomField)]
+        }
+        EventType::DeleteCustomField
+        | EventType::EnableCustomField
+        | EventType::DisableCustomField => {
+            let Some(id) = path_id() else {
+                return Vec::new();
+            };
+            let label = query_name(
+                pool,
+                "SELECT label_ FROM brainid_custom_field WHERE id_ = $1",
+                &id,
+            )
+            .await
+            .unwrap_or_default();
+            vec![target(id, label, TargetType::CustomField)]
         }
         EventType::UpdateUserGroup
         | EventType::UpdateUserDynamicGroup
@@ -2361,6 +2594,15 @@ async fn subject_target(pool: &PgPool, subject_type: &str, subject_id: &str) -> 
                 TargetType::Organization,
             ))
         }
+        "POSITION" => {
+            let name = query_name(
+                pool,
+                "SELECT name_ FROM brainid_position WHERE id_ = $1",
+                subject_id,
+            )
+            .await?;
+            Some(target(subject_id.to_string(), name, TargetType::Position))
+        }
         _ => None,
     }
 }
@@ -2460,7 +2702,7 @@ mod tests {
 
     #[test]
     fn every_legacy_audit_route_has_a_spec() {
-        assert_eq!(SPECS.len(), 102);
+        assert_eq!(SPECS.len(), 114);
         assert_eq!(
             find_spec("POST", "/apis/brainid.tolim.cn/v1/setting/system/save")
                 .map(|spec| spec.event_type),
@@ -2506,6 +2748,57 @@ mod tests {
             .map(|spec| spec.event_type),
             Some(EventType::UpdateUserDynamicGroup)
         );
+    }
+
+    #[test]
+    fn position_and_custom_field_routes_have_audit_specs() {
+        let cases = [
+            ("POST", "/position/create", EventType::CreatePosition),
+            ("PUT", "/position/update", EventType::UpdatePosition),
+            ("DELETE", "/position/delete/{id}", EventType::DeletePosition),
+            ("PUT", "/position/enable/{id}", EventType::EnablePosition),
+            ("PUT", "/position/disable/{id}", EventType::DisablePosition),
+            (
+                "POST",
+                "/position/add_member/{id}",
+                EventType::AddPositionMember,
+            ),
+            (
+                "DELETE",
+                "/position/remove_member/{id}",
+                EventType::RemovePositionMember,
+            ),
+            ("POST", "/custom_field/create", EventType::CreateCustomField),
+            ("PUT", "/custom_field/update", EventType::UpdateCustomField),
+            (
+                "DELETE",
+                "/custom_field/delete/{id}",
+                EventType::DeleteCustomField,
+            ),
+            (
+                "PUT",
+                "/custom_field/enable/{id}",
+                EventType::EnableCustomField,
+            ),
+            (
+                "PUT",
+                "/custom_field/disable/{id}",
+                EventType::DisableCustomField,
+            ),
+        ];
+        for (method, suffix, expected) in cases {
+            let path = format!("{API_PREFIX}{suffix}");
+            assert_eq!(
+                find_spec(method, &path).map(|spec| spec.event_type),
+                Some(expected),
+                "{method} {path}"
+            );
+        }
+        let spec = find_spec("POST", &format!("{API_PREFIX}/position/add_member/{{id}}")).unwrap();
+        let path = extract_path_params(spec.path, &format!("{API_PREFIX}/position/add_member/p-1"));
+        let query = parse_query(Some("userIds=u1,u2"));
+        let params = build_parameters(spec, &path, &query, None);
+        assert_eq!(params["userIds"], serde_json::json!(["u1", "u2"]));
     }
 
     #[test]

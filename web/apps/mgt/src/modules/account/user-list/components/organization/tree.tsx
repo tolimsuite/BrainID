@@ -328,7 +328,8 @@ export const OrganizationTree = ({ onSelect }: OrgTreeProps): ReactElement => {
                 code: formData.code,
                 type: formData.type as 'group' | 'company' | 'department' | 'unit',
                 order: formData.order !== undefined ? String(formData.order) : undefined,
-                desc: formData.desc
+                desc: formData.desc,
+                customFields: formData.customFields
               });
               if (success) {
                 message.success(t('app.create_success'));
@@ -355,7 +356,8 @@ export const OrganizationTree = ({ onSelect }: OrgTreeProps): ReactElement => {
                   name: formData.name as string,
                   type: formData.type as 'group' | 'company' | 'department' | 'unit',
                   order: formData.order !== undefined ? String(formData.order) : undefined,
-                  desc: formData.desc
+                  desc: formData.desc,
+                  customFields: formData.customFields
                 });
                 if (success) {
                   message.success(t('app.edit_success'));

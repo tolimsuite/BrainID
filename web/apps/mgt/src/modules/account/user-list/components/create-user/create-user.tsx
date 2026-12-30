@@ -19,6 +19,11 @@ import dayjs from 'dayjs';
 
 import { USER_DRAWER_FORM_ITEM_LAYOUT } from '../../constant';
 import { createUser, passwordGenerate, userParamCheck } from '../../requests';
+import {
+  CustomFieldFormItems,
+  normalizeCustomFieldsForSubmit,
+  useCustomFieldDefinitions
+} from '@/components/custom-fields';
 import { phoneIsValidNumber } from '@/utils/validators';
 import type { CreateUserProps } from './data';
 
@@ -34,6 +39,7 @@ interface CreateUserFormValues {
   email?: string;
   expireDate?: Dayjs;
   remark?: string;
+  customFields?: Record<string, unknown>;
   passwordInitializeConfig?: {
     enableNotice?: boolean;
     noticeChannels?: ('mail' | 'sms')[];
@@ -60,6 +66,8 @@ export const CreateUser = ({
   const { message } = App.useApp();
   const [form] = Form.useForm<CreateUserFormValues>();
   const [submitLoading, setSubmitLoading] = useState(false);
+  const { definitions: customFieldDefinitions, loading: customFieldsLoading } =
+    useCustomFieldDefinitions('USER');
   const { styles } = useStyle();
 
   const disabledDate: RangePickerProps['disabledDate'] = (current) =>
@@ -102,6 +110,7 @@ export const CreateUser = ({
       email: values.email,
       expireDate: values.expireDate ? values.expireDate.format('YYYY-MM-DD') : undefined,
       remark: values.remark,
+      customFields: normalizeCustomFieldsForSubmit(values.customFields, customFieldDefinitions),
       passwordInitializeConfig: values.passwordInitializeConfig
     };
     try {
@@ -152,7 +161,7 @@ export const CreateUser = ({
       }
       destroyOnHidden
     >
-      <Spin spinning={submitLoading}>
+      <Spin spinning={submitLoading || customFieldsLoading}>
         <Form
           labelAlign="right"
           layout="horizontal"
@@ -408,6 +417,7 @@ export const CreateUser = ({
               showCount: true
             }}
           />
+          <CustomFieldFormItems definitions={customFieldDefinitions} scope="USER" />
         </Form>
       </Spin>
     </Drawer>

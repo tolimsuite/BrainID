@@ -2,8 +2,13 @@ use async_trait::async_trait;
 use brainid_communal::entity::account::query::UserListQuery;
 use brainid_communal::entity::account::row::UserRow;
 use brainid_communal::entity::account::{UserDetailEntity, UserEntity};
+use brainid_communal::enums::account::CustomFieldScope;
 use brainid_communal::enums::app::OpenApiScope;
 use brainid_communal::enums::{CheckValidityType, MessageNoticeChannel, UserStatus};
+use brainid_communal::validation::ValidationViolation;
+use brainid_core::custom_field::{
+    CustomFieldDefinition, serialize_custom_fields, validate_and_merge_custom_fields,
+};
 use brainid_core::user_group::DynamicGroupError;
 use brainid_support::i18n::Messages;
 use brainid_support::repository::page::PageModel;
@@ -81,6 +86,10 @@ pub trait UserStore: Send + Sync {
     ) -> Result<(), sqlx::Error>;
     async fn soft_delete_group_members_by_user_id(&self, user_id: &str) -> Result<(), sqlx::Error>;
     async fn soft_delete_user_with_relations(&self, id: &str) -> Result<(), sqlx::Error>;
+    async fn load_custom_field_definitions(
+        &self,
+        scope: CustomFieldScope,
+    ) -> Result<Vec<CustomFieldDefinition>, sqlx::Error>;
 }
 
 #[async_trait]
@@ -111,6 +120,13 @@ pub struct UserService<'a> {
     pub password_encoder: &'a dyn PasswordEncoder,
     pub password_policy: &'a dyn PasswordPolicy,
     pub dynamic_groups: &'a dyn DynamicGroupRefresher,
+}
+
+fn custom_fields_validation_error() -> ServiceError {
+    ServiceError::Validation(vec![ValidationViolation::new(
+        "customFields",
+        "validation.open_api.custom_fields_invalid",
+    )])
 }
 
 impl UserService<'_> {
@@ -187,6 +203,20 @@ impl UserService<'_> {
             return Err(OpenApiStatus::UsernameAlreadyExist.into());
         }
         let mut user = user_create_param_to_user_entity(param, self.password_encoder)?;
+        let definitions = self
+            .store
+            .load_custom_field_definitions(CustomFieldScope::User)
+            .await?;
+        let custom_fields = validate_and_merge_custom_fields(
+            None,
+            param.custom_fields.as_ref(),
+            &definitions,
+            true,
+        )
+        .map_err(|_| custom_fields_validation_error())?;
+        if !custom_fields.is_empty() {
+            user.expand = Some(serialize_custom_fields(&custom_fields));
+        }
         self.password_policy
             .validate(&user, param.password.as_deref().unwrap_or_default())
             .await?;
@@ -263,6 +293,24 @@ impl UserService<'_> {
         }
         let source = user_update_param_to_user_entity(param)?;
         merge_user_entity(&mut user, &source);
+        if param.custom_fields.is_some() {
+            let definitions = self
+                .store
+                .load_custom_field_definitions(CustomFieldScope::User)
+                .await?;
+            let merged_fields = validate_and_merge_custom_fields(
+                user.expand.as_deref(),
+                param.custom_fields.as_ref(),
+                &definitions,
+                true,
+            )
+            .map_err(|_| custom_fields_validation_error())?;
+            user.expand = if merged_fields.is_empty() {
+                None
+            } else {
+                Some(serialize_custom_fields(&merged_fields))
+            };
+        }
         if user.status == Some(UserStatus::ExpiredLocked)
             && user
                 .expire_date
@@ -582,6 +630,7 @@ mod tests {
         list_result: Option<Paged<UserRow>>,
         find_calls: Vec<String>,
         fail_atomic_write: bool,
+        custom_field_definitions: Vec<CustomFieldDefinition>,
     }
 
     #[derive(Default)]
@@ -865,6 +914,13 @@ mod tests {
                 .retain(|(_, member_user)| member_user != id);
             Ok(())
         }
+
+        async fn load_custom_field_definitions(
+            &self,
+            _scope: CustomFieldScope,
+        ) -> Result<Vec<CustomFieldDefinition>, sqlx::Error> {
+            Ok(self.state.lock().unwrap().custom_field_definitions.clone())
+        }
     }
 
     fn user(id: &str, user_type: UserType) -> UserEntity {
@@ -890,6 +946,7 @@ mod tests {
             nick_name: None,
             remark: None,
             expire_date: None,
+            custom_fields: None,
             password_initialize_config: None,
         }
     }
@@ -1553,6 +1610,100 @@ mod tests {
             ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::NoMobileOrEmail
         ));
         assert_eq!(refresher.calls(), 0);
+    }
+
+    #[tokio::test]
+    async fn create_user_validates_and_persists_custom_fields() {
+        let store = FakeStore::default();
+        {
+            let mut state = store.state.lock().unwrap();
+            state.organizations.push("org-1".to_string());
+            state.custom_field_definitions = vec![CustomFieldDefinition {
+                key: "employee_no".to_string(),
+                label: "Employee number".to_string(),
+                field_type: brainid_communal::enums::account::CustomFieldType::Text,
+                required: true,
+                options: Vec::new(),
+                enabled: true,
+            }];
+        }
+        let access = read_access();
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let service = service(&store, &access, &encoder, &policy);
+        let mut param = create_param("org-1", Some("alice@example.com"));
+        param.custom_fields = Some(
+            serde_json::json!({"employee_no": "E-1"})
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        service.create_user(&param).await.unwrap();
+        let state = store.state.lock().unwrap();
+        let expand = state.inserted_users[0].expand.as_deref();
+        assert_eq!(
+            brainid_core::custom_field::parse_custom_fields(expand).get("employee_no"),
+            Some(&serde_json::json!("E-1"))
+        );
+    }
+
+    #[tokio::test]
+    async fn update_user_merges_custom_fields_and_rejects_unknown_keys() {
+        let store = FakeStore::default();
+        {
+            let mut state = store.state.lock().unwrap();
+            let mut existing = user("user-1", UserType::user());
+            existing.expand = Some(r#"{"legacy":"keep"}"#.to_string());
+            state.users.push(existing);
+            state.custom_field_definitions = vec![CustomFieldDefinition {
+                key: "employee_no".to_string(),
+                label: "Employee number".to_string(),
+                field_type: brainid_communal::enums::account::CustomFieldType::Text,
+                required: false,
+                options: Vec::new(),
+                enabled: true,
+            }];
+        }
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let service = service(&store, &access, &encoder, &policy);
+        let invalid = UserUpdateParam {
+            id: Some("user-1".to_string()),
+            full_name: Some("Alice".to_string()),
+            custom_fields: Some(
+                serde_json::json!({"unknown": "x"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ),
+            ..UserUpdateParam::default()
+        };
+        let error = service.update_user(&invalid).await.unwrap_err();
+        assert!(matches!(
+            error,
+            ServiceError::Validation(violations)
+                if violations.len() == 1
+                    && violations[0].message_key() == "validation.open_api.custom_fields_invalid"
+        ));
+        let valid = UserUpdateParam {
+            id: Some("user-1".to_string()),
+            full_name: Some("Alice".to_string()),
+            custom_fields: Some(
+                serde_json::json!({"employee_no": "E-2"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ),
+            ..UserUpdateParam::default()
+        };
+        service.update_user(&valid).await.unwrap();
+        let state = store.state.lock().unwrap();
+        let fields = brainid_core::custom_field::parse_custom_fields(
+            state.updated_users[0].expand.as_deref(),
+        );
+        assert_eq!(fields.get("legacy"), Some(&serde_json::json!("keep")));
+        assert_eq!(fields.get("employee_no"), Some(&serde_json::json!("E-2")));
     }
 
     #[tokio::test]

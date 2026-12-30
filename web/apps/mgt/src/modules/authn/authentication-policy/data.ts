@@ -6,7 +6,7 @@ export type PolicyEffect = NonNullable<AuthenticationPolicyResult['effect']>;
 export type PolicyUserScope = NonNullable<AuthenticationPolicyResult['userScope']>;
 export type PolicyTimeScope = NonNullable<AuthenticationPolicyResult['timeScope']>;
 export type PolicyRegionScope = NonNullable<AuthenticationPolicyResult['regionScope']>;
-export type PolicySubjectType = 'USER' | 'USER_GROUP' | 'ORGANIZATION';
+export type PolicySubjectType = 'USER' | 'USER_GROUP' | 'ORGANIZATION' | 'POSITION';
 export type PolicyMfaMethod = 'SMS' | 'EMAIL' | 'OTP';
 
 export const POLICY_MFA_METHODS: PolicyMfaMethod[] = ['SMS', 'EMAIL', 'OTP'];

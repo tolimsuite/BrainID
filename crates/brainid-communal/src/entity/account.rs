@@ -26,6 +26,7 @@ pub struct OrganizationEntity {
     pub order: Option<i64>,
     pub leaf: Option<bool>,
     pub enabled: Option<bool>,
+    pub custom_fields: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -143,6 +144,27 @@ pub struct UserGroupMemberEntity {
     #[serde(flatten)]
     pub base: BaseEntity,
     pub group_id: Option<String>,
+    pub user_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PositionEntity {
+    #[serde(flatten)]
+    pub base: BaseEntity,
+    pub name: Option<String>,
+    pub code: Option<String>,
+    pub sort: Option<i32>,
+    pub enabled: bool,
+    pub member_count: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PositionMemberEntity {
+    #[serde(flatten)]
+    pub base: BaseEntity,
+    pub position_id: Option<String>,
     pub user_id: Option<String>,
 }
 

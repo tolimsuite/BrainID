@@ -56,6 +56,10 @@ pub fn user_result(user: &UserEntity, detail: Option<&UserDetailEntity>) -> User
         create_time: user.base.create_time,
         update_time: user.base.update_time,
         remark: user.base.remark.clone(),
+        custom_fields: Some(brainid_core::custom_field::parse_custom_fields(
+            user.expand.as_deref(),
+        )),
+        positions: None,
     }
 }
 
@@ -316,6 +320,7 @@ pub fn organization_create_entity(
         data_origin: Some("input".to_string()),
         leaf: Some(true),
         enabled: Some(true),
+        custom_fields: param.custom_fields.clone(),
         ..OrganizationEntity::default()
     }
 }
@@ -357,6 +362,9 @@ pub fn organization_update_entity(
     }
     if let Some(enabled) = param.enabled {
         entity.enabled = Some(enabled);
+    }
+    if param.custom_fields.is_some() {
+        entity.custom_fields = param.custom_fields.clone();
     }
     entity.base.update_time = Some(now);
     entity.base.update_by = updated_by;
@@ -435,6 +443,7 @@ pub fn organization_result(entity: &OrganizationEntity) -> OrganizationResult {
         order: entity.order.map(|value| value.to_string()),
         r#type: entity.r#type,
         remark: entity.base.remark.clone(),
+        custom_fields: Some(entity.custom_fields.clone().unwrap_or_default()),
     }
 }
 

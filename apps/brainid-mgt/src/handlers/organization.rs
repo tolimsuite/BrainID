@@ -5,6 +5,11 @@ use axum::response::Response;
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use brainid_communal::entity::account::OrganizationEntity;
+use brainid_communal::enums::account::CustomFieldScope;
+use brainid_core::custom_field::{
+    CustomFieldValueError, load_custom_field_definitions, serialize_custom_fields,
+    validate_and_merge_custom_fields,
+};
 use brainid_core::web::API_PREFIX;
 use brainid_support::constant::ROOT_NODE;
 use brainid_support::exception::BrainIdException;
@@ -25,6 +30,12 @@ fn actor(identity: &AdminIdentity) -> String {
         .clone()
         .or_else(|| identity.user_id.clone())
         .unwrap_or_else(|| "SYSTEM".to_string())
+}
+
+fn custom_field_value_error(error: CustomFieldValueError) -> ApiError {
+    ApiError(crate::services::setting::constraint_violation(&[
+        Messages::get(error.message_key(), &[error.key().to_string()]),
+    ]))
 }
 
 fn parse_ids(raw: Option<String>, key: &str) -> Vec<String> {
@@ -239,12 +250,23 @@ async fn org_create(
     let now = chrono::Utc::now().naive_utc();
     let actor = actor(&identity);
     let parent = load_org(&state.pool, param.parent_id.as_deref().unwrap_or_default()).await?;
+    let definitions =
+        load_custom_field_definitions(&state.pool, CustomFieldScope::Organization).await?;
+    let custom_fields =
+        validate_and_merge_custom_fields(None, param.custom_fields.as_ref(), &definitions, true)
+            .map_err(custom_field_value_error)?;
     let mut entity =
         svc::organization_create_entity(&param, id.clone(), external_id, now, Some(actor.clone()));
     svc::apply_parent_paths(&mut entity, parent.as_ref());
+    entity.custom_fields = Some(custom_fields);
+    let stored_custom_fields = entity
+        .custom_fields
+        .as_ref()
+        .filter(|fields| !fields.is_empty())
+        .map(serialize_custom_fields);
     let mut tx = state.pool.begin().await?;
     sqlx::query(
-        "INSERT INTO brainid_organization (id_, name_, code_, type_, parent_id, path_, display_path, external_id, data_origin, is_leaf, is_enabled, order_, create_by, update_by, remark_, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        "INSERT INTO brainid_organization (id_, name_, code_, type_, parent_id, path_, display_path, external_id, data_origin, is_leaf, is_enabled, order_, create_by, update_by, remark_, custom_fields, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $15, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
     )
     .bind(&id)
     .bind(entity.name.clone())
@@ -260,6 +282,7 @@ async fn org_create(
     .bind(entity.order)
     .bind(&actor)
     .bind(entity.base.remark.clone())
+    .bind(stored_custom_fields.as_deref())
     .execute(&mut *tx)
     .await?;
     if parent
@@ -306,6 +329,26 @@ async fn org_update(
         let new_name = param.name.clone().unwrap_or_default();
         entities = svc::update_subtree_display_paths(&entities, &id, &new_name);
     }
+    let validated_custom_fields = if param.custom_fields.is_some() {
+        let definitions =
+            load_custom_field_definitions(&state.pool, CustomFieldScope::Organization).await?;
+        let existing_raw =
+            serialize_custom_fields(&previous.custom_fields.clone().unwrap_or_default());
+        let merged_fields = validate_and_merge_custom_fields(
+            Some(&existing_raw),
+            param.custom_fields.as_ref(),
+            &definitions,
+            true,
+        )
+        .map_err(custom_field_value_error)?;
+        Some(if merged_fields.is_empty() {
+            None
+        } else {
+            Some(merged_fields)
+        })
+    } else {
+        None
+    };
     let mut tx = state.pool.begin().await?;
     for entity in &entities {
         if let Some(entity_id) = &entity.base.id {
@@ -323,8 +366,16 @@ async fn org_update(
         .iter()
         .find(|entity| entity.base.id.as_deref() == Some(id.as_str()))
         .and_then(|entity| entity.display_path.clone());
+    if let Some(validated_custom_fields) = validated_custom_fields {
+        merged.custom_fields = validated_custom_fields;
+    }
+    let stored_custom_fields = merged
+        .custom_fields
+        .as_ref()
+        .filter(|fields| !fields.is_empty())
+        .map(serialize_custom_fields);
     sqlx::query(
-        "UPDATE brainid_organization SET name_ = $1, type_ = $2, order_ = $3, is_enabled = $4, remark_ = $5, display_path = $6, update_by = $7, update_time = CURRENT_TIMESTAMP WHERE id_ = $8",
+        "UPDATE brainid_organization SET name_ = $1, type_ = $2, order_ = $3, is_enabled = $4, remark_ = $5, display_path = $6, custom_fields = $7, update_by = $8, update_time = CURRENT_TIMESTAMP WHERE id_ = $9",
     )
     .bind(merged.name.clone())
     .bind(merged.r#type.map(|kind| kind.code_str()))
@@ -332,6 +383,7 @@ async fn org_update(
     .bind(merged.enabled)
     .bind(merged.base.remark.clone())
     .bind(merged.display_path.clone())
+    .bind(stored_custom_fields.as_deref())
     .bind(&actor)
     .bind(&id)
     .execute(&mut *tx)

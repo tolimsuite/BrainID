@@ -42,6 +42,12 @@ impl MgtResource {
     );
     pub const USER_GROUP_RESOURCE: Resource =
         Resource::new("brainid:event:resource:user_group", "User group management");
+    pub const POSITION_RESOURCE: Resource =
+        Resource::new("brainid:event:resource:position", "Position management");
+    pub const CUSTOM_FIELD_RESOURCE: Resource = Resource::new(
+        "brainid:event:resource:custom_field",
+        "Extension field management",
+    );
     pub const IDENTITY_SOURCE_RESOURCE: Resource = Resource::new(
         "brainid:event:resource:identity_source",
         "Identity source management",
@@ -316,6 +322,78 @@ impl AccountEventType {
         "brainid:event:account:delete_user_dynamic_group",
         "Delete dynamic user group",
         MgtResource::USER_GROUP_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const CREATE_POSITION: Type = Type::new(
+        "brainid:event:account:create_position",
+        "Create position",
+        MgtResource::POSITION_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const UPDATE_POSITION: Type = Type::new(
+        "brainid:event:account:update_position",
+        "Update position",
+        MgtResource::POSITION_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const DELETE_POSITION: Type = Type::new(
+        "brainid:event:account:delete_position",
+        "Delete position",
+        MgtResource::POSITION_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const ENABLE_POSITION: Type = Type::new(
+        "brainid:event:account:enable_position",
+        "Enable position",
+        MgtResource::POSITION_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const DISABLE_POSITION: Type = Type::new(
+        "brainid:event:account:disable_position",
+        "Disable position",
+        MgtResource::POSITION_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const ADD_POSITION_MEMBER: Type = Type::new(
+        "brainid:event:account:add_position_member",
+        "Add position member",
+        MgtResource::POSITION_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const REMOVE_POSITION_MEMBER: Type = Type::new(
+        "brainid:event:account:remove_position_member",
+        "Remove position member",
+        MgtResource::POSITION_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const CREATE_CUSTOM_FIELD: Type = Type::new(
+        "brainid:event:account:create_custom_field",
+        "Create extension field",
+        MgtResource::CUSTOM_FIELD_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const UPDATE_CUSTOM_FIELD: Type = Type::new(
+        "brainid:event:account:update_custom_field",
+        "Update extension field",
+        MgtResource::CUSTOM_FIELD_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const DELETE_CUSTOM_FIELD: Type = Type::new(
+        "brainid:event:account:delete_custom_field",
+        "Delete extension field",
+        MgtResource::CUSTOM_FIELD_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const ENABLE_CUSTOM_FIELD: Type = Type::new(
+        "brainid:event:account:enable_custom_field",
+        "Enable extension field",
+        MgtResource::CUSTOM_FIELD_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const DISABLE_CUSTOM_FIELD: Type = Type::new(
+        "brainid:event:account:disable_custom_field",
+        "Disable extension field",
+        MgtResource::CUSTOM_FIELD_RESOURCE,
         &[UserKind::Admin],
     );
     pub const CREATE_IDENTITY_RESOURCE: Type = Type::new(
@@ -975,6 +1053,18 @@ pub enum EventType {
     UpdateUserDynamicGroup,
     DeleteUserDynamicGroup,
     UpdateUserDynamicGroupFilterRule,
+    CreatePosition,
+    UpdatePosition,
+    DeletePosition,
+    EnablePosition,
+    DisablePosition,
+    AddPositionMember,
+    RemovePositionMember,
+    CreateCustomField,
+    UpdateCustomField,
+    DeleteCustomField,
+    EnableCustomField,
+    DisableCustomField,
     CreateIdentityResource,
     UpdateIdentityResource,
     DeleteIdentityResource,
@@ -1100,6 +1190,18 @@ impl EventType {
         EventType::UpdateUserDynamicGroup,
         EventType::DeleteUserDynamicGroup,
         EventType::UpdateUserDynamicGroupFilterRule,
+        EventType::CreatePosition,
+        EventType::UpdatePosition,
+        EventType::DeletePosition,
+        EventType::EnablePosition,
+        EventType::DisablePosition,
+        EventType::AddPositionMember,
+        EventType::RemovePositionMember,
+        EventType::CreateCustomField,
+        EventType::UpdateCustomField,
+        EventType::DeleteCustomField,
+        EventType::EnableCustomField,
+        EventType::DisableCustomField,
         EventType::CreateIdentityResource,
         EventType::UpdateIdentityResource,
         EventType::DeleteIdentityResource,
@@ -1237,6 +1339,18 @@ impl EventType {
             EventType::UpdateUserDynamicGroupFilterRule => {
                 AccountEventType::UPDATE_USER_DYNAMIC_GROUP_FILTER_RULE
             }
+            EventType::CreatePosition => AccountEventType::CREATE_POSITION,
+            EventType::UpdatePosition => AccountEventType::UPDATE_POSITION,
+            EventType::DeletePosition => AccountEventType::DELETE_POSITION,
+            EventType::EnablePosition => AccountEventType::ENABLE_POSITION,
+            EventType::DisablePosition => AccountEventType::DISABLE_POSITION,
+            EventType::AddPositionMember => AccountEventType::ADD_POSITION_MEMBER,
+            EventType::RemovePositionMember => AccountEventType::REMOVE_POSITION_MEMBER,
+            EventType::CreateCustomField => AccountEventType::CREATE_CUSTOM_FIELD,
+            EventType::UpdateCustomField => AccountEventType::UPDATE_CUSTOM_FIELD,
+            EventType::DeleteCustomField => AccountEventType::DELETE_CUSTOM_FIELD,
+            EventType::EnableCustomField => AccountEventType::ENABLE_CUSTOM_FIELD,
+            EventType::DisableCustomField => AccountEventType::DISABLE_CUSTOM_FIELD,
             EventType::CreateIdentityResource => AccountEventType::CREATE_IDENTITY_RESOURCE,
             EventType::UpdateIdentityResource => AccountEventType::UPDATE_IDENTITY_RESOURCE,
             EventType::DeleteIdentityResource => AccountEventType::DELETE_IDENTITY_RESOURCE,

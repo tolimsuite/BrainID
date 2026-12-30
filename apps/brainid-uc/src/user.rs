@@ -74,6 +74,7 @@ pub trait UserStore: Send + Sync {
     async fn find_by_email(&self, email: &str) -> Result<Option<UserEntity>, ApiError>;
     async fn user_group_ids(&self, user_id: &str) -> Result<Vec<String>, ApiError>;
     async fn organization_ids(&self, user_id: &str) -> Result<Vec<String>, ApiError>;
+    async fn position_ids(&self, user_id: &str) -> Result<Vec<String>, ApiError>;
     async fn accessible_apps(
         &self,
         user_id: &str,
@@ -119,6 +120,7 @@ impl UserService {
         let mut subject_ids = Vec::new();
         subject_ids.extend(self.store.user_group_ids(user_id).await?);
         subject_ids.extend(self.store.organization_ids(user_id).await?);
+        subject_ids.extend(self.store.position_ids(user_id).await?);
         subject_ids.push(user_id.to_string());
         Ok(subject_ids)
     }
@@ -290,6 +292,16 @@ impl UserStore for PostgresUserStore {
         Ok(rows.into_iter().map(|(org_id,)| org_id).collect())
     }
 
+    async fn position_ids(&self, user_id: &str) -> Result<Vec<String>, ApiError> {
+        let rows: Vec<(String,)> = sqlx::query_as(
+            "SELECT p.id_ FROM brainid_position p JOIN brainid_position_member pm ON pm.position_id = p.id_ WHERE pm.user_id = $1 AND p.is_enabled = TRUE AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) AND (pm.is_deleted IS NULL OR pm.is_deleted = FALSE)",
+        )
+        .bind(user_id)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows.into_iter().map(|(position_id,)| position_id).collect())
+    }
+
     async fn accessible_apps(
         &self,
         user_id: &str,
@@ -297,7 +309,7 @@ impl UserStore for PostgresUserStore {
         organization_ids: &[String],
     ) -> Result<Vec<AppRow>, ApiError> {
         let rows = sqlx::query(
-            "SELECT a.id_, a.name_, a.code_, a.template_, a.protocol_, a.type_, a.icon_, a.init_login_url, a.authorization_type, a.is_enabled, COALESCE(array_agg(DISTINCT aga.group_id) FILTER (WHERE aga.group_id IS NOT NULL), '{}'::text[]) AS group_ids FROM brainid_app a LEFT JOIN brainid_app_group_association aga ON aga.app_id = a.id_ AND (aga.is_deleted IS NULL OR aga.is_deleted = FALSE) WHERE a.is_enabled = TRUE AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) AND (a.authorization_type = 'all_access' OR EXISTS (SELECT 1 FROM brainid_app_access_policy p WHERE p.app_id = a.id_ AND p.is_enabled = TRUE AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) AND ((p.subject_type = 'USER' AND p.subject_id = $1) OR (p.subject_type = 'USER_GROUP' AND p.subject_id = ANY($2)) OR (p.subject_type = 'ORGANIZATION' AND p.subject_id = ANY($3))))) GROUP BY a.id_",
+            "SELECT a.id_, a.name_, a.code_, a.template_, a.protocol_, a.type_, a.icon_, a.init_login_url, a.authorization_type, a.is_enabled, COALESCE(array_agg(DISTINCT aga.group_id) FILTER (WHERE aga.group_id IS NOT NULL), '{}'::text[]) AS group_ids FROM brainid_app a LEFT JOIN brainid_app_group_association aga ON aga.app_id = a.id_ AND (aga.is_deleted IS NULL OR aga.is_deleted = FALSE) WHERE a.is_enabled = TRUE AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) AND (a.authorization_type = 'all_access' OR EXISTS (SELECT 1 FROM brainid_app_access_policy p WHERE p.app_id = a.id_ AND p.is_enabled = TRUE AND (p.is_deleted IS NULL OR p.is_deleted = FALSE) AND ((p.subject_type = 'USER' AND p.subject_id = $1) OR (p.subject_type = 'USER_GROUP' AND p.subject_id = ANY($2)) OR (p.subject_type = 'ORGANIZATION' AND p.subject_id = ANY($3)) OR (p.subject_type = 'POSITION' AND EXISTS (SELECT 1 FROM brainid_position_member pm JOIN brainid_position po ON po.id_ = pm.position_id WHERE pm.user_id = $1 AND pm.position_id = p.subject_id AND (pm.is_deleted IS NULL OR pm.is_deleted = FALSE) AND (po.is_deleted IS NULL OR po.is_deleted = FALSE) AND po.is_enabled = TRUE))))) GROUP BY a.id_",
         )
         .bind(user_id)
         .bind(group_ids)
@@ -362,6 +374,7 @@ mod tests {
         user: Mutex<Option<UserEntity>>,
         groups: Vec<String>,
         organizations: Vec<String>,
+        positions: Vec<String>,
         apps: Vec<AppRow>,
         lookups: Mutex<Vec<String>>,
         accessible_calls: Mutex<Vec<AccessibleCall>>,
@@ -403,6 +416,10 @@ mod tests {
 
         async fn organization_ids(&self, _user_id: &str) -> Result<Vec<String>, ApiError> {
             Ok(self.organizations.clone())
+        }
+
+        async fn position_ids(&self, _user_id: &str) -> Result<Vec<String>, ApiError> {
+            Ok(self.positions.clone())
         }
 
         async fn accessible_apps(
@@ -455,6 +472,7 @@ mod tests {
             user: Mutex::new(Some(user("user-1", "alice"))),
             groups: vec!["group-1".to_string()],
             organizations: vec!["org-1".to_string()],
+            positions: vec!["position-1".to_string()],
             apps: vec![app("app-1", "console")],
             ..FakeStore::default()
         });
@@ -466,7 +484,7 @@ mod tests {
         assert_eq!(details.applications[0].groups[0].id, "group-1");
         assert_eq!(
             service.subject_ids("user-1").await.unwrap(),
-            vec!["group-1", "org-1", "user-1"]
+            vec!["group-1", "org-1", "position-1", "user-1"]
         );
         assert_eq!(
             *store.accessible_calls.lock().unwrap(),

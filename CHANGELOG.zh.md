@@ -2,10 +2,12 @@
 
 BrainID 的重要变更记录在此。
 
-## [Unreleased]
+## [0.1.13-ga] - 2026-12-30
 
 ### 新增功能
 
+- 新增岗位管理：管理台支持岗位的新增、编辑、启停、删除、排序与成员维护（添加/移除用户），管理接口支持岗位列表、详情、成员分页查询与按用户查询岗位；岗位可作为应用访问授权、认证策略、密码策略的主体，并可在动态用户组规则中按岗位筛选；相关变更记录审计日志并同步 OpenAPI 契约与 API 客户端。
+- 新增组织与用户扩展字段：管理员可按用户或组织作用范围定义扩展字段（文本、数字、日期、布尔与下拉选择，可配置必填、选项、排序与启停），管理台提供定义管理并在用户与组织的新建、编辑表单中动态渲染，在用户详情展示扩展字段与所属岗位；用户扩展字段持久化到用户扩展 JSON 并可用于动态用户组自定义字段筛选，组织扩展字段持久化到组织表；用户与组织的创建、更新接口及 Open API 同步支持 `customFields` 校验与读写，相关操作记录审计日志。
 - 新增可配置的系统名称与系统图标：管理员可修改部署的系统名称（1–50 个字符，拒绝 HTML 标签与控制字符），上传不超过 2MB 的 PNG/JPG/SVG/ICO 图标（SVG 会校验并拒绝脚本与外部引用）并预览、移除或恢复默认，并可刷新全局配置缓存；系统名称与图标将应用于浏览器标题、favicon、登录页与管理台品牌区、关于页面及邮件模板。auth、UC、MGT 提供公开配置与图标接口，修改接口仅限管理员访问，并记录包含修改前后值的审计日志。
 - 新增官方 BrainID 平台 SDK，位于 `platform/`：Python（`oapi-sdk-python`，Python 3.10+，核心零第三方依赖）、Java（`oapi-sdk-java`，Java 17+，纯 JDK 核心）与 Rust（`oapi-sdk-rust`，独立 Cargo package）。三套 SDK 均遵循同一行为契约，完整实现 OIDC（授权码 + PKCE S256）、SAML 2.0、CAS、JWT 与表单五种协议的统一登录；本地会话与 `sid -> 会话` 映射；通过 `/connect/jwks` 验签并校验完整 claims 的退出通知接收端点；L1 挑战应答与 L2 会话检查上线验证；本地退出接管并携带完整参数 302 跳转到 `/connect/logout`；带 `sid`/`sub`/`jti` 吊销检查及可选 introspection 的无状态 Bearer 校验；可选的 RabbitMQ 退出通知消费者；以及支持令牌获取、缓存、401 自动刷新、自省、吊销与轮换的 Open API 客户端。
 - 为 SDK 提供框架适配：Python 支持 WSGI、ASGI 与标准库 HTTP 服务器；Java 支持 JDK HttpServer、Jakarta Servlet 与 Spring Boot 3.5 自动配置；Rust 通过 feature 提供 axum 路由、提取器与中间件。
@@ -34,6 +36,8 @@ BrainID 的重要变更记录在此。
 - 更新 `AGENTS.md` 与 `.agents/rules/` 下的全部规则，补充官方平台 SDK、CodeGraph 使用方式与手动 `codegraph sync` 兜底规则、统一 `/connect` 协议接入面、BD-Token 会话模型、版本与验证约定，并修正变更日志、安全和前端规范说明。
 - 将本地中间件 Compose 项目重命名为 `brainid-middleware`，显式命名 `brainid-middleware-{postgres,redis,rabbitmq,elasticsearch}` 容器，应用容器命名为 `brainid`，并同步更新 E2E 辅助脚本默认容器名。
 - 新增 1.9.0 数据库迁移：增加细粒度密码策略及作用对象表、管理员角色/角色权限/管理员角色关联表、认证策略 `mfa_methods` 列，并初始化内置超级管理员角色与既有管理员授权。
+- 新增 1.10.0 数据库迁移：增加岗位与岗位成员表、扩展字段定义表，并为组织表增加 `custom_fields` 列。
+- 同步 OpenAPI 契约与 `@brainid/api-client` 至 275 个操作，补充岗位管理、扩展字段、用户/组织 `customFields` 与 `POSITION` 策略主体枚举，并更新审计事件类型、RBAC 权限项与中英文文案。
 - 同步 OpenAPI 契约与 `@brainid/api-client` 至 257 个操作，补充密码策略、管理员角色权限、会话设备下线、系统界面配置及新增审计事件类型与中英文文案。
 
 ## [0.1.12-ga] - 2026-12-28

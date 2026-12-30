@@ -26,6 +26,7 @@ vi.mock('../src/modules/authn/authentication-policy/service', () => ({
   searchPolicyUsers: vi.fn().mockResolvedValue([]),
   fetchPolicyUsersByIds: vi.fn().mockResolvedValue([]),
   fetchPolicyUserGroups: vi.fn().mockResolvedValue({ data: [], total: 0 }),
+  fetchPolicyPositions: vi.fn().mockResolvedValue([]),
   fetchPolicyOrgRoot: vi.fn(),
   fetchPolicyOrgChildren: vi.fn()
 }));

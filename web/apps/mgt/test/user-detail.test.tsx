@@ -13,7 +13,16 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   getUserIdpBind: vi.fn(),
   getLoginAuditList: vi.fn(),
-  getAppAccessPolicyList: vi.fn()
+  getAppAccessPolicyList: vi.fn(),
+  getCustomFieldList: vi.fn()
+}));
+
+vi.mock('@brainid/api-client', () => ({
+  apiClient: {
+    customField: {
+      mgtCustomFieldGetCustomFieldList: mocks.getCustomFieldList
+    }
+  }
 }));
 
 vi.mock('../src/modules/account/user-list/requests', () => ({
@@ -54,6 +63,38 @@ function createTestI18n() {
 
 beforeEach(() => {
   mocks.getAppAccessPolicyList.mockResolvedValue({ list: [] });
+  mocks.getCustomFieldList.mockResolvedValue({
+    data: {
+      success: true,
+      result: {
+        list: [
+          {
+            id: 'field-1',
+            scope: 'USER',
+            key: 'employee_no',
+            label: '工号',
+            fieldType: 'TEXT',
+            required: true,
+            options: [],
+            enabled: true,
+            sort: 100
+          },
+          {
+            id: 'field-2',
+            scope: 'USER',
+            key: 'active',
+            label: '在职',
+            fieldType: 'BOOLEAN',
+            required: false,
+            options: [],
+            enabled: true,
+            sort: 110
+          }
+        ],
+        pagination: { total: 2 }
+      }
+    }
+  });
   mocks.getUser.mockResolvedValue({
     id: 'user-1',
     username: 'Brenda',
@@ -65,7 +106,9 @@ beforeEach(() => {
     status: 'enabled',
     dataOrigin: 'input',
     authTotal: '3',
-    createTime: '2026-12-01 10:00:00'
+    createTime: '2026-12-01 10:00:00',
+    customFields: { employee_no: 'E-001', active: true },
+    positions: [{ id: 'position-1', name: '工程师', code: 'engineer' }]
   });
   mocks.getUserIdpBind.mockResolvedValue([
     { id: 'bind-1', idpName: '飞书', openId: 'brenda', bindTime: '2026-12-01 10:00:00' }
@@ -108,6 +151,11 @@ describe('UserDetailPage', () => {
     expect(await screen.findByText('Brenda')).toBeDefined();
     expect(await screen.findByText('段誉')).toBeDefined();
     expect(await screen.findByText('飞书')).toBeDefined();
+    expect(await screen.findByText('扩展字段')).toBeDefined();
+    expect(await screen.findByText('工号')).toBeDefined();
+    expect(screen.getByText('E-001')).toBeDefined();
+    expect(screen.getByText('所属岗位')).toBeDefined();
+    expect(screen.getByText('工程师')).toBeDefined();
     expect(mocks.getUserIdpBind).toHaveBeenCalledWith('user-1');
   });
 
@@ -177,7 +225,8 @@ describe('UserDetailPage', () => {
       email: 'brenda@example.com',
       phone: '+8613100000000',
       remark: '备注',
-      status: 'disabled'
+      status: 'disabled',
+      customFields: { employee_no: 'E-001' }
     });
 
     expect(param).not.toHaveProperty('status');
@@ -187,7 +236,8 @@ describe('UserDetailPage', () => {
       nickName: 'Brenda',
       email: 'brenda@example.com',
       phone: '+8613100000000',
-      remark: '备注'
+      remark: '备注',
+      customFields: { employee_no: 'E-001' }
     });
   });
 });

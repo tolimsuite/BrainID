@@ -44,6 +44,8 @@ export default {
   'pages.account.user_detail.user_info.create_time': '创建时间',
   'pages.account.user_detail.user_info.update_time': '修改时间',
   'pages.account.user_detail.user_info.remark': '备注',
+  'pages.account.user_detail.user_info.custom_fields': '扩展字段',
+  'pages.account.user_detail.user_info.positions': '所属岗位',
   'pages.account.user_detail.user_info.account_bound': '已绑定账户',
   'pages.account.user_detail.login_audit.columns.app_name': '应用名称',
   'pages.account.user_detail.login_audit.columns.client_ip': '客户端IP',

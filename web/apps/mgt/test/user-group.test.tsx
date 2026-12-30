@@ -11,10 +11,22 @@ import enUS from '../src/locales/en-US/en-US';
 import zhCN from '../src/locales/zh-CN/zh-CN';
 
 const searchUsersMock = vi.hoisted(() => vi.fn());
+const fetchRulePositionOptionsMock = vi.hoisted(() =>
+  vi.fn(async () => [{ id: 'position-1', name: '研发工程师', code: 'dev' }])
+);
 
 vi.mock('@/utils/user-search', () => ({
   searchUsers: searchUsersMock
 }));
+
+vi.mock('../src/modules/account/user-group-rule/service', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../src/modules/account/user-group-rule/service')>();
+  return {
+    ...actual,
+    fetchRulePositionOptions: fetchRulePositionOptionsMock
+  };
+});
 
 const mocks = vi.hoisted(() => ({
   getUserGroupList: vi.fn(),
@@ -327,6 +339,25 @@ describe('UserGroupListPage', () => {
     expect(within(dialog).getByText('筛选规则')).toBeDefined();
     expect(within(dialog).getAllByText('满足全部条件').length).toBeGreaterThan(0);
     expect(within(dialog).getByText('添加条件')).toBeDefined();
+  });
+
+  it('renders position conditions in the dynamic rule summary and editor', async () => {
+    mocks.getUserGroup.mockResolvedValue({
+      ...dynamicDetail,
+      filterRule: {
+        match: 'all',
+        conditions: [{ field: 'position', operator: 'in', value: ['position-1'] }]
+      }
+    });
+    window.history.replaceState({}, '', '/account/user-group/detail?id=group-1&type=member');
+    renderWithProviders(<UserGroupDetail />);
+
+    await screen.findByText('段誉');
+    fireEvent.click(await screen.findByRole('tab', { name: '规则配置' }));
+
+    expect(await screen.findByText('属于岗位 研发工程师')).toBeDefined();
+    expect((await screen.findAllByText('研发工程师')).length).toBeGreaterThan(0);
+    expect(fetchRulePositionOptionsMock).toHaveBeenCalled();
   });
 });
 
