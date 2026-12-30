@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
@@ -84,6 +85,23 @@ impl PgSecurityTaskRepository {
     }
 }
 
+fn expiry_user_from_row(row: &sqlx::postgres::PgRow) -> Result<PasswordExpiryUser, CoreError> {
+    let id: Option<String> = row.try_get("id_").map_err(CoreError::dependency)?;
+    let username: Option<String> = row.try_get("username_").map_err(CoreError::dependency)?;
+    let email: Option<String> = row.try_get("email_").map_err(CoreError::dependency)?;
+    let phone: Option<String> = row.try_get("phone_").map_err(CoreError::dependency)?;
+    let last_update_password_time: NaiveDateTime = row
+        .try_get("last_update_password_time")
+        .map_err(CoreError::dependency)?;
+    Ok(PasswordExpiryUser {
+        id: id.unwrap_or_default(),
+        username: username.unwrap_or_default(),
+        email: email.unwrap_or_default(),
+        phone: phone.unwrap_or_default(),
+        last_update_password_time,
+    })
+}
+
 impl SecurityTaskRepository for PgSecurityTaskRepository {
     fn lock_expired_users(&self, expired_locked: UserStatus) -> Result<usize, CoreError> {
         let pool = self.database.pool.clone();
@@ -149,32 +167,67 @@ impl SecurityTaskRepository for PgSecurityTaskRepository {
         let pool = self.database.pool.clone();
         self.database.run(async move {
             let rows = sqlx::query(
-                "SELECT username_, email_, phone_, last_update_password_time FROM brainid_user WHERE status_ = $1 AND last_update_password_time < $2 AND COALESCE(is_deleted, false) = false",
+                "SELECT id_, username_, email_, phone_, last_update_password_time FROM brainid_user WHERE status_ = $1 AND last_update_password_time < $2 AND COALESCE(is_deleted, false) = false",
             )
             .bind(status.code_str())
             .bind(before)
             .fetch_all(&pool)
             .await
             .map_err(CoreError::dependency)?;
-            let mut users = Vec::with_capacity(rows.len());
-            for row in rows {
-                let username: Option<String> =
-                    row.try_get("username_").map_err(CoreError::dependency)?;
-                let email: Option<String> =
-                    row.try_get("email_").map_err(CoreError::dependency)?;
-                let phone: Option<String> =
-                    row.try_get("phone_").map_err(CoreError::dependency)?;
-                let last_update_password_time: NaiveDateTime = row
-                    .try_get("last_update_password_time")
-                    .map_err(CoreError::dependency)?;
-                users.push(PasswordExpiryUser {
-                    username: username.unwrap_or_default(),
-                    email: email.unwrap_or_default(),
-                    phone: phone.unwrap_or_default(),
-                    last_update_password_time,
-                });
-            }
-            Ok(users)
+            rows.iter().map(expiry_user_from_row).collect()
+        })
+    }
+
+    fn effective_password_policy_settings_for_users(
+        &self,
+        user_ids: &[String],
+    ) -> Result<HashMap<String, HashMap<String, String>>, CoreError> {
+        let pool = self.database.pool.clone();
+        let user_ids = user_ids.to_vec();
+        self.database.run(async move {
+            brainid_core::security::password::resolution::effective_password_policy_settings_for_users(
+                &pool, &user_ids,
+            )
+            .await
+        })
+    }
+
+    fn find_enabled_users_for_password_expiry(
+        &self,
+        status: UserStatus,
+    ) -> Result<Vec<PasswordExpiryUser>, CoreError> {
+        let pool = self.database.pool.clone();
+        self.database.run(async move {
+            let rows = sqlx::query(
+                "SELECT id_, username_, email_, phone_, last_update_password_time FROM brainid_user WHERE status_ = $1 AND last_update_password_time IS NOT NULL AND COALESCE(is_deleted, false) = false",
+            )
+            .bind(status.code_str())
+            .fetch_all(&pool)
+            .await
+            .map_err(CoreError::dependency)?;
+            rows.iter().map(expiry_user_from_row).collect()
+        })
+    }
+
+    fn lock_password_expired_user(
+        &self,
+        user_id: &str,
+        expired_locked: UserStatus,
+        password_expired_locked: UserStatus,
+    ) -> Result<usize, CoreError> {
+        let pool = self.database.pool.clone();
+        let user_id = user_id.to_string();
+        self.database.run(async move {
+            let result = sqlx::query(
+                "UPDATE brainid_user SET status_ = $3 WHERE id_ = $1 AND status_ = $2 AND last_update_password_time IS NOT NULL AND COALESCE(is_deleted, false) = false",
+            )
+            .bind(&user_id)
+            .bind(expired_locked.code_str())
+            .bind(password_expired_locked.code_str())
+            .execute(&pool)
+            .await
+            .map_err(CoreError::dependency)?;
+            Ok(result.rows_affected() as usize)
         })
     }
 }

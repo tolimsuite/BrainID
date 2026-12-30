@@ -20,14 +20,13 @@ use brainid_core::security::password::manager::{
     DefaultPasswordPolicyManager, UserHistoryPasswordRepository as PolicyHistoryRepository,
     UserInfo, UserRepository as PolicyUserRepository,
 };
+use brainid_core::security::password::resolution::effective_password_policy_settings_for_optional_user;
 use brainid_core::security::session_termination::{
     RedisSessionNamespaceStore, SessionNamespaceStore,
 };
 use brainid_core::setting::SettingRepository;
 use brainid_core::setting::password_policy_setting_constants::{
-    PASSWORD_POLICY_ACCOUNT_CHECK, PASSWORD_POLICY_CUSTOM_WEAK_PASSWORD,
-    PASSWORD_POLICY_DEFAULT_SETTINGS, PASSWORD_POLICY_HISTORY_PASSWORD_CHECK,
-    PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT, PASSWORD_POLICY_WEAK_PASSWORD_CHECK,
+    PASSWORD_POLICY_HISTORY_PASSWORD_CHECK, PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT,
 };
 use brainid_core::setting::security_setting_constants::SECURITY_MFA_CONFIG;
 use brainid_support::crypto;
@@ -323,7 +322,7 @@ pub async fn load_policy_snapshot(
     user_id: &str,
 ) -> Result<PolicySnapshot, BrainIdException> {
     let rows = sqlx::query(
-        "SELECT id_, name_, priority_, effect_, user_scope, time_scope, start_time, end_time, region_scope, require_mfa, is_enabled FROM brainid_authentication_policies WHERE is_enabled = true AND COALESCE(is_deleted, false) = false ORDER BY priority_ ASC, create_time ASC",
+        "SELECT id_, name_, priority_, effect_, user_scope, time_scope, start_time, end_time, region_scope, require_mfa, mfa_methods, is_enabled FROM brainid_authentication_policies WHERE is_enabled = true AND COALESCE(is_deleted, false) = false ORDER BY priority_ ASC, create_time ASC",
     )
     .fetch_all(pool)
     .await
@@ -332,6 +331,9 @@ pub async fn load_policy_snapshot(
     for row in &rows {
         let effect = row
             .try_get::<Option<String>, _>("effect_")
+            .map_err(storage_error)?;
+        let mfa_methods = row
+            .try_get::<Option<String>, _>("mfa_methods")
             .map_err(storage_error)?;
         policies.push(AuthenticationPolicyEntity {
             base: BaseEntity {
@@ -365,6 +367,8 @@ pub async fn load_policy_snapshot(
                 .as_deref()
                 .and_then(AuthenticationPolicyRegionScope::from_code),
             require_mfa: row.try_get("require_mfa").map_err(storage_error)?,
+            mfa_methods: MfaMethod::parse_storage_list(mfa_methods.as_deref())
+                .map_err(storage_error)?,
             enabled: row.try_get("is_enabled").map_err(storage_error)?,
         });
     }
@@ -1156,17 +1160,12 @@ impl PgPasswordPolicy {
 #[async_trait]
 impl PasswordPolicy for PgPasswordPolicy {
     async fn validate(&self, user: &UserEntity, password: &str) -> Result<(), BrainIdException> {
-        let settings = load_all_settings(&self.pool).await?;
-        let mut defaults = HashMap::new();
-        for (key, value) in PASSWORD_POLICY_DEFAULT_SETTINGS {
-            defaults.insert((*key).to_string(), (*value).to_string());
-        }
-        defaults.extend(settings.clone());
-        let _ = (
-            PASSWORD_POLICY_ACCOUNT_CHECK,
-            PASSWORD_POLICY_CUSTOM_WEAK_PASSWORD,
-            PASSWORD_POLICY_WEAK_PASSWORD_CHECK,
-        );
+        let settings = effective_password_policy_settings_for_optional_user(
+            &self.pool,
+            user.base.id.as_deref(),
+        )
+        .await
+        .map_err(core_error)?;
         let history_count = settings
             .get(PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT)
             .and_then(|value| value.parse::<usize>().ok())
@@ -1205,7 +1204,7 @@ impl PasswordPolicy for PgPasswordPolicy {
                 user: user_info.clone(),
             }),
             Arc::new(SnapshotHistoryRepository { history }),
-            Arc::new(SnapshotSettings::new(defaults)),
+            Arc::new(SnapshotSettings::new(settings)),
             weak_lib,
             Arc::new(Argon2Matcher),
         )

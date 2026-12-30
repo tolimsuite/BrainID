@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use crate::error::CoreError;
 use crate::message::rabbitmq::RabbitMqPublisherFactory;
+use crate::system_ui_config::{SYSTEM_UI_KEYS, SystemUiConfig, resolve_system_ui_config};
 
 pub const SYSTEM_NAME_KEY: &str = "system.config.name";
 pub const SYSTEM_ICON_META_KEY: &str = "system.config.icon_meta";
@@ -30,6 +31,27 @@ pub struct SystemConfigResult {
     pub default_name: String,
     pub default_icon_url: String,
     pub using_default_icon: bool,
+    pub login_subtitle: String,
+    pub login_background: String,
+    pub primary_color: String,
+    pub footer_text: String,
+    pub copyright: String,
+    pub theme_mode: String,
+    pub show_footer: bool,
+}
+
+impl SystemConfigResult {
+    pub fn ui_config(&self) -> SystemUiConfig {
+        SystemUiConfig {
+            login_subtitle: self.login_subtitle.clone(),
+            login_background: self.login_background.clone(),
+            primary_color: self.primary_color.clone(),
+            footer_text: self.footer_text.clone(),
+            copyright: self.copyright.clone(),
+            theme_mode: self.theme_mode.clone(),
+            show_footer: self.show_footer,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -230,6 +252,14 @@ fn system_icon_url(version: &str) -> String {
 }
 
 pub fn build_system_config(name: Option<&str>, icon_meta: Option<&str>) -> SystemConfigResult {
+    build_system_config_with_ui(name, icon_meta, SystemUiConfig::default())
+}
+
+pub fn build_system_config_with_ui(
+    name: Option<&str>,
+    icon_meta: Option<&str>,
+    ui: SystemUiConfig,
+) -> SystemConfigResult {
     let name = name
         .and_then(|value| normalize_system_name(value).ok())
         .unwrap_or_else(|| DEFAULT_SYSTEM_NAME.to_string());
@@ -246,6 +276,13 @@ pub fn build_system_config(name: Option<&str>, icon_meta: Option<&str>) -> Syste
         default_name: DEFAULT_SYSTEM_NAME.to_string(),
         default_icon_url: DEFAULT_SYSTEM_ICON_URL.to_string(),
         using_default_icon,
+        login_subtitle: ui.login_subtitle,
+        login_background: ui.login_background,
+        primary_color: ui.primary_color,
+        footer_text: ui.footer_text,
+        copyright: ui.copyright,
+        theme_mode: ui.theme_mode,
+        show_footer: ui.show_footer,
     }
 }
 
@@ -270,10 +307,17 @@ fn first_value(rows: &[(String, Option<String>)], key: &str) -> Option<String> {
 }
 
 pub async fn load_system_config(pool: &PgPool) -> Result<SystemConfigResult, CoreError> {
-    let rows = load_values(pool, &[SYSTEM_NAME_KEY, SYSTEM_ICON_META_KEY]).await?;
+    let mut keys = vec![SYSTEM_NAME_KEY, SYSTEM_ICON_META_KEY];
+    keys.extend_from_slice(SYSTEM_UI_KEYS);
+    let rows = load_values(pool, &keys).await?;
     let name = first_value(&rows, SYSTEM_NAME_KEY);
     let icon_meta = first_value(&rows, SYSTEM_ICON_META_KEY);
-    Ok(build_system_config(name.as_deref(), icon_meta.as_deref()))
+    let ui = resolve_system_ui_config(|key| first_value(&rows, key));
+    Ok(build_system_config_with_ui(
+        name.as_deref(),
+        icon_meta.as_deref(),
+        ui,
+    ))
 }
 
 pub fn invalidate_system_config_cache() {}
@@ -465,6 +509,13 @@ mod tests {
         assert_eq!(default.name, "BrainID");
         assert_eq!(default.icon_url, "/ui-assets/BrainID.svg");
         assert!(default.using_default_icon);
+        assert_eq!(default.login_subtitle, "一个身份，连接每一次访问");
+        assert_eq!(default.login_background, "default");
+        assert_eq!(default.primary_color, "#ff7f16");
+        assert_eq!(default.footer_text, "如遇登录问题，请联系系统管理员。");
+        assert_eq!(default.copyright, "© BrainID 保留所有权利");
+        assert_eq!(default.theme_mode, "system");
+        assert!(default.show_footer);
 
         let meta = json!({
             "contentType": "image/png",
@@ -479,5 +530,54 @@ mod tests {
             "/apis/brainid.tolim.cn/v1/system/icon?v=v1"
         );
         assert!(!custom.using_default_icon);
+    }
+
+    #[test]
+    fn serializes_ui_fields_in_public_system_config() {
+        let config = build_system_config(Some("Acme"), None);
+        let value = serde_json::to_value(&config).unwrap();
+        assert_eq!(value["name"], "Acme");
+        assert_eq!(value["loginSubtitle"], "一个身份，连接每一次访问");
+        assert_eq!(value["loginBackground"], "default");
+        assert_eq!(value["primaryColor"], "#ff7f16");
+        assert_eq!(value["footerText"], "如遇登录问题，请联系系统管理员。");
+        assert_eq!(value["copyright"], "© BrainID 保留所有权利");
+        assert_eq!(value["themeMode"], "system");
+        assert_eq!(value["showFooter"], true);
+
+        let parsed: SystemConfigResult = serde_json::from_value(json!({
+            "name": "Acme",
+            "iconUrl": "/ui-assets/BrainID.svg",
+            "defaultName": "BrainID",
+            "defaultIconUrl": "/ui-assets/BrainID.svg",
+            "usingDefaultIcon": true,
+            "loginSubtitle": "Welcome back",
+            "loginBackground": "night",
+            "primaryColor": "#ff7f16",
+            "footerText": "Help",
+            "copyright": "Acme",
+            "themeMode": "dark",
+            "showFooter": false
+        }))
+        .unwrap();
+        assert_eq!(parsed.login_subtitle, "Welcome back");
+        assert_eq!(parsed.login_background, "night");
+        assert_eq!(parsed.primary_color, "#ff7f16");
+        assert_eq!(parsed.footer_text, "Help");
+        assert_eq!(parsed.copyright, "Acme");
+        assert_eq!(parsed.theme_mode, "dark");
+        assert!(!parsed.show_footer);
+        assert_eq!(
+            parsed.ui_config(),
+            SystemUiConfig {
+                login_subtitle: "Welcome back".to_string(),
+                login_background: "night".to_string(),
+                primary_color: "#ff7f16".to_string(),
+                footer_text: "Help".to_string(),
+                copyright: "Acme".to_string(),
+                theme_mode: "dark".to_string(),
+                show_footer: false,
+            }
+        );
     }
 }

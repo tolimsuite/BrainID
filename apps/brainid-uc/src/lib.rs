@@ -210,6 +210,10 @@ pub fn router(state: AppState) -> Router {
             delete(session::session_remove_handler),
         )
         .route(
+            &format!("{session_path}/device/remove"),
+            delete(session::session_device_remove_handler),
+        )
+        .route(
             &format!("{account_path}/change_info"),
             put(account::handlers::change_info),
         )

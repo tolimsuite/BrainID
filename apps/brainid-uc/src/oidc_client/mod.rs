@@ -1221,7 +1221,11 @@ async fn handle_callback(
     };
     client
         .store
-        .save_session(&new_session_id, &session_to_save)
+        .save_session_with_device(
+            &new_session_id,
+            &session_to_save,
+            claims.session_id.as_deref(),
+        )
         .await?;
     client
         .store

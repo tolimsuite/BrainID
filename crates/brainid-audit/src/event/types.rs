@@ -698,6 +698,12 @@ impl SettingEventType {
         MgtResource::ADMINISTRATOR_RESOURCE,
         &[UserKind::Admin],
     );
+    pub const ASSIGN_ADMINISTRATOR_ROLES: Type = Type::new(
+        "brainid:event:setting:assign_administrator_roles",
+        "Assign administrator roles",
+        MgtResource::ADMINISTRATOR_RESOURCE,
+        &[UserKind::Admin],
+    );
     pub const ADD_ADMINISTRATOR: Type = Type::new(
         "brainid:event:setting:add_administrator",
         "Add administrator",
@@ -791,6 +797,18 @@ impl SettingEventType {
     pub const RESTORE_SYSTEM_DEFAULTS: Type = Type::new(
         "brainid:event:setting:restore_system_defaults",
         "Restore system defaults",
+        MgtResource::SYSTEM_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const UPDATE_SYSTEM_UI_CONFIG: Type = Type::new(
+        "brainid:event:setting:update_system_ui_config",
+        "Update system UI configuration",
+        MgtResource::SYSTEM_RESOURCE,
+        &[UserKind::Admin],
+    );
+    pub const RESTORE_SYSTEM_UI_CONFIG: Type = Type::new(
+        "brainid:event:setting:restore_system_ui_config",
+        "Restore system UI configuration",
         MgtResource::SYSTEM_RESOURCE,
         &[UserKind::Admin],
     );
@@ -1012,6 +1030,7 @@ pub enum EventType {
     DeleteAdministratorRole,
     EnableAdministratorRole,
     DisableAdministratorRole,
+    AssignAdministratorRoles,
     SaveMailTemplate,
     SaveMailService,
     OffMailService,
@@ -1024,6 +1043,8 @@ pub enum EventType {
     UpdateSystemName,
     UploadSystemIcon,
     RestoreSystemDefaults,
+    UpdateSystemUiConfig,
+    RestoreSystemUiConfig,
     DownLineSession,
     AddAppGroup,
     UpdateAppGroup,
@@ -1134,6 +1155,7 @@ impl EventType {
         EventType::DeleteAdministratorRole,
         EventType::EnableAdministratorRole,
         EventType::DisableAdministratorRole,
+        EventType::AssignAdministratorRoles,
         EventType::SaveMailTemplate,
         EventType::SaveMailService,
         EventType::OffMailService,
@@ -1146,6 +1168,8 @@ impl EventType {
         EventType::UpdateSystemName,
         EventType::UploadSystemIcon,
         EventType::RestoreSystemDefaults,
+        EventType::UpdateSystemUiConfig,
+        EventType::RestoreSystemUiConfig,
         EventType::DownLineSession,
         EventType::AddAppGroup,
         EventType::UpdateAppGroup,
@@ -1274,6 +1298,7 @@ impl EventType {
             EventType::DeleteAdministratorRole => SettingEventType::DELETE_ADMINISTRATOR_ROLE,
             EventType::EnableAdministratorRole => SettingEventType::ENABLE_ADMINISTRATOR_ROLE,
             EventType::DisableAdministratorRole => SettingEventType::DISABLE_ADMINISTRATOR_ROLE,
+            EventType::AssignAdministratorRoles => SettingEventType::ASSIGN_ADMINISTRATOR_ROLES,
             EventType::SaveMailTemplate => SettingEventType::SAVE_MAIL_TEMPLATE,
             EventType::SaveMailService => SettingEventType::SAVE_MAIL_SERVICE,
             EventType::OffMailService => SettingEventType::OFF_MAIL_SERVICE,
@@ -1286,6 +1311,8 @@ impl EventType {
             EventType::UpdateSystemName => SettingEventType::UPDATE_SYSTEM_NAME,
             EventType::UploadSystemIcon => SettingEventType::UPLOAD_SYSTEM_ICON,
             EventType::RestoreSystemDefaults => SettingEventType::RESTORE_SYSTEM_DEFAULTS,
+            EventType::UpdateSystemUiConfig => SettingEventType::UPDATE_SYSTEM_UI_CONFIG,
+            EventType::RestoreSystemUiConfig => SettingEventType::RESTORE_SYSTEM_UI_CONFIG,
             EventType::DownLineSession => MonitorEventType::DOWN_LINE_SESSION,
             EventType::AddAppGroup => AppEventType::ADD_APP_GROUP,
             EventType::UpdateAppGroup => AppEventType::UPDATE_APP_GROUP,

@@ -2661,7 +2661,90 @@ display-audit-event-setting-restore_system_defaults = 恢复系统默认配置
 display-audit-target_type-system_config = 系统配置
 display-audit-resource-system = 系统配置
 # ---- gap:password-policy ----
+validation-mgt-password_policy-name-required = 策略名称不能为空
+
+validation-mgt-password_policy-name-too_long = 策略名称不能超过 128 个字符
+
+validation-mgt-password_policy-user_scope-required = 用户范围不能为空
+
+validation-mgt-password_policy-subject_type-required = 条件类型不能为空
+
+validation-mgt-password_policy-subject_id-required = 条件对象不能为空
+
+validation-mgt-password_policy-subject_id-too_long = 条件对象 ID 不能超过 64 个字符
+
+validation-mgt-password_policy-subjects-required = 自定义用户范围至少需要选择一个条件
+
+validation-mgt-password_policy-priority-range = 优先级必须在 0 到 10000 之间
+
+validation-mgt-password_policy-complexity-invalid = 密码复杂度配置无效
+
+validation-mgt-password_policy-value-non_negative = 密码策略数值不能为负数
+
+error-mgt-password_policy-not_found = 密码策略不存在
+
 # ---- gap:admin-rbac ----
+display-admin-permission-group-dashboard = 仪表盘
+display-admin-permission-group-account = 账号管理
+display-admin-permission-group-app = 应用管理
+display-admin-permission-group-audit = 审计日志
+display-admin-permission-group-authn = 认证管理
+display-admin-permission-group-session = 会话管理
+display-admin-permission-group-security = 安全管理
+display-admin-permission-group-setting = 系统设置
+display-admin-permission-dashboard-view = 查看仪表盘
+display-admin-permission-account-user-view = 查看用户
+display-admin-permission-account-user-manage = 管理用户
+display-admin-permission-account-user_group-view = 查看用户组
+display-admin-permission-account-user_group-manage = 管理用户组
+display-admin-permission-account-identity_source-view = 查看身份源
+display-admin-permission-account-identity_source-manage = 管理身份源
+display-admin-permission-app-view = 查看应用
+display-admin-permission-app-manage = 管理应用
+display-admin-permission-audit-view = 查看审计日志
+display-admin-permission-authn-view = 查看认证配置
+display-admin-permission-authn-manage = 管理认证配置
+display-admin-permission-session-view = 查看会话
+display-admin-permission-session-manage = 管理会话
+display-admin-permission-security-setting-view = 查看安全设置
+display-admin-permission-security-setting-manage = 管理安全设置
+display-admin-permission-security-password_policy-view = 查看密码策略
+display-admin-permission-security-password_policy-manage = 管理密码策略
+display-admin-permission-security-administrator-view = 查看管理员与角色
+display-admin-permission-security-administrator-manage = 管理管理员与角色
+display-admin-permission-setting-view = 查看系统设置
+display-admin-permission-setting-manage = 管理系统设置
+error-mgt-authorization-forbidden = 无权访问该资源
+error-mgt-admin_role-not_found = 角色不存在
+error-mgt-admin_role-code-exists = 角色编码已存在
+error-mgt-admin_role-builtin_delete_forbidden = 内置角色不可删除
+error-mgt-admin_role-assigned_delete_forbidden = 角色仍分配给管理员，无法删除
+error-mgt-admin_role-super_admin_action_forbidden = 内置超级管理员角色不可启用或停用
+validation-mgt-admin_role-name-required = 角色名称不能为空
+validation-mgt-admin_role-name-too_long = 角色名称不能超过 128 个字符
+validation-mgt-admin_role-code-required = 角色编码不能为空
+validation-mgt-admin_role-code-invalid = 角色编码必须以小写字母开头，且仅包含小写字母、数字和下划线，最长 64 个字符
+validation-mgt-admin_role-permission-unknown = 无效的权限编码：{ $arg0 }
+validation-mgt-admin_role-permission-wildcard_forbidden = 仅内置超级管理员角色可使用通配权限
+validation-mgt-admin_role-permission-super_admin_required = 内置超级管理员角色必须保留通配权限
+validation-mgt-administrator-role_ids-required = 至少选择一个角色
+validation-mgt-administrator-role-not_found = 角色不存在或已删除
+log-mgt-authorization-permission_denied = 管理员权限校验未通过
+log-mgt-authorization-load_failed = 加载管理员权限失败
+display-audit-event-setting-assign_administrator_roles = 分配管理员角色
 # ---- gap:mfa ----
+error-mgt-authentication_policy-mfa_method_not_supported = 认证策略包含不支持的多因素验证方式：{ $arg0 }
+error-mgt-authentication_policy-deny_mfa_methods_not_allowed = 拒绝策略不能指定多因素验证方式
 # ---- gap:session ----
+error-mgt-session-device_id_required = 设备 ID 不能为空
+error-mgt-session-user_id_required = 用户 ID 不能为空
+error-uc-session-device_id_required = 设备 ID 不能为空
+log-mgt-session-terminate_failed = 终止会话失败：{ $arg0 }
 # ---- gap:ui-config ----
+validation-mgt-system_ui-text_too_long = 界面文本超出长度限制
+validation-mgt-system_ui-text_invalid = 界面文本不能包含 HTML 标签或控制字符
+validation-mgt-system_ui-background_invalid = 请选择有效的登录页背景
+validation-mgt-system_ui-color_invalid = 请选择预设的全局主题色
+validation-mgt-system_ui-theme_mode_invalid = 主题模式仅支持 light、dark 或 system
+display-audit-event-setting-update_system_ui_config = 修改界面配置
+display-audit-event-setting-restore_system_ui_config = 恢复默认界面配置

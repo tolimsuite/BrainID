@@ -112,6 +112,16 @@ pub struct AdministratorListResult {
     pub update_time: Option<NaiveDateTime>,
     pub remark: Option<String>,
     pub initialized: Option<bool>,
+    pub role_ids: Vec<String>,
+    pub roles: Vec<AdministratorRoleSummary>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AdministratorRoleSummary {
+    pub id: Option<String>,
+    pub name: Option<String>,
+    pub code: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,6 +141,8 @@ pub struct AdministratorResult {
     pub last_auth_time: Option<NaiveDateTime>,
     pub initialized: Option<bool>,
     pub remark: Option<String>,
+    pub role_ids: Vec<String>,
+    pub roles: Vec<AdministratorRoleSummary>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,6 +158,14 @@ pub struct AdministratorListQuery {
 #[serde(rename_all = "camelCase", default)]
 pub struct AdministratorCreateParam {
     pub user_id: Option<String>,
+    pub role_ids: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AdministratorAssignRolesParam {
+    pub user_id: Option<String>,
+    pub role_ids: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

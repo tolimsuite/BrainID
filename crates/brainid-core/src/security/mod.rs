@@ -1,3 +1,4 @@
+pub mod admin_rbac;
 pub mod authorization;
 pub mod client_session;
 pub mod configurer;

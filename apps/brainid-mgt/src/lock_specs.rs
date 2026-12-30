@@ -646,6 +646,16 @@ pub static LOCK_SPECS: &[HttpLockSpec] = &[
         args: &[LockArg::Unknown, LockArg::Unknown],
     },
     HttpLockSpec {
+        http_method: "DELETE",
+        path: "/apis/brainid.tolim.cn/v1/session/remove_by_device",
+        declaring_type: "brainid_mgt::handlers::session::session_manage",
+        method: "removeByDevice",
+        namespaces: None,
+        lease_seconds: 1800,
+        throw_exception: true,
+        args: &[LockArg::Query("userId"), LockArg::Query("deviceId")],
+    },
+    HttpLockSpec {
         http_method: "POST",
         path: "/apis/brainid.tolim.cn/v1/setting/administrator/create",
         declaring_type: "brainid_mgt::handlers::setting::administrator",

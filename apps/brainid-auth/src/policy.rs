@@ -6,7 +6,7 @@ use brainid_communal::entity::authn::{
 };
 use brainid_communal::enums::authn::{
     AuthenticationPolicyEffect, AuthenticationPolicyRegionScope, AuthenticationPolicySubjectType,
-    AuthenticationPolicyTimeScope, AuthenticationPolicyUserScope,
+    AuthenticationPolicyTimeScope, AuthenticationPolicyUserScope, MfaMethod,
 };
 use brainid_support::exception::BrainIdException;
 use chrono::{DateTime, Utc};
@@ -16,6 +16,7 @@ pub struct AuthenticationPolicyDecision {
     allowed: bool,
     mfa_required: bool,
     matched_policy_id: Option<String>,
+    mfa_methods: Vec<MfaMethod>,
 }
 
 impl AuthenticationPolicyDecision {
@@ -24,6 +25,7 @@ impl AuthenticationPolicyDecision {
             allowed: true,
             mfa_required: false,
             matched_policy_id: None,
+            mfa_methods: Vec::new(),
         }
     }
 
@@ -32,6 +34,7 @@ impl AuthenticationPolicyDecision {
             allowed: false,
             mfa_required: false,
             matched_policy_id: Some(policy_id.into()),
+            mfa_methods: Vec::new(),
         }
     }
 
@@ -40,6 +43,19 @@ impl AuthenticationPolicyDecision {
             allowed: true,
             mfa_required: true,
             matched_policy_id: Some(policy_id.into()),
+            mfa_methods: Vec::new(),
+        }
+    }
+
+    pub fn allow_with_mfa_methods(
+        policy_id: impl Into<String>,
+        mfa_methods: Vec<MfaMethod>,
+    ) -> Self {
+        Self {
+            allowed: true,
+            mfa_required: true,
+            matched_policy_id: Some(policy_id.into()),
+            mfa_methods,
         }
     }
 
@@ -53,6 +69,10 @@ impl AuthenticationPolicyDecision {
 
     pub fn matched_policy_id(&self) -> Option<&str> {
         self.matched_policy_id.as_deref()
+    }
+
+    pub fn mfa_methods(&self) -> &[MfaMethod] {
+        &self.mfa_methods
     }
 }
 
@@ -215,7 +235,7 @@ impl<'a> AuthenticationPolicyEvaluator<'a> {
                 return Ok(AuthenticationPolicyDecision::deny(id));
             }
             return Ok(if policy.require_mfa == Some(true) {
-                AuthenticationPolicyDecision::allow_with_mfa(id)
+                AuthenticationPolicyDecision::allow_with_mfa_methods(id, policy.mfa_methods.clone())
             } else {
                 AuthenticationPolicyDecision::allow()
             });
@@ -326,7 +346,7 @@ mod tests {
     use brainid_communal::enums::authn::{
         AuthenticationPolicyEffect, AuthenticationPolicyRegionScope,
         AuthenticationPolicySubjectType, AuthenticationPolicyTimeScope,
-        AuthenticationPolicyUserScope,
+        AuthenticationPolicyUserScope, MfaMethod,
     };
     use brainid_support::repository::base::BaseEntity;
     use chrono::TimeZone;
@@ -664,6 +684,58 @@ mod tests {
                 .unwrap()
                 .mfa_required()
         );
+    }
+
+    #[test]
+    fn propagates_mfa_methods_from_the_matched_policy() {
+        let mut repository = RecordingRepository::default();
+        repository.snapshot.policies = vec![AuthenticationPolicyEntity {
+            require_mfa: Some(true),
+            mfa_methods: vec![MfaMethod::Email, MfaMethod::Otp],
+            ..policy("restricted-mfa", AuthenticationPolicyEffect::Allow)
+        }];
+        let evaluator = AuthenticationPolicyEvaluator::new(&repository);
+        let decision = evaluator
+            .evaluate("user-1", Some(&location("110000")), now())
+            .unwrap();
+        assert!(decision.allowed());
+        assert!(decision.mfa_required());
+        assert_eq!(decision.matched_policy_id(), Some("restricted-mfa"));
+        assert_eq!(decision.mfa_methods(), &[MfaMethod::Email, MfaMethod::Otp]);
+    }
+
+    #[test]
+    fn allows_any_enabled_mfa_method_when_the_matched_policy_lists_none() {
+        let mut repository = RecordingRepository::default();
+        repository.snapshot.policies = vec![AuthenticationPolicyEntity {
+            require_mfa: Some(true),
+            mfa_methods: Vec::new(),
+            ..policy("unrestricted-mfa", AuthenticationPolicyEffect::Allow)
+        }];
+        let evaluator = AuthenticationPolicyEvaluator::new(&repository);
+        let decision = evaluator
+            .evaluate("user-1", Some(&location("110000")), now())
+            .unwrap();
+        assert!(decision.allowed());
+        assert!(decision.mfa_required());
+        assert!(decision.mfa_methods().is_empty());
+    }
+
+    #[test]
+    fn ignores_stored_mfa_methods_when_the_matched_policy_does_not_require_mfa() {
+        let mut repository = RecordingRepository::default();
+        repository.snapshot.policies = vec![AuthenticationPolicyEntity {
+            require_mfa: Some(false),
+            mfa_methods: vec![MfaMethod::Otp],
+            ..policy("allow-policy", AuthenticationPolicyEffect::Allow)
+        }];
+        let evaluator = AuthenticationPolicyEvaluator::new(&repository);
+        let decision = evaluator
+            .evaluate("user-1", Some(&location("110000")), now())
+            .unwrap();
+        assert!(decision.allowed());
+        assert!(!decision.mfa_required());
+        assert!(decision.mfa_methods().is_empty());
     }
 
     #[test]

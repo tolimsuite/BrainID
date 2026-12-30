@@ -8,10 +8,11 @@ use brainid_core::error::CoreError;
 use brainid_core::security::password::manager::{
     DefaultPasswordPolicyManager, UserHistoryPasswordRepository, UserInfo, UserRepository,
 };
+use brainid_core::security::password::resolution::effective_password_policy_settings_for_optional_user;
 use brainid_core::setting::SettingRepository;
 use brainid_core::setting::password_policy_setting_constants::{
     PASSWORD_POLICY_DEFAULT_SETTINGS, PASSWORD_POLICY_HISTORY_PASSWORD_CHECK,
-    PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT, PASSWORD_POLICY_KEYS,
+    PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT,
 };
 use brainid_core::setting::{parse_bool, parse_usize_setting, value_or_default};
 use brainid_support::crypto;
@@ -112,30 +113,35 @@ impl UserHistoryPasswordRepository for FixedHistoryPasswordRepository {
     }
 }
 
+fn password_policy_manager(
+    snapshot: Arc<SnapshotSettings>,
+    history_passwords: Vec<String>,
+    matcher: Arc<dyn PasswordMatcher>,
+) -> Result<DefaultPasswordPolicyManager, CoreError> {
+    DefaultPasswordPolicyManager::new(
+        Arc::new(EmptyUserRepository),
+        Arc::new(FixedHistoryPasswordRepository {
+            passwords: history_passwords,
+        }),
+        snapshot,
+        Arc::new(DefaultPasswordWeakLib::new()),
+        matcher,
+    )
+}
+
 pub async fn validate_password_policy(
     pool: &PgPool,
     user: &UserEntity,
     password: &str,
 ) -> Result<(), BrainIdException> {
-    let keys: Vec<String> = PASSWORD_POLICY_KEYS
-        .iter()
-        .map(|key| (*key).to_string())
-        .collect();
-    let rows: Vec<(String, Option<String>)> = sqlx::query_as(
-        "SELECT name_, value_ FROM brainid_setting WHERE name_ = ANY($1) AND (is_deleted IS NULL OR is_deleted = FALSE)",
-    )
-    .bind(&keys)
-    .fetch_all(pool)
-    .await
-    .map_err(|error| BrainIdException::new(error.to_string()))?;
-    let values: HashMap<String, String> = rows
-        .into_iter()
-        .filter_map(|(name, value)| value.map(|value| (name, value)))
-        .collect();
-    let snapshot = SnapshotSettings { values };
+    let values =
+        effective_password_policy_settings_for_optional_user(pool, user.base.id.as_deref())
+            .await
+            .map_err(CoreError::into_brain_id_exception)?;
+    let snapshot = Arc::new(SnapshotSettings { values });
     let history_enabled = parse_bool(
         &value_or_default(
-            &snapshot,
+            snapshot.as_ref(),
             PASSWORD_POLICY_HISTORY_PASSWORD_CHECK,
             PASSWORD_POLICY_DEFAULT_SETTINGS,
         )
@@ -143,7 +149,7 @@ pub async fn validate_password_policy(
     );
     let history_passwords = if history_enabled {
         let count_value = value_or_default(
-            &snapshot,
+            snapshot.as_ref(),
             PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT,
             PASSWORD_POLICY_DEFAULT_SETTINGS,
         )
@@ -164,16 +170,8 @@ pub async fn validate_password_policy(
     };
     let matcher: Arc<dyn PasswordMatcher> =
         Arc::new(|raw: &str, encoded: &str| Argon2PasswordEncoder.matches(raw, encoded));
-    let manager = DefaultPasswordPolicyManager::new(
-        Arc::new(EmptyUserRepository),
-        Arc::new(FixedHistoryPasswordRepository {
-            passwords: history_passwords,
-        }),
-        Arc::new(snapshot),
-        Arc::new(DefaultPasswordWeakLib::new()),
-        matcher,
-    )
-    .map_err(CoreError::into_brain_id_exception)?;
+    let manager = password_policy_manager(snapshot, history_passwords, matcher)
+        .map_err(CoreError::into_brain_id_exception)?;
     let user_info = UserInfo {
         id: user.base.id.clone(),
         username: user.username.clone().unwrap_or_default(),
@@ -190,7 +188,46 @@ pub async fn validate_password_policy(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
+    use brainid_communal::entity::password_policy::PasswordPolicyEntity;
+    use brainid_core::security::password::resolution::effective_settings_from_policy;
+    use brainid_core::setting::password_policy_setting_constants::{
+        PASSWORD_POLICY_BIGGEST_LENGTH, PASSWORD_POLICY_LEAST_LENGTH,
+    };
+
     use super::*;
+
+    #[test]
+    fn effective_policy_settings_are_enforced_for_mgt_password_changes() {
+        let global = HashMap::from([
+            (PASSWORD_POLICY_LEAST_LENGTH.to_string(), "6".to_string()),
+            (PASSWORD_POLICY_BIGGEST_LENGTH.to_string(), "20".to_string()),
+            (
+                PASSWORD_POLICY_HISTORY_PASSWORD_CHECK.to_string(),
+                "false".to_string(),
+            ),
+        ]);
+        let policy = PasswordPolicyEntity {
+            password_least_length: Some(12),
+            ..Default::default()
+        };
+        let effective = effective_settings_from_policy(&global, Some(&policy));
+        let snapshot = Arc::new(SnapshotSettings { values: effective });
+        let manager = password_policy_manager(
+            snapshot,
+            Vec::new(),
+            Arc::new(|raw: &str, encoded: &str| raw == encoded),
+        )
+        .unwrap();
+        let user = UserInfo {
+            id: Some("user-1".to_string()),
+            username: "alice".to_string(),
+            ..Default::default()
+        };
+        assert!(manager.validate_for_user(&user, "short123").is_err());
+        manager.validate_for_user(&user, "longenough12").unwrap();
+    }
 
     #[test]
     fn encodes_argon2id_with_legacy_defaults_and_verifies() {

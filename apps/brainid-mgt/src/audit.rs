@@ -367,6 +367,16 @@ pub static SPECS: &[AuditSpec] = &[
     ),
     body_spec(
         "POST",
+        "/setting/system/ui",
+        EventType::UpdateSystemUiConfig,
+    ),
+    path_spec(
+        "POST",
+        "/setting/system/ui/restore",
+        EventType::RestoreSystemUiConfig,
+    ),
+    body_spec(
+        "POST",
         "/setting/geo_ip/save",
         EventType::SaveGeoLocationService,
     ),
@@ -379,6 +389,39 @@ pub static SPECS: &[AuditSpec] = &[
         "POST",
         "/setting/security/password_policy/save",
         EventType::SavePasswordPolicy,
+    ),
+    body_spec(
+        "POST",
+        "/setting/security/password_policy/create",
+        EventType::SavePasswordPolicy,
+    ),
+    spec(
+        "POST",
+        "/setting/security/password_policy/update/{id}",
+        EventType::UpdatePasswordPolicy,
+        Some("param"),
+        &[],
+        &[],
+    ),
+    path_spec(
+        "DELETE",
+        "/setting/security/password_policy/delete/{id}",
+        EventType::DeletePasswordPolicy,
+    ),
+    path_spec(
+        "POST",
+        "/setting/security/password_policy/enable/{id}",
+        EventType::EnablePasswordPolicy,
+    ),
+    path_spec(
+        "POST",
+        "/setting/security/password_policy/disable/{id}",
+        EventType::DisablePasswordPolicy,
+    ),
+    body_spec(
+        "POST",
+        "/setting/security/password_policy/sort",
+        EventType::SortPasswordPolicy,
     ),
     body_spec(
         "POST",
@@ -410,6 +453,39 @@ pub static SPECS: &[AuditSpec] = &[
         "/setting/administrator/reset_password",
         EventType::ResetAdministratorPassword,
     ),
+    body_spec(
+        "POST",
+        "/setting/administrator/role/create",
+        EventType::AddAdministratorRole,
+    ),
+    spec(
+        "POST",
+        "/setting/administrator/role/update/{id}",
+        EventType::UpdateAdministratorRole,
+        Some("param"),
+        &[],
+        &[],
+    ),
+    path_spec(
+        "DELETE",
+        "/setting/administrator/role/delete/{id}",
+        EventType::DeleteAdministratorRole,
+    ),
+    path_spec(
+        "POST",
+        "/setting/administrator/role/enable/{id}",
+        EventType::EnableAdministratorRole,
+    ),
+    path_spec(
+        "POST",
+        "/setting/administrator/role/disable/{id}",
+        EventType::DisableAdministratorRole,
+    ),
+    body_spec(
+        "POST",
+        "/setting/administrator/assign_roles",
+        EventType::AssignAdministratorRoles,
+    ),
     path_spec(
         "PUT",
         "/setting/message/sms_provider/disable",
@@ -434,6 +510,14 @@ pub static SPECS: &[AuditSpec] = &[
         EventType::SaveSecurityPolicySettings,
     ),
     path_spec("DELETE", "/session/remove", EventType::DownLineSession),
+    spec(
+        "DELETE",
+        "/session/remove_by_device",
+        EventType::DownLineSession,
+        None,
+        &["userId", "deviceId", "deviceIds", "username"],
+        &[],
+    ),
 ];
 
 const BODY_FIELDS: &[(&str, &[&str])] = &[
@@ -444,6 +528,7 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
             "effect",
             "endTime",
             "excludedUserIds",
+            "mfaMethods",
             "name",
             "priority",
             "regionCodes",
@@ -462,6 +547,7 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
             "effect",
             "endTime",
             "excludedUserIds",
+            "mfaMethods",
             "name",
             "priority",
             "regionCodes",
@@ -631,12 +717,71 @@ const BODY_FIELDS: &[(&str, &[&str])] = &[
             "weakPasswordCheck",
         ],
     ),
-    ("/setting/administrator/create", &["userId"]),
+    (
+        "/setting/security/password_policy/create",
+        &[
+            "customWeakPassword",
+            "description",
+            "excludedUserIds",
+            "historyPasswordCheck",
+            "historyPasswordCheckCount",
+            "illegalSequenceCheck",
+            "includeAccountCheck",
+            "name",
+            "notSameChars",
+            "passwordBiggestLength",
+            "passwordComplexity",
+            "passwordLeastLength",
+            "passwordValidDays",
+            "passwordValidWarnBeforeDays",
+            "priority",
+            "subjects",
+            "userScope",
+            "weakPasswordCheck",
+        ],
+    ),
+    (
+        "/setting/security/password_policy/update/{id}",
+        &[
+            "customWeakPassword",
+            "description",
+            "excludedUserIds",
+            "historyPasswordCheck",
+            "historyPasswordCheckCount",
+            "illegalSequenceCheck",
+            "includeAccountCheck",
+            "name",
+            "notSameChars",
+            "passwordBiggestLength",
+            "passwordComplexity",
+            "passwordLeastLength",
+            "passwordValidDays",
+            "passwordValidWarnBeforeDays",
+            "priority",
+            "subjects",
+            "userScope",
+            "weakPasswordCheck",
+        ],
+    ),
+    ("/setting/security/password_policy/sort", &["ids"]),
+    ("/setting/administrator/create", &["roleIds", "userId"]),
     (
         "/setting/administrator/update",
         &["avatar", "email", "fullName", "id", "phone", "remark"],
     ),
     ("/setting/administrator/reset_password", &["id", "password"]),
+    (
+        "/setting/administrator/role/create",
+        &["code", "description", "name", "permissionCodes"],
+    ),
+    (
+        "/setting/administrator/role/update/{id}",
+        &["description", "name", "permissionCodes"],
+    ),
+    (
+        "/setting/administrator/assign_roles",
+        &["roleIds", "userId"],
+    ),
     (
         "/setting/message/sms_provider/save",
         &["config", "language", "provider", "templates"],
@@ -831,7 +976,10 @@ pub async fn audit_middleware(
     let mut spec = *spec;
     let system_config_before = if matches!(
         spec.path,
-        "/setting/system/save" | "/setting/system/restore"
+        "/setting/system/save"
+            | "/setting/system/restore"
+            | "/setting/system/ui"
+            | "/setting/system/ui/restore"
     ) {
         brainid_core::system_config::load_system_config(&state.pool)
             .await
@@ -1028,6 +1176,70 @@ fn system_config_parameters(
     parameters
 }
 
+fn system_ui_config_parameters(
+    before: &brainid_core::system_config::SystemConfigResult,
+    after: &brainid_core::system_config::SystemConfigResult,
+) -> Map<String, Value> {
+    let mut parameters = Map::new();
+    parameters.insert(
+        "beforeLoginSubtitle".to_string(),
+        Value::String(before.login_subtitle.clone()),
+    );
+    parameters.insert(
+        "afterLoginSubtitle".to_string(),
+        Value::String(after.login_subtitle.clone()),
+    );
+    parameters.insert(
+        "beforeLoginBackground".to_string(),
+        Value::String(before.login_background.clone()),
+    );
+    parameters.insert(
+        "afterLoginBackground".to_string(),
+        Value::String(after.login_background.clone()),
+    );
+    parameters.insert(
+        "beforePrimaryColor".to_string(),
+        Value::String(before.primary_color.clone()),
+    );
+    parameters.insert(
+        "afterPrimaryColor".to_string(),
+        Value::String(after.primary_color.clone()),
+    );
+    parameters.insert(
+        "beforeFooterText".to_string(),
+        Value::String(before.footer_text.clone()),
+    );
+    parameters.insert(
+        "afterFooterText".to_string(),
+        Value::String(after.footer_text.clone()),
+    );
+    parameters.insert(
+        "beforeCopyright".to_string(),
+        Value::String(before.copyright.clone()),
+    );
+    parameters.insert(
+        "afterCopyright".to_string(),
+        Value::String(after.copyright.clone()),
+    );
+    parameters.insert(
+        "beforeThemeMode".to_string(),
+        Value::String(before.theme_mode.clone()),
+    );
+    parameters.insert(
+        "afterThemeMode".to_string(),
+        Value::String(after.theme_mode.clone()),
+    );
+    parameters.insert(
+        "beforeShowFooter".to_string(),
+        Value::Bool(before.show_footer),
+    );
+    parameters.insert(
+        "afterShowFooter".to_string(),
+        Value::Bool(after.show_footer),
+    );
+    parameters
+}
+
 fn publish_system_config_audit(
     state: &AppState,
     path: &str,
@@ -1059,9 +1271,23 @@ fn publish_system_config_audit(
             context,
         );
     };
-    let parameters = system_config_parameters(before, after);
+    let mut parameters = system_config_parameters(before, after);
+    let is_ui_path = matches!(path, "/setting/system/ui" | "/setting/system/ui/restore");
+    if is_ui_path {
+        parameters.extend(system_ui_config_parameters(before, after));
+    }
     if path == "/setting/system/restore" {
         publish(EventType::RestoreSystemDefaults, &parameters);
+        return;
+    }
+    if path == "/setting/system/ui/restore" {
+        publish(EventType::RestoreSystemUiConfig, &parameters);
+        return;
+    }
+    if path == "/setting/system/ui" {
+        if !success || before.ui_config() != after.ui_config() {
+            publish(EventType::UpdateSystemUiConfig, &parameters);
+        }
         return;
     }
     if !success {
@@ -1293,6 +1519,76 @@ async fn resolve_targets(
 ) -> Vec<Target> {
     let path_id = || path.get("id").cloned();
     match spec.event_type {
+        EventType::SavePasswordPolicy
+            if spec.path == "/setting/security/password_policy/create" =>
+        {
+            let Some(id) = response_result_id(response) else {
+                return Vec::new();
+            };
+            let name = value_string(body, "name")
+                .or(query_name(
+                    pool,
+                    "SELECT name_ FROM brainid_password_policies WHERE id_ = $1",
+                    &id,
+                )
+                .await)
+                .unwrap_or_default();
+            vec![target(id, name, TargetType::PasswordPolicy)]
+        }
+        EventType::UpdatePasswordPolicy => {
+            let Some(id) = path_id() else {
+                return Vec::new();
+            };
+            let name = value_string(body, "name")
+                .or(query_name(
+                    pool,
+                    "SELECT name_ FROM brainid_password_policies WHERE id_ = $1",
+                    &id,
+                )
+                .await)
+                .unwrap_or_default();
+            vec![target(id, name, TargetType::PasswordPolicy)]
+        }
+        EventType::DeletePasswordPolicy
+        | EventType::EnablePasswordPolicy
+        | EventType::DisablePasswordPolicy => {
+            let Some(id) = path_id() else {
+                return Vec::new();
+            };
+            let name = query_name(
+                pool,
+                "SELECT name_ FROM brainid_password_policies WHERE id_ = $1",
+                &id,
+            )
+            .await
+            .unwrap_or_default();
+            vec![target(id, name, TargetType::PasswordPolicy)]
+        }
+        EventType::SortPasswordPolicy => {
+            let ids: Vec<String> = body
+                .and_then(|body| body.get("ids"))
+                .and_then(Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let mut targets = Vec::new();
+            for id in ids {
+                let name = query_name(
+                    pool,
+                    "SELECT name_ FROM brainid_password_policies WHERE id_ = $1",
+                    &id,
+                )
+                .await
+                .unwrap_or_default();
+                targets.push(target(id, name, TargetType::PasswordPolicy));
+            }
+            targets
+        }
         EventType::CreateAuthenticationPolicy => {
             let Some(id) = response_result_id(response) else {
                 return Vec::new();
@@ -1840,6 +2136,64 @@ async fn resolve_targets(
             .unwrap_or_default();
             vec![target(id, name, TargetType::IdentitySource)]
         }
+        EventType::UpdateAdministratorRole
+        | EventType::EnableAdministratorRole
+        | EventType::DisableAdministratorRole => {
+            let Some(id) = path_id().or_else(|| value_string(body, "id")) else {
+                return Vec::new();
+            };
+            let name = value_string(body, "name")
+                .or(query_name(
+                    pool,
+                    "SELECT name_ FROM brainid_admin_roles WHERE id_ = $1",
+                    &id,
+                )
+                .await)
+                .unwrap_or_default();
+            vec![target(id, name, TargetType::Role)]
+        }
+        EventType::AddAdministratorRole => {
+            let Some(id) = response_result_id(response) else {
+                return Vec::new();
+            };
+            let name = value_string(body, "name")
+                .or(query_name(
+                    pool,
+                    "SELECT name_ FROM brainid_admin_roles WHERE id_ = $1",
+                    &id,
+                )
+                .await)
+                .unwrap_or_default();
+            vec![target(id, name, TargetType::Role)]
+        }
+        EventType::DeleteAdministratorRole => {
+            let Some(id) = path_id() else {
+                return Vec::new();
+            };
+            let Some(name) = query_name(
+                pool,
+                "SELECT name_ FROM brainid_admin_roles WHERE id_ = $1",
+                &id,
+            )
+            .await
+            else {
+                return Vec::new();
+            };
+            vec![target(id, name, TargetType::Role)]
+        }
+        EventType::AssignAdministratorRoles => {
+            let Some(id) = value_string(body, "userId") else {
+                return Vec::new();
+            };
+            let name = query_name(
+                pool,
+                "SELECT COALESCE(full_name, username_) FROM brainid_user WHERE id_ = $1",
+                &id,
+            )
+            .await
+            .unwrap_or_default();
+            vec![target(id, name, TargetType::Administrator)]
+        }
         EventType::AddAdministrator => {
             let Some(id) = value_string(body, "userId") else {
                 return Vec::new();
@@ -1913,14 +2267,37 @@ async fn resolve_targets(
                 .unwrap_or_default()
         }
         EventType::DownLineSession => {
-            let Some(raw) = query.get("sessionIds") else {
-                return Vec::new();
-            };
-            raw.split(',')
-                .map(str::trim)
-                .filter(|id| !id.is_empty() && Some(*id) != current_session_id)
-                .map(|id| target(id.to_string(), String::new(), TargetType::Session))
-                .collect()
+            let mut targets = Vec::new();
+            if let Some(raw) = query.get("sessionIds") {
+                targets.extend(
+                    raw.split(',')
+                        .map(str::trim)
+                        .filter(|id| !id.is_empty() && Some(*id) != current_session_id)
+                        .map(|id| target(id.to_string(), String::new(), TargetType::Session)),
+                );
+            }
+            if let Some(raw) = query.get("deviceId").or_else(|| query.get("deviceIds")) {
+                let name = query.get("username").cloned().unwrap_or_default();
+                targets.extend(
+                    raw.split(',')
+                        .map(str::trim)
+                        .filter(|id| !id.is_empty())
+                        .map(|id| target(id.to_string(), name.clone(), TargetType::Session)),
+                );
+            }
+            if targets.is_empty()
+                && let Some(user_id) = query.get("userId").filter(|value| !value.trim().is_empty())
+            {
+                let name = query_name(
+                    pool,
+                    "SELECT username_ FROM brainid_user WHERE id_ = $1",
+                    user_id,
+                )
+                .await
+                .unwrap_or_default();
+                targets.push(target(user_id.clone(), name, TargetType::Session));
+            }
+            targets
         }
         _ => Vec::new(),
     }
@@ -2058,8 +2435,32 @@ mod tests {
     }
 
     #[test]
+    fn system_ui_config_audit_parameters_include_ui_before_and_after() {
+        let before = brainid_core::system_config::build_system_config(Some("BrainID"), None);
+        let mut ui = before.ui_config();
+        ui.login_subtitle = "Acme Portal".to_string();
+        ui.login_background = "ocean".to_string();
+        ui.primary_color = "#1677ff".to_string();
+        ui.show_footer = false;
+        let after =
+            brainid_core::system_config::build_system_config_with_ui(Some("BrainID"), None, ui);
+        let parameters = system_ui_config_parameters(&before, &after);
+        assert_eq!(
+            parameters["beforeLoginSubtitle"],
+            "一个身份，连接每一次访问"
+        );
+        assert_eq!(parameters["afterLoginSubtitle"], "Acme Portal");
+        assert_eq!(parameters["beforeLoginBackground"], "default");
+        assert_eq!(parameters["afterLoginBackground"], "ocean");
+        assert_eq!(parameters["beforePrimaryColor"], "#ff7f16");
+        assert_eq!(parameters["afterPrimaryColor"], "#1677ff");
+        assert_eq!(parameters["beforeShowFooter"], true);
+        assert_eq!(parameters["afterShowFooter"], false);
+    }
+
+    #[test]
     fn every_legacy_audit_route_has_a_spec() {
-        assert_eq!(SPECS.len(), 87);
+        assert_eq!(SPECS.len(), 102);
         assert_eq!(
             find_spec("POST", "/apis/brainid.tolim.cn/v1/setting/system/save")
                 .map(|spec| spec.event_type),
@@ -2069,6 +2470,19 @@ mod tests {
             find_spec("POST", "/apis/brainid.tolim.cn/v1/setting/system/restore")
                 .map(|spec| spec.event_type),
             Some(EventType::RestoreSystemDefaults)
+        );
+        assert_eq!(
+            find_spec("POST", "/apis/brainid.tolim.cn/v1/setting/system/ui")
+                .map(|spec| spec.event_type),
+            Some(EventType::UpdateSystemUiConfig)
+        );
+        assert_eq!(
+            find_spec(
+                "POST",
+                "/apis/brainid.tolim.cn/v1/setting/system/ui/restore"
+            )
+            .map(|spec| spec.event_type),
+            Some(EventType::RestoreSystemUiConfig)
         );
         assert_eq!(
             find_spec("POST", "/apis/brainid.tolim.cn/v1/user/create").map(|spec| spec.event_type),
@@ -2092,6 +2506,63 @@ mod tests {
             .map(|spec| spec.event_type),
             Some(EventType::UpdateUserDynamicGroup)
         );
+    }
+
+    #[test]
+    fn session_device_removal_uses_the_existing_session_termination_event() {
+        let spec = find_spec(
+            "DELETE",
+            "/apis/brainid.tolim.cn/v1/session/remove_by_device",
+        )
+        .expect("session device removal spec");
+        assert_eq!(spec.event_type, EventType::DownLineSession);
+        assert_eq!(
+            spec.query_params,
+            &["userId", "deviceId", "deviceIds", "username"]
+        );
+    }
+
+    #[test]
+    fn password_policy_routes_have_audit_specs() {
+        let cases = [
+            (
+                "POST",
+                "/apis/brainid.tolim.cn/v1/setting/security/password_policy/create",
+                EventType::SavePasswordPolicy,
+            ),
+            (
+                "POST",
+                "/apis/brainid.tolim.cn/v1/setting/security/password_policy/update/{id}",
+                EventType::UpdatePasswordPolicy,
+            ),
+            (
+                "DELETE",
+                "/apis/brainid.tolim.cn/v1/setting/security/password_policy/delete/{id}",
+                EventType::DeletePasswordPolicy,
+            ),
+            (
+                "POST",
+                "/apis/brainid.tolim.cn/v1/setting/security/password_policy/enable/{id}",
+                EventType::EnablePasswordPolicy,
+            ),
+            (
+                "POST",
+                "/apis/brainid.tolim.cn/v1/setting/security/password_policy/disable/{id}",
+                EventType::DisablePasswordPolicy,
+            ),
+            (
+                "POST",
+                "/apis/brainid.tolim.cn/v1/setting/security/password_policy/sort",
+                EventType::SortPasswordPolicy,
+            ),
+        ];
+        for (method, path, event_type) in cases {
+            assert_eq!(
+                find_spec(method, path).map(|spec| spec.event_type),
+                Some(event_type),
+                "{method} {path}"
+            );
+        }
     }
 
     #[test]
@@ -2156,6 +2627,82 @@ mod tests {
     fn save_app_config_uses_the_update_app_event_type() {
         let spec = find_spec("PUT", "/apis/brainid.tolim.cn/v1/app/save/config").unwrap();
         assert_eq!(spec.event_type, EventType::UpdateApp);
+    }
+
+    #[test]
+    fn role_management_routes_have_audit_specs() {
+        for (method, suffix, expected) in [
+            (
+                "POST",
+                "/setting/administrator/role/create",
+                EventType::AddAdministratorRole,
+            ),
+            (
+                "POST",
+                "/setting/administrator/role/update/{id}",
+                EventType::UpdateAdministratorRole,
+            ),
+            (
+                "DELETE",
+                "/setting/administrator/role/delete/{id}",
+                EventType::DeleteAdministratorRole,
+            ),
+            (
+                "POST",
+                "/setting/administrator/role/enable/{id}",
+                EventType::EnableAdministratorRole,
+            ),
+            (
+                "POST",
+                "/setting/administrator/role/disable/{id}",
+                EventType::DisableAdministratorRole,
+            ),
+            (
+                "POST",
+                "/setting/administrator/assign_roles",
+                EventType::AssignAdministratorRoles,
+            ),
+        ] {
+            let path = format!("{API_PREFIX}{suffix}");
+            assert_eq!(
+                find_spec(method, &path).map(|spec| spec.event_type),
+                Some(expected),
+                "{method} {path}"
+            );
+        }
+        let spec = find_spec(
+            "POST",
+            &format!("{API_PREFIX}/setting/administrator/role/create"),
+        )
+        .unwrap();
+        let parameters = build_parameters(
+            spec,
+            &HashMap::new(),
+            &HashMap::new(),
+            Some(&serde_json::json!({
+                "name": "Auditor",
+                "code": "auditor",
+                "permissionCodes": ["audit:view"]
+            })),
+        );
+        assert_eq!(parameters["param"]["code"], "auditor");
+        assert_eq!(
+            parameters["param"]["permissionCodes"],
+            serde_json::json!(["audit:view"])
+        );
+        let spec = find_spec(
+            "POST",
+            &format!("{API_PREFIX}/setting/administrator/assign_roles"),
+        )
+        .unwrap();
+        let parameters = build_parameters(
+            spec,
+            &HashMap::new(),
+            &HashMap::new(),
+            Some(&serde_json::json!({"userId": "u1", "roleIds": ["r1"]})),
+        );
+        assert_eq!(parameters["param"]["userId"], "u1");
+        assert_eq!(parameters["param"]["roleIds"], serde_json::json!(["r1"]));
     }
 
     #[test]

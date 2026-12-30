@@ -1,16 +1,20 @@
 use std::collections::HashSet;
 
+use brainid_bd_token::session::{
+    AUTH_LOGIN_TYPE, BdTokenSession, CLIENT_LOGIN_TYPE, SessionFilter, SessionStore,
+};
 use brainid_core::error::CoreError;
 use brainid_core::security::session_termination::{
     RedisSessionNamespaceStore, SessionNamespaceStore, SessionRevokedNotifier,
     expire_all_sessions_except, expire_session_with_notifier, find_sessions_for_username,
-    notify_session_revoked, terminate_indexed_sessions_for_username,
+    hash_session_id, notify_session_revoked, terminate_indexed_sessions_for_username,
 };
 use brainid_support::exception::BrainIdException;
+use brainid_support::i18n::Messages;
 use chrono::{DateTime, Utc};
 
-use crate::handlers::ApiResult;
 use crate::handlers::session::{AUTH_SESSION_NAMESPACE, MGT_SESSION_NAMESPACE};
+use crate::handlers::{ApiError, ApiResult};
 use crate::state::AppState;
 
 pub async fn terminate_mgt_sessions(state: &AppState, username: &str) -> ApiResult<()> {
@@ -193,6 +197,181 @@ pub async fn terminate_all_mgt_sessions_except(
             .await?;
     }
     Ok(())
+}
+
+fn session_operation_error(error: impl std::fmt::Display) -> ApiError {
+    tracing::error!(
+        %error,
+        "{}",
+        Messages::get("log.mgt.session.terminate_failed", &[error.to_string()])
+    );
+    ApiError(BrainIdException::new(Messages::get0(
+        "error.mgt.common.operation_failed",
+    )))
+}
+
+async fn related_bd_token_sessions(
+    state: &AppState,
+    store: &SessionStore,
+    target: &BdTokenSession,
+) -> Result<Vec<String>, brainid_bd_token::core::BdTokenError> {
+    let owned = store
+        .list_active_sessions(&SessionFilter {
+            user_id: Some(target.user_id.clone()),
+            ..SessionFilter::default()
+        })
+        .await?;
+    let target_hash = hash_session_id(&target.session_id);
+    let provider_hash = state
+        .oidc_client
+        .store
+        .get_registry_entry(&target.session_id)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|entry| entry.provider_session_id)
+        .filter(|value| !value.trim().is_empty());
+    let mut related = Vec::new();
+    for session in &owned {
+        let session_hash = hash_session_id(&session.session_id);
+        let same_device = target.device_id.is_some()
+            && session.device_id.as_deref() == target.device_id.as_deref();
+        let auth_to_client = target.login_type == AUTH_LOGIN_TYPE
+            && session.login_type == CLIENT_LOGIN_TYPE
+            && (session.device_id.as_deref() == Some(target_hash.as_str())
+                || (target.device_id.is_some()
+                    && session.device_id.as_deref() == target.device_id.as_deref()));
+        let client_to_auth = target.login_type == CLIENT_LOGIN_TYPE
+            && session.login_type == AUTH_LOGIN_TYPE
+            && (target.device_id.as_deref() == Some(session_hash.as_str())
+                || provider_hash.as_deref() == Some(session_hash.as_str())
+                || (target.device_id.is_some()
+                    && session.device_id.as_deref() == target.device_id.as_deref()));
+        let provider_match = provider_hash.as_deref() == Some(session_hash.as_str());
+        if session.session_id == target.session_id
+            || same_device
+            || auth_to_client
+            || client_to_auth
+            || provider_match
+        {
+            related.push(session.session_id.clone());
+        }
+    }
+    if target.login_type == AUTH_LOGIN_TYPE
+        && let Ok(entries) = state
+            .oidc_client
+            .store
+            .registry_entries_by_sid(&target_hash)
+            .await
+    {
+        for entry in entries {
+            related.push(entry.session_id);
+        }
+    }
+    related.push(target.session_id.clone());
+    related.sort();
+    related.dedup();
+    Ok(related)
+}
+
+pub(crate) async fn terminate_bd_token_session(
+    state: &AppState,
+    store: &SessionStore,
+    session_id: &str,
+    current_session_id: Option<&str>,
+) -> ApiResult<Vec<String>> {
+    let Some(target) = store
+        .active_session(session_id)
+        .await
+        .map_err(session_operation_error)?
+    else {
+        return Ok(Vec::new());
+    };
+    let related = related_bd_token_sessions(state, store, &target)
+        .await
+        .map_err(session_operation_error)?;
+    let mut revoked = Vec::new();
+    for id in related {
+        if current_session_id == Some(id.as_str()) {
+            continue;
+        }
+        if store
+            .terminate_session(&id)
+            .await
+            .map_err(session_operation_error)?
+            .is_some()
+        {
+            revoked.push(id);
+        }
+    }
+    revoked.sort();
+    revoked.dedup();
+    Ok(revoked)
+}
+
+pub(crate) async fn terminate_bd_token_device_sessions(
+    store: &SessionStore,
+    user_id: &str,
+    device_id: &str,
+    current_session_id: Option<&str>,
+) -> ApiResult<Vec<String>> {
+    let sessions = store
+        .list_active_sessions(&SessionFilter {
+            user_id: Some(user_id.trim().to_string()),
+            device_id: Some(device_id.trim().to_string()),
+            ..SessionFilter::default()
+        })
+        .await
+        .map_err(session_operation_error)?;
+    if current_session_id
+        .is_some_and(|current| sessions.iter().any(|session| session.session_id == current))
+    {
+        let mut revoked = Vec::new();
+        for session in sessions {
+            if current_session_id == Some(session.session_id.as_str()) {
+                continue;
+            }
+            if store
+                .terminate_session(&session.session_id)
+                .await
+                .map_err(session_operation_error)?
+                .is_some()
+            {
+                revoked.push(session.session_id);
+            }
+        }
+        revoked.sort();
+        revoked.dedup();
+        return Ok(revoked);
+    }
+    let mut revoked = store
+        .terminate_device_sessions(user_id, device_id)
+        .await
+        .map_err(session_operation_error)?;
+    revoked.sort();
+    revoked.dedup();
+    Ok(revoked)
+}
+
+pub(crate) async fn notify_and_enqueue_revoked_sessions(state: &AppState, session_ids: &[String]) {
+    let mut session_ids: Vec<String> = session_ids
+        .iter()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .collect();
+    session_ids.sort();
+    session_ids.dedup();
+    if session_ids.is_empty() {
+        return;
+    }
+    let notifier = state
+        .rabbitmq
+        .as_ref()
+        .map(|factory| factory.session_revoked_notifier());
+    for session_id in &session_ids {
+        notify_session_revoked(notifier.as_deref(), session_id);
+    }
+    enqueue_logout_notifications(&state.pool, &session_ids).await;
 }
 
 #[cfg(test)]

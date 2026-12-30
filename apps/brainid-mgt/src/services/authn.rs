@@ -88,12 +88,37 @@ pub fn validate_authentication_policy(
             seen.push(code.clone());
         }
     }
-    if param.effect == Some(AuthenticationPolicyEffect::Deny) && param.require_mfa == Some(true) {
-        return Err(bad_request(
-            "error.mgt.authentication_policy.deny_requires_mfa",
-        ));
+    if param.effect == Some(AuthenticationPolicyEffect::Deny) {
+        if param.require_mfa == Some(true) {
+            return Err(bad_request(
+                "error.mgt.authentication_policy.deny_requires_mfa",
+            ));
+        }
+        if !param.mfa_methods.is_empty() {
+            return Err(bad_request(
+                "error.mgt.authentication_policy.deny_mfa_methods_not_allowed",
+            ));
+        }
+    }
+    for method in &param.mfa_methods {
+        if !SUPPORTED_MFA_METHODS.contains(method) {
+            return Err(BrainIdException::with_status(
+                Messages::get(
+                    "error.mgt.authentication_policy.mfa_method_not_supported",
+                    &[method.code_str().to_string()],
+                ),
+                400,
+            ));
+        }
     }
     Ok(())
+}
+
+pub fn normalize_policy_mfa_methods(param: &AuthenticationPolicySaveParam) -> Vec<MfaMethod> {
+    if param.require_mfa != Some(true) {
+        return Vec::new();
+    }
+    sort_mfa_methods_dedup(&param.mfa_methods)
 }
 
 pub fn build_authentication_policy(
@@ -117,6 +142,7 @@ pub fn build_authentication_policy(
     entity.end_time = if custom_time { param.end_time } else { None };
     entity.region_scope = param.region_scope;
     entity.require_mfa = Some(param.require_mfa == Some(true));
+    entity.mfa_methods = normalize_policy_mfa_methods(param);
     entity
 }
 
@@ -209,6 +235,7 @@ pub fn authentication_policy_result(
             .filter_map(|region| region.region_code.clone())
             .collect(),
         require_mfa: entity.require_mfa,
+        mfa_methods: entity.mfa_methods.clone(),
         enabled: entity.enabled,
         create_time: entity.base.create_time,
         update_time: entity.base.update_time,
@@ -532,6 +559,73 @@ mod tests {
                 .description(),
             &Messages::get0("error.mgt.authentication_policy.deny_requires_mfa")
         );
+    }
+
+    #[test]
+    fn policy_mfa_methods_reject_unsupported_and_deny_combinations() {
+        let mut param = valid_policy();
+        param.require_mfa = Some(true);
+        param.mfa_methods = vec![MfaMethod::Face];
+        let error = validate_authentication_policy(&param).unwrap_err();
+        assert_eq!(error.http_status(), 400);
+        assert_eq!(
+            error.description(),
+            &Messages::get(
+                "error.mgt.authentication_policy.mfa_method_not_supported",
+                &["FACE".to_string()]
+            )
+        );
+        param.mfa_methods = vec![MfaMethod::Fingerprint];
+        assert_eq!(
+            validate_authentication_policy(&param)
+                .unwrap_err()
+                .http_status(),
+            400
+        );
+        param.effect = Some(AuthenticationPolicyEffect::Deny);
+        param.require_mfa = Some(false);
+        param.mfa_methods = vec![MfaMethod::Sms];
+        assert_eq!(
+            validate_authentication_policy(&param)
+                .unwrap_err()
+                .description(),
+            &Messages::get0("error.mgt.authentication_policy.deny_mfa_methods_not_allowed")
+        );
+    }
+
+    #[test]
+    fn build_policy_normalizes_and_clears_mfa_methods() {
+        let mut param = valid_policy();
+        param.require_mfa = Some(true);
+        param.mfa_methods = vec![MfaMethod::Otp, MfaMethod::Sms, MfaMethod::Otp];
+        let entity = build_authentication_policy(&param, None);
+        assert_eq!(entity.mfa_methods, vec![MfaMethod::Sms, MfaMethod::Otp]);
+        param.require_mfa = Some(false);
+        let entity = build_authentication_policy(&param, None);
+        assert!(entity.mfa_methods.is_empty());
+    }
+
+    #[test]
+    fn policy_result_exposes_mfa_methods() {
+        let entity = AuthenticationPolicyEntity {
+            require_mfa: Some(true),
+            mfa_methods: vec![MfaMethod::Sms, MfaMethod::Otp],
+            ..Default::default()
+        };
+        let result = authentication_policy_result(&entity, &[], &[]);
+        assert_eq!(result.mfa_methods, vec![MfaMethod::Sms, MfaMethod::Otp]);
+    }
+
+    #[test]
+    fn policy_mfa_storage_round_trips_supported_method_codes() {
+        let methods = vec![MfaMethod::Sms, MfaMethod::Email, MfaMethod::Otp];
+        let stored = MfaMethod::format_storage_list(&methods);
+        assert_eq!(stored.as_deref(), Some("SMS,EMAIL,OTP"));
+        assert_eq!(
+            MfaMethod::parse_storage_list(stored.as_deref()).unwrap(),
+            methods
+        );
+        assert_eq!(MfaMethod::format_storage_list(&[]), None);
     }
 
     #[test]

@@ -1,4 +1,5 @@
 pub mod account;
+pub mod admin_role;
 pub mod administrator;
 pub mod analysis;
 pub mod app;
@@ -7,6 +8,7 @@ pub mod authn;
 pub mod db;
 pub mod identity_source;
 pub mod organization;
+pub mod password_policy;
 pub mod profile;
 pub mod session;
 pub mod setting;
@@ -66,10 +68,12 @@ pub type ApiResult<T> = Result<T, ApiError>;
 pub fn router() -> Router<AppState> {
     Router::new()
         .merge(setting::router())
+        .merge(password_policy::router())
         .merge(storage_file::router())
         .merge(system_config::admin_router())
         .merge(account::router())
         .merge(administrator::router())
+        .merge(admin_role::router())
         .merge(organization::router())
         .merge(authn::router())
         .merge(app::router())
@@ -83,10 +87,12 @@ pub fn router() -> Router<AppState> {
 pub fn router_without_app_list() -> Router<AppState> {
     Router::new()
         .merge(setting::router())
+        .merge(password_policy::router())
         .merge(storage_file::router())
         .merge(system_config::admin_router())
         .merge(account::router())
         .merge(administrator::router())
+        .merge(admin_role::router())
         .merge(organization::router())
         .merge(authn::router())
         .merge(app::router_without_app_list())

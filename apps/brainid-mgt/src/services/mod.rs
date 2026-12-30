@@ -1,7 +1,10 @@
 pub mod account;
+pub mod admin_role;
 pub mod app;
 pub mod authn;
 pub mod identity_source_secrets;
 pub mod identity_source_sync;
+pub mod password_policy;
 pub mod setting;
+pub mod system_ui_config;
 pub mod wire;

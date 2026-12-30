@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 
 use axum::extract::{Request, State};
-use axum::http::header;
+use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
+use brainid_core::security::admin_rbac::{self, AdminAuthorization, AdminRoleGrant};
 use brainid_core::web;
+use brainid_support::i18n::Messages;
 use brainid_support::security::userdetails::UserType;
 use serde_json::Value;
 
@@ -13,13 +15,140 @@ use crate::state::AppState;
 pub const SESSION_NAMESPACE: &str = "brainid:mgt:session:sessions:";
 pub const BRAINID_SECURITY_CONTEXT: &str = "BRAINID_SECURITY_CONTEXT";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AdminIdentity {
     pub user_id: Option<String>,
     pub username: Option<String>,
     pub session_id: String,
     pub user_type: String,
     pub auth_type: Option<String>,
+    pub roles: Vec<AdminRoleGrant>,
+    pub permissions: Vec<String>,
+}
+
+impl AdminIdentity {
+    pub fn has_permission(&self, permission: &str) -> bool {
+        self.permissions.iter().any(|granted| {
+            granted == admin_rbac::ADMIN_PERMISSION_WILDCARD || granted == permission
+        })
+    }
+
+    pub fn is_super_admin(&self) -> bool {
+        self.has_permission(admin_rbac::ADMIN_PERMISSION_WILDCARD)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RouteAccess {
+    Allow,
+    Require(&'static str),
+    Deny,
+}
+
+fn starts_with_segment(path: &str, prefix: &str) -> bool {
+    path.strip_prefix(prefix)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+fn view_or_manage(read: bool, view: &'static str, manage: &'static str) -> RouteAccess {
+    if read {
+        RouteAccess::Require(view)
+    } else {
+        RouteAccess::Require(manage)
+    }
+}
+
+pub fn required_route_access(method: &str, path: &str) -> RouteAccess {
+    let Some(suffix) = path.strip_prefix(web::API_PREFIX) else {
+        return RouteAccess::Deny;
+    };
+    let method = method.to_ascii_uppercase();
+    let read = method == "GET";
+
+    if suffix == "/logout" || suffix.starts_with("/logout/") {
+        return RouteAccess::Allow;
+    }
+    if suffix == "/session/current_user" && read {
+        return RouteAccess::Allow;
+    }
+    if starts_with_segment(suffix, "/user/profile") {
+        return RouteAccess::Allow;
+    }
+    if suffix == "/setting/administrator/current" && read {
+        return RouteAccess::Allow;
+    }
+
+    if starts_with_segment(suffix, "/analysis") {
+        return if read {
+            RouteAccess::Require("dashboard:view")
+        } else {
+            RouteAccess::Deny
+        };
+    }
+    if starts_with_segment(suffix, "/session") {
+        return view_or_manage(read, "session:view", "session:manage");
+    }
+    if starts_with_segment(suffix, "/user_group") {
+        return view_or_manage(read, "account:user_group:view", "account:user_group:manage");
+    }
+    if starts_with_segment(suffix, "/user") || starts_with_segment(suffix, "/organization") {
+        return view_or_manage(read, "account:user:view", "account:user:manage");
+    }
+    if starts_with_segment(suffix, "/identity_source") {
+        return view_or_manage(
+            read,
+            "account:identity_source:view",
+            "account:identity_source:manage",
+        );
+    }
+    if starts_with_segment(suffix, "/app") {
+        return view_or_manage(read, "app:view", "app:manage");
+    }
+    if starts_with_segment(suffix, "/audit") {
+        return if read {
+            RouteAccess::Require("audit:view")
+        } else {
+            RouteAccess::Deny
+        };
+    }
+    if starts_with_segment(suffix, "/authn") {
+        return view_or_manage(read, "authn:view", "authn:manage");
+    }
+    if starts_with_segment(suffix, "/setting/security/basic")
+        || starts_with_segment(suffix, "/setting/security/defense_policy")
+    {
+        return view_or_manage(read, "security:setting:view", "security:setting:manage");
+    }
+    if starts_with_segment(suffix, "/setting/security/password_policy") {
+        return view_or_manage(
+            read,
+            "security:password_policy:view",
+            "security:password_policy:manage",
+        );
+    }
+    if starts_with_segment(suffix, "/setting/administrator") {
+        return view_or_manage(
+            read,
+            "security:administrator:view",
+            "security:administrator:manage",
+        );
+    }
+    if starts_with_segment(suffix, "/setting/system")
+        || starts_with_segment(suffix, "/setting/message")
+        || starts_with_segment(suffix, "/setting/storage")
+        || starts_with_segment(suffix, "/setting/geo_ip")
+        || starts_with_segment(suffix, "/setting/mail_template")
+        || starts_with_segment(suffix, "/setting/sms_template")
+    {
+        return view_or_manage(read, "setting:view", "setting:manage");
+    }
+    if suffix == "/storage/get" && read {
+        return RouteAccess::Require("setting:view");
+    }
+    if suffix == "/storage/upload" && method == "POST" {
+        return RouteAccess::Require("setting:manage");
+    }
+    RouteAccess::Deny
 }
 
 fn string_field(value: &Value, key: &str) -> Option<String> {
@@ -74,6 +203,8 @@ pub fn admin_identity_from_context(context: &Value, session_id: &str) -> Option<
         session_id: session_id.to_string(),
         user_type,
         auth_type,
+        roles: Vec::new(),
+        permissions: Vec::new(),
     })
 }
 
@@ -131,7 +262,7 @@ async fn session_state(state: &AppState, headers: &header::HeaderMap) -> Session
             tracing::error!(
                 %error,
                 "{}",
-                brainid_support::i18n::Messages::get0("log.mgt.session.read_failed")
+                Messages::get0("log.mgt.session.read_failed")
             );
             return SessionState::Missing;
         }
@@ -168,13 +299,72 @@ fn existing_session_unauthorized_response() -> Response {
     response
 }
 
+fn forbidden_response() -> Response {
+    let body = serde_json::json!({
+        "message": Messages::get0("error.mgt.authorization.forbidden"),
+        "requestId": brainid_support::trace::current(),
+        "result": serde_json::Value::Null,
+        "status": "403",
+        "success": false,
+    });
+    let mut response = web::json_response(&body);
+    *response.status_mut() = StatusCode::FORBIDDEN;
+    response
+}
+
+fn log_authorization_denied(identity: &AdminIdentity, method: &str, path: &str, permission: &str) {
+    let subject_id = identity.user_id.as_deref().unwrap_or("-");
+    tracing::warn!(
+        method,
+        path,
+        permission,
+        subject_id,
+        "{}",
+        Messages::get0("log.mgt.authorization.permission_denied")
+    );
+}
+
 pub async fn require_admin(
     State(state): State<AppState>,
     mut request: Request,
     next: Next,
 ) -> Response {
     match session_state(&state, request.headers()).await {
-        SessionState::Admin(identity) => {
+        SessionState::Admin(mut identity) => {
+            let authorization = match identity.user_id.as_deref() {
+                Some(user_id) => {
+                    match admin_rbac::load_admin_authorization(&state.pool, user_id).await {
+                        Ok(authorization) => authorization,
+                        Err(error) => {
+                            tracing::error!(
+                                %error,
+                                subject_id = user_id,
+                                "{}",
+                                Messages::get0("log.mgt.authorization.load_failed")
+                            );
+                            return forbidden_response();
+                        }
+                    }
+                }
+                None => AdminAuthorization::default(),
+            };
+            identity.roles = authorization.roles;
+            identity.permissions = authorization.permissions;
+            let method = request.method().as_str().to_ascii_uppercase();
+            let path = request.uri().path().to_string();
+            match required_route_access(&method, &path) {
+                RouteAccess::Allow => {}
+                RouteAccess::Require(permission) => {
+                    if !identity.has_permission(permission) {
+                        log_authorization_denied(&identity, &method, &path, permission);
+                        return forbidden_response();
+                    }
+                }
+                RouteAccess::Deny => {
+                    log_authorization_denied(&identity, &method, &path, "unmapped");
+                    return forbidden_response();
+                }
+            }
             request.extensions_mut().insert(identity);
             next.run(request).await
         }
@@ -203,6 +393,23 @@ mod tests {
         assert_eq!(identity.user_id.as_deref(), Some("u1"));
         assert_eq!(identity.username.as_deref(), Some("parsonbyte"));
         assert_eq!(identity.session_id, "session-1");
+        assert!(identity.roles.is_empty());
+        assert!(identity.permissions.is_empty());
+    }
+
+    #[test]
+    fn session_management_routes_require_the_manage_permission() {
+        assert_eq!(
+            required_route_access(
+                "DELETE",
+                &format!("{}/session/remove_by_device", web::API_PREFIX)
+            ),
+            RouteAccess::Require("session:manage")
+        );
+        assert_eq!(
+            required_route_access("GET", &format!("{}/session/list", web::API_PREFIX)),
+            RouteAccess::Require("session:view")
+        );
     }
 
     #[test]
@@ -257,6 +464,189 @@ mod tests {
                 .extensions()
                 .get::<web::SessionCookie>()
                 .is_some()
+        );
+    }
+
+    #[test]
+    fn permission_checks_support_wildcard_and_explicit_permissions() {
+        let mut identity = AdminIdentity {
+            permissions: vec!["app:view".to_string()],
+            ..Default::default()
+        };
+        assert!(identity.has_permission("app:view"));
+        assert!(!identity.has_permission("app:manage"));
+        assert!(!identity.is_super_admin());
+        identity.permissions.push("*".to_string());
+        assert!(identity.has_permission("app:manage"));
+        assert!(identity.is_super_admin());
+    }
+
+    #[test]
+    fn route_mapping_requires_the_module_permission() {
+        let prefix = web::API_PREFIX;
+        let cases: &[(&str, &str, RouteAccess)] = &[
+            ("GET", "/session/current_user", RouteAccess::Allow),
+            ("POST", "/logout", RouteAccess::Allow),
+            ("PUT", "/user/profile/change_info", RouteAccess::Allow),
+            ("GET", "/setting/administrator/current", RouteAccess::Allow),
+            (
+                "GET",
+                "/analysis/overview",
+                RouteAccess::Require("dashboard:view"),
+            ),
+            (
+                "GET",
+                "/user/list",
+                RouteAccess::Require("account:user:view"),
+            ),
+            (
+                "POST",
+                "/user/create",
+                RouteAccess::Require("account:user:manage"),
+            ),
+            (
+                "GET",
+                "/organization/get_root",
+                RouteAccess::Require("account:user:view"),
+            ),
+            (
+                "PUT",
+                "/user_group/update",
+                RouteAccess::Require("account:user_group:manage"),
+            ),
+            (
+                "GET",
+                "/user_group/list",
+                RouteAccess::Require("account:user_group:view"),
+            ),
+            (
+                "GET",
+                "/identity_source/list",
+                RouteAccess::Require("account:identity_source:view"),
+            ),
+            (
+                "PUT",
+                "/identity_source/update",
+                RouteAccess::Require("account:identity_source:manage"),
+            ),
+            ("GET", "/app/list", RouteAccess::Require("app:view")),
+            ("POST", "/app/create", RouteAccess::Require("app:manage")),
+            ("GET", "/audit/list", RouteAccess::Require("audit:view")),
+            ("DELETE", "/audit/list", RouteAccess::Deny),
+            (
+                "GET",
+                "/authn/authentication_policy/list",
+                RouteAccess::Require("authn:view"),
+            ),
+            (
+                "PUT",
+                "/authn/mfa/config",
+                RouteAccess::Require("authn:manage"),
+            ),
+            ("GET", "/session/list", RouteAccess::Require("session:view")),
+            (
+                "DELETE",
+                "/session/remove",
+                RouteAccess::Require("session:manage"),
+            ),
+            (
+                "GET",
+                "/setting/security/basic/config",
+                RouteAccess::Require("security:setting:view"),
+            ),
+            (
+                "POST",
+                "/setting/security/basic/save",
+                RouteAccess::Require("security:setting:manage"),
+            ),
+            (
+                "GET",
+                "/setting/security/password_policy/config",
+                RouteAccess::Require("security:password_policy:view"),
+            ),
+            (
+                "POST",
+                "/setting/security/password_policy/save",
+                RouteAccess::Require("security:password_policy:manage"),
+            ),
+            (
+                "GET",
+                "/setting/administrator/list",
+                RouteAccess::Require("security:administrator:view"),
+            ),
+            (
+                "POST",
+                "/setting/administrator/create",
+                RouteAccess::Require("security:administrator:manage"),
+            ),
+            (
+                "GET",
+                "/setting/administrator/role/list",
+                RouteAccess::Require("security:administrator:view"),
+            ),
+            (
+                "POST",
+                "/setting/administrator/assign_roles",
+                RouteAccess::Require("security:administrator:manage"),
+            ),
+            (
+                "GET",
+                "/setting/system/config",
+                RouteAccess::Require("setting:view"),
+            ),
+            (
+                "POST",
+                "/setting/system/save",
+                RouteAccess::Require("setting:manage"),
+            ),
+            (
+                "GET",
+                "/setting/message/mail_provider/config",
+                RouteAccess::Require("setting:view"),
+            ),
+            (
+                "POST",
+                "/setting/message/mail_provider/save",
+                RouteAccess::Require("setting:manage"),
+            ),
+            ("GET", "/storage/get", RouteAccess::Require("setting:view")),
+            (
+                "POST",
+                "/storage/upload",
+                RouteAccess::Require("setting:manage"),
+            ),
+        ];
+        for (method, suffix, expected) in cases {
+            let path = format!("{prefix}{suffix}");
+            assert_eq!(
+                required_route_access(method, &path),
+                *expected,
+                "{method} {path}"
+            );
+        }
+    }
+
+    #[test]
+    fn unmapped_routes_are_denied_by_default() {
+        let prefix = web::API_PREFIX;
+        for (method, suffix) in [
+            ("GET", "/unknown/module"),
+            ("POST", "/setting/unknown/save"),
+            ("GET", "/user_group_extra/list"),
+            ("POST", "/storage/get"),
+            ("GET", "/system/config"),
+            ("GET", "/public_secret"),
+        ] {
+            let path = format!("{prefix}{suffix}");
+            assert_eq!(
+                required_route_access(method, &path),
+                RouteAccess::Deny,
+                "{method} {path}"
+            );
+        }
+        assert_eq!(
+            required_route_access("GET", "/not/prefixed"),
+            RouteAccess::Deny
         );
     }
 }

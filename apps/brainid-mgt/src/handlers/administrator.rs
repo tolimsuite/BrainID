@@ -17,8 +17,10 @@ use crate::admin_guard::AdminIdentity;
 use crate::handlers::db;
 use crate::handlers::{ApiError, ApiResult};
 use crate::models::setting::{
-    AdministratorCreateParam, AdministratorResetPasswordParam, AdministratorUpdateParam,
+    AdministratorAssignRolesParam, AdministratorCreateParam, AdministratorResetPasswordParam,
+    AdministratorUpdateParam,
 };
+use crate::services::admin_role as admin_role_svc;
 use crate::services::setting as svc;
 use crate::services::wire::{ok_response, page_response};
 use crate::state::AppState;
@@ -117,8 +119,21 @@ async fn administrator_list(
     list_builder.push_bind(i64::from(page.current_index()) * i64::from(page.page_size));
     let rows = list_builder.build().fetch_all(&state.pool).await?;
     let mut items = Vec::new();
+    let mut user_ids = Vec::new();
     for row in &rows {
-        items.push(svc::administrator_list_result(&db::user_from_row(row)?));
+        let user = db::user_from_row(row)?;
+        if let Some(id) = user.base.id.clone() {
+            user_ids.push(id);
+        }
+        items.push(svc::administrator_list_result(&user));
+    }
+    let roles_by_user =
+        admin_role_svc::load_administrator_roles_map(&state.pool, &user_ids).await?;
+    for item in &mut items {
+        if let Some(roles) = item.id.as_deref().and_then(|id| roles_by_user.get(id)) {
+            item.role_ids = roles.role_ids.clone();
+            item.roles = roles.roles.clone();
+        }
     }
     let mut count_builder = QueryBuilder::<Postgres>::new(
         "SELECT COUNT(*) FROM brainid_user WHERE user_type = 'admin' AND (is_deleted IS NULL OR is_deleted = FALSE)",
@@ -174,7 +189,15 @@ async fn administrator_get(
             "error.mgt.administrator.not_found",
         ))));
     };
-    Ok(ok_response(svc::administrator_result(&entity)))
+    let mut result = svc::administrator_result(&entity);
+    let roles_by_user =
+        admin_role_svc::load_administrator_roles_map(&state.pool, std::slice::from_ref(&id))
+            .await?;
+    if let Some(roles) = roles_by_user.get(&id) {
+        result.role_ids = roles.role_ids.clone();
+        result.roles = roles.roles.clone();
+    }
+    Ok(ok_response(result))
 }
 
 async fn administrator_create(
@@ -205,18 +228,32 @@ async fn administrator_create(
             "error.mgt.administrator.user_not_found",
         ))));
     }
+    let role_ids =
+        admin_role_svc::resolve_initial_admin_role_ids(&state.pool, param.role_ids.as_deref())
+            .await?;
+    let mut tx = state.pool.begin().await?;
     sqlx::query(
         "UPDATE brainid_user SET user_type = 'admin', update_by = $1, update_time = CURRENT_TIMESTAMP WHERE id_ = $2",
     )
     .bind(actor(&identity))
     .bind(&user_id)
-    .execute(&state.pool)
+    .execute(&mut *tx)
     .await?;
+    admin_role_svc::replace_admin_roles_tx(&mut tx, &user_id, &role_ids).await?;
+    tx.commit().await?;
     crate::session_termination::terminate_auth_and_mgt_sessions(
         &state,
         user.username.as_deref().unwrap_or_default(),
     )
     .await?;
+    Ok(ok_response(true))
+}
+
+async fn administrator_assign_roles(
+    State(state): State<AppState>,
+    Json(param): Json<AdministratorAssignRolesParam>,
+) -> ApiResult<Response> {
+    admin_role_svc::assign_admin_roles(&state.pool, &param).await?;
     Ok(ok_response(true))
 }
 
@@ -274,13 +311,16 @@ async fn administrator_delete(
             "error.mgt.common.operation_failed",
         ))));
     }
+    let mut tx = state.pool.begin().await?;
     sqlx::query(
         "UPDATE brainid_user SET user_type = 'user', update_by = $1, update_time = CURRENT_TIMESTAMP WHERE id_ = $2",
     )
     .bind(actor(&identity))
     .bind(&id)
-    .execute(&state.pool)
+    .execute(&mut *tx)
     .await?;
+    admin_role_svc::replace_admin_roles_tx(&mut tx, &id, &[]).await?;
+    tx.commit().await?;
     crate::session_termination::terminate_auth_and_mgt_sessions(
         &state,
         entity.username.as_deref().unwrap_or_default(),
@@ -542,11 +582,35 @@ pub fn router() -> Router<AppState> {
             &format!("{API_PREFIX}/setting/administrator/reset_password"),
             put(administrator_reset_password),
         )
+        .route(
+            &format!("{API_PREFIX}/setting/administrator/assign_roles"),
+            post(administrator_assign_roles),
+        )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn assign_roles_param_comes_from_the_json_body() {
+        let param: AdministratorAssignRolesParam =
+            serde_json::from_str(r#"{"userId":"u1","roleIds":["r1","r2"]}"#).unwrap();
+        assert_eq!(param.user_id.as_deref(), Some("u1"));
+        assert_eq!(
+            param.role_ids,
+            Some(vec!["r1".to_string(), "r2".to_string()])
+        );
+    }
+
+    #[test]
+    fn create_param_keeps_role_ids_optional() {
+        let omitted: AdministratorCreateParam = serde_json::from_str(r#"{"userId":"u1"}"#).unwrap();
+        assert_eq!(omitted.role_ids, None);
+        let provided: AdministratorCreateParam =
+            serde_json::from_str(r#"{"userId":"u1","roleIds":["r1"]}"#).unwrap();
+        assert_eq!(provided.role_ids, Some(vec!["r1".to_string()]));
+    }
 
     #[test]
     fn reset_password_param_comes_from_the_json_body() {

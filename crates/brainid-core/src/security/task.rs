@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use brainid_communal::enums::UserStatus;
@@ -10,6 +11,7 @@ use crate::setting::SettingRepository;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasswordExpiryUser {
+    pub id: String,
     pub username: String,
     pub email: String,
     pub phone: String,
@@ -38,6 +40,29 @@ pub trait SecurityTaskRepository: Send + Sync {
         status: UserStatus,
         before: NaiveDateTime,
     ) -> Result<Vec<PasswordExpiryUser>, CoreError>;
+
+    fn effective_password_policy_settings_for_users(
+        &self,
+        _user_ids: &[String],
+    ) -> Result<HashMap<String, HashMap<String, String>>, CoreError> {
+        Ok(HashMap::new())
+    }
+
+    fn find_enabled_users_for_password_expiry(
+        &self,
+        status: UserStatus,
+    ) -> Result<Vec<PasswordExpiryUser>, CoreError> {
+        self.find_enabled_users_with_last_password_update_before(status, NaiveDateTime::MAX)
+    }
+
+    fn lock_password_expired_user(
+        &self,
+        _user_id: &str,
+        _expired_locked: UserStatus,
+        _password_expired_locked: UserStatus,
+    ) -> Result<usize, CoreError> {
+        Ok(0)
+    }
 }
 
 #[derive(Clone)]

@@ -11,6 +11,7 @@ use brainid_core::error::CoreError;
 use brainid_core::security::password::manager::{
     DefaultPasswordPolicyManager, UserHistoryPasswordRepository, UserInfo, UserRepository,
 };
+use brainid_core::security::password::resolution::effective_password_policy_settings_for_optional_user;
 use brainid_core::setting::SettingRepository;
 use brainid_support::security::password::{DefaultPasswordWeakLib, PasswordMatcher};
 use sqlx::PgPool;
@@ -106,20 +107,17 @@ pub struct CorePasswordPolicy<'a> {
 #[async_trait]
 impl PasswordPolicy for CorePasswordPolicy<'_> {
     async fn validate(&self, user: &UserEntity, password: &str) -> ServiceResult<()> {
-        let rows: Vec<(String, Option<String>)> = sqlx::query_as(
-            "SELECT name_, value_ FROM brainid_setting WHERE (is_deleted IS NULL OR is_deleted = FALSE)",
+        let values = effective_password_policy_settings_for_optional_user(
+            self.pool,
+            user.base.id.as_deref(),
         )
-        .fetch_all(self.pool)
-        .await?;
-        let values: HashMap<String, String> = rows
-            .into_iter()
-            .filter_map(|(name, value)| value.map(|value| (name, value)))
-            .collect();
+        .await
+        .map_err(|error| ServiceError::Internal(error.to_string()))?;
         let settings = Arc::new(SnapshotSettings {
             values: Mutex::new(values),
         });
         let user_info = UserInfo {
-            id: None,
+            id: user.base.id.clone(),
             username: user.username.clone().unwrap_or_default(),
             full_name: user.full_name.clone().unwrap_or_default(),
             nick_name: user.nick_name.clone().unwrap_or_default(),

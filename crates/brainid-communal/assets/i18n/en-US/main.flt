@@ -2661,7 +2661,90 @@ display-audit-event-setting-restore_system_defaults = Restore system defaults
 display-audit-target_type-system_config = System configuration
 display-audit-resource-system = System configuration
 # ---- gap:password-policy ----
+validation-mgt-password_policy-name-required = Policy name must not be empty
+
+validation-mgt-password_policy-name-too_long = Policy name must not exceed 128 characters
+
+validation-mgt-password_policy-user_scope-required = User scope must not be empty
+
+validation-mgt-password_policy-subject_type-required = Subject type must not be empty
+
+validation-mgt-password_policy-subject_id-required = Subject target must not be empty
+
+validation-mgt-password_policy-subject_id-too_long = Subject target ID must not exceed 64 characters
+
+validation-mgt-password_policy-subjects-required = Select at least one subject for a custom user scope
+
+validation-mgt-password_policy-priority-range = Priority must be between 0 and 10000
+
+validation-mgt-password_policy-complexity-invalid = Password complexity code is invalid
+
+validation-mgt-password_policy-value-non_negative = Numeric password policy values must not be negative
+
+error-mgt-password_policy-not_found = Password policy not found
+
 # ---- gap:admin-rbac ----
+display-admin-permission-group-dashboard = Dashboard
+display-admin-permission-group-account = Account management
+display-admin-permission-group-app = Application management
+display-admin-permission-group-audit = Audit logs
+display-admin-permission-group-authn = Authentication management
+display-admin-permission-group-session = Session management
+display-admin-permission-group-security = Security management
+display-admin-permission-group-setting = System settings
+display-admin-permission-dashboard-view = View dashboard
+display-admin-permission-account-user-view = View users
+display-admin-permission-account-user-manage = Manage users
+display-admin-permission-account-user_group-view = View user groups
+display-admin-permission-account-user_group-manage = Manage user groups
+display-admin-permission-account-identity_source-view = View identity sources
+display-admin-permission-account-identity_source-manage = Manage identity sources
+display-admin-permission-app-view = View applications
+display-admin-permission-app-manage = Manage applications
+display-admin-permission-audit-view = View audit logs
+display-admin-permission-authn-view = View authentication settings
+display-admin-permission-authn-manage = Manage authentication settings
+display-admin-permission-session-view = View sessions
+display-admin-permission-session-manage = Manage sessions
+display-admin-permission-security-setting-view = View security settings
+display-admin-permission-security-setting-manage = Manage security settings
+display-admin-permission-security-password_policy-view = View password policies
+display-admin-permission-security-password_policy-manage = Manage password policies
+display-admin-permission-security-administrator-view = View administrators and roles
+display-admin-permission-security-administrator-manage = Manage administrators and roles
+display-admin-permission-setting-view = View system settings
+display-admin-permission-setting-manage = Manage system settings
+error-mgt-authorization-forbidden = You do not have permission to access this resource
+error-mgt-admin_role-not_found = Role does not exist
+error-mgt-admin_role-code-exists = Role code already exists
+error-mgt-admin_role-builtin_delete_forbidden = Built-in roles cannot be deleted
+error-mgt-admin_role-assigned_delete_forbidden = The role is still assigned to administrators and cannot be deleted
+error-mgt-admin_role-super_admin_action_forbidden = The built-in super administrator role cannot be enabled or disabled
+validation-mgt-admin_role-name-required = Role name is required
+validation-mgt-admin_role-name-too_long = Role name must not exceed 128 characters
+validation-mgt-admin_role-code-required = Role code is required
+validation-mgt-admin_role-code-invalid = Role code must start with a lowercase letter and contain only lowercase letters, digits and underscores, up to 64 characters
+validation-mgt-admin_role-permission-unknown = Unknown permission code: { $arg0 }
+validation-mgt-admin_role-permission-wildcard_forbidden = Only the built-in super administrator role may use the wildcard permission
+validation-mgt-admin_role-permission-super_admin_required = The built-in super administrator role must keep the wildcard permission
+validation-mgt-administrator-role_ids-required = Select at least one role
+validation-mgt-administrator-role-not_found = One or more roles do not exist or have been deleted
+log-mgt-authorization-permission_denied = Administrator permission check denied access
+log-mgt-authorization-load_failed = Failed to load administrator permissions
+display-audit-event-setting-assign_administrator_roles = Assign administrator roles
 # ---- gap:mfa ----
+error-mgt-authentication_policy-mfa_method_not_supported = Authentication policy contains an unsupported MFA method: { $arg0 }
+error-mgt-authentication_policy-deny_mfa_methods_not_allowed = A deny policy cannot specify MFA methods
 # ---- gap:session ----
+error-mgt-session-device_id_required = Device ID is required
+error-mgt-session-user_id_required = User ID is required
+error-uc-session-device_id_required = Device ID is required
+log-mgt-session-terminate_failed = Failed to terminate the session: { $arg0 }
 # ---- gap:ui-config ----
+validation-mgt-system_ui-text_too_long = UI text exceeds the allowed length
+validation-mgt-system_ui-text_invalid = UI text must not contain HTML tags or control characters
+validation-mgt-system_ui-background_invalid = Choose a valid login background
+validation-mgt-system_ui-color_invalid = Choose a preset global theme color
+validation-mgt-system_ui-theme_mode_invalid = Theme mode must be light, dark or system
+display-audit-event-setting-update_system_ui_config = Update system UI configuration
+display-audit-event-setting-restore_system_ui_config = Restore system UI configuration

@@ -610,7 +610,7 @@ mod tests {
     #[test]
     fn renders_all_changesets_without_unresolved_properties() {
         let changesets = load_changesets().expect("valid migrations");
-        assert_eq!(changesets.len(), 16);
+        assert_eq!(changesets.len(), 17);
         assert_eq!(
             changesets
                 .iter()
@@ -633,6 +633,7 @@ mod tests {
                 "1.6.0-dynamic-user-group",
                 "1.7.0-user-group-v2-and-logout-notifications",
                 "1.8.0-open-api-integrations",
+                "1.9.0-password-policy-mfa-rbac",
             ]
         );
         let statements: Vec<&str> = changesets

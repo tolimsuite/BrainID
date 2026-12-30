@@ -1,10 +1,13 @@
 pub mod account;
+pub mod admin_role;
 pub mod analysis;
 pub mod app;
 pub mod authn;
 pub mod identitysource;
+pub mod password_policy;
 pub mod profile;
 pub mod setting;
+pub mod system_ui_config;
 
 pub const DATE_TIME_PATTERN: &str = "%Y-%m-%d %H:%M:%S";
 
@@ -186,6 +189,10 @@ mod tests {
             start_time: Some(instant),
             region_scope: Some(AuthenticationPolicyRegionScope::Inside),
             require_mfa: Some(true),
+            mfa_methods: vec![
+                brainid_communal::enums::authn::MfaMethod::Sms,
+                brainid_communal::enums::authn::MfaMethod::Otp,
+            ],
             enabled: Some(true),
             ..Default::default()
         };
@@ -195,7 +202,23 @@ mod tests {
         assert_eq!(value["timeScope"], "CUSTOM");
         assert_eq!(value["regionScope"], "INSIDE");
         assert_eq!(value["startTime"], "2026-12-22T02:30:15Z");
+        assert_eq!(value["requireMfa"], true);
+        assert_eq!(value["mfaMethods"], json!(["SMS", "OTP"]));
         assert_eq!(value["subjects"], json!([]));
+
+        let param: crate::models::authn::AuthenticationPolicySaveParam =
+            serde_json::from_value(json!({
+                "name": "Office",
+                "mfaMethods": ["EMAIL", "OTP"]
+            }))
+            .unwrap();
+        assert_eq!(
+            param.mfa_methods,
+            vec![
+                brainid_communal::enums::authn::MfaMethod::Email,
+                brainid_communal::enums::authn::MfaMethod::Otp
+            ]
+        );
     }
 
     #[test]
