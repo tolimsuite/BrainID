@@ -39,7 +39,7 @@ export const AppAccessRequest = (): ReactElement => {
   const { message } = App.useApp();
   const actionRef = useRef<ActionType>(undefined);
   const { hasPermission } = useAdministratorPermission();
-  const canReview = hasPermission('app:manage');
+  const canReview = hasPermission('app:access_request:manage');
   const [review, setReview] = useState<ReviewState>();
 
   const statusLabels: Record<AppAccessRequestStatus, string> = {

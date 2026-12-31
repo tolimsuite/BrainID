@@ -111,6 +111,9 @@ pub fn required_route_access(method: &str, path: &str) -> RouteAccess {
             "account:identity_source:manage",
         );
     }
+    if starts_with_segment(suffix, "/app/access_request") {
+        return view_or_manage(read, "app:access_request:view", "app:access_request:manage");
+    }
     if starts_with_segment(suffix, "/app") {
         return view_or_manage(read, "app:view", "app:manage");
     }
@@ -142,6 +145,11 @@ pub fn required_route_access(method: &str, path: &str) -> RouteAccess {
             "security:administrator:view",
             "security:administrator:manage",
         );
+    }
+    if suffix == "/setting/message/mail_provider/test"
+        || suffix == "/setting/message/sms_provider/test"
+    {
+        return RouteAccess::Require("setting:manage");
     }
     if starts_with_segment(suffix, "/setting/system")
         || starts_with_segment(suffix, "/setting/message")
@@ -565,6 +573,21 @@ mod tests {
             ),
             ("GET", "/app/list", RouteAccess::Require("app:view")),
             ("POST", "/app/create", RouteAccess::Require("app:manage")),
+            (
+                "GET",
+                "/app/access_request/list",
+                RouteAccess::Require("app:access_request:view"),
+            ),
+            (
+                "PUT",
+                "/app/access_request/approve",
+                RouteAccess::Require("app:access_request:manage"),
+            ),
+            (
+                "PUT",
+                "/app/access_request/reject",
+                RouteAccess::Require("app:access_request:manage"),
+            ),
             ("GET", "/audit/list", RouteAccess::Require("audit:view")),
             ("DELETE", "/audit/list", RouteAccess::Deny),
             (
@@ -641,6 +664,16 @@ mod tests {
             (
                 "POST",
                 "/setting/message/mail_provider/save",
+                RouteAccess::Require("setting:manage"),
+            ),
+            (
+                "GET",
+                "/setting/message/mail_provider/test",
+                RouteAccess::Require("setting:manage"),
+            ),
+            (
+                "GET",
+                "/setting/message/sms_provider/test",
                 RouteAccess::Require("setting:manage"),
             ),
             ("GET", "/storage/get", RouteAccess::Require("setting:view")),

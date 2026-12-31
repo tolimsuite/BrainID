@@ -1,5 +1,6 @@
 import type { MenuDataItem } from '@ant-design/pro-components';
 
+import type { RoutePermission } from '../../config/routes';
 import routes from '../../config/routes';
 import type { AppRoute } from '../../config/routes';
 
@@ -30,8 +31,20 @@ function findRouteByPath(nodes: AppRoute[], pathname: string): AppRoute | undefi
   return undefined;
 }
 
-export function resolveRoutePermission(pathname: string): string | undefined {
+export function resolveRoutePermission(pathname: string): RoutePermission | undefined {
   return findRouteByPath(findLayoutRoutes(routes), normalizePath(pathname))?.permission;
+}
+
+export function hasRoutePermission(
+  permission: RoutePermission | undefined,
+  hasPermission: (code: string) => boolean
+): boolean {
+  if (!permission) {
+    return true;
+  }
+  return Array.isArray(permission)
+    ? permission.some((code) => hasPermission(code))
+    : hasPermission(permission);
 }
 
 export function buildMenuData(
@@ -43,7 +56,7 @@ export function buildMenuData(
       if (!node.path || node.redirect || node.hideInMenu || !node.name) {
         return [];
       }
-      if (node.permission && !hasPermission(node.permission)) {
+      if (!hasRoutePermission(node.permission, hasPermission)) {
         return [];
       }
       const children = node.routes ? convert(node.routes) : undefined;

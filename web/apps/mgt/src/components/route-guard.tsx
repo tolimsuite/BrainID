@@ -7,7 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { SESSION_STATUS } from '../constant';
-import { resolveRoutePermission } from '../layouts/menu';
+import { hasRoutePermission, resolveRoutePermission } from '../layouts/menu';
 import { ForbiddenPage } from '../modules/error';
 import { fetchSessionStatus } from '../requests';
 import { RESET_PASSWORD_PATH } from '../utils/redirect';
@@ -129,7 +129,7 @@ export const RouteGuard = ({ children }: Readonly<{ children: ReactNode }>): Rea
     if (permissionLoading) {
       return <PageLoading />;
     }
-    if (!hasPermission(requiredPermission)) {
+    if (!hasRoutePermission(requiredPermission, hasPermission)) {
       return <ForbiddenPage />;
     }
   }

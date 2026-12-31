@@ -122,6 +122,16 @@ pub const ADMIN_PERMISSIONS: &[AdminPermissionDefinition] = &[
         name_key: "display.admin.permission.app.manage",
     },
     AdminPermissionDefinition {
+        code: "app:access_request:view",
+        group: "app",
+        name_key: "display.admin.permission.app.access_request.view",
+    },
+    AdminPermissionDefinition {
+        code: "app:access_request:manage",
+        group: "app",
+        name_key: "display.admin.permission.app.access_request.manage",
+    },
+    AdminPermissionDefinition {
         code: "audit:view",
         group: "audit",
         name_key: "display.admin.permission.audit.view",
@@ -312,6 +322,8 @@ mod tests {
             "account:custom_field:manage",
             "app:view",
             "app:manage",
+            "app:access_request:view",
+            "app:access_request:manage",
             "audit:view",
             "authn:view",
             "authn:manage",
@@ -328,7 +340,7 @@ mod tests {
         ] {
             assert!(is_known_permission(expected), "{expected}");
         }
-        assert_eq!(ADMIN_PERMISSIONS.len(), 26);
+        assert_eq!(ADMIN_PERMISSIONS.len(), 28);
         for definition in ADMIN_PERMISSIONS {
             assert!(
                 ADMIN_PERMISSION_GROUPS

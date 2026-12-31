@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.12.0-app-access-request-permissions">
+        <sql>INSERT INTO ${brainid_table_prefix}admin_role_permissions (id_, role_id, permission_code, create_time, update_time) SELECT MD5('admin_role_perm:' || p.role_id || ':app:access_request:view'), p.role_id, 'app:access_request:view', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM ${brainid_table_prefix}admin_role_permissions p WHERE p.permission_code = 'app:view' ON CONFLICT (role_id, permission_code) DO NOTHING</sql>
+        <sql>INSERT INTO ${brainid_table_prefix}admin_role_permissions (id_, role_id, permission_code, create_time, update_time) SELECT MD5('admin_role_perm:' || p.role_id || ':app:access_request:manage'), p.role_id, 'app:access_request:manage', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM ${brainid_table_prefix}admin_role_permissions p WHERE p.permission_code = 'app:manage' ON CONFLICT (role_id, permission_code) DO NOTHING</sql>
+    </changeSet>
+</databaseChangeLog>
