@@ -14,6 +14,8 @@ import { App, Button, Form, Space, Switch, Table } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import { AppProtocolType } from '../../../app-list/data';
 import type { GetApp } from '../../data';
 import {
@@ -42,6 +44,8 @@ export interface AppAccountProps {
 export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [loading, setLoading] = useState(false);
 
@@ -66,6 +70,7 @@ export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
       render: (_, row) => (
         <Switch
           checked={row.defaulted}
+          disabled={!canManage}
           onChange={async (checked, event) => {
             event.stopPropagation();
             setLoading(true);
@@ -98,7 +103,11 @@ export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
       key: 'option',
       width: 80,
       align: 'center',
-      render: (_, record) => (
+      render: (_, record) => {
+        if (!canManage) {
+          return '-';
+        }
+        return (
         <Space>
           <a
             key="remove"
@@ -134,7 +143,8 @@ export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
             {t('app.delete')}
           </a>
         </Space>
-      )
+        );
+      }
     }
   ];
 
@@ -145,9 +155,13 @@ export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
       columns={columns}
       actionRef={actionRef}
       scroll={{ x: 700 }}
-      rowSelection={{
-        selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
-      }}
+      rowSelection={
+        canManage
+          ? {
+              selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
+            }
+          : undefined
+      }
       request={async (params) => {
         const { list, total } = await getAppAccountList({
           appId: app.id,
@@ -174,60 +188,62 @@ export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
         showSizeChanger: false
       }}
       dateFormatter="string"
-      toolBarRender={() => [
-        <ModalForm
-          key="create"
-          title={t(
-            'pages.app.config.detail.protocol_config.app_account.create_app_account'
-          )}
-          width={500}
-          form={createAccountForm}
-          scrollToFirstError
-          trigger={
-            <Button icon={<PlusOutlined />} type="primary">
-              {t(
-                'pages.app.config.detail.protocol_config.app_account.create_app_account'
-              )}
-            </Button>
-          }
-          layout="vertical"
-          autoFocusFirstInput
-          preserve={false}
-          modalProps={{
-            destroyOnHidden: true,
-            onCancel: () => {
-              createAccountForm.resetFields();
-            },
-            afterOpenChange: (open) => {
-              if (open) {
-                createAccountForm.setFieldValue('defaulted', false);
-                createAccountForm.setFieldValue('appId', app.id);
-              } else {
-                createAccountForm.resetFields();
-              }
-            }
-          }}
-          onFinish={async (values) => {
-            const formData = values as Record<string, string>;
-            const params = formData.password
-              ? { ...formData, password: encodePassword(formData.password) }
-              : formData;
-            const { success } = await createAccount({
-              appId: app.id,
-              userId: formData.userId,
-              account: formData.account,
-              password: params.password,
-              defaulted: Boolean(formData.defaulted)
-            } as never);
-            if (success) {
-              message.success(t('app.add_success'));
-              actionRef.current?.reload();
-              return true;
-            }
-            message.error(t('app.add_fail'));
-            return false;
-          }}
-        >
+      toolBarRender={() =>
+        canManage
+          ? [
+              <ModalForm
+                key="create"
+                title={t(
+                  'pages.app.config.detail.protocol_config.app_account.create_app_account'
+                )}
+                width={500}
+                form={createAccountForm}
+                scrollToFirstError
+                trigger={
+                  <Button icon={<PlusOutlined />} type="primary">
+                    {t(
+                      'pages.app.config.detail.protocol_config.app_account.create_app_account'
+                    )}
+                  </Button>
+                }
+                layout="vertical"
+                autoFocusFirstInput
+                preserve={false}
+                modalProps={{
+                  destroyOnHidden: true,
+                  onCancel: () => {
+                    createAccountForm.resetFields();
+                  },
+                  afterOpenChange: (open) => {
+                    if (open) {
+                      createAccountForm.setFieldValue('defaulted', false);
+                      createAccountForm.setFieldValue('appId', app.id);
+                    } else {
+                      createAccountForm.resetFields();
+                    }
+                  }
+                }}
+                onFinish={async (values) => {
+                  const formData = values as Record<string, string>;
+                  const params = formData.password
+                    ? { ...formData, password: encodePassword(formData.password) }
+                    : formData;
+                  const { success } = await createAccount({
+                    appId: app.id,
+                    userId: formData.userId,
+                    account: formData.account,
+                    password: params.password,
+                    defaulted: Boolean(formData.defaulted)
+                  } as never);
+                  if (success) {
+                    message.success(t('app.add_success'));
+                    actionRef.current?.reload();
+                    return true;
+                  }
+                  message.error(t('app.add_fail'));
+                  return false;
+                }}
+              >
           <ProFormText hidden name="appId" />
           <ProFormItem
             label={t('pages.app.config.detail.protocol_config.app_account.columns.username')}
@@ -322,8 +338,10 @@ export const AppAccount = ({ app }: AppAccountProps): ReactElement => {
               }
             ]}
           />
-        </ModalForm>
-      ]}
+              </ModalForm>
+            ]
+          : []
+      }
     />
   );
 };

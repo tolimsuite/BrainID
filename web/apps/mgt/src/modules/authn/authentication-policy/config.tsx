@@ -1,6 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons';
 import type { AuthenticationPolicyResult } from '@brainid/api-client';
 import { useTranslation } from '@brainid/site-i18n/react';
+import { useAdministratorPermission } from '@/components/administrator-permission';
 import { ProCard, ProTable } from '@ant-design/pro-components';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { App, Button, Space } from 'antd';
@@ -13,6 +14,8 @@ import { deletePolicy, disablePolicy, enablePolicy, getPolicyList } from './serv
 export const AuthenticationPolicyConfig = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('authn:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [editingPolicy, setEditingPolicy] = useState<AuthenticationPolicyResult | 'create'>();
   const [listRevision, setListRevision] = useState(0);
@@ -128,7 +131,8 @@ export const AuthenticationPolicyConfig = (): ReactElement => {
       width: 180,
       fixed: 'right',
       search: false,
-      render: (_, record) => (
+      render: (_, record) =>
+        canManage ? (
         <Space>
           <a
             key="edit"
@@ -160,7 +164,9 @@ export const AuthenticationPolicyConfig = (): ReactElement => {
             {t('pages.authn.authentication_policy.columns.actions.delete')}
           </a>
         </Space>
-      )
+        ) : (
+          '-'
+        )
     }
   ];
 
@@ -197,16 +203,20 @@ export const AuthenticationPolicyConfig = (): ReactElement => {
         options={false}
         pagination={{ defaultPageSize: 10 }}
         dateFormatter="string"
-        toolBarRender={() => [
-          <Button
-            key="create"
-            icon={<PlusOutlined />}
-            type="primary"
-            onClick={() => setEditingPolicy('create')}
-          >
-            {t('pages.authn.authentication_policy.create')}
-          </Button>
-        ]}
+        toolBarRender={() =>
+          canManage
+            ? [
+                <Button
+                  key="create"
+                  icon={<PlusOutlined />}
+                  type="primary"
+                  onClick={() => setEditingPolicy('create')}
+                >
+                  {t('pages.authn.authentication_policy.create')}
+                </Button>
+              ]
+            : []
+        }
       />
     </ProCard>
   );

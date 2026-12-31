@@ -14,6 +14,8 @@ import { App, Form, Spin } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import type { GetApp } from '../../data';
 import { getAppConfig, saveAppConfig } from '../../service';
 import JwtConfigAbout from './jwt-config-about';
@@ -29,6 +31,8 @@ export interface JwtProtocolConfigProps {
 
 export const JwtProtocolConfig = ({ app }: JwtProtocolConfigProps): ReactElement => {
   const t = useTranslation();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
   const { id, template } = app;
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(true);
@@ -56,6 +60,7 @@ export const JwtProtocolConfig = ({ app }: JwtProtocolConfigProps): ReactElement
   return (
     <Spin spinning={loading}>
       <ProForm
+        readonly={!canManage}
         layout="horizontal"
         labelAlign="right"
         {...layout}
@@ -78,9 +83,13 @@ export const JwtProtocolConfig = ({ app }: JwtProtocolConfigProps): ReactElement
           message.error(t('app.save_fail'));
           return false;
         }}
-        submitter={{
-          render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
-        }}
+        submitter={
+          canManage
+            ? {
+                render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
+              }
+            : false
+        }
       >
         <ProCard>
           <Alert

@@ -8,6 +8,8 @@ import { App, Avatar, Button, Tag, Typography } from 'antd';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import CreateModal from './components/create-modal';
 import type { IdentityProviderFormValues } from './components/create-modal/create-modal';
 import UpdateModal from './components/update-modal';
@@ -38,6 +40,8 @@ interface IdentityProviderListProps {
 const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('authn:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [id, setId] = useState<string>();
   const [createVisible, setCreateVisible] = useState(false);
@@ -109,18 +113,22 @@ const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactEle
         pagination={{ showQuickJumper: false, defaultPageSize: 5, size: 'small' }}
         showActions="always"
         headerTitle={t('pages.authn.identity_provider.header_title')}
-        toolBarRender={() => [
-          <Button
-            key="create"
-            icon={<PlusOutlined />}
-            type="primary"
-            onClick={() => {
-              setCreateVisible(true);
-            }}
-          >
-            {t('pages.authn.identity_provider.add_button')}
-          </Button>
-        ]}
+        toolBarRender={() =>
+          canManage
+            ? [
+                <Button
+                  key="create"
+                  icon={<PlusOutlined />}
+                  type="primary"
+                  onClick={() => {
+                    setCreateVisible(true);
+                  }}
+                >
+                  {t('pages.authn.identity_provider.add_button')}
+                </Button>
+              ]
+            : []
+        }
         request={async (params) => {
           const { list, total } = await getIdpList({
             category,
@@ -137,10 +145,14 @@ const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactEle
             title: t('pages.authn.identity_provider.metas_title'),
             render: (_, row) => (
               <span
-                onClick={() => {
-                  setUpdateVisible(true);
-                  setId(row.id);
-                }}
+                onClick={
+                  canManage
+                    ? () => {
+                        setUpdateVisible(true);
+                        setId(row.id);
+                      }
+                    : undefined
+                }
               >
                 {row.name}
               </span>
@@ -162,7 +174,7 @@ const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactEle
             render: (_, row) => <ListContent key="context" {...row} />
           },
           actions: {
-            render: (_, row) => [
+            render: (_, row) => canManage ? [
               <Fragment key="status">
                 {row.enabled ? (
                   <a
@@ -250,7 +262,7 @@ const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactEle
                href="#" onClickCapture={(event) => event.preventDefault()}>
                 {t('app.delete')}
               </a>
-            ]
+            ] : []
           }
         }}
       />

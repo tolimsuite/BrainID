@@ -6,6 +6,8 @@ import { App, Card, Col, Row, Spin, Switch, Tag, theme, Typography } from 'antd'
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import MethodIcon from './components/method-icon';
 import type { MfaMethod } from './data';
 import { MFA_METHODS } from './data';
@@ -43,6 +45,8 @@ const METHOD_META: Record<MfaMethod, MfaMethodMeta> = {
 export const MfaPage = (): ReactElement => {
   const t = useTranslation();
   const { message } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('authn:manage');
   const { token } = theme.useToken();
   const { styles } = useStyles();
   const [loading, setLoading] = useState(true);
@@ -80,6 +84,9 @@ export const MfaPage = (): ReactElement => {
   const supportedMethods = configuration.supportedMethods ?? [];
 
   const onToggle = async (method: MfaMethod, checked: boolean): Promise<void> => {
+    if (!canManage) {
+      return;
+    }
     const previous = configuration;
     const nextMethods = checked
       ? [...enabledMethods, method]
@@ -142,7 +149,7 @@ export const MfaPage = (): ReactElement => {
                       <Switch
                         aria-label={title}
                         checked={supported && enabledMethods.includes(method)}
-                        disabled={!supported || Boolean(saving)}
+                        disabled={!supported || !canManage || Boolean(saving)}
                         loading={saving === method}
                         onChange={(checked) => void onToggle(method, checked)}
                       />
