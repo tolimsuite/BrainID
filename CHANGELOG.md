@@ -2,7 +2,7 @@
 
 All notable changes to BrainID are documented here.
 
-## [Unreleased]
+## [0.1.14-ga] - 2026-12-31
 
 ### New Features
 
