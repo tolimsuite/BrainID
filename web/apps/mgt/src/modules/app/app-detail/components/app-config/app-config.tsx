@@ -15,6 +15,7 @@ import type { UploadProps } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
 import { getChildOrganization, getRootOrganization } from '@/modules/account/user-list/requests';
 
 import { SsoScope } from '../../constant';
@@ -40,6 +41,8 @@ export interface AppConfigProps {
 export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
   const t = useTranslation();
   const { message } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
   const [form] = ProForm.useForm();
   const [loading, setLoading] = useState(true);
   const [iconUploadLoading, setIconUploadLoading] = useState(false);
@@ -129,16 +132,21 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
           <ProForm
             layout="horizontal"
             form={form}
+            readonly={!canManage}
             {...formItemLayout}
-            submitter={{
-              render: (_props, doms) => (
-                <Row>
-                  <Col span={12} offset={6}>
-                    <Space>{doms}</Space>
-                  </Col>
-                </Row>
-              )
-            }}
+            submitter={
+              canManage
+                ? {
+                    render: (_props, doms) => (
+                      <Row>
+                        <Col span={12} offset={6}>
+                          <Space>{doms}</Space>
+                        </Col>
+                      </Row>
+                    )
+                  }
+                : false
+            }
             onFinish={async (params) => {
               const requireAuthConsent = Boolean(params.requireAuthConsent);
               const { success } = await updateApp({
@@ -195,6 +203,7 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
                 multiple={false}
                 accept="image/png, image/jpeg"
                 showUploadList={false}
+                disabled={!canManage}
                 customRequest={readIcon}
               >
                 {icon ? <img src={icon} alt="avatar" style={{ width: '100%' }} /> : uploadButton}

@@ -18,6 +18,8 @@ import { App, Button, Form, Space, Switch, Table } from 'antd';
 import { useCallback, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import type { GetApp } from '../../data';
 import {
   createAppAccessPolicy,
@@ -69,6 +71,8 @@ interface CreatePolicyFormValues {
 export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [loading, setLoading] = useState<boolean>(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -151,6 +155,7 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
       render: (_, row) => (
         <Switch
           checked={row.enabled}
+          disabled={!canManage}
           onChange={async (checked) => {
             if (checked) {
               modal.warning({
@@ -221,7 +226,11 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
       width: 80,
       align: 'center',
       fixed: 'right',
-      render: (_, record) => (
+      render: (_, record) => {
+        if (!canManage) {
+          return '-';
+        }
+        return (
         <Space>
           <a
             key="remove"
@@ -257,7 +266,8 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
             {t('pages.app.config.detail.protocol_config.access_policy.cancel_policy')}
           </a>
         </Space>
-      )
+        );
+      }
     }
   ];
 
@@ -267,9 +277,13 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
         columns={columns}
         actionRef={actionRef}
         scroll={{ x: 700 }}
-        rowSelection={{
-          selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
-        }}
+        rowSelection={
+          canManage
+            ? {
+                selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
+              }
+            : undefined
+        }
         request={async (params) => {
           const { list, total } = await getAppAccessPolicyList({
             appId: app.id,
@@ -294,18 +308,22 @@ export const AccessPolicy = ({ app }: AccessPolicyProps): ReactElement => {
           defaultPageSize: 10
         }}
         dateFormatter="string"
-        toolBarRender={() => [
-          <Button
-            key="add"
-            icon={<PlusOutlined />}
-            type="primary"
-            onClick={() => {
-              setCreateOpen(true);
-            }}
-          >
-            {t('pages.app.config.detail.protocol_config.access_policy.create_policy')}
-          </Button>
-        ]}
+        toolBarRender={() =>
+          canManage
+            ? [
+                <Button
+                  key="add"
+                  icon={<PlusOutlined />}
+                  type="primary"
+                  onClick={() => {
+                    setCreateOpen(true);
+                  }}
+                >
+                  {t('pages.app.config.detail.protocol_config.access_policy.create_policy')}
+                </Button>
+              ]
+            : []
+        }
       />
       <ModalForm<CreatePolicyFormValues>
         title={t('pages.app.config.detail.protocol_config.access_policy.create_policy')}

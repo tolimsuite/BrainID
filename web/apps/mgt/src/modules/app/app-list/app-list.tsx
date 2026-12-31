@@ -14,6 +14,8 @@ import { App, Avatar, Button, Space, Tag } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import { AppProtocolType } from './data';
 import type { AppList as AppListItem } from './data';
 import { disableApp, enableApp, getAppList, removeApp } from './service';
@@ -25,6 +27,8 @@ export const AppListPage = (): ReactElement => {
   const { styles } = useStyle();
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [searchParams, setSearchParams] = useState<Record<string, unknown>>();
 
@@ -118,18 +122,22 @@ export const AppListPage = (): ReactElement => {
               return values;
             }
           }}
-          toolBarRender={() => [
-            <Button
-              key="create"
-              type="primary"
-              onClick={() => {
-                history.push('/app/create');
-              }}
-            >
-              <PlusOutlined />
-              {t('pages.app.list.tool_bar_render.add_app')}
-            </Button>
-          ]}
+          toolBarRender={() =>
+            canManage
+              ? [
+                  <Button
+                    key="create"
+                    type="primary"
+                    onClick={() => {
+                      history.push('/app/create');
+                    }}
+                  >
+                    <PlusOutlined />
+                    {t('pages.app.list.tool_bar_render.add_app')}
+                  </Button>
+                ]
+              : []
+          }
           metas={{
             title: {
               dataIndex: 'name',
@@ -157,6 +165,8 @@ export const AppListPage = (): ReactElement => {
             },
             actions: {
               render: (_, row) => [
+                ...(canManage
+                  ? [
                 row.enabled ? (
                   <a
                     key="disabled"
@@ -207,7 +217,9 @@ export const AppListPage = (): ReactElement => {
                    href="#" onClickCapture={(event) => event.preventDefault()}>
                     {t('app.enable')}
                   </a>
-                ),
+                )
+                  ]
+                  : []),
                 <a
                   key="config"
                   onClick={() => {
@@ -218,32 +230,38 @@ export const AppListPage = (): ReactElement => {
                  href="#" onClickCapture={(event) => event.preventDefault()}>
                   {t('app.manage')}
                 </a>,
-                <a
-                  key="remove"
-                  style={{ color: 'red' }}
-                  onClick={() => {
-                    const confirmed = modal.error({
-                      centered: true,
-                      title: t('pages.app.list.actions.delete.confirm_title'),
-                      icon: <ExclamationCircleFilled />,
-                      content: t('pages.app.list.actions.delete.confirm_content'),
-                      okText: t('app.confirm'),
-                      okType: 'primary',
-                      okCancel: true,
-                      cancelText: t('app.cancel'),
-                      onOk: async () => {
-                        const { success } = await removeApp(row.id);
-                        if (success) {
-                          message.success(t('app.operation_success'));
-                          confirmed.destroy();
-                          actionRef.current?.reload();
-                        }
-                      }
-                    });
-                  }}
-                 href="#" onClickCapture={(event) => event.preventDefault()}>
-                  {t('app.delete')}
-                </a>
+                ...(canManage
+                  ? [
+                      <a
+                        key="remove"
+                        style={{ color: 'red' }}
+                        onClick={() => {
+                          const confirmed = modal.error({
+                            centered: true,
+                            title: t('pages.app.list.actions.delete.confirm_title'),
+                            icon: <ExclamationCircleFilled />,
+                            content: t('pages.app.list.actions.delete.confirm_content'),
+                            okText: t('app.confirm'),
+                            okType: 'primary',
+                            okCancel: true,
+                            cancelText: t('app.cancel'),
+                            onOk: async () => {
+                              const { success } = await removeApp(row.id);
+                              if (success) {
+                                message.success(t('app.operation_success'));
+                                confirmed.destroy();
+                                actionRef.current?.reload();
+                              }
+                            }
+                          });
+                        }}
+                        href="#"
+                        onClickCapture={(event) => event.preventDefault()}
+                      >
+                        {t('app.delete')}
+                      </a>
+                    ]
+                  : [])
               ]
             }
           }}

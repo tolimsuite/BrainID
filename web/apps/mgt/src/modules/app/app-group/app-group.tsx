@@ -7,6 +7,8 @@ import { App, Button, Space } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import CreateModal from './components/create-modal';
 import UpdateModal from './components/update-modal';
 import type { AppGroupListRow } from './service';
@@ -15,6 +17,8 @@ import { createAppGroup, getAppGroupList, removeAppGroup, updateAppGroup } from 
 export const AppGroup = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -42,7 +46,11 @@ export const AppGroup = (): ReactElement => {
       key: 'option',
       width: 110,
       align: 'center',
-      render: (_, record) => (
+      render: (_, record) => {
+        if (!canManage) {
+          return '-';
+        }
+        return (
         <Space>
           <a
             key="editable"
@@ -80,7 +88,8 @@ export const AppGroup = (): ReactElement => {
             {t('app.delete')}
           </a>
         </Space>
-      )
+        );
+      }
     }
   ];
 
@@ -110,18 +119,22 @@ export const AppGroup = (): ReactElement => {
         }}
         pagination={{ pageSize: 5 }}
         dateFormatter="string"
-        toolBarRender={() => [
-          <Button
-            key="button"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setCreateModalOpen(true);
-            }}
-            type="primary"
-          >
-            {t('pages.app_group.list.create')}
-          </Button>
-        ]}
+        toolBarRender={() =>
+          canManage
+            ? [
+                <Button
+                  key="button"
+                  icon={<PlusOutlined />}
+                  onClick={() => {
+                    setCreateModalOpen(true);
+                  }}
+                  type="primary"
+                >
+                  {t('pages.app_group.list.create')}
+                </Button>
+              ]
+            : []
+        }
       />
       <CreateModal
         open={createModalOpen}

@@ -13,6 +13,8 @@ import { App, Button, Form, Input, Spin } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import type { GetApp } from '../../data';
 import { getAppConfig, saveAppConfig } from '../../service';
 import CasConfigAbout from './cas-config-about';
@@ -32,6 +34,8 @@ export interface CasProtocolConfigProps {
 
 export const CasProtocolConfig = ({ app }: CasProtocolConfigProps): ReactElement => {
   const t = useTranslation();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
   const { message } = App.useApp();
   const { id, template } = app;
   const [form] = Form.useForm();
@@ -77,6 +81,7 @@ export const CasProtocolConfig = ({ app }: CasProtocolConfigProps): ReactElement
       </ProCard>
       <br />
       <ProForm
+        readonly={!canManage}
         requiredMark
         layout="horizontal"
         labelAlign="right"
@@ -99,9 +104,13 @@ export const CasProtocolConfig = ({ app }: CasProtocolConfigProps): ReactElement
           message.error(t('app.operation_fail'));
           return false;
         }}
-        submitter={{
-          render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
-        }}
+        submitter={
+          canManage
+            ? {
+                render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
+              }
+            : false
+        }
       >
         <ProCard
           title={t('pages.app.config.detail.protocol_config.cas.basic_config')}

@@ -17,6 +17,8 @@ import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { FormEncryptType } from '../../constant';
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import type { GetApp } from '../../data';
 import { getAppConfig, saveAppConfig } from '../../service';
 import FormConfigAbout from './form-config-about';
@@ -38,6 +40,8 @@ export interface FormProtocolConfigProps {
 
 export const FormProtocolConfig = ({ app }: FormProtocolConfigProps): ReactElement => {
   const t = useTranslation();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
   const { message } = App.useApp();
   const { id, template } = app;
   const [form] = Form.useForm();
@@ -78,6 +82,7 @@ export const FormProtocolConfig = ({ app }: FormProtocolConfigProps): ReactEleme
   return (
     <Spin spinning={loading}>
       <ProForm
+        readonly={!canManage}
         form={form}
         requiredMark
         layout="horizontal"
@@ -102,9 +107,13 @@ export const FormProtocolConfig = ({ app }: FormProtocolConfigProps): ReactEleme
           message.error(t('app.save_fail'));
           return false;
         }}
-        submitter={{
-          render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
-        }}
+        submitter={
+          canManage
+            ? {
+                render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
+              }
+            : false
+        }
       >
         <ProCard>
           <Alert

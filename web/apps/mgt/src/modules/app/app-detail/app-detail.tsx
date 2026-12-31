@@ -18,6 +18,7 @@ import type { GetApp } from './data';
 import { getApp } from './service';
 import { AppProtocolType } from '../app-list/data';
 import { removeApp } from '../app-list/service';
+import { useAdministratorPermission } from '@/components/administrator-permission';
 import { getPageQuery } from '@/utils';
 
 function buildDetailSearch(type: string, id: string): string {
@@ -28,6 +29,8 @@ function buildDetailSearch(type: string, id: string): string {
 export const AppDetail = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
   const [app, setApp] = useState<GetApp>();
   const [loading, setLoading] = useState(true);
   const [tabActiveKey, setTabActiveKey] = useState<string>(ConfigTabs.app_config);
@@ -180,35 +183,39 @@ export const AppDetail = (): ReactElement => {
         goAppList();
       }}
       loading={loading}
-      extra={[
-        <Button
-          key="delete"
-          type="primary"
-          danger
-          onClick={() => {
-            const confirmed = modal.error({
-              centered: true,
-              title: t('pages.app.config.detail.extra.delete_confirm_title'),
-              icon: <ExclamationCircleFilled />,
-              content: t('pages.app.config.detail.extra.delete_confirm_content'),
-              okText: t('app.confirm'),
-              okType: 'primary',
-              okCancel: true,
-              cancelText: t('app.cancel'),
-              onOk: async () => {
-                const { success } = await removeApp(id);
-                if (success) {
-                  message.success(t('app.operation_success'));
-                  confirmed.destroy();
-                  goAppList();
-                }
-              }
-            });
-          }}
-        >
-          {t('pages.app.config.detail.extra.delete')}
-        </Button>
-      ]}
+      extra={
+        canManage
+          ? [
+              <Button
+                key="delete"
+                type="primary"
+                danger
+                onClick={() => {
+                  const confirmed = modal.error({
+                    centered: true,
+                    title: t('pages.app.config.detail.extra.delete_confirm_title'),
+                    icon: <ExclamationCircleFilled />,
+                    content: t('pages.app.config.detail.extra.delete_confirm_content'),
+                    okText: t('app.confirm'),
+                    okType: 'primary',
+                    okCancel: true,
+                    cancelText: t('app.cancel'),
+                    onOk: async () => {
+                      const { success } = await removeApp(id);
+                      if (success) {
+                        message.success(t('app.operation_success'));
+                        confirmed.destroy();
+                        goAppList();
+                      }
+                    }
+                  });
+                }}
+              >
+                {t('pages.app.config.detail.extra.delete')}
+              </Button>
+            ]
+          : []
+      }
       tabActiveKey={tabActiveKey}
       onTabChange={(key) => {
         setTabActiveKey(key);

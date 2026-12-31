@@ -15,6 +15,8 @@ import { App, Form, Spin } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import type { GetApp } from '../../data';
 import { getAppConfig, saveAppConfig } from '../../service';
 import SamlConfigAbout from './saml-config-about';
@@ -30,6 +32,8 @@ export interface SamlProtocolConfigProps {
 
 export const SamlProtocolConfig = ({ app }: SamlProtocolConfigProps): ReactElement => {
   const t = useTranslation();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
   const { message } = App.useApp();
   const { id, template } = app;
   const [form] = Form.useForm();
@@ -75,6 +79,7 @@ export const SamlProtocolConfig = ({ app }: SamlProtocolConfigProps): ReactEleme
       </ProCard>
       <br />
       <ProForm
+        readonly={!canManage}
         requiredMark
         layout="horizontal"
         labelAlign="right"
@@ -97,9 +102,13 @@ export const SamlProtocolConfig = ({ app }: SamlProtocolConfigProps): ReactEleme
           message.error(t('app.operation_fail'));
           return false;
         }}
-        submitter={{
-          render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
-        }}
+        submitter={
+          canManage
+            ? {
+                render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
+              }
+            : false
+        }
       >
         <ProCard
           title={t('pages.app.config.detail.protocol_config.saml.basic_config')}
