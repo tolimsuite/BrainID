@@ -9,6 +9,8 @@ import { App, Avatar, Button, Tag } from 'antd';
 import { Fragment, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import CreateModal from './components/create-modal';
 import {
   createIdentitySource,
@@ -28,6 +30,8 @@ const onDetailClick = (id: string, provider: string): void => {
 export const IdentitySourceList = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:identity_source:manage');
   const [createModalVisible, setCreateModalVisible] = useState(false);
   const actionRef = useRef<ActionType>(undefined);
   const { styles } = useStyle();
@@ -51,18 +55,22 @@ export const IdentitySourceList = (): ReactElement => {
         className={prefixCls}
       >
         <ProList<IdentitySourceListResult>
-          toolBarRender={() => [
-            <Button
-              key="add"
-              type="primary"
-              onClick={() => {
-                setCreateModalVisible(true);
-              }}
-            >
-              <PlusOutlined />
-              {t('pages.account.identity_source_list.tool_bar_render.button.add')}
-            </Button>
-          ]}
+          toolBarRender={() =>
+            canManage
+              ? [
+                  <Button
+                    key="add"
+                    type="primary"
+                    onClick={() => {
+                      setCreateModalVisible(true);
+                    }}
+                  >
+                    <PlusOutlined />
+                    {t('pages.account.identity_source_list.tool_bar_render.button.add')}
+                  </Button>
+                ]
+              : []
+          }
           search={{}}
           rowKey="id"
           headerTitle={t('pages.account.identity_source_list')}
@@ -121,6 +129,8 @@ export const IdentitySourceList = (): ReactElement => {
             },
             actions: {
               render: (_, row) => [
+                ...(canManage
+                  ? [
                 <Fragment key="status">
                   {row.enabled ? (
                     <a
@@ -183,14 +193,6 @@ export const IdentitySourceList = (): ReactElement => {
                   )}
                 </Fragment>,
                 <a
-                  key="detail"
-                  onClick={() => {
-                    onDetailClick(row.id ?? '', row.provider ?? '');
-                  }}
-                 href="#" onClickCapture={(event) => event.preventDefault()}>
-                  {t('app.detail')}
-                </a>,
-                <a
                   key="remove"
                   style={{ color: 'red' }}
                   onClick={() => {
@@ -216,6 +218,16 @@ export const IdentitySourceList = (): ReactElement => {
                   }}
                  href="#" onClickCapture={(event) => event.preventDefault()}>
                   {t('app.delete')}
+                </a>
+                  ]
+                  : []),
+                <a
+                  key="detail"
+                  onClick={() => {
+                    onDetailClick(row.id ?? '', row.provider ?? '');
+                  }}
+                 href="#" onClickCapture={(event) => event.preventDefault()}>
+                  {t('app.detail')}
                 </a>
               ]
             }

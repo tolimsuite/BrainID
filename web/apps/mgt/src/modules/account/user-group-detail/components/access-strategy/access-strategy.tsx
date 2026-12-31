@@ -6,6 +6,8 @@ import { App, Avatar, Card, Tooltip } from 'antd';
 import { useRef } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import { getAppAccessPolicyList, removeAppAccessPolicy } from '../../../user-list/requests';
 import useStyle from './style';
 
@@ -20,6 +22,8 @@ export const AccessStrategy = ({ userGroupId }: AccessStrategyProps): ReactEleme
   const actionRef = useRef<ActionType>(undefined);
   const { styles } = useStyle();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('app:manage');
 
   return (
     <div className={styles.main}>
@@ -65,6 +69,7 @@ export const AccessStrategy = ({ userGroupId }: AccessStrategyProps): ReactEleme
                 </Tooltip>
               </div>
               <div className={`${prefixCls}-content-operate`}>
+                {canManage && (
                 <a
                   key="remove"
                   style={{ color: 'red' }}
@@ -90,6 +95,7 @@ export const AccessStrategy = ({ userGroupId }: AccessStrategyProps): ReactEleme
                  href="#" onClickCapture={(event) => event.preventDefault()}>
                   {t('pages.account.user_detail.access_strategy.remove')}
                 </a>
+                )}
               </div>
             </div>
           </Card>

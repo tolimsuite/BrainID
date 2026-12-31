@@ -1,5 +1,20 @@
 import { vi } from 'vitest';
 
+vi.mock('../src/components/administrator-permission', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../src/components/administrator-permission')>();
+  return {
+    ...actual,
+    useAdministratorPermission: () => ({
+      roles: [],
+      permissions: ['*'],
+      status: 'ready',
+      loading: false,
+      hasPermission: () => true
+    })
+  };
+});
+
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {
     observe(): void {}

@@ -33,6 +33,7 @@ import {
 } from './service';
 import { deleteIdentitySource } from '../identity-source-list/service';
 import useStyles from './style';
+import { useAdministratorPermission } from '@/components/administrator-permission';
 import { getPageQuery } from '@/utils';
 
 function buildDetailSearch(type: string, id: string): string {
@@ -44,6 +45,8 @@ export const IdentitySourceDetail = (): ReactElement => {
   const t = useTranslation();
   const { styles } = useStyles();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:identity_source:manage');
   const [id, setId] = useState('');
   const [tabActiveKey, setTabActiveKey] = useState<string>();
   const [detailLoading, setDetailLoading] = useState(false);
@@ -223,7 +226,7 @@ export const IdentitySourceDetail = (): ReactElement => {
       size="small"
       column={2}
       dataSource={detail}
-      editable={{ onSave }}
+      editable={canManage ? { onSave } : undefined}
       columns={descriptionColumns}
     />
   );
@@ -259,39 +262,43 @@ export const IdentitySourceDetail = (): ReactElement => {
           )
         }
       ]}
-      extra={[
-        <Button
-          key="delete"
-          type="primary"
-          danger
-          onClick={() => {
-            const confirmed = modal.error({
-              centered: true,
-              title: t('pages.account.identity_source_detail.extra.delete_confirm_title'),
-              icon: <ExclamationCircleFilled />,
-              content: t('pages.account.identity_source_detail.extra.delete_confirm_content'),
-              okText: t('app.confirm'),
-              okType: 'danger',
-              okCancel: true,
-              cancelText: t('app.cancel'),
-              onOk: async () => {
-                try {
-                  const { success } = await deleteIdentitySource(id);
-                  if (success) {
-                    message.success(t('app.operation_success'));
-                    confirmed.destroy();
-                    goIdentitySourceList();
-                  }
-                } catch {
-                  message.error(t('app.operation_failed'));
-                }
-              }
-            });
-          }}
-        >
-          {t('pages.account.identity_source_detail.extra.delete')}
-        </Button>
-      ]}
+      extra={
+        canManage
+          ? [
+              <Button
+                key="delete"
+                type="primary"
+                danger
+                onClick={() => {
+                  const confirmed = modal.error({
+                    centered: true,
+                    title: t('pages.account.identity_source_detail.extra.delete_confirm_title'),
+                    icon: <ExclamationCircleFilled />,
+                    content: t('pages.account.identity_source_detail.extra.delete_confirm_content'),
+                    okText: t('app.confirm'),
+                    okType: 'danger',
+                    okCancel: true,
+                    cancelText: t('app.cancel'),
+                    onOk: async () => {
+                      try {
+                        const { success } = await deleteIdentitySource(id);
+                        if (success) {
+                          message.success(t('app.operation_success'));
+                          confirmed.destroy();
+                          goIdentitySourceList();
+                        }
+                      } catch {
+                        message.error(t('app.operation_failed'));
+                      }
+                    }
+                  });
+                }}
+              >
+                {t('pages.account.identity_source_detail.extra.delete')}
+              </Button>
+            ]
+          : []
+      }
       tabActiveKey={tabActiveKey}
       onTabChange={(key: string) => {
         setTabActiveKey(key);
@@ -306,8 +313,15 @@ export const IdentitySourceDetail = (): ReactElement => {
                 containerStyle={{ width: '100%' }}
                 current={current}
                 onCurrentChange={setCurrent}
-                formProps={{ layout: 'horizontal', ...ConfigFormLayout }}
+                formProps={{
+                  layout: 'horizontal',
+                  ...ConfigFormLayout,
+                  readonly: !canManage
+                }}
                 onFinish={async (config) => {
+                  if (!canManage) {
+                    return;
+                  }
                   try {
                     setDetailLoading(true);
                     const strategyConfig = (config.strategyConfig ?? {}) as {
@@ -357,9 +371,15 @@ export const IdentitySourceDetail = (): ReactElement => {
                     setDetailLoading(false);
                   }
                 }}
-                submitter={{
-                  render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
-                }}
+                submitter={
+                  canManage
+                    ? {
+                        render: (_, dom) => (
+                          <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
+                        )
+                      }
+                    : false
+                }
               >
                 <StepsForm.StepForm
                   scrollToFirstError
@@ -368,6 +388,9 @@ export const IdentitySourceDetail = (): ReactElement => {
                   formRef={baseFormRef}
                   className={styles.step_form}
                   onFinish={async () => {
+                    if (!canManage) {
+                      return true;
+                    }
                     const connect = await basicConfigRef.current?.configValidator();
                     return Promise.resolve(connect ?? false);
                   }}
@@ -375,6 +398,7 @@ export const IdentitySourceDetail = (): ReactElement => {
                   <BasicConfig
                     provider={detail?.provider}
                     configured={configured}
+                    canManage={canManage}
                     formRef={baseFormRef}
                     basicConfigRef={basicConfigRef}
                     onConfigValidator={async (config) => {

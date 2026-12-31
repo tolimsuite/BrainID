@@ -4,6 +4,7 @@ import { CloudSyncOutlined, SyncOutlined } from '@ant-design/icons';
 import { ProTable } from '@ant-design/pro-components';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { Alert, App, Button, Space, Tag } from 'antd';
+import { useAdministratorPermission } from '@/components/administrator-permission';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { createStyles } from 'antd-style';
@@ -35,6 +36,8 @@ export const SyncHistory = ({ identitySourceId }: SyncHistoryProps): ReactElemen
   const [objectType, setObjectType] = useState<string>();
   const { styles } = useStyle();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:identity_source:manage');
 
   useEffect(
     () => () => {
@@ -213,12 +216,14 @@ export const SyncHistory = ({ identitySourceId }: SyncHistoryProps): ReactElemen
         pagination={{ defaultPageSize: 10, showQuickJumper: true }}
         scroll={{ x: 1300 }}
         search={{ filterType: 'light' }}
-        toolBarRender={() => [
-          <Button
-            icon={<CloudSyncOutlined />}
-            type="primary"
-            key="pull"
-            onClick={() => {
+        toolBarRender={() =>
+          canManage
+            ? [
+                <Button
+                  icon={<CloudSyncOutlined />}
+                  type="primary"
+                  key="pull"
+                  onClick={() => {
               modal.info({
                 title: t(
                   'pages.account.identity_source_detail.sync_history.tool_bar_render.title'
@@ -265,9 +270,11 @@ export const SyncHistory = ({ identitySourceId }: SyncHistoryProps): ReactElemen
               });
             }}
           >
-            {t('pages.account.identity_source_detail.sync_history.tool_bar_render.title')}
-          </Button>
-        ]}
+                  {t('pages.account.identity_source_detail.sync_history.tool_bar_render.title')}
+                </Button>
+              ]
+            : []
+        }
       />
       {syncHistoryId && objectType && (
         <SyncRecord

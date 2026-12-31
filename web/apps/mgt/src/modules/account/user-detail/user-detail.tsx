@@ -11,6 +11,7 @@ import LoginAudit from './components/login-audit';
 import UserInfo from './components/user-info';
 import { UserDetailTabs } from './constant';
 import { removeUser } from '../user-list/requests';
+import { useAdministratorPermission } from '@/components/administrator-permission';
 import { getPageQuery } from '@/utils';
 
 function buildDetailSearch(type: string, id: string): string {
@@ -21,6 +22,8 @@ function buildDetailSearch(type: string, id: string): string {
 export const UserDetail = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:user:manage');
   const [tabActiveKey, setTabActiveKey] = useState<string>();
   const [id, setId] = useState('');
 
@@ -63,39 +66,43 @@ export const UserDetail = (): ReactElement => {
           tab: t('pages.account.user_detail.tabs.login_audit')
         }
       ]}
-      extra={[
-        <Button
-          key="delete"
-          type="primary"
-          danger
-          onClick={() => {
-            const confirmed = modal.error({
-              centered: true,
-              title: t('pages.account.user_detail.extra.delete.confirm_title'),
-              icon: <ExclamationCircleFilled />,
-              content: t('pages.account.user_detail.extra.delete.confirm_content'),
-              okText: t('app.confirm'),
-              okType: 'danger',
-              okCancel: true,
-              cancelText: t('app.cancel'),
-              onOk: async () => {
-                try {
-                  const { success } = await removeUser(id);
-                  if (success) {
-                    message.success(t('app.operation_success'));
-                    confirmed.destroy();
-                    goUserList();
-                  }
-                } catch {
-                  message.error(t('app.operation_failed'));
-                }
-              }
-            });
-          }}
-        >
-          {t('pages.account.user_detail.extra.delete')}
-        </Button>
-      ]}
+      extra={
+        canManage
+          ? [
+              <Button
+                key="delete"
+                type="primary"
+                danger
+                onClick={() => {
+                  const confirmed = modal.error({
+                    centered: true,
+                    title: t('pages.account.user_detail.extra.delete.confirm_title'),
+                    icon: <ExclamationCircleFilled />,
+                    content: t('pages.account.user_detail.extra.delete.confirm_content'),
+                    okText: t('app.confirm'),
+                    okType: 'danger',
+                    okCancel: true,
+                    cancelText: t('app.cancel'),
+                    onOk: async () => {
+                      try {
+                        const { success } = await removeUser(id);
+                        if (success) {
+                          message.success(t('app.operation_success'));
+                          confirmed.destroy();
+                          goUserList();
+                        }
+                      } catch {
+                        message.error(t('app.operation_failed'));
+                      }
+                    }
+                  });
+                }}
+              >
+                {t('pages.account.user_detail.extra.delete')}
+              </Button>
+            ]
+          : []
+      }
       tabActiveKey={tabActiveKey}
       onTabChange={(key: string) => {
         setTabActiveKey(key);

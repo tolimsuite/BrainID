@@ -18,10 +18,15 @@ import RuleHistory from '../rule-history';
 
 export interface RuleConfigProps {
   detail: UserGroupResult;
+  canManage?: boolean;
   onSaved: () => void;
 }
 
-export const RuleConfig = ({ detail, onSaved }: RuleConfigProps): ReactElement => {
+export const RuleConfig = ({
+  detail,
+  canManage = false,
+  onSaved
+}: RuleConfigProps): ReactElement => {
   const t = useTranslation();
   const { message } = App.useApp();
   const savedRule = useMemo(() => toRule(detail.filterRule), [detail.filterRule]);
@@ -75,28 +80,30 @@ export const RuleConfig = ({ detail, onSaved }: RuleConfigProps): ReactElement =
       <Card size="small" title={t('pages.account.user_group_detail.rule.summary_title')}>
         <RuleSummary rule={savedRule} />
       </Card>
-      <Card size="small" title={t('pages.account.user_group_detail.rule.edit_title')}>
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <RuleEditor value={draft} onChange={setDraft} />
-          <RulePreview rule={draft} />
-          {error && <Alert type="error" showIcon title={error} />}
-          {saved && (
-            <Alert
-              type="success"
-              showIcon
-              title={t('pages.account.user_group_detail.rule.saved')}
-            />
-          )}
-          <Button
-            type="primary"
-            loading={saving}
-            disabled={!dirty}
-            onClick={() => void handleSave()}
-          >
-            {t('pages.account.user_group_detail.rule.save')}
-          </Button>
-        </Space>
-      </Card>
+      {canManage && (
+        <Card size="small" title={t('pages.account.user_group_detail.rule.edit_title')}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <RuleEditor value={draft} onChange={setDraft} />
+            <RulePreview rule={draft} />
+            {error && <Alert type="error" showIcon title={error} />}
+            {saved && (
+              <Alert
+                type="success"
+                showIcon
+                title={t('pages.account.user_group_detail.rule.saved')}
+              />
+            )}
+            <Button
+              type="primary"
+              loading={saving}
+              disabled={!dirty}
+              onClick={() => void handleSave()}
+            >
+              {t('pages.account.user_group_detail.rule.save')}
+            </Button>
+          </Space>
+        </Card>
+      )}
       <RuleHistory key={historyVersion} id={detail.id ?? ''} />
     </Space>
   );

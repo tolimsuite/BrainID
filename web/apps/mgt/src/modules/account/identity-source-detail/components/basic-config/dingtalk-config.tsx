@@ -12,6 +12,7 @@ import { IdentitySourceProvider } from '../../../identity-source-list/constant';
 
 export interface DingTalkConfigProps {
   configured: boolean;
+  canManage?: boolean;
   onConfigValidator: (
     config: Record<string, string>
   ) => Promise<boolean> | void;
@@ -20,7 +21,7 @@ export interface DingTalkConfigProps {
 }
 
 export const DingTalkConfig = ({
-  configured,
+  canManage = false,
   onConfigValidator,
   formRef,
   basicConfigRef
@@ -106,9 +107,11 @@ export const DingTalkConfig = ({
         ]}
         addonWarpStyle={{ flexWrap: 'nowrap' }}
         addonAfter={
-          <Button type="default" onClick={configValidator}>
-            {t('pages.account.identity_source_detail.common.test_connect')}
-          </Button>
+          canManage ? (
+            <Button type="default" onClick={configValidator}>
+              {t('pages.account.identity_source_detail.common.test_connect')}
+            </Button>
+          ) : undefined
         }
       />
       <ProFormText.Password

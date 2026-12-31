@@ -21,6 +21,8 @@ import {
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import CreateUser from '../create-user';
 import MergeUser from '../merge-user';
 import UpdateUser from '../update-user';
@@ -50,6 +52,9 @@ export const User = ({ organization }: UserListProps): ReactElement => {
   const actionRef = useRef<ActionType>(undefined);
   const { styles: className } = useStyle();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:user:manage');
+  const canViewIdentitySources = hasPermission('account:identity_source:view');
   const [inclSubOrganization, setInclSubOrganization] = useState(true);
   const [id, setId] = useState<string>();
   const [createUserVisible, setCreateUserVisible] = useState(false);
@@ -173,7 +178,11 @@ export const User = ({ organization }: UserListProps): ReactElement => {
       width: 130,
       align: 'center',
       fixed: 'right',
-      render: (_text, row) => (
+      render: (_text, row) => {
+        if (!canManage) {
+          return '-';
+        }
+        return (
         <Space>
           {row.status && LOCKED_STATUSES.includes(row.status) && (
             <a
@@ -315,7 +324,8 @@ export const User = ({ organization }: UserListProps): ReactElement => {
             ]}
           />
         </Space>
-      )
+        );
+      }
     }
   ];
 
@@ -333,9 +343,13 @@ export const User = ({ organization }: UserListProps): ReactElement => {
           style={{ height: 'calc(100vh - 200px)', overflow: 'auto' }}
           cardProps={{ style: { minHeight: 'calc(100vh - 200px)' } }}
           search={{ defaultCollapsed: true }}
-          rowSelection={{
-            selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
-          }}
+          rowSelection={
+            canManage
+              ? {
+                  selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
+                }
+              : undefined
+          }
           tableAlertRender={({ selectedRowKeys, onCleanSelected }) => (
             <Space size={24}>
               <span>
@@ -419,27 +433,35 @@ export const User = ({ organization }: UserListProps): ReactElement => {
                 </Text>
               </Tooltip>
             </Space>,
-            <Divider key="divider" type="vertical" />,
-            <Link
-              key="identity-import"
-              ellipsis
-              onClick={() => {
-                history.push('/account/identity-source');
-              }}
-            >
-              {t('pages.account.user_list.user.identity_import')}
-            </Link>,
-            <Divider key="divider2" type="vertical" />,
-            <Button
-              type="primary"
-              key="create"
-              icon={<PlusOutlined />}
-              onClick={() => {
-                setCreateUserVisible(true);
-              }}
-            >
-              {t('pages.account.user_list.user.create')}
-            </Button>
+            ...(canViewIdentitySources
+              ? [
+                  <Divider key="divider" type="vertical" />,
+                  <Link
+                    key="identity-import"
+                    ellipsis
+                    onClick={() => {
+                      history.push('/account/identity-source');
+                    }}
+                  >
+                    {t('pages.account.user_list.user.identity_import')}
+                  </Link>
+                ]
+              : []),
+            ...(canManage
+              ? [
+                  <Divider key="divider2" type="vertical" />,
+                  <Button
+                    type="primary"
+                    key="create"
+                    icon={<PlusOutlined />}
+                    onClick={() => {
+                      setCreateUserVisible(true);
+                    }}
+                  >
+                    {t('pages.account.user_list.user.create')}
+                  </Button>
+                ]
+              : [])
           ]}
         />
       )}
