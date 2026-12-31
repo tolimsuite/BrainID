@@ -448,7 +448,14 @@ fn merge_session_group(rows: Vec<Map<String, Value>>) -> Map<String, Value> {
     let primary_index = primary_session_index(&rows);
     let order = session_preference_order(&rows, primary_index);
     let mut merged = rows[primary_index].clone();
-    merged.remove("current");
+    let contains_current = rows
+        .iter()
+        .any(|row| row.get("current").and_then(Value::as_bool) == Some(true));
+    if contains_current {
+        merged.insert("current".to_string(), Value::Bool(true));
+    } else {
+        merged.remove("current");
+    }
 
     let mut session_ids = Vec::new();
     if let Some(session_id) = row_string(&rows[primary_index], "sessionId") {
@@ -565,6 +572,16 @@ fn group_session_rows(rows: Vec<Map<String, Value>>) -> Vec<Map<String, Value>> 
     groups.into_iter().map(merge_session_group).collect()
 }
 
+fn mark_current_admin_session(
+    object: &mut Map<String, Value>,
+    session_id: &str,
+    current_session: Option<&str>,
+) {
+    if current_session.is_some_and(|current| current == session_id) {
+        object.insert("current".to_string(), Value::Bool(true));
+    }
+}
+
 async fn session_list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -598,9 +615,6 @@ async fn session_list(
         || filter.device_id.is_some();
     if !legacy_filters_present {
         for session_id in session_ids {
-            if current_session.as_deref() == Some(session_id.as_str()) {
-                continue;
-            }
             let Some(entries) = load_session_entries(&state, &session_id).await else {
                 continue;
             };
@@ -647,20 +661,29 @@ async fn session_list(
                 );
             }
             object.insert("sessionId".to_string(), Value::String(session_id.clone()));
+            mark_current_admin_session(&mut object, &session_id, current_session.as_deref());
             index_by_session.insert(session_id, results.len());
             results.push(object);
         }
     }
     for token_session in token_sessions {
-        if current_session.as_deref() == Some(token_session.session_id.as_str()) {
-            continue;
-        }
         if let Some(&index) = index_by_session.get(&token_session.session_id) {
             enrich_session_object(&mut results[index], &token_session);
+            mark_current_admin_session(
+                &mut results[index],
+                &token_session.session_id,
+                current_session.as_deref(),
+            );
             continue;
         }
+        let mut object = session_to_object(&token_session);
+        mark_current_admin_session(
+            &mut object,
+            &token_session.session_id,
+            current_session.as_deref(),
+        );
         index_by_session.insert(token_session.session_id.clone(), results.len());
-        results.push(session_to_object(&token_session));
+        results.push(object);
     }
     let results: Vec<Value> = group_session_rows(results)
         .into_iter()
@@ -1393,5 +1416,38 @@ mod tests {
         );
         assert!(grouped[0].get("deviceId").is_none());
         assert!(grouped[0].get("deviceIds").is_none());
+    }
+
+    #[test]
+    fn marks_only_the_current_admin_session() {
+        let mut current = Map::new();
+        mark_current_admin_session(&mut current, "mgt-session", Some("mgt-session"));
+        assert_eq!(current["current"], Value::Bool(true));
+
+        let mut other = Map::new();
+        mark_current_admin_session(&mut other, "uc-session", Some("mgt-session"));
+        assert!(other.get("current").is_none());
+    }
+
+    #[test]
+    fn merge_keeps_current_flag_when_any_grouped_session_is_current() {
+        let auth = session_to_object(&token_session(
+            "auth-session",
+            AUTH_LOGIN_TYPE,
+            Some("auth"),
+            Some("device-1"),
+        ));
+        let mut mgt = session_to_object(&token_session(
+            "mgt-session",
+            brainid_bd_token::session::CLIENT_LOGIN_TYPE,
+            Some("mgt"),
+            Some("device-1"),
+        ));
+        mgt.insert("current".to_string(), Value::Bool(true));
+
+        let grouped = group_session_rows(vec![auth, mgt]);
+        assert_eq!(grouped.len(), 1);
+        assert_eq!(grouped[0]["current"], Value::Bool(true));
+        assert_eq!(grouped[0]["appCodes"], serde_json::json!(["auth", "mgt"]));
     }
 }
