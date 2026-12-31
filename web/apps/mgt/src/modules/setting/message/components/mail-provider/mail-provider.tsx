@@ -16,6 +16,8 @@ import type { ReactElement } from 'react';
 
 import type { EmailProviderConfigResult, MailProviderSaveParam } from '@brainid/api-client';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import { Language, MailProvider as MailProviderEnum } from '../../constant';
 import { disableMailProvider, getMailProviderConfig, saveMailProvider } from '../../service';
 
@@ -70,6 +72,8 @@ export const MailProvider = ({ visible }: MailProviderProps): ReactElement => {
   const t = useTranslation();
   const [form] = Form.useForm<MailProviderFormValues>();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('setting:manage');
   const [loading, setLoading] = useState(false);
   const [enabled, setEnabled] = useState(false);
 
@@ -120,7 +124,11 @@ export const MailProvider = ({ visible }: MailProviderProps): ReactElement => {
             noStyle
             fieldProps={{
               checked: enabled,
+              disabled: !canManage,
               onChange: async (checked: boolean) => {
+                if (!canManage) {
+                  return;
+                }
                 if (!checked) {
                   modal.confirm({
                     title: t('app.warn'),
@@ -166,24 +174,29 @@ export const MailProvider = ({ visible }: MailProviderProps): ReactElement => {
             {...layout}
             layout="horizontal"
             labelAlign="right"
+            readonly={!canManage}
             onValuesChange={(changed: Partial<MailProviderFormValues>) => {
               if (changed.provider) {
                 void onProviderChange(changed.provider);
               }
             }}
-            submitter={{
-              render: (_props, dom) => (
-                <Form.Item {...tailFormItemLayout}>
-                  <Space>{dom}</Space>
-                </Form.Item>
-              ),
-              submitButtonProps: {
-                style: { display: enabled ? 'inline' : 'none' }
-              },
-              resetButtonProps: {
-                style: { display: enabled ? 'inline' : 'none' }
-              }
-            }}
+            submitter={
+              canManage
+                ? {
+                    render: (_props, dom) => (
+                      <Form.Item {...tailFormItemLayout}>
+                        <Space>{dom}</Space>
+                      </Form.Item>
+                    ),
+                    submitButtonProps: {
+                      style: { display: enabled ? 'inline' : 'none' }
+                    },
+                    resetButtonProps: {
+                      style: { display: enabled ? 'inline' : 'none' }
+                    }
+                  }
+                : false
+            }
             onFinish={async (values) => {
               setLoading(true);
               try {

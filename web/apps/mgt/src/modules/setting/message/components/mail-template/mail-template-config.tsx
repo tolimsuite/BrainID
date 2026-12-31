@@ -3,6 +3,8 @@ import { App, Button, Drawer, Form, Input, Spin, Switch } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import { disableCustomTemplate, getMailTemplate, saveMailTemplate } from '../../service';
 import MailTemplateBrowse from './mail-template-browse';
 
@@ -30,6 +32,8 @@ export const MailTemplateConfig = ({
   const t = useTranslation();
   const [form] = Form.useForm<MailTemplateConfigFormValues>();
   const { message } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('setting:manage');
   const [browseVisible, setBrowseVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitLoading, setSubmitLoading] = useState(false);
@@ -84,7 +88,7 @@ export const MailTemplateConfig = ({
             >
               {t('app.preview')}
             </Button>
-            {custom && (
+            {canManage && custom && (
               <Button
                 loading={submitLoading}
                 onClick={() => {
@@ -102,6 +106,7 @@ export const MailTemplateConfig = ({
           form={form}
           scrollToFirstError
           requiredMark
+          disabled={!canManage}
           onFinish={async (values) => {
             setSubmitLoading(true);
             try {
@@ -131,7 +136,11 @@ export const MailTemplateConfig = ({
               extra={t('pages.setting.message.mail_template_config.from.custom.extra')}
             >
               <Switch
+                disabled={!canManage}
                 onChange={async (checked) => {
+                  if (!canManage) {
+                    return;
+                  }
                   setLoading(true);
                   if (!checked) {
                     const { success } = await disableCustomTemplate(type).finally(() => {

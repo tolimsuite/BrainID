@@ -17,6 +17,8 @@ import type { ReactElement } from 'react';
 
 import type { SmsProviderSaveParam, TemplateConfig } from '@brainid/api-client';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import { Language, SmsProvider as SmsProviderEnum } from '../../constant';
 import type { SmsTemplateRow } from '../../data';
 import {
@@ -116,6 +118,8 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
   const [form] = Form.useForm();
   const editorFormRef = useRef<EditableFormInstance<SmsTemplateRow>>(undefined);
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('setting:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [provider, setProvider] = useState<string>(defaultProvider);
   const [smsTestModalVisible, setSmsTestModalVisible] = useState(false);
@@ -156,7 +160,8 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
       align: 'center',
       width: 90,
       editable: false,
-      render: (_dom, row) => [
+      render: (_dom, row) =>
+        canManage ? [
         <a
           key={row.type}
           onClick={async () => {
@@ -184,7 +189,7 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
          href="#" onClickCapture={(event) => event.preventDefault()}>
           {t('app.test')}
         </a>
-      ]
+      ] : ['-']
     }
   ];
 
@@ -242,13 +247,15 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
 
   return (
     <Spin spinning={loading}>
-      <TestModal
-        data={smsTestModalData}
-        visible={smsTestModalVisible}
-        onCancel={() => {
-          setSmsTestModalVisible(false);
-        }}
-      />
+      {canManage && (
+        <TestModal
+          data={smsTestModalData}
+          visible={smsTestModalVisible}
+          onCancel={() => {
+            setSmsTestModalVisible(false);
+          }}
+        />
+      )}
       <ProCard
         title={t('pages.setting.message.sms_provider')}
         headerBordered
@@ -260,7 +267,11 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
             noStyle
             fieldProps={{
               checked: enabled,
+              disabled: !canManage,
               onChange: async (checked: boolean) => {
+                if (!canManage) {
+                  return;
+                }
                 if (!checked) {
                   modal.confirm({
                     title: t('app.warn'),
@@ -299,6 +310,7 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
             layout="horizontal"
             {...layout}
             labelAlign="right"
+            readonly={!canManage}
             onReset={() => {
               form.resetFields();
               form.setFieldsValue({ provider });
@@ -336,15 +348,21 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
                 })();
               }
             }}
-            submitter={{
-              render: (_props, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>,
-              submitButtonProps: {
-                style: { display: enabled ? '' : 'none' }
-              },
-              resetButtonProps: {
-                style: { display: enabled ? '' : 'none' }
-              }
-            }}
+            submitter={
+              canManage
+                ? {
+                    render: (_props, dom) => (
+                      <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
+                    ),
+                    submitButtonProps: {
+                      style: { display: enabled ? '' : 'none' }
+                    },
+                    resetButtonProps: {
+                      style: { display: enabled ? '' : 'none' }
+                    }
+                  }
+                : false
+            }
             onFinish={async (values: Record<string, unknown>) => {
               const templates: TemplateConfig[] = [];
               editableKeys?.forEach((key) => {
@@ -442,10 +460,14 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
               rowKey="type"
               pagination={false}
               options={false}
-              editable={{
-                type: 'multiple',
-                editableKeys
-              }}
+              editable={
+                canManage
+                  ? {
+                      type: 'multiple',
+                      editableKeys
+                    }
+                  : undefined
+              }
               recordCreatorProps={false}
               search={false}
             />

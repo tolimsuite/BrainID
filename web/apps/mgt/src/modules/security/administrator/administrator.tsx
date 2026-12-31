@@ -7,6 +7,8 @@ import { App, Badge, Button, Space, Switch, Table, Tag } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import AssignRoles from './components/assign-roles';
 import CreateAdministrator from './components/create-administrator';
 import ResetAdministratorPassword from './components/reset-administrator-password';
@@ -26,6 +28,8 @@ import {
 export const AdministratorPage = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('security:administrator:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [addAdministratorVisible, setAddAdministratorVisible] = useState(false);
   const [editAdministratorVisible, setEditAdministratorVisible] = useState(false);
@@ -155,7 +159,7 @@ export const AdministratorPage = (): ReactElement => {
       render: (_dom, row) => (
         <Switch
           checked={row.status === 'enabled'}
-          disabled={row.initialized}
+          disabled={row.initialized || !canManage}
           onChange={async (checked, event) => {
             event.stopPropagation();
             if (checked) {
@@ -216,7 +220,11 @@ export const AdministratorPage = (): ReactElement => {
       valueType: 'option',
       width: 240,
       fixed: 'right',
-      render: (_text, row) => (
+      render: (_text, row) => {
+        if (!canManage) {
+          return '-';
+        }
+        return (
         <Space>
           <a
             key="update"
@@ -298,7 +306,8 @@ export const AdministratorPage = (): ReactElement => {
             ]}
           />
         </Space>
-      )
+        );
+      }
     }
   ];
 
@@ -321,9 +330,13 @@ export const AdministratorPage = (): ReactElement => {
             total
           };
         }}
-        rowSelection={{
-          selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
-        }}
+        rowSelection={
+          canManage
+            ? {
+                selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
+              }
+            : undefined
+        }
         form={{
           syncToUrl: (values, type) => {
             if (type === 'get') {
@@ -339,18 +352,22 @@ export const AdministratorPage = (): ReactElement => {
           }
         }}
         search={{}}
-        toolBarRender={() => [
-          <Button
-            key="add"
-            type="primary"
-            onClick={() => {
-              setAddAdministratorVisible(true);
-            }}
-          >
-            <PlusOutlined />
-            {t('pages.setting.administrator.add_administrator')}
-          </Button>
-        ]}
+        toolBarRender={() =>
+          canManage
+            ? [
+                <Button
+                  key="add"
+                  type="primary"
+                  onClick={() => {
+                    setAddAdministratorVisible(true);
+                  }}
+                >
+                  <PlusOutlined />
+                  {t('pages.setting.administrator.add_administrator')}
+                </Button>
+              ]
+            : []
+        }
       />
       <CreateAdministrator
         open={addAdministratorVisible}

@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import type { EmailTemplateList } from '../../data';
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import { getMailTemplateList } from '../../service';
 import MailTemplateBrowse from './mail-template-browse';
 import MailTemplateConfig from './mail-template-config';
@@ -26,6 +28,8 @@ export const MailTemplate = ({ visible }: MailTemplateProps): ReactElement => {
   const [loading, setLoading] = useState(false);
   const [dataSource, setDataSource] = useState<EmailTemplateList[]>([]);
   const { styles } = useStyles();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('setting:manage');
 
   const getList = async (): Promise<void> => {
     setLoading(true);
@@ -73,7 +77,11 @@ export const MailTemplate = ({ visible }: MailTemplateProps): ReactElement => {
                   <p
                     key={row.name}
                     onClick={() => {
-                      configOnClick(row.name ?? '', row.code ?? '');
+                      if (canManage) {
+                        configOnClick(row.name ?? '', row.code ?? '');
+                      } else {
+                        browseOnClick(row.name ?? '', row.content ?? '');
+                      }
                     }}
                     className={`${prefixCls}-title`}
                   >
@@ -95,14 +103,20 @@ export const MailTemplate = ({ visible }: MailTemplateProps): ReactElement => {
               },
               actions: {
                 render: (_dom, row) => [
-                  <a
-                    key="config"
-                    onClick={() => {
-                      configOnClick(row.name ?? '', row.code ?? '');
-                    }}
-                   href="#" onClickCapture={(event) => event.preventDefault()}>
-                    {t('pages.setting.message.mail_template_config')}
-                  </a>,
+                  ...(canManage
+                    ? [
+                        <a
+                          key="config"
+                          onClick={() => {
+                            configOnClick(row.name ?? '', row.code ?? '');
+                          }}
+                          href="#"
+                          onClickCapture={(event) => event.preventDefault()}
+                        >
+                          {t('pages.setting.message.mail_template_config')}
+                        </a>
+                      ]
+                    : []),
                   <a
                     key="browse"
                     onClick={() => {

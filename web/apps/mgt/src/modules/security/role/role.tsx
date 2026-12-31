@@ -8,6 +8,8 @@ import { App, Button, Space, Tag } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import RoleForm from './components/role-form';
 import { isSuperAdminRole } from './data';
 import type { RoleListQuery } from './data';
@@ -18,6 +20,8 @@ export const RolePage = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
   const { styles, cx } = useStyles();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('security:administrator:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [editingRole, setEditingRole] = useState<AdminRoleResult | 'create'>();
   const [listRevision, setListRevision] = useState(0);
@@ -134,9 +138,9 @@ export const RolePage = (): ReactElement => {
       search: false,
       render: (_, record) => {
         const superAdmin = isSuperAdminRole(record);
-        const canEdit = !superAdmin;
-        const canToggle = !superAdmin;
-        const canDelete = !superAdmin && !record.builtin;
+        const canEdit = canManage && !superAdmin;
+        const canToggle = canManage && !superAdmin;
+        const canDelete = canManage && !superAdmin && !record.builtin;
         const disabledClass = styles.disabledAction;
         return (
           <Space>
@@ -229,16 +233,20 @@ export const RolePage = (): ReactElement => {
           pagination={{ defaultPageSize: 10 }}
           dateFormatter="string"
           scroll={{ x: 1100 }}
-          toolBarRender={() => [
-            <Button
-              key="create"
-              icon={<PlusOutlined />}
-              type="primary"
-              onClick={() => setEditingRole('create')}
-            >
-              {t('pages.security.role.create')}
-            </Button>
-          ]}
+          toolBarRender={() =>
+            canManage
+              ? [
+                  <Button
+                    key="create"
+                    icon={<PlusOutlined />}
+                    type="primary"
+                    onClick={() => setEditingRole('create')}
+                  >
+                    {t('pages.security.role.create')}
+                  </Button>
+                ]
+              : []
+          }
         />
       </ProCard>
     </PageContainer>

@@ -8,6 +8,8 @@ import type { ReactElement } from 'react';
 
 import type { StorageConfigSaveParam, StorageProviderConfigResult } from '@brainid/api-client';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import AliCloud from './components/ali-cloud';
 import MinIo from './components/minio';
 import QiNiu from './components/qiniu-kodo';
@@ -55,6 +57,8 @@ export const Storage = (): ReactElement => {
   const t = useTranslation();
   const [form] = Form.useForm<StorageFormValues>();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('setting:manage');
   const [loading, setLoading] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [provider, setProvider] = useState<string>(defaultProvider);
@@ -109,7 +113,11 @@ export const Storage = (): ReactElement => {
               labelAlign="right"
               fieldProps={{
                 checked: enabled,
+                disabled: !canManage,
                 onChange: async (checked: boolean) => {
+                  if (!canManage) {
+                    return;
+                  }
                   if (!checked) {
                     modal.confirm({
                       title: t('app.warn'),
@@ -148,6 +156,7 @@ export const Storage = (): ReactElement => {
               layout="horizontal"
               labelAlign="right"
               {...layout}
+              readonly={!canManage}
               initialValues={{ provider: defaultProvider }}
               onReset={() => {
                 form.resetFields();
@@ -158,19 +167,23 @@ export const Storage = (): ReactElement => {
                   void onProviderChange(changed.provider);
                 }
               }}
-              submitter={{
-                render: (_props, dom) => (
-                  <Form.Item {...tailFormItemLayout}>
-                    <Space>{dom}</Space>
-                  </Form.Item>
-                ),
-                submitButtonProps: {
-                  style: { display: enabled ? '' : 'none' }
-                },
-                resetButtonProps: {
-                  style: { display: enabled ? '' : 'none' }
-                }
-              }}
+              submitter={
+                canManage
+                  ? {
+                      render: (_props, dom) => (
+                        <Form.Item {...tailFormItemLayout}>
+                          <Space>{dom}</Space>
+                        </Form.Item>
+                      ),
+                      submitButtonProps: {
+                        style: { display: enabled ? '' : 'none' }
+                      },
+                      resetButtonProps: {
+                        style: { display: enabled ? '' : 'none' }
+                      }
+                    }
+                  : false
+              }
               onFinish={async (values) => {
                 setLoading(true);
                 try {
