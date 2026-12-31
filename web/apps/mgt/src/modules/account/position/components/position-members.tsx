@@ -20,6 +20,7 @@ import {
 export interface PositionMembersProps {
   open: boolean;
   position?: PositionResult;
+  canManage?: boolean;
   onClose: () => void;
   onChanged?: () => void;
 }
@@ -27,6 +28,7 @@ export interface PositionMembersProps {
 export const PositionMembers = ({
   open,
   position,
+  canManage = false,
   onClose,
   onChanged
 }: PositionMembersProps): ReactElement => {
@@ -168,11 +170,14 @@ export const PositionMembers = ({
       key: 'option',
       width: 100,
       search: false,
-      render: (_, record) => (
-        <Button type="link" danger size="small" onClick={() => confirmRemove(record)}>
-          {t('pages.account.position.members.remove')}
-        </Button>
-      )
+      render: (_, record) =>
+        canManage ? (
+          <Button type="link" danger size="small" onClick={() => confirmRemove(record)}>
+            {t('pages.account.position.members.remove')}
+          </Button>
+        ) : (
+          '-'
+        )
     }
   ];
 
@@ -221,49 +226,55 @@ export const PositionMembers = ({
             defaultPageSize: 10,
             showSizeChanger: false
           }}
-          toolbar={{
-            actions: [
-              <Button
-                key="add"
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  setSelectedUserIds([]);
-                  setAddOpen(true);
-                }}
-              >
-                {t('pages.account.position.members.add')}
-              </Button>
-            ]
-          }}
+          toolbar={
+            canManage
+              ? {
+                  actions: [
+                    <Button
+                      key="add"
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={() => {
+                        setSelectedUserIds([]);
+                        setAddOpen(true);
+                      }}
+                    >
+                      {t('pages.account.position.members.add')}
+                    </Button>
+                  ]
+                }
+              : undefined
+          }
         />
       </Drawer>
-      <Modal
-        title={t('pages.account.position.members.add_title')}
-        open={addOpen}
-        onCancel={() => {
-          setAddOpen(false);
-          setSelectedUserIds([]);
-        }}
-        onOk={() => void handleAdd()}
-        confirmLoading={adding}
-        destroyOnHidden
-        width={600}
-        okText={t('app.confirm')}
-        cancelText={t('app.cancel')}
-      >
-        <UserSelect
-          mode="multiple"
-          value={selectedUserIds}
-          onChange={(next) =>
-            setSelectedUserIds(Array.isArray(next) ? next.map(String) : [])
-          }
-          searchUsers={searchPositionUsers}
-          fetchUsersByIds={fetchPositionUsersByIds}
-          placeholder={t('pages.account.position.members.select_users_placeholder')}
-          style={{ width: '100%' }}
-        />
-      </Modal>
+      {canManage && (
+        <Modal
+          title={t('pages.account.position.members.add_title')}
+          open={addOpen}
+          onCancel={() => {
+            setAddOpen(false);
+            setSelectedUserIds([]);
+          }}
+          onOk={() => void handleAdd()}
+          confirmLoading={adding}
+          destroyOnHidden
+          width={600}
+          okText={t('app.confirm')}
+          cancelText={t('app.cancel')}
+        >
+          <UserSelect
+            mode="multiple"
+            value={selectedUserIds}
+            onChange={(next) =>
+              setSelectedUserIds(Array.isArray(next) ? next.map(String) : [])
+            }
+            searchUsers={searchPositionUsers}
+            fetchUsersByIds={fetchPositionUsersByIds}
+            placeholder={t('pages.account.position.members.select_users_placeholder')}
+            style={{ width: '100%' }}
+          />
+        </Modal>
+      )}
     </>
   );
 };

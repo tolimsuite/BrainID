@@ -8,6 +8,8 @@ import { App, Button, Space, Switch } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import PositionForm from './components/position-form';
 import PositionMembers from './components/position-members';
 import type { PositionEditing } from './data';
@@ -22,6 +24,8 @@ import {
 export const PositionPage = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:position:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [editing, setEditing] = useState<PositionEditing>();
   const [membersPosition, setMembersPosition] = useState<PositionResult>();
@@ -128,6 +132,7 @@ export const PositionPage = (): ReactElement => {
           checkedChildren={t('pages.account.position.columns.enabled.yes')}
           unCheckedChildren={t('pages.account.position.columns.enabled.no')}
           loading={statusLoadingId === record.id}
+          disabled={!canManage}
           onChange={(checked) => void toggleEnabled(record, checked)}
         />
       )
@@ -163,36 +168,40 @@ export const PositionPage = (): ReactElement => {
           >
             {t('pages.account.position.actions.members')}
           </Button>
-          <Button
-            type="link"
-            size="small"
-            style={{ paddingInline: 0 }}
-            onClick={() => setEditing(record)}
-          >
-            {t('pages.account.position.actions.edit')}
-          </Button>
-          <Button
-            type="link"
-            size="small"
-            style={{ paddingInline: 0 }}
-            loading={statusLoadingId === record.id}
-            onClick={() => void toggleEnabled(record, record.enabled === false)}
-          >
-            {t(
-              record.enabled === false
-                ? 'pages.account.position.actions.enable'
-                : 'pages.account.position.actions.disable'
-            )}
-          </Button>
-          <Button
-            type="link"
-            danger
-            size="small"
-            style={{ paddingInline: 0 }}
-            onClick={() => confirmDelete(record)}
-          >
-            {t('pages.account.position.actions.delete')}
-          </Button>
+          {canManage && (
+            <>
+              <Button
+                type="link"
+                size="small"
+                style={{ paddingInline: 0 }}
+                onClick={() => setEditing(record)}
+              >
+                {t('pages.account.position.actions.edit')}
+              </Button>
+              <Button
+                type="link"
+                size="small"
+                style={{ paddingInline: 0 }}
+                loading={statusLoadingId === record.id}
+                onClick={() => void toggleEnabled(record, record.enabled === false)}
+              >
+                {t(
+                  record.enabled === false
+                    ? 'pages.account.position.actions.enable'
+                    : 'pages.account.position.actions.disable'
+                )}
+              </Button>
+              <Button
+                type="link"
+                danger
+                size="small"
+                style={{ paddingInline: 0 }}
+                onClick={() => confirmDelete(record)}
+              >
+                {t('pages.account.position.actions.delete')}
+              </Button>
+            </>
+          )}
         </Space>
       )
     }
@@ -213,16 +222,20 @@ export const PositionPage = (): ReactElement => {
           defaultPageSize: 10,
           showSizeChanger: false
         }}
-        toolBarRender={() => [
-          <Button
-            key="create"
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => setEditing('create')}
-          >
-            {t('pages.account.position.create_button')}
-          </Button>
-        ]}
+        toolBarRender={() =>
+          canManage
+            ? [
+                <Button
+                  key="create"
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => setEditing('create')}
+                >
+                  {t('pages.account.position.create_button')}
+                </Button>
+              ]
+            : []
+        }
         request={async (params) => {
           const result = await getPositionList({
             current: params.current,
@@ -249,6 +262,7 @@ export const PositionPage = (): ReactElement => {
       <PositionMembers
         open={membersPosition !== undefined}
         position={membersPosition}
+        canManage={canManage}
         onClose={() => setMembersPosition(undefined)}
         onChanged={() => actionRef.current?.reload()}
       />

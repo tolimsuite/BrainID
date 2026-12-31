@@ -9,6 +9,8 @@ import { App, Button, Space, Table, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import AddUserGroup from './components/add-user-group';
 import type { UserGroupType } from './components/add-user-group/data';
 import {
@@ -26,6 +28,8 @@ const onDetailClick = (id: string): void => {
 export const UserGroupList = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:user_group:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [addUserGroupVisible, setAddUserGroupVisible] = useState(false);
   const [addUserGroupType, setAddUserGroupType] = useState<UserGroupType>('static');
@@ -149,39 +153,41 @@ export const UserGroupList = (): ReactElement => {
           >
             {t('app.detail')}
           </a>
-          <a
-            key="remove"
-            style={{ color: 'red' }}
-            onClick={() => {
-              modal.error({
-                title: t('pages.account.user_group_list.column.option.delete_title'),
-                content: t('pages.account.user_group_list.column.option.delete_content'),
-                okText: t('app.confirm'),
-                okType: 'primary',
-                cancelText: t('app.cancel'),
-                centered: true,
-                okCancel: true,
-                onOk: async () => {
-                  setLoading(true);
-                  try {
-                    const { success } = await removeUserGroup(record.id ?? '');
-                    if (success) {
-                      message.success(t('app.operation_success'));
-                      actionRef.current?.reload();
+          {canManage && (
+            <a
+              key="remove"
+              style={{ color: 'red' }}
+              onClick={() => {
+                modal.error({
+                  title: t('pages.account.user_group_list.column.option.delete_title'),
+                  content: t('pages.account.user_group_list.column.option.delete_content'),
+                  okText: t('app.confirm'),
+                  okType: 'primary',
+                  cancelText: t('app.cancel'),
+                  centered: true,
+                  okCancel: true,
+                  onOk: async () => {
+                    setLoading(true);
+                    try {
+                      const { success } = await removeUserGroup(record.id ?? '');
+                      if (success) {
+                        message.success(t('app.operation_success'));
+                        actionRef.current?.reload();
+                      }
+                    } catch {
+                      message.error(t('app.operation_failed'));
+                    } finally {
+                      setLoading(false);
                     }
-                  } catch {
-                    message.error(t('app.operation_failed'));
-                  } finally {
-                    setLoading(false);
                   }
-                }
-              });
-            }}
-            href="#"
-            onClickCapture={(event) => event.preventDefault()}
-          >
-            {t('app.delete')}
-          </a>
+                });
+              }}
+              href="#"
+              onClickCapture={(event) => event.preventDefault()}
+            >
+              {t('app.delete')}
+            </a>
+          )}
         </Space>
       )
     }
@@ -198,26 +204,30 @@ export const UserGroupList = (): ReactElement => {
           showSizeChanger: false
         }}
         rowKey="id"
-        toolBarRender={() => [
-          <Button
-            key="create"
-            type="primary"
-            onClick={() => {
-              openCreate('static');
-            }}
-          >
-            <PlusOutlined />
-            {t('pages.account.user_group_list.create_button')}
-          </Button>,
-          <Button
-            key="create-dynamic"
-            onClick={() => {
-              openCreate('dynamic');
-            }}
-          >
-            {t('pages.account.user_group.create_dynamic_button')}
-          </Button>
-        ]}
+        toolBarRender={() =>
+          canManage
+            ? [
+                <Button
+                  key="create"
+                  type="primary"
+                  onClick={() => {
+                    openCreate('static');
+                  }}
+                >
+                  <PlusOutlined />
+                  {t('pages.account.user_group_list.create_button')}
+                </Button>,
+                <Button
+                  key="create-dynamic"
+                  onClick={() => {
+                    openCreate('dynamic');
+                  }}
+                >
+                  {t('pages.account.user_group.create_dynamic_button')}
+                </Button>
+              ]
+            : []
+        }
         loading={loading}
         onLoadingChange={(nextLoading) => {
           if (typeof nextLoading === 'boolean') {

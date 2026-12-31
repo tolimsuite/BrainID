@@ -8,6 +8,7 @@ import { App, Button, Space, Tag } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
 import type { CustomFieldScope, CustomFieldType } from '@/components/custom-fields';
 import CustomFieldForm from './components/custom-field-form';
 import type { CustomFieldListQuery } from './data';
@@ -37,6 +38,8 @@ export const CustomFieldPage = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
   const { styles } = useStyles();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:custom_field:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [editing, setEditing] = useState<CustomFieldResult | 'create'>();
 
@@ -197,36 +200,39 @@ export const CustomFieldPage = (): ReactElement => {
       width: 180,
       fixed: 'right',
       search: false,
-      render: (_, record) => (
-        <Space>
-          <a
-            href="#"
-            onClickCapture={(event) => event.preventDefault()}
-            onClick={() => setEditing(record)}
-          >
-            {t('pages.account.custom_field.actions.edit')}
-          </a>
-          <a
-            href="#"
-            onClickCapture={(event) => event.preventDefault()}
-            onClick={() => void toggleEnabled(record)}
-          >
-            {t(
-              record.enabled
-                ? 'pages.account.custom_field.actions.disable'
-                : 'pages.account.custom_field.actions.enable'
-            )}
-          </a>
-          <a
-            href="#"
-            className={styles.dangerAction}
-            onClickCapture={(event) => event.preventDefault()}
-            onClick={() => deleteRecord(record)}
-          >
-            {t('pages.account.custom_field.actions.delete')}
-          </a>
-        </Space>
-      )
+      render: (_, record) =>
+        canManage ? (
+          <Space>
+            <a
+              href="#"
+              onClickCapture={(event) => event.preventDefault()}
+              onClick={() => setEditing(record)}
+            >
+              {t('pages.account.custom_field.actions.edit')}
+            </a>
+            <a
+              href="#"
+              onClickCapture={(event) => event.preventDefault()}
+              onClick={() => void toggleEnabled(record)}
+            >
+              {t(
+                record.enabled
+                  ? 'pages.account.custom_field.actions.disable'
+                  : 'pages.account.custom_field.actions.enable'
+              )}
+            </a>
+            <a
+              href="#"
+              className={styles.dangerAction}
+              onClickCapture={(event) => event.preventDefault()}
+              onClick={() => deleteRecord(record)}
+            >
+              {t('pages.account.custom_field.actions.delete')}
+            </a>
+          </Space>
+        ) : (
+          '-'
+        )
     }
   ];
 
@@ -260,16 +266,20 @@ export const CustomFieldPage = (): ReactElement => {
             });
             return { data: list, success: true, total };
           }}
-          toolBarRender={() => [
-            <Button
-              key="create"
-              icon={<PlusOutlined />}
-              type="primary"
-              onClick={() => setEditing('create')}
-            >
-              {t('pages.account.custom_field.create')}
-            </Button>
-          ]}
+          toolBarRender={() =>
+            canManage
+              ? [
+                  <Button
+                    key="create"
+                    icon={<PlusOutlined />}
+                    type="primary"
+                    onClick={() => setEditing('create')}
+                  >
+                    {t('pages.account.custom_field.create')}
+                  </Button>
+                ]
+              : []
+          }
         />
       </ProCard>
       <CustomFieldForm

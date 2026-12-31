@@ -12,12 +12,14 @@ import { IdentitySourceProvider } from '../../../identity-source-list/constant';
 
 export interface FeiShuConfigProps {
   configured: boolean;
+  canManage?: boolean;
   onConfigValidator: (config: Record<string, string>) => Promise<boolean>;
   basicConfigRef: RefObject<BasicConfigInstance | undefined>;
   formRef?: React.RefObject<ProFormInstance | undefined>;
 }
 
 export const FeiShuConfig = ({
+  canManage = false,
   formRef,
   basicConfigRef,
   onConfigValidator
@@ -92,9 +94,11 @@ export const FeiShuConfig = ({
         ]}
         addonWarpStyle={{ flexWrap: 'nowrap' }}
         addonAfter={
-          <Button type="default" onClick={configValidator}>
-            {t('pages.account.identity_source_detail.common.test_connect')}
-          </Button>
+          canManage ? (
+            <Button type="default" onClick={configValidator}>
+              {t('pages.account.identity_source_detail.common.test_connect')}
+            </Button>
+          ) : undefined
         }
       />
       <ProFormText.Password

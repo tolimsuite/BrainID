@@ -14,10 +14,16 @@ import { addMemberToUserGroup, getUserGroupMemberList, removeUserGroupMember } f
 export interface MemberListProps {
   id: string;
   readOnly?: boolean;
+  canManage?: boolean;
   refreshKey?: number;
 }
 
-export const MemberList = ({ id, readOnly = false, refreshKey }: MemberListProps): ReactElement => {
+export const MemberList = ({
+  id,
+  readOnly = false,
+  canManage = false,
+  refreshKey
+}: MemberListProps): ReactElement => {
   const t = useTranslation();
   const actionRef = useRef<ActionType>(undefined);
   const { message, modal } = App.useApp();
@@ -105,7 +111,8 @@ export const MemberList = ({ id, readOnly = false, refreshKey }: MemberListProps
     ]
   };
 
-  const columns = readOnly ? memberColumns : [...memberColumns, removeColumn];
+  const canEdit = !readOnly && canManage;
+  const columns = canEdit ? [...memberColumns, removeColumn] : memberColumns;
 
   return (
     <>
@@ -142,14 +149,14 @@ export const MemberList = ({ id, readOnly = false, refreshKey }: MemberListProps
         }}
         dateFormatter="string"
         rowSelection={
-          readOnly
-            ? undefined
-            : {
+          canEdit
+            ? {
                 selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
               }
+            : undefined
         }
         tableAlertOptionRender={
-          readOnly
+          !canEdit
             ? undefined
             : ({ selectedRowKeys }) => (
                 <Space size={16}>
@@ -193,9 +200,8 @@ export const MemberList = ({ id, readOnly = false, refreshKey }: MemberListProps
               )
         }
         toolbar={
-          readOnly
-            ? undefined
-            : {
+          canEdit
+            ? {
                 actions: [
                   <Button
                     key="add"
@@ -209,9 +215,10 @@ export const MemberList = ({ id, readOnly = false, refreshKey }: MemberListProps
                   </Button>
                 ]
               }
+            : undefined
         }
       />
-      {!readOnly && (
+      {canEdit && (
         <AddMember
           groupId={id}
           onFinish={async (userIds) => {

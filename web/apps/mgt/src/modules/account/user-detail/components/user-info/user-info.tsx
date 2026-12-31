@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import type { Dayjs } from 'dayjs';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
 import { CustomFieldsView, useCustomFieldDefinitions } from '@/components/custom-fields';
 import { phoneIsValidFullNumber } from '@/utils/validators';
 
@@ -46,6 +47,8 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
   const { styles } = useStyle();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:user:manage');
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<UserResult>();
   const actionRef = useRef<ActionType>(undefined);
@@ -97,7 +100,11 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
       valueType: 'option',
       fixed: 'right',
       width: 120,
-      render: (_text, row) => (
+      render: (_text, row) => {
+        if (!canManage) {
+          return '-';
+        }
+        return (
         <Space>
           <a
             key="remove"
@@ -126,7 +133,8 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
             {t('pages.account.user_detail.user_info.columns.option.unbind')}
           </a>
         </Space>
-      )
+        );
+      }
     }
   ];
 
@@ -394,9 +402,7 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
               size="small"
               column={2}
               dataSource={user}
-              editable={{
-                onSave
-              }}
+              editable={canManage ? { onSave } : undefined}
               columns={descriptionColumns}
             />
           </div>

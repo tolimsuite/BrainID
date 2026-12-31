@@ -20,6 +20,7 @@ export interface BasicConfigInstance {
 export interface BasicConfigProps {
   provider?: string;
   configured: boolean;
+  canManage?: boolean;
   formRef?: RefObject<ProFormInstance | undefined>;
   basicConfigRef: RefObject<BasicConfigInstance | undefined>;
   onConfigValidator: (config: Record<string, string>) => Promise<boolean>;
@@ -28,6 +29,7 @@ export interface BasicConfigProps {
 export const BasicConfig = ({
   provider,
   configured,
+  canManage = false,
   basicConfigRef,
   onConfigValidator,
   formRef
@@ -38,6 +40,7 @@ export const BasicConfig = ({
       {provider === IdentitySourceProvider.dingtalk && (
         <DingTalkConfig
           configured={configured}
+          canManage={canManage}
           basicConfigRef={basicConfigRef}
           onConfigValidator={onConfigValidator}
           formRef={formRef}
@@ -46,6 +49,7 @@ export const BasicConfig = ({
       {provider === IdentitySourceProvider.feishu && (
         <FeiShuConfig
           configured={configured}
+          canManage={canManage}
           basicConfigRef={basicConfigRef}
           onConfigValidator={onConfigValidator}
           formRef={formRef}

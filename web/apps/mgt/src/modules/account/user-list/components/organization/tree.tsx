@@ -14,6 +14,8 @@ import type { MenuProps } from 'antd';
 import { useEffect, useState } from 'react';
 import type { Key, ReactElement, ReactNode } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import CreateOrganization from '../create-organization';
 import UpdateOrganization from '../update-organization';
 import { Organization } from '../../constant';
@@ -45,6 +47,8 @@ export const OrganizationTree = ({ onSelect }: OrgTreeProps): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
   const { styles } = useStyle();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:user:manage');
   const [initLoading, setInitLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
   const [treeData, setTreeData] = useState<OrgNode[]>([]);
@@ -174,6 +178,9 @@ export const OrganizationTree = ({ onSelect }: OrgTreeProps): ReactElement => {
   );
 
   const optionsRender = (node: OrgNode): ReactNode => {
+    if (!canManage) {
+      return null;
+    }
     const menuItems = (): MenuProps['items'] => {
       const items: MenuProps['items'] = [
         {

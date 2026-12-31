@@ -30,6 +30,7 @@ import {
   updateUserGroup
 } from '../user-list/requests';
 import useStyles from './style';
+import { useAdministratorPermission } from '@/components/administrator-permission';
 import { getPageQuery } from '@/utils';
 
 function buildDetailSearch(type: string, id: string): string {
@@ -41,6 +42,8 @@ export const UserGroupDetail = (): ReactElement => {
   const t = useTranslation();
   const { styles } = useStyles();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('account:user_group:manage');
   const [detail, setDetail] = useState<UserGroupResult>();
   const [tabActiveKey, setTabActiveKey] = useState<string>();
   const [loading, setLoading] = useState(false);
@@ -290,26 +293,30 @@ export const UserGroupDetail = (): ReactElement => {
     <ProDescriptions<UserGroupResult>
       size="small"
       column={2}
-      editable={{
-        onSave: async (_key, record) => {
-          try {
-            const { success } = await updateUserGroup({
-              id: record.id as string,
-              name: record.name as string,
-              code: record.code as string,
-              remark: record.remark
-            });
-            if (success) {
-              message.success(t('app.operation_success'));
-              setDetail(record);
-              return true;
+      editable={
+        canManage
+          ? {
+              onSave: async (_key, record) => {
+                try {
+                  const { success } = await updateUserGroup({
+                    id: record.id as string,
+                    name: record.name as string,
+                    code: record.code as string,
+                    remark: record.remark
+                  });
+                  if (success) {
+                    message.success(t('app.operation_success'));
+                    setDetail(record);
+                    return true;
+                  }
+                } catch {
+                  message.error(t('app.operation_failed'));
+                }
+                return false;
+              }
             }
-          } catch {
-            message.error(t('app.operation_failed'));
-          }
-          return false;
-        }
-      }}
+          : undefined
+      }
       dataSource={detail}
       columns={descriptionColumns}
     />
@@ -348,63 +355,67 @@ export const UserGroupDetail = (): ReactElement => {
       }
       content={<>{description}</>}
       tabList={tabList}
-      extra={[
-        ...(isDynamic
+      extra={
+        canManage
           ? [
+              ...(isDynamic
+                ? [
+                    <Button
+                      key="refresh"
+                      loading={refreshing}
+                      disabled={refreshPending}
+                      onClick={() => void handleRefresh()}
+                    >
+                      {refreshPending
+                        ? t('pages.account.user_group.refresh_status.computing')
+                        : t('pages.account.user_group_detail.extra.refresh')}
+                    </Button>,
+                    <Button
+                      key="toggle"
+                      loading={toggling}
+                      type={enabled ? 'default' : 'primary'}
+                      onClick={handleToggleEnabled}
+                    >
+                      {enabled
+                        ? t('pages.account.user_group_detail.extra.disable')
+                        : t('pages.account.user_group_detail.extra.enable')}
+                    </Button>
+                  ]
+                : []),
               <Button
-                key="refresh"
-                loading={refreshing}
-                disabled={refreshPending}
-                onClick={() => void handleRefresh()}
+                key="delete"
+                type="primary"
+                danger
+                onClick={() => {
+                  const confirmed = modal.error({
+                    centered: true,
+                    title: t('pages.account.user_group_detail.extra.delete.confirm_title'),
+                    icon: <ExclamationCircleFilled />,
+                    content: t('pages.account.user_group_detail.extra.delete.confirm_content'),
+                    okText: t('app.confirm'),
+                    okType: 'danger',
+                    okCancel: true,
+                    cancelText: t('app.cancel'),
+                    onOk: async () => {
+                      try {
+                        const { success } = await removeUserGroup(id);
+                        if (success) {
+                          message.success(t('app.operation_success'));
+                          confirmed.destroy();
+                          goUserGroupList();
+                        }
+                      } catch {
+                        message.error(t('app.operation_failed'));
+                      }
+                    }
+                  });
+                }}
               >
-                {refreshPending
-                  ? t('pages.account.user_group.refresh_status.computing')
-                  : t('pages.account.user_group_detail.extra.refresh')}
-              </Button>,
-              <Button
-                key="toggle"
-                loading={toggling}
-                type={enabled ? 'default' : 'primary'}
-                onClick={handleToggleEnabled}
-              >
-                {enabled
-                  ? t('pages.account.user_group_detail.extra.disable')
-                  : t('pages.account.user_group_detail.extra.enable')}
+                {t('pages.account.user_group_detail.extra.delete')}
               </Button>
             ]
-          : []),
-        <Button
-          key="delete"
-          type="primary"
-          danger
-          onClick={() => {
-            const confirmed = modal.error({
-              centered: true,
-              title: t('pages.account.user_group_detail.extra.delete.confirm_title'),
-              icon: <ExclamationCircleFilled />,
-              content: t('pages.account.user_group_detail.extra.delete.confirm_content'),
-              okText: t('app.confirm'),
-              okType: 'danger',
-              okCancel: true,
-              cancelText: t('app.cancel'),
-              onOk: async () => {
-                try {
-                  const { success } = await removeUserGroup(id);
-                  if (success) {
-                    message.success(t('app.operation_success'));
-                    confirmed.destroy();
-                    goUserGroupList();
-                  }
-                } catch {
-                  message.error(t('app.operation_failed'));
-                }
-              }
-            });
-          }}
-        >
-          {t('pages.account.user_group_detail.extra.delete')}
-        </Button>
-      ]}
+          : []
+      }
       tabActiveKey={tabActiveKey}
       onTabChange={(key: string) => {
         setTabActiveKey(key);
@@ -413,18 +424,24 @@ export const UserGroupDetail = (): ReactElement => {
     >
       <PageTransition transitionKey={tabActiveKey ?? 'loading'}>
         {UserGroupDetailTabs.member === tabActiveKey && (
-          <MemberList id={id} readOnly={isDynamic} refreshKey={memberVersion} />
+          <MemberList
+            id={id}
+            readOnly={isDynamic}
+            canManage={canManage}
+            refreshKey={memberVersion}
+          />
         )}
         {UserGroupDetailTabs.rule === tabActiveKey && isDynamic && detail && (
           <RuleConfig
             detail={detail}
+            canManage={canManage}
             onSaved={() => {
               reloadDetail();
             }}
           />
         )}
         {UserGroupDetailTabs.exception === tabActiveKey && isDynamic && (
-          <ExceptionList userGroupId={id} onChanged={reloadDetail} />
+          <ExceptionList userGroupId={id} canManage={canManage} onChanged={reloadDetail} />
         )}
         {UserGroupDetailTabs.app_access === tabActiveKey && <AccessStrategy userGroupId={id} />}
       </PageTransition>

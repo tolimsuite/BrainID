@@ -92,12 +92,14 @@ function AddExceptionModal({
 interface ExceptionSectionProps {
   userGroupId: string;
   exceptionType: ExceptionType;
+  canManage: boolean;
   onChanged?: () => void;
 }
 
 function ExceptionSection({
   userGroupId,
   exceptionType,
+  canManage,
   onChanged
 }: ExceptionSectionProps): ReactElement {
   const t = useTranslation();
@@ -152,7 +154,11 @@ function ExceptionSection({
       key: 'option',
       valueType: 'option',
       width: 80,
-      render: (_, record) => (
+      render: (_, record) => {
+        if (!canManage) {
+          return '-';
+        }
+        return (
         <a
           key="remove"
           style={{ color: 'red' }}
@@ -184,7 +190,8 @@ function ExceptionSection({
         >
           {t('pages.account.user_group_detail.exception.remove')}
         </a>
-      )
+        );
+      }
     }
   ];
 
@@ -216,46 +223,67 @@ function ExceptionSection({
           defaultPageSize: 10,
           showSizeChanger: false
         }}
-        toolbar={{
-          actions: [
-            <Button
-              key="add"
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setAddVisible(true)}
-            >
-              {t('pages.account.user_group_detail.exception.add')}
-            </Button>
-          ]
-        }}
+        toolbar={
+          canManage
+            ? {
+                actions: [
+                  <Button
+                    key="add"
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => setAddVisible(true)}
+                  >
+                    {t('pages.account.user_group_detail.exception.add')}
+                  </Button>
+                ]
+              }
+            : undefined
+        }
       />
-      <AddExceptionModal
-        open={addVisible}
-        userGroupId={userGroupId}
-        exceptionType={exceptionType}
-        onCancel={() => setAddVisible(false)}
-        onSuccess={() => {
-          actionRef.current?.reload();
-          onChanged?.();
-        }}
-      />
+      {canManage && (
+        <AddExceptionModal
+          open={addVisible}
+          userGroupId={userGroupId}
+          exceptionType={exceptionType}
+          onCancel={() => setAddVisible(false)}
+          onSuccess={() => {
+            actionRef.current?.reload();
+            onChanged?.();
+          }}
+        />
+      )}
     </div>
   );
 }
 
 export interface ExceptionListProps {
   userGroupId: string;
+  canManage?: boolean;
   onChanged?: () => void;
 }
 
-export const ExceptionList = ({ userGroupId, onChanged }: ExceptionListProps): ReactElement => {
+export const ExceptionList = ({
+  userGroupId,
+  canManage = false,
+  onChanged
+}: ExceptionListProps): ReactElement => {
   return (
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={12}>
-        <ExceptionSection userGroupId={userGroupId} exceptionType="include" onChanged={onChanged} />
+        <ExceptionSection
+          userGroupId={userGroupId}
+          exceptionType="include"
+          canManage={canManage}
+          onChanged={onChanged}
+        />
       </Col>
       <Col xs={24} xl={12}>
-        <ExceptionSection userGroupId={userGroupId} exceptionType="exclude" onChanged={onChanged} />
+        <ExceptionSection
+          userGroupId={userGroupId}
+          exceptionType="exclude"
+          canManage={canManage}
+          onChanged={onChanged}
+        />
       </Col>
     </Row>
   );
