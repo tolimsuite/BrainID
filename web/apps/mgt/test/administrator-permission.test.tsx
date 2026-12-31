@@ -1,5 +1,7 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.unmock('../src/components/administrator-permission');
 
 const mocks = vi.hoisted(() => ({
   mgtAdministratorGetCurrentPermissions: vi.fn(),
@@ -19,6 +21,7 @@ vi.mock('@brainid/site-authentication/react', () => ({
 }));
 
 import {
+  ADMIN_PERMISSION_REFRESH_INTERVAL_MS,
   AdministratorPermissionProvider,
   useAdministratorPermission
 } from '../src/components/administrator-permission';
@@ -107,5 +110,122 @@ describe('AdministratorPermissionProvider', () => {
     expect(screen.getByTestId('loading').textContent).toBe('false');
     expect(screen.getByTestId('app').textContent).toBe('false');
     expect(screen.getByTestId('wildcard').textContent).toBe('false');
+  });
+
+  it('refreshes permissions when the window regains focus', async () => {
+    mocks.mgtAdministratorGetCurrentPermissions
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          result: {
+            roles: [{ id: 'role-viewer', name: 'Viewer', code: 'viewer' }],
+            permissions: ['app:view']
+          }
+        }
+      })
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          result: {
+            roles: [{ id: 'role-auditor', name: 'Auditor', code: 'auditor' }],
+            permissions: ['app:view', 'audit:view']
+          }
+        }
+      });
+    renderProbe();
+
+    await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('ready'));
+    expect(screen.getByTestId('audit').textContent).toBe('false');
+
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    await waitFor(() => expect(screen.getByTestId('audit').textContent).toBe('true'));
+    expect(screen.getByTestId('roles').textContent).toBe('auditor');
+  });
+
+  it('refreshes permissions when the page becomes visible again', async () => {
+    mocks.mgtAdministratorGetCurrentPermissions
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          result: { roles: [], permissions: ['app:view'] }
+        }
+      })
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          result: { roles: [], permissions: ['app:view', 'audit:view'] }
+        }
+      });
+    renderProbe();
+
+    await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('ready'));
+    expect(screen.getByTestId('audit').textContent).toBe('false');
+
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await waitFor(() => expect(screen.getByTestId('audit').textContent).toBe('true'));
+  });
+
+  it('polls permissions periodically while the page is visible', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.mgtAdministratorGetCurrentPermissions
+        .mockResolvedValueOnce({
+          data: {
+            success: true,
+            result: { roles: [], permissions: ['app:view'] }
+          }
+        })
+        .mockResolvedValueOnce({
+          data: {
+            success: true,
+            result: { roles: [], permissions: ['app:view', 'audit:view'] }
+          }
+        });
+      renderProbe();
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByTestId('status').textContent).toBe('ready');
+      expect(screen.getByTestId('audit').textContent).toBe('false');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ADMIN_PERMISSION_REFRESH_INTERVAL_MS);
+      });
+
+      expect(mocks.mgtAdministratorGetCurrentPermissions).toHaveBeenCalledTimes(2);
+      expect(screen.getByTestId('audit').textContent).toBe('true');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the last known permissions when a background refresh fails', async () => {
+    mocks.mgtAdministratorGetCurrentPermissions
+      .mockResolvedValueOnce({
+        data: {
+          success: true,
+          result: { roles: [], permissions: ['app:view'] }
+        }
+      })
+      .mockRejectedValueOnce(new Error('temporary network failure'));
+    renderProbe();
+
+    await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('ready'));
+
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      await Promise.resolve();
+    });
+
+    expect(mocks.mgtAdministratorGetCurrentPermissions).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('status').textContent).toBe('ready');
+    expect(screen.getByTestId('app').textContent).toBe('true');
   });
 });

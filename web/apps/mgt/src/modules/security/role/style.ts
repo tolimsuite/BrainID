@@ -6,26 +6,12 @@ const useStyles = createStyles(({ token }) => ({
     backgroundColor: token.colorFillQuaternary,
     borderRadius: token.borderRadiusSM
   },
-  permissionGroups: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: token.marginMD,
-    width: '100%'
-  },
-  permissionGroup: {
-    margin: 0,
-    padding: 0,
-    border: 'none'
-  },
-  permissionGroupTitle: {
-    marginBottom: token.marginXS,
-    color: token.colorText,
-    fontWeight: 600
-  },
-  permissionList: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: token.marginSM
+  permissionTree: {
+    width: '100%',
+    padding: token.paddingSM,
+    backgroundColor: token.colorFillQuaternary,
+    border: `1px solid ${token.colorBorderSecondary}`,
+    borderRadius: token.borderRadiusSM
   },
   disabledAction: {
     color: token.colorTextDisabled,
