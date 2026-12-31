@@ -1,9 +1,9 @@
 import type { AdminPermissionGroupResult, AdminRoleResult } from '@brainid/api-client';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { FooterToolbar, ProCard } from '@ant-design/pro-components';
-import { App, Button, Checkbox, Form, Input, Spin } from 'antd';
+import { App, Button, Form, Input, Spin, Tree } from 'antd';
 import { useEffect, useState } from 'react';
-import type { ReactElement } from 'react';
+import type { Key, ReactElement } from 'react';
 
 import type { RoleFormValues } from '../data';
 import { createRole, getPermissionList, updateRole } from '../service';
@@ -36,9 +36,18 @@ export const RoleForm = ({ role, onCancel, onSaved }: RoleFormProps): ReactEleme
   const { styles } = useStyles();
   const [form] = Form.useForm<RoleFormValues>();
   const [groups, setGroups] = useState<AdminPermissionGroupResult[]>([]);
+  const [permissionCodes, setPermissionCodes] = useState<string[]>(role?.permissions ?? []);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const isEdit = Boolean(role?.id);
+  const treeData = groups.map((group, index) => ({
+    key: `group:${index}`,
+    title: group.group,
+    children: group.permissions.map((permission) => ({
+      key: permission.code,
+      title: permission.name
+    }))
+  }));
 
   useEffect(() => {
     let active = true;
@@ -64,10 +73,19 @@ export const RoleForm = ({ role, onCancel, onSaved }: RoleFormProps): ReactEleme
     };
   }, [message, t]);
 
+  const handlePermissionCheck = (
+    checked: Key[] | { checked: Key[]; halfChecked: Key[] }
+  ): void => {
+    const keys = Array.isArray(checked) ? checked : checked.checked;
+    const validCodes = new Set(
+      groups.flatMap((group) => group.permissions.map((permission) => permission.code))
+    );
+    setPermissionCodes(keys.map(String).filter((code) => validCodes.has(code)));
+  };
+
   const handleFinish = async (values: RoleFormValues): Promise<void> => {
     setSaving(true);
     try {
-      const permissionCodes = values.permissionCodes ?? [];
       if (role?.id) {
         const { success } = await updateRole(role.id, {
           name: (values.name ?? '').trim(),
@@ -118,8 +136,7 @@ export const RoleForm = ({ role, onCancel, onSaved }: RoleFormProps): ReactEleme
           initialValues={{
             name: role?.name,
             code: role?.code,
-            description: role?.description,
-            permissionCodes: role?.permissions ?? []
+            description: role?.description
           }}
           onFinish={(values) => void handleFinish(values)}
         >
@@ -182,24 +199,17 @@ export const RoleForm = ({ role, onCancel, onSaved }: RoleFormProps): ReactEleme
               placeholder={t('pages.security.role.form.description.placeholder')}
             />
           </Form.Item>
-          <Form.Item
-            label={t('pages.security.role.form.permissions')}
-            name="permissionCodes"
-          >
-            <Checkbox.Group className={styles.permissionGroups}>
-              {groups.map((group) => (
-                <fieldset key={group.group} className={styles.permissionGroup}>
-                  <div className={styles.permissionGroupTitle}>{group.group}</div>
-                  <div className={styles.permissionList}>
-                    {group.permissions.map((permission) => (
-                      <Checkbox key={permission.code} value={permission.code}>
-                        {permission.name}
-                      </Checkbox>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
-            </Checkbox.Group>
+          <Form.Item label={t('pages.security.role.form.permissions')}>
+            <Tree
+              key={groups.length > 0 ? 'loaded' : 'empty'}
+              className={styles.permissionTree}
+              checkable
+              selectable={false}
+              defaultExpandAll
+              treeData={treeData}
+              checkedKeys={permissionCodes}
+              onCheck={handlePermissionCheck}
+            />
           </Form.Item>
           <FooterToolbar>
             <Button onClick={onCancel}>{t('pages.security.role.form.cancel')}</Button>
