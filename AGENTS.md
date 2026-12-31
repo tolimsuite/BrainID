@@ -9,6 +9,15 @@ These instructions apply to the entire repository.
 - The project's display names are `大脑 ID` (Chinese) and `BrainID` (English). Use `大脑 ID`
   for the Chinese Feishu release card title and `BrainID` for the repository, package
   identifiers, and English copy.
+- Use these canonical service labels in documentation, UI copy, comments and release notes:
+  - `AUTH` (`brainid-auth`, `web/apps/auth`, `@brainid/auth`) — 认证中心 / Authentication Center.
+  - `UC` (`brainid-uc`, `web/apps/uc`, `@brainid/uc`) — 用户中心 / User Center.
+  - `MGT` (`brainid-mgt`, `web/apps/mgt`, `@brainid/mgt`) — 管理后台 / Admin Console.
+  - `Open-API` (`brainid-open-api`) — 开放平台 / Open Platform.
+  Do not call them 登录中心 / 认证服务 / 管理端 / 管理台 / 管理控制台 or 开放 API 服务.
+  Reserve `Open API` for the business API and its scopes, and `OpenAPI` for the
+  specification and contract; binary names, crate names, package names and route codes stay
+  unchanged.
 - The backend is a Rust Cargo workspace at the repository root: four applications under
   `apps/` (`brainid-auth`, `brainid-uc`, `brainid-mgt`, `brainid-open-api`) on axum and Tokio,
   and shared library crates under `crates/`. The original legacy implementation has been removed;
@@ -40,16 +49,16 @@ These instructions apply to the entire repository.
   changes, or CodeGraph reports missing/outdated symbols. Run it from the repository root; it
   updates only the local ignored index and must not change tracked files.
 
-## Authentication Service
+## Authentication Center (AUTH)
 
 - BD-Token is BrainID's in-house authentication and authorization kernel, implemented in
   `vendor/bd-token` and integrated through `crates/brainid-bd-token`. It owns application
   sessions, OIDC/OAuth2 token records, the cookie slot envelope, SSO/SLO state and permission
   checks under the `brainid:bdtoken:v1:` storage prefix.
-- `apps/brainid-auth` is the single sign-on service and the only application-protocol provider
-  (OIDC, SAML 2.0, CAS, JWT and Form). It owns the login chain (password, email/SMS OTP,
-  DingTalk/Feishu, identity binding), the login SPA (`web/apps/auth`), and the application-protocol
-  endpoints.
+- `AUTH` (`apps/brainid-auth`) is the Authentication Center, the single sign-on service and the
+  only application-protocol provider (OIDC, SAML 2.0, CAS, JWT and Form). It owns the login chain
+  (password, email/SMS OTP, DingTalk/Feishu, identity binding), the login SPA (`web/apps/auth`),
+  and the application-protocol endpoints.
 - Interactive sign-in passes through mgt-managed authentication policies after primary
   authentication. Enabled policies are evaluated by ascending priority and the first match decides
   allow/deny; an allow policy can also require an MFA challenge. Policies support user, user group
@@ -63,8 +72,8 @@ These instructions apply to the entire repository.
   definitions live in `brainid_custom_field` with `USER` and `ORGANIZATION` scopes and are
   validated by `brainid_core::custom_field`; user values are stored in `brainid_user.expand_` and
   organization values in `brainid_organization.custom_fields`.
-- Interactive application login uses a unified authorization confirmation page served by the auth
-  service at `/authorize` and backed by `/apis/brainid.tolim.cn/v1/authorize/{info,approve,deny,switch-account}`.
+- Interactive application login uses a unified authorization confirmation page served by the
+  Authentication Center at `/authorize` and backed by `/apis/brainid.tolim.cn/v1/authorize/{info,approve,deny,switch-account}`.
   Every protocol (OIDC, SAML, CAS, JWT and Form) checks the application `require_auth_consent`
   setting and the per-user, per-application consent record in `brainid_app_consent` before issuing
   a ticket, code, assertion or JWT; first-party UC/MGT apps disable the confirmation. Pending
@@ -86,24 +95,26 @@ These instructions apply to the entire repository.
   merges all authentication and client sessions per user across devices into one row with
   `sessionIds`, `deviceIds`, `appCodes` and `loginTypes`, and `DELETE /session/remove_all`
   terminates all active sessions for a user except the current administrator session.
-- `apps/brainid-uc` and `apps/brainid-mgt` are OIDC clients of the auth service and keep local
-  sessions; they never authenticate passwords directly. The UC reads its client secret from
-  `BRAINID_AUTH_UC_CLIENT_SECRET` and the console from `BRAINID_AUTH_MGT_CLIENT_SECRET`;
-  each must match the auth service's `BRAINID_AUTH_CLIENTS_UC_SECRET` /
-  `BRAINID_AUTH_CLIENTS_MGT_SECRET`. At startup `brainid-auth` seeds the UC and MGT as ordinary
+- `UC` (`apps/brainid-uc`) and `MGT` (`apps/brainid-mgt`) are OIDC clients of the Authentication
+  Center and keep local sessions; they never authenticate passwords directly. The User Center reads
+  its client secret from `BRAINID_AUTH_UC_CLIENT_SECRET` and the Admin Console from
+  `BRAINID_AUTH_MGT_CLIENT_SECRET`; each must match the Authentication Center's
+  `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET`. At startup
+  `brainid-auth` seeds the User Center and Admin Console as ordinary
   `brainid_app` records (codes and client ids `uc` and `mgt`, OIDC issuer
   `{auth}/connect/{uc|mgt}`, redirect URI `{base}/login/oauth2/code/{uc|mgt}`, logout
   notification URL `{base}/logout/connect/back-channel/{uc|mgt}`) when they do not exist. They
   have no internal client special case: they use the same app-scoped OIDC endpoints, the same
   unified logout entry and the same mandatory logout notification contract as business apps.
-- The auth service public URL comes from `brainid.server.auth-public-base-url`
+- The Authentication Center public URL comes from `brainid.server.auth-public-base-url`
   (`BRAINID_SERVER_AUTHPUBLICBASEURL` in deployments). OIDC issuer, discovery, and callback URLs
   resolve through `ContextService::oidc_public_base_url()` in `crates/brainid-core/src/context`.
 - Server-to-server OIDC token and JWKS requests use
   `brainid.server.auth-internal-base-url` (`BRAINID_SERVER_AUTHINTERNALBASEURL`), falling back to
-  the auth public URL when unset; the container defaults it to `http://127.0.0.1:1990` so a
-  remapped host port does not break MGT/UC login. Browser-facing authorization, logout, and
-  redirect URLs keep using the public auth URL.
+  the Authentication Center public URL when unset; the container defaults it to
+  `http://127.0.0.1:1990` so a remapped host port does not break Admin Console / User Center login.
+  Browser-facing authorization, logout, and redirect URLs keep using the public Authentication
+  Center URL.
 - Application sessions are bd-token token sessions under `brainid:bdtoken:v1:` (auth uses login
   type `sso`; UC and MGT use `sso_client`). The retired legacy `brainid:auth:session`,
   `brainid:mgt:session` and `brainid:session` hashes are no longer used for authentication and new
@@ -156,16 +167,24 @@ These instructions apply to the entire repository.
   reset, provisioning and expiry flow applies the effective policy. Administrator console
   permissions use RBAC roles (`brainid_admin_roles`, `brainid_admin_role_permissions`,
   `brainid_admin_user_roles`); the seeded built-in `super_admin` role grants wildcard `*` access,
-  and `admin_guard` enforces route-level permissions by default deny. MGT session monitoring and
-  UC self-service list BD-Token sessions across applications/devices and can terminate a single
-  session or device. Interface configuration (unified system name/icon plus login subtitle/background preset, global
+  and `admin_guard` enforces route-level permissions by default deny. Every new admin feature,
+  menu entry, page, action, or admin API must add RBAC permission codes in
+  `crates/brainid-core/src/security/admin_rbac.rs` (or explicitly reuse an existing code only
+  within the same permission domain), localized names in both Fluent bundles, `admin_guard` route
+  mapping, MGT route/menu/page/action checks through `useAdministratorPermission` (never cache
+  permissions separately), a backfill migration for existing roles when new codes are
+  introduced, and tests. Unmapped routes stay denied; a feature without an RBAC permission is
+  incomplete. MGT frontend permissions automatically refresh from
+  `/setting/administrator/current` on focus, visibility change, and periodically. MGT session
+  monitoring and UC self-service list BD-Token sessions across applications/devices and can
+  terminate a single session or device. Interface configuration (unified system name/icon plus login subtitle/background preset, global
   theme color preset, footer/copyright with defaults, default theme and footer visibility) is
   stored under `system.config.*` and `system.ui.*` settings, validated by
   `brainid-core::system_config` / `system_ui_config`, and distributed through `/system/config`.
 - Passwords are hashed with Argon2 (the Rust `argon2` crate); legacy bcrypt/pbkdf2 hashes still
   verify through the `brainid-support::security::password` facade (`verify_bcrypt`,
   `verify_pbkdf2`).
-- The auth service rate-limits login and OTP endpoints per client IP with Redis counters
+- The Authentication Center rate-limits login and OTP endpoints per client IP with Redis counters
   (`apps/brainid-auth/src/rate_limit.rs` and the rate-limit middleware), on top of per-account
   lockout and per-recipient OTP throttling. The defaults are 20 login attempts, 5 OTP sends, and
   30 OTP verifications per minute; tune them with `brainid.security.rate-limit-login`,
@@ -246,10 +265,11 @@ These instructions apply to the entire repository.
 - Check static route coverage in the Rust applications with
   `python3 scripts/route-coverage.py` (it reads the committed OpenAPI document).
 - The Rust workspace verifies the checked-in client against every OpenAPI operation and the base path.
-- `brainid-open-api` serves the existing open-api routes plus the MGT, UC and Auth business
-  surfaces from the committed contract. Management routes require an application access token
-  with an explicit Open API scope; user self-service routes require a user OIDC JWT access token
-  verified through auth introspection. Integration endpoints under `/integration/` add signed
+- The Open Platform (`brainid-open-api`) serves the existing open-api routes plus the Admin
+  Console, User Center and Authentication Center business surfaces from the committed contract.
+  Management routes require an application access token with an explicit Open API scope; user
+  self-service routes require a user OIDC JWT access token verified through Authentication Center
+  introspection. Integration endpoints under `/integration/` add signed
   webhook subscriptions, read-only SCIM 2.0 synchronization and directory export. Details live in
   the committed OpenAPI contract; database changes require a new changelog file and registry entry
   in `crates/brainid-core/src/migrations.rs`.
@@ -310,10 +330,10 @@ These instructions apply to the entire repository.
   `npmClient` option does not accept `bun`, so leave `npmClient: 'npm'` in its config.
 - Web verification: run `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test`,
   and `bun run build:api-client` — none are part of `bash scripts/verify-all.sh`.
-- E2E smoke: `bun run test:e2e` (workspace `@brainid/e2e`). It expects the auth service on
-  `http://localhost:1990`, the UC on `http://localhost:1989`, and the console on
-  `http://localhost:1898`; sign-in runs through the auth service's login page. Override with
-  `BRAINID_E2E_AUTH_URL`, `BRAINID_E2E_MGT_URL`, and `BRAINID_E2E_UC_URL`, and install the
+- E2E smoke: `bun run test:e2e` (workspace `@brainid/e2e`). It expects the Authentication Center
+  on `http://localhost:1990`, the User Center on `http://localhost:1989`, and the Admin Console on
+  `http://localhost:1898`; sign-in runs through the Authentication Center's login page. Override
+  with `BRAINID_E2E_AUTH_URL`, `BRAINID_E2E_MGT_URL`, and `BRAINID_E2E_UC_URL`, and install the
   browser once with `bunx playwright install chromium` or point `BRAINID_E2E_BROWSER_CHANNEL` at
   an installed browser channel (for example `chrome`). The suite signs the administrator in,
   completes the forced password reset when the account is flagged, and then walks every page. Set
@@ -325,10 +345,10 @@ These instructions apply to the entire repository.
   verify it with `bun run openapi:check` from `web/` (which runs the Rust
   `openapi-client-check` tool). The entry exports `apiBasePath`; build URLs for endpoints
   outside the contract (login, logout, OTP) from it instead of hardcoding the versioned prefix.
-- `web/apps/mgt` is the administration console (Umi Max SPA, port 4300). It signs
-  administrators in through the auth service's OIDC provider (registration `mgt`); the mgt
-  chain maps the ID token subject to an ADMIN identity. The user table is shared with the
-  UC, so an administrator account can also sign in to the UC.
+- `web/apps/mgt` is the Admin Console (MGT, Umi Max SPA, port 4300). It signs
+  administrators in through the Authentication Center's OIDC provider (registration `mgt`); the
+  mgt chain maps the ID token subject to an ADMIN identity. The user table is shared with the
+  User Center, so an administrator account can also sign in to the User Center.
   It renders
   a ProLayout side menu derived from the `name`/`icon` metadata in `config/routes.tsx`, and
   reuses the UC auth-state pattern (`AuthProvider`, route guard, 401 handling). Menu routes

@@ -6,17 +6,26 @@ All notable changes to BrainID are documented here.
 
 ### New Features
 
-- Add unified application authorization confirmation across OIDC, SAML, CAS, JWT and Form: users confirm an application authorization page before the first sign-in, with system branding, current account, application details, approve/deny actions and account switching. Applications can toggle login authorization confirmation in the console, and approved consents are remembered per user and application.
-- Add application access approval workflow: applications support an approval authorization mode where users browse the user-center application catalog, submit or cancel access requests with a reason, and administrators review pending requests in the console; approval automatically grants the user access to the application, with audit events and OpenAPI client support.
-- Reorganize the user-center account area into six sections: My apps, Basic settings, Account binding, Security settings, Device management and Login records. My apps adds All / Signed in / Never signed in filters and per-application login counts, Device management lists unified online devices across applications with session token, device, IP/location, login/expiry time and per-device sign-out, and Login records shows paginated authentication-center, console and application sign-in history with method, result, device, IP/location and time. The top header retains the capsule navigation between My account and the standalone App Center (`/apps`). Successful OIDC application sign-ins now emit application SSO audit events.
+- Add unified application authorization confirmation across OIDC, SAML, CAS, JWT and Form: users confirm an application authorization page before the first sign-in, with system branding, current account, application details, approve/deny actions and account switching. Applications can toggle login authorization confirmation in the Admin Console, and approved consents are remembered per user and application.
+- Add application access approval workflow: applications support an approval authorization mode where users browse the User Center application catalog, submit or cancel access requests with a reason, and administrators review pending requests in the Admin Console; approval automatically grants the user access to the application, with audit events and OpenAPI client support.
+- Reorganize the User Center account area into six sections: My apps, Basic settings, Account binding, Security settings, Device management and Login records. My apps adds All / Signed in / Never signed in filters and per-application login counts, Device management lists unified online devices across applications with session token, device, IP/location, login/expiry time and per-device sign-out, and Login records shows paginated User Center, Admin Console and application sign-in history with method, result, device, IP/location and time. The top header retains the capsule navigation between My account and the standalone App Center (`/apps`). Successful OIDC application sign-ins now emit application SSO audit events.
 
 ### Improvements
 
+- Standardize service naming: AUTH is the Authentication Center, UC is the User Center, MGT is the Admin Console, and Open-API is the Open Platform, with UI copy (including leftover English abbreviations), audit event labels, READMEs and architecture diagrams updated accordingly.
+- Admin Console permissions refresh automatically: the current permissions are reloaded from `/setting/administrator/current` when the window regains focus or becomes visible, and periodically, so menu and page permission changes apply without a manual refresh.
+- Application access approval adds dedicated RBAC permissions (`app:access_request:view` / `app:access_request:manage`) for the approval list and review actions, with backfill for existing roles that have application view or manage permissions.
+- The role permission selector is now a grouped tree showing the full permission catalog, and RBAC checks cover all Admin Console menus, pages, action controls and backend admin APIs: pages render read-only and write actions are hidden without manage permission, the app create route and authentication policy tab permission mappings are fixed, and mail/SMS test endpoints require `setting:manage`.
 - Admin online-session monitoring merges all authentication and client sessions for the same user across devices into one row with all associated device IDs, session IDs, application codes and login types, and adds a per-user “Sign out all” action backed by `DELETE /apis/brainid.tolim.cn/v1/session/remove_all`.
+
+### Bug Fixes
+
+- Fix Admin Console online sessions hiding the current administrator session, which omitted `mgt` from application codes and left current devices unmarked. The current session is now listed and marked as the current device while termination actions still skip it.
 
 ### Chores
 
 - Add the 1.11.0 database migration for application consent records, application access requests and the application `require_auth_consent` setting.
+- Add the 1.12.0 database migration backfilling application access approval permissions for existing roles.
 - Sync the OpenAPI contract and `@brainid/api-client` to 281 operations for application access requests, application authorization settings and application catalog status fields.
 - Sync the OpenAPI contract and `@brainid/api-client` to 283 operations for account login records, application login counts and login-state filtering, unified online-session fields and terminating all sessions for a user.
 
