@@ -7,7 +7,7 @@ const API_PROXY_TARGET = process.env.BRAINID_AUTH_PROXY_TARGET ?? 'http://localh
 
 export default defineConfig({
   favicons: ['/ui-assets/BrainID.svg'],
-  title: 'BrainID Auth',
+  title: 'BrainID Authentication Center',
   hash: true,
   esbuildMinifyIIFE: true,
 

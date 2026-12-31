@@ -197,7 +197,7 @@ mod tests {
         let content: serde_json::Value =
             serde_json::from_str(audit.event.content.as_deref().unwrap()).unwrap();
         assert_eq!(content["auth_type"], "oidc");
-        assert_eq!(content["desc"], "alice: Sign in to MGT");
+        assert_eq!(content["desc"], "alice: Sign in to Admin Console");
         let actor = audit.actor.as_ref().unwrap();
         assert_eq!(actor.id, "admin-1");
         assert_eq!(actor.r#type, UserType::admin());
@@ -264,7 +264,7 @@ mod tests {
         assert_eq!(audit.event.status, EventStatus::Success);
         let content: serde_json::Value =
             serde_json::from_str(audit.event.content.as_deref().unwrap()).unwrap();
-        assert_eq!(content["desc"], "alice: Sign out of MGT");
+        assert_eq!(content["desc"], "alice: Sign out of Admin Console");
         let targets = audit.targets.as_ref().unwrap();
         assert_eq!(targets[0].r#type, TargetType::Mgt);
         assert_eq!(targets[0].id, "admin-1");

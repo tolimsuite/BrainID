@@ -390,7 +390,7 @@ mod tests {
         assert_eq!(actor.auth_type.as_deref(), Some("password"));
         let content = event.event.content.as_deref().unwrap();
         assert!(content.contains("auth_type"));
-        assert!(content.contains("alice: Sign in to uc"));
+        assert!(content.contains("alice: Sign in to User Center"));
     }
 
     #[test]

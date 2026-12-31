@@ -42,8 +42,9 @@ BrainID 是面向企业内部系统与业务应用的自建身份与访问管理
 的 Cargo workspace 包含四个基于 axum 与 Tokio 的服务、共享协议与领域 crate、自研 BD-Token
 认证内核，以及由 Liquibase 管理的 PostgreSQL 表结构。
 
-- **单点登录与统一退出。** `brainid-auth` 是唯一的协议提供方并负责完整登录链路；用户中心
-  （UC）、管理控制台与所有业务应用都是普通应用记录，通过 `/connect/{appCode}/...` 下按应用
+- **单点登录与统一退出。** 认证中心（AUTH，`brainid-auth`）是唯一的协议提供方并负责完整
+  登录链路；用户中心（UC）、管理后台（MGT）与所有业务应用都是普通应用记录，通过
+  `/connect/{appCode}/...` 下按应用
   隔离的协议端点（OIDC、SAML 2.0、CAS、JWT 与表单）完成 SSO。统一登录入口是
   `/connect/{appCode}/login`，唯一登出入口是 `/connect/logout`：结束中央会话时撤销该账号
   全部设备与全部应用的会话和授权，再通过 HTTP POST 与 RabbitMQ `brainid.logout.notification`
@@ -58,11 +59,12 @@ BrainID 是面向企业内部系统与业务应用的自建身份与访问管理
   与变更历史）、组织与用户的扩展字段、应用、应用分组、凭证、Scope 与权限；岗位与扩展字段可参与
   授权及认证/密码策略。
 - **身份源同步。** 从钉钉、飞书拉取部门与用户，并按来源、身份源与外部身份标识对账落库。
-- **业务系统 Open API 与集成能力。** 已提交的 OpenAPI 契约位于 `api-docs/openapi/v3_0/`，
+- **开放平台与集成能力。** 开放平台（Open-API，`brainid-open-api`）提供业务系统 Open API 与
+  集成能力。已提交的 OpenAPI 契约位于 `api-docs/openapi/v3_0/`，
   覆盖管理、自助与集成接口：用户、组织、用户组、应用与协议配置、认证策略 / MFA / 身份提供方、
   身份源、会话与令牌、审计与统计、设置与存储、管理员、签名 Webhook 订阅、只读 SCIM 2.0 同步
   以及目录导出。管理接口要求显式 Open API scope 授权；用户自助接口要求用户 OIDC JWT 访问
-  令牌，并由 auth introspection 校验。
+  令牌，并由认证中心 introspection 校验。
 - **官方平台 SDK。** `platform/` 下的 Python、Java 与 Rust SDK 帮助业务系统接入同一身份平台。
   三套 SDK 均实现五种协议的统一登录、Back-Channel Logout 接收与校验、L1 挑战应答与 L2 会话
   检查上线验证、本地退出接管、带吊销检查的无状态 Bearer 防护、可选的 RabbitMQ 退出通知消费、
@@ -80,12 +82,12 @@ BrainID 是面向企业内部系统与业务应用的自建身份与访问管理
 仓库根目录是 Rust workspace，四个应用运行在 [axum](https://github.com/tokio-rs/axum) 与 Tokio
 上：
 
-- `apps/brainid-auth` —— 登录服务、唯一协议提供方（OIDC、SAML 2.0、CAS、JWT 与表单）与登录
-  SPA 后端；
+- `apps/brainid-auth` —— 认证中心（AUTH），唯一协议提供方（OIDC、SAML 2.0、CAS、JWT 与表单）
+  与登录 SPA 后端；
 - `apps/brainid-uc` —— 用户中心（UC），账号自助管理的普通 OIDC 客户端；
-- `apps/brainid-mgt` —— 管理控制台 API 与 OIDC 客户端；
-- `apps/brainid-open-api` —— 业务系统 Open API、令牌管理、签名 Webhook、SCIM 与导出接口，
-  以及身份源同步、动态用户组重算与 Webhook 投递后台 worker。
+- `apps/brainid-mgt` —— 管理后台（MGT）API 与 OIDC 客户端；
+- `apps/brainid-open-api` —— 开放平台（Open-API），提供业务系统 Open API、令牌管理、签名
+  Webhook、SCIM 与导出接口，以及身份源同步、动态用户组重算与 Webhook 投递后台 worker。
 
 `crates/` 下的共享库覆盖通用 HTTP、安全、会话与调度、存储、审计、应用协议、身份源、消息与
 同步；`brainid-bd-token` 对接 `vendor/bd-token` 中的自研 BD-Token 内核。PostgreSQL 使用
@@ -94,8 +96,8 @@ BrainID 是面向企业内部系统与业务应用的自建身份与访问管理
 配置刷新、会话撤销、退出通知以及邮件 / 短信投递；Elasticsearch 索引审计事件。部署镜像由
 supervisord 托管四个 Rust 二进制、三个前端构建产物与 nginx。
 
-`web/` 中的前端是 React 19 与 Ant Design 的 Bun workspace：登录 SPA（`@brainid/auth`）、
-用户中心（`@brainid/uc`）、管理控制台（`@brainid/mgt`），以及共享 UI、动效、国际化、认证与已提交的
+`web/` 中的前端是 React 19 与 Ant Design 的 Bun workspace：认证中心登录 SPA（`@brainid/auth`）、
+用户中心（`@brainid/uc`）、管理后台（`@brainid/mgt`），以及共享 UI、动效、国际化、认证与已提交的
 API 客户端包。
 
 `platform/` 中的官方 SDK 让业务系统无需自行实现协议与退出细节即可接入 BrainID。它们共享同一
@@ -186,8 +188,8 @@ Elasticsearch 9.5。镜像发布支持 `linux/amd64` 与 `linux/arm64`。
 通用 Compose 文件不再提供回退密钥，缺少必填值时不会启动。复制示例环境文件并填写所有空白的密钥值；
 至少需要设置 `BRAINID_DATASOURCE_PASSWORD`、`BRAINID_RABBITMQ_PASSWORD`、
 `BRAINID_AUTH_CLIENTS_UC_SECRET`、`BRAINID_AUTH_CLIENTS_MGT_SECRET`、
-`BRAINID_AUTH_UC_CLIENT_SECRET` 与 `BRAINID_AUTH_MGT_CLIENT_SECRET`。客户端自身密钥必须与 auth
-服务上登记的值一致。
+`BRAINID_AUTH_UC_CLIENT_SECRET` 与 `BRAINID_AUTH_MGT_CLIENT_SECRET`。客户端自身密钥必须与
+认证中心上登记的值一致。
 
 ```bash
 docker login ccr.ccs.tencentyun.com
@@ -202,10 +204,10 @@ PostgreSQL、Redis、RabbitMQ 与 Elasticsearch 指向 `host.docker.internal`。
 
 | 服务 | 地址 |
 | --- | --- |
-| 认证 / SSO | `http://sso.localhost:8080` |
-| 用户中心 | `http://uc.localhost:8080` |
-| 管理控制台 | `http://mgt.localhost:8080` |
-| Open API | `http://openapi.localhost:8080` |
+| AUTH · 认证中心 | `http://sso.localhost:8080` |
+| UC · 用户中心 | `http://uc.localhost:8080` |
+| MGT · 管理后台 | `http://mgt.localhost:8080` |
+| Open-API · 开放平台 | `http://openapi.localhost:8080` |
 | 容器健康检查 | 各域名的 `GET /healthz` |
 
 浏览器会把 `*.localhost` 解析到本机；如不支持请自行添加 hosts 记录。通用 compose 文件
@@ -253,7 +255,7 @@ export BRAINID_SERVER_OPENAPIPUBLICBASEURL=http://localhost:1988
 ```
 
 执行一次 `bash scripts/bootstrap-db.sh` 应用表结构迁移，然后在各自终端启动应用。请先启动
-管理端：其启动初始化器会创建根组织、默认应用分组、默认设置与 `parsonbyte` 管理员，并将随机
+管理后台：其启动初始化器会创建根组织、默认应用分组、默认设置与 `parsonbyte` 管理员，并将随机
 生成的密码写入 `~/.brainid/secrets/initialAdminPassword`。如需固定初始密码，请在启动
 `brainid-mgt` 前设置 `BRAINID_INITIAL_PASSWORD_TYPE=value` 与
 `BRAINID_INITIAL_PASSWORD_VALUE`。
@@ -292,10 +294,10 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 | `BRAINID_RABBITMQ_USERNAME` / `BRAINID_RABBITMQ_PASSWORD` | `brainid` / 必填 | RabbitMQ 凭证 |
 | `BRAINID_ELASTICSEARCH_URIS` | `http://host.docker.internal:9200` | Elasticsearch 地址 |
 | `BRAINID_UC_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | `*.localhost` | 公开域名 |
-| `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | 必填 | auth 服务登记的客户端密钥 |
+| `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | 必填 | 认证中心登记的客户端密钥 |
 | `BRAINID_AUTH_UC_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | 必填 | 客户端使用的同一密钥 |
 | `BRAINID_SERVER_*PUBLICBASEURL` | 由域名推导 | OIDC issuer、回调和链接使用的公开 base URL |
-| `BRAINID_SERVER_AUTHINTERNALBASEURL` | 默认使用 auth 公开 URL（容器内为 `http://127.0.0.1:1990`） | 服务端 OIDC token 与 JWKS 调用使用的内部 auth base URL；宿主机端口映射到其他端口，或内外网域名分离时需要设置 |
+| `BRAINID_SERVER_AUTHINTERNALBASEURL` | 默认使用认证中心公开 URL（容器内为 `http://127.0.0.1:1990`） | 服务端 OIDC token 与 JWKS 调用使用的内部认证中心 base URL；宿主机端口映射到其他端口，或内外网域名分离时需要设置 |
 | `BRAINID_HTTP_ONLY` | `true` | 提供纯 HTTP；设为 `false` 并配置 `deploy/certs/` 以启用内置 TLS |
 | `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | 推导 HTTPS URL 与重定向时使用的主机端口 |
 | `BRAINID_SESSION_COOKIE_DOMAIN` | 空 | 四个应用共享的父域 |
@@ -320,7 +322,7 @@ bash scripts/verify-all.sh
 
 该脚本依次执行 `cargo fmt --all --check`、`cargo clippy --workspace --all-targets -- -D warnings`、
 `cargo test --workspace`、部署与配置回归测试
-（`python3 -m unittest discover -s scripts/tests`），然后运行 auth HTTP 契约冒烟测试
+（`python3 -m unittest discover -s scripts/tests`），然后运行认证中心 HTTP 契约冒烟测试
 （`apps/brainid-auth/tests/http_contract.rs`），需要本地 PostgreSQL 与 Redis。单独构建 workspace：
 
 ```bash
@@ -357,7 +359,7 @@ bunx playwright install chromium
 bun run test:e2e
 ```
 
-默认访问 auth `http://localhost:1990`、UC `http://localhost:1989` 与控制台
+默认访问认证中心 `http://localhost:1990`、用户中心 `http://localhost:1989` 与管理后台
 `http://localhost:1898`；可用 `BRAINID_E2E_AUTH_URL`、`BRAINID_E2E_UC_URL`、`BRAINID_E2E_MGT_URL`
 覆盖。设置 `BRAINID_E2E_BROWSER_CHANNEL` 可使用已安装的浏览器，设置
 `BRAINID_E2E_ADMIN_PASSWORD` / `BRAINID_E2E_TARGET_PASSWORD` 用于强制修改密码流程。

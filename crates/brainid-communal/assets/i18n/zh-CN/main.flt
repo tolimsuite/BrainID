@@ -590,7 +590,7 @@ error-status-ex000104 = 账号已被禁用，请联系管理员
 
 error-status-ex000105 = 无可用权限，请联系管理员
 
-error-status-ex000106 = 认证服务内部错误，请联系管理员
+error-status-ex000106 = 认证中心内部错误，请联系管理员
 
 error-status-ex000107 = 用户不存在
 
@@ -1068,11 +1068,11 @@ log-mgt-auth-failed = 管理员认证失败
 
 log-mgt-auth-unknown_administrator = 未知管理员账户认证失败
 
-log-mgt-oidc-login_failed = 管理端 OIDC 登录失败：{ $arg0 }
+log-mgt-oidc-login_failed = 管理后台 OIDC 登录失败：{ $arg0 }
 
 log-mgt-geolocation-connectivity_check_failed = MaxMind 连通性检查失败
 
-log-mgt-initializer-default_administrator_created = 管理端初始化已创建默认管理员，初始密码已写入 { $arg0 }
+log-mgt-initializer-default_administrator_created = 管理后台初始化已创建默认管理员，初始密码已写入 { $arg0 }
 
 log-mgt-initializer-geo_ip_provider = 初始化默认 IP 地理位置提供商
 
@@ -1090,7 +1090,7 @@ log-mgt-user-forgot_password_unknown_email = 收到未知邮箱的忘记密码�
 
 log-mgt-user-forgot_password_unknown_phone = 收到未知手机号的忘记密码请求
 
-log-mgt-request-failed = 管理端请求处理失败
+log-mgt-request-failed = 管理后台请求处理失败
 
 log-mgt-user-not_found = 未找到 ID 为 [{ $arg0 }] 的用户
 
@@ -1976,11 +1976,11 @@ display-audit-event-idp_enabled = 启用身份提供商
 
 display-audit-event-idp_update = 更新身份提供商
 
-display-audit-event-login-mgt = 登录管理控制台
+display-audit-event-login-mgt = 登录管理后台
 
 display-audit-event-login-uc = 登录用户中心
 
-display-audit-event-logout-mgt = 退出管理控制台
+display-audit-event-logout-mgt = 退出管理后台
 
 display-audit-event-logout-uc = 退出用户中心
 
@@ -2096,7 +2096,7 @@ display-audit-target_type-identity_source = 身份源
 
 display-audit-target_type-mail_template = 邮件模板
 
-display-audit-target_type-mgt = 管理控制台
+display-audit-target_type-mgt = 管理后台
 
 display-audit-target_type-organization = 组织
 
@@ -2476,23 +2476,23 @@ log-auth-session-last_access_refresh_failed = 刷新会话活跃时间失败
 
 log-uc-database-migration_failed = 数据库迁移失败
 
-log-uc-startup-listening = 用户中心服务正在监听
+log-uc-startup-listening = 用户中心正在监听
 
-log-mgt-otp-mail_not_wired = 管理端尚未接入邮件投递
+log-mgt-otp-mail_not_wired = 管理后台尚未接入邮件投递
 
-log-mgt-otp-mail_verification_code_not_wired = 管理端尚未接入邮件验证码投递
+log-mgt-otp-mail_verification_code_not_wired = 管理后台尚未接入邮件验证码投递
 
-log-mgt-otp-sms_not_wired = 管理端尚未接入短信投递
+log-mgt-otp-sms_not_wired = 管理后台尚未接入短信投递
 
-log-mgt-otp-sms_verification_code_not_wired = 管理端尚未接入短信验证码投递
+log-mgt-otp-sms_verification_code_not_wired = 管理后台尚未接入短信验证码投递
 
-log-mgt-session-read_failed = 管理端会话读取失败
+log-mgt-session-read_failed = 管理后台会话读取失败
 
 log-mgt-database-migration_failed = 数据库迁移失败
 
-log-mgt-initialization_failed = 管理端初始化失败
+log-mgt-initialization_failed = 管理后台初始化失败
 
-log-mgt-startup-listening = 管理端服务正在监听
+log-mgt-startup-listening = 管理后台服务正在监听
 
 log-mgt-public_secret-session_load_failed = 读取 public_secret 会话失败
 
@@ -2502,13 +2502,13 @@ log-mgt-identity_source_sync-repository_failed = 身份源同步仓储操作失�
 
 log-mgt-application-repository_failed = 应用仓储操作失败
 
-log-mgt-session-scan_failed = 管理端会话扫描失败
+log-mgt-session-scan_failed = 管理后台会话扫描失败
 
-log-mgt-session-status_read_failed = 管理端会话状态读取失败
+log-mgt-session-status_read_failed = 管理后台会话状态读取失败
 
 log-mgt-identity_source-event_publish_failed = 身份源事件发布失败
 
-log-mgt-database-operation_failed = 管理端数据库操作失败
+log-mgt-database-operation_failed = 管理后台数据库操作失败
 
 log-auth-storage_setting_read_failed = 读取认证存储设置失败
 
@@ -2554,16 +2554,16 @@ log-auth-oidc-internal_client_registrations_unavailable = 内部 OIDC 客户端�
 
 log-auth-first_party_apps-seed_failed = 初始化内置应用失败：{ $arg0 }
 
-log-auth-startup-listening = 认证服务正在监听
+log-auth-startup-listening = 认证中心正在监听
 log-auth-unified-login-dispatch-failed = 统一登录分派失败
 
 log-open_api-database-migration_failed = 数据库迁移失败
 
-log-open_api-startup-listening = 开放 API 服务正在监听
+log-open_api-startup-listening = 开放平台正在监听
 
-log-open_api-service_error = 开放 API 服务错误
+log-open_api-service_error = 开放平台服务错误
 
-log-open_api-internal_error = 开放 API 内部错误
+log-open_api-internal_error = 开放平台内部错误
 
 log-open_api-access_token_lookup_failed = 查询访问令牌失败
 

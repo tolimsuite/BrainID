@@ -42,7 +42,7 @@
 <text x="68" y="222" font-size="13.5" font-weight="700" fill="#52648F">用户 · 浏览器</text>
 <rect x="68" y="232" width="264" height="42" rx="10" fill="#FFFFFF" stroke="#D6E2F8" stroke-width="1.2"/>
 <rect x="68" y="232" width="4" height="42" rx="2" fill="#5B6BFF"/>
-<text x="84" y="250" font-size="14" font-weight="700">登录中心</text>
+<text x="84" y="250" font-size="14" font-weight="700">认证中心</text>
 <text x="84" y="265" font-size="10.8" fill="#7A87A3">Auth SPA · :1990</text>
 <rect x="68" y="280" width="264" height="42" rx="10" fill="#FFFFFF" stroke="#D6E2F8" stroke-width="1.2"/>
 <rect x="68" y="280" width="4" height="42" rx="2" fill="#4D9BF0"/>
@@ -50,7 +50,7 @@
 <text x="84" y="313" font-size="10.8" fill="#7A87A3">UC SPA · :1989</text>
 <rect x="68" y="328" width="264" height="42" rx="10" fill="#FFFFFF" stroke="#D6E2F8" stroke-width="1.2"/>
 <rect x="68" y="328" width="4" height="42" rx="2" fill="#45B7A0"/>
-<text x="84" y="346" font-size="14" font-weight="700">管理控制台</text>
+<text x="84" y="346" font-size="14" font-weight="700">管理后台</text>
 <text x="84" y="361" font-size="10.8" fill="#7A87A3">MGT SPA · :1898</text>
 <text x="68" y="396" font-size="13.5" font-weight="700" fill="#52648F">业务应用 · 官方 SDK</text>
 <rect x="68" y="406" width="264" height="112" rx="12" fill="#ECF1FF" stroke="#CBD9F8" stroke-width="1.2"/>
@@ -89,7 +89,7 @@
 <text x="84" y="860" font-size="11.2" fill="#536991">事件同步 · 定时同步 · 对账</text>
 <text x="84" y="880" font-size="11.2" fill="#536991">按来源与外部身份标识对账落库</text>
 <line x1="84" y1="898" x2="316" y2="898" stroke="#D2E0FF" stroke-width="1"/>
-<text x="84" y="918" font-size="12.2" font-weight="700" fill="#4059B7">Open API 集成能力</text>
+<text x="84" y="918" font-size="12.2" font-weight="700" fill="#4059B7">开放平台集成能力</text>
 <text x="84" y="940" font-size="11.0" fill="#536991">签名 Webhook · SCIM 2.0 · 目录导出</text>
 <rect x="374" y="136" width="1040" height="874" rx="18" fill="#FFFFFF" stroke="#D9E3F5" stroke-width="1.4"/>
 <text x="398" y="172" font-size="21" font-weight="800">平台核心</text>
@@ -100,7 +100,7 @@
 <rect x="399" y="257" width="234" height="4" rx="2" fill="#5D6EFA"/>
 <text x="412" y="283" font-size="11.6" font-weight="700" fill="#5D6EFA" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">brainid-auth</text>
 <text x="620" y="283" font-size="10.4" fill="#8A96AF" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">:1990</text>
-<text x="412" y="314" font-size="18.5" font-weight="800">登录中心</text>
+<text x="412" y="314" font-size="18.5" font-weight="800">认证中心</text>
 <text x="412" y="340" font-size="11.0" fill="#5C6987">OIDC · SAML · CAS · JWT · 表单</text>
 <text x="412" y="359" font-size="11.0" fill="#5C6987">唯一协议提供方 · 登录 SPA</text>
 <text x="412" y="378" font-size="11.0" fill="#5C6987">统一登录 / 授权服务器</text>
@@ -116,7 +116,7 @@
 <rect x="903" y="257" width="234" height="4" rx="2" fill="#45B7A0"/>
 <text x="916" y="283" font-size="11.6" font-weight="700" fill="#45B7A0" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">brainid-mgt</text>
 <text x="1124" y="283" font-size="10.4" fill="#8A96AF" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">:1898</text>
-<text x="916" y="314" font-size="18.5" font-weight="800">管理控制台</text>
+<text x="916" y="314" font-size="18.5" font-weight="800">管理后台</text>
 <text x="916" y="340" font-size="11.0" fill="#5C6987">OIDC Client · 管理与审计</text>
 <text x="916" y="359" font-size="11.0" fill="#5C6987">用户 · 应用 · 策略 · MFA</text>
 <text x="916" y="378" font-size="11.0" fill="#5C6987">分组 · 设置 · 集成</text>
@@ -124,7 +124,7 @@
 <rect x="1155" y="257" width="234" height="4" rx="2" fill="#8872E8"/>
 <text x="1168" y="283" font-size="11.6" font-weight="700" fill="#8872E8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">brainid-open-api</text>
 <text x="1376" y="283" font-size="10.4" fill="#8A96AF" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">:1988</text>
-<text x="1168" y="314" font-size="18.5" font-weight="800">开放 API</text>
+<text x="1168" y="314" font-size="18.5" font-weight="800">开放平台</text>
 <text x="1168" y="340" font-size="11.0" fill="#5C6987">Access Token · 显式 Scope</text>
 <text x="1168" y="359" font-size="11.0" fill="#5C6987">用户 · 组织 · 会话 · 审计</text>
 <text x="1168" y="378" font-size="11.0" fill="#5C6987">Webhook · SCIM · 导出 · 令牌</text>
@@ -155,7 +155,7 @@
 <text x="664" y="576" font-size="10.6" fill="#60708F">用户 · 组织树 · 动态用户组</text>
 <text x="664" y="594" font-size="10.6" fill="#60708F">应用 · 凭证 · 访问范围</text>
 <rect x="902" y="528" width="236" height="86" rx="13" fill="#F8FAFF" stroke="#DCE5F8" stroke-width="1.2"/>
-<text x="916" y="553" font-size="13.6" font-weight="700" fill="#304169">Open API 与集成</text>
+<text x="916" y="553" font-size="13.6" font-weight="700" fill="#304169">开放平台与集成</text>
 <text x="916" y="576" font-size="10.6" fill="#60708F">令牌轮换 · 显式 Scope 授权</text>
 <text x="916" y="594" font-size="10.6" fill="#60708F">签名 Webhook · SCIM 2.0 · 导出</text>
 <rect x="1154" y="528" width="236" height="86" rx="13" fill="#F8FAFF" stroke="#DCE5F8" stroke-width="1.2"/>
@@ -227,7 +227,7 @@
 <text x="1470" y="764" font-size="12.0" fill="#435D56">Webhook · SCIM · 目录导出</text>
 <rect x="1456" y="804" width="270" height="164" rx="12" fill="#E8F5EF" stroke="#CDE4D8" stroke-width="1.1"/>
 <text x="1470" y="830" font-size="13.3" font-weight="700" fill="#3B6555">统一入口 · 三语言 SDK</text>
-<text x="1470" y="854" font-size="11.2" fill="#527469">管理控制台与 UC 以普通应用身份通过 OIDC 登录，</text>
+<text x="1470" y="854" font-size="11.2" fill="#527469">管理后台与 UC 以普通应用身份通过 OIDC 登录，</text>
 <text x="1470" y="874" font-size="11.2" fill="#527469">复用 auth 会话与同一套账号数据。</text>
 <text x="1470" y="894" font-size="11.2" fill="#527469">Python / Java / Rust SDK 让业务系统接入</text>
 <text x="1470" y="914" font-size="11.2" fill="#527469">同一套五协议 SSO 与签名退出契约。</text>

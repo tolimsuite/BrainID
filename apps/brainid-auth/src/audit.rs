@@ -404,7 +404,7 @@ mod tests {
                 user_type: UserType::user(),
                 provider_type: Some("oidc"),
                 app_id: "first-party-uc",
-                app_name: "BrainID UC",
+                app_name: "BrainID User Center",
                 session_id: Some("session-1"),
                 headers: &headers,
             },
@@ -443,7 +443,7 @@ mod tests {
         let content: serde_json::Value =
             serde_json::from_str(audit.event.content.as_deref().unwrap()).unwrap();
         assert_eq!(content["auth_type"], "username_password");
-        assert_eq!(content["desc"], "alice: Sign in to uc");
+        assert_eq!(content["desc"], "alice: Sign in to User Center");
         let actor = audit.actor.as_ref().unwrap();
         assert_eq!(actor.id, "user-1");
         assert_eq!(actor.r#type, UserType::user());
@@ -539,7 +539,7 @@ mod tests {
         assert_eq!(audit.event.status, EventStatus::Success);
         let content: serde_json::Value =
             serde_json::from_str(audit.event.content.as_deref().unwrap()).unwrap();
-        assert_eq!(content["desc"], "alice: Sign out of uc");
+        assert_eq!(content["desc"], "alice: Sign out of User Center");
         assert_eq!(audit.targets.as_ref().unwrap()[0].r#type, TargetType::Uc);
         assert_eq!(
             audit.session_id.as_deref(),

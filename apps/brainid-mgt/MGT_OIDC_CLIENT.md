@@ -1,7 +1,7 @@
 # brainid-mgt OIDC client login/logout
 
-The management console is an OIDC confidential client of `brainid-auth` (registration /
-client id `mgt`). The legacy `MgtOidcClientConfiguration`, `MgtOidcLoginSuccessHandler`,
+The Admin Console (`brainid-mgt`) is an OIDC confidential client of the Authentication Center
+(`brainid-auth`) (registration / client id `mgt`). The legacy `MgtOidcClientConfiguration`, `MgtOidcLoginSuccessHandler`,
 `MgtOidcLoginFailureHandler`, `MgtSecurityConfiguration` / `withLogoutConfigurerDefaults`,
 `OidcLogoutSuccessHandler`, `OidcLogoutContextHandler`, `MgtLogoutSuccessEventListener`,
 `OidcBackChannelLogoutHandler` and `RedisOidcSessionRegistry` are the behavioral reference.

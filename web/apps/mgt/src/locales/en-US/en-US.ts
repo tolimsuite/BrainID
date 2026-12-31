@@ -134,7 +134,7 @@ export default {
   'menu.setting.message': 'Message settings',
   'menu.setting.geoip': 'Geo IP',
   'menu.setting.storage': 'Storage',
-  'pages.login.title': 'Sign in to the BrainID console',
+  'pages.login.title': 'Sign in to BrainID Admin Console',
   'pages.login.username.placeholder': 'Username / phone with area code / email',
   'pages.login.username.required': 'Username is required',
   'pages.login.password.placeholder': 'Password',

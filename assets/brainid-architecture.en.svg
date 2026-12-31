@@ -42,7 +42,7 @@
 <text x="68" y="222" font-size="13.5" font-weight="700" fill="#52648F">Web &amp; Console Users</text>
 <rect x="68" y="232" width="264" height="42" rx="10" fill="#FFFFFF" stroke="#D6E2F8" stroke-width="1.2"/>
 <rect x="68" y="232" width="4" height="42" rx="2" fill="#5B6BFF"/>
-<text x="84" y="250" font-size="14" font-weight="700">Login Center</text>
+<text x="84" y="250" font-size="14" font-weight="700">Authentication Center</text>
 <text x="84" y="265" font-size="10.8" fill="#7A87A3">Auth SPA · :1990</text>
 <rect x="68" y="280" width="264" height="42" rx="10" fill="#FFFFFF" stroke="#D6E2F8" stroke-width="1.2"/>
 <rect x="68" y="280" width="4" height="42" rx="2" fill="#4D9BF0"/>
@@ -89,7 +89,7 @@
 <text x="84" y="860" font-size="11.2" fill="#536991">Event sync · scheduled sync · reconciliation</text>
 <text x="84" y="880" font-size="11.2" fill="#536991">Reconcile by origin, source &amp; external ID</text>
 <line x1="84" y1="898" x2="316" y2="898" stroke="#D2E0FF" stroke-width="1"/>
-<text x="84" y="918" font-size="12.2" font-weight="700" fill="#4059B7">Open API integration</text>
+<text x="84" y="918" font-size="12.2" font-weight="700" fill="#4059B7">Open Platform integration</text>
 <text x="84" y="940" font-size="11.0" fill="#536991">Signed webhooks · SCIM 2.0 · directory export</text>
 <rect x="374" y="136" width="1040" height="874" rx="18" fill="#FFFFFF" stroke="#D9E3F5" stroke-width="1.4"/>
 <text x="398" y="172" font-size="21" font-weight="800">Platform Core</text>
@@ -100,7 +100,7 @@
 <rect x="399" y="257" width="234" height="4" rx="2" fill="#5D6EFA"/>
 <text x="412" y="283" font-size="11.6" font-weight="700" fill="#5D6EFA" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">brainid-auth</text>
 <text x="620" y="283" font-size="10.4" fill="#8A96AF" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">:1990</text>
-<text x="412" y="314" font-size="18.5" font-weight="800">Login Center</text>
+<text x="412" y="314" font-size="17" font-weight="800">Authentication Center</text>
 <text x="412" y="340" font-size="11.0" fill="#5C6987">OIDC · SAML · CAS · JWT · Form</text>
 <text x="412" y="359" font-size="11.0" fill="#5C6987">Only protocol provider · Login SPA</text>
 <text x="412" y="378" font-size="11.0" fill="#5C6987">Unified login / authorization server</text>
@@ -124,7 +124,7 @@
 <rect x="1155" y="257" width="234" height="4" rx="2" fill="#8872E8"/>
 <text x="1168" y="283" font-size="11.6" font-weight="700" fill="#8872E8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">brainid-open-api</text>
 <text x="1376" y="283" font-size="10.4" fill="#8A96AF" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">:1988</text>
-<text x="1168" y="314" font-size="18.5" font-weight="800">Open API</text>
+<text x="1168" y="314" font-size="18.5" font-weight="800">Open Platform</text>
 <text x="1168" y="340" font-size="11.0" fill="#5C6987">Access Token · Explicit scopes</text>
 <text x="1168" y="359" font-size="11.0" fill="#5C6987">Users · orgs · sessions · audit</text>
 <text x="1168" y="378" font-size="11.0" fill="#5C6987">Webhooks · SCIM · export · tokens</text>
@@ -155,7 +155,7 @@
 <text x="664" y="576" font-size="10.6" fill="#60708F">Users · org tree · dynamic groups</text>
 <text x="664" y="594" font-size="10.6" fill="#60708F">Apps · credentials · access scopes</text>
 <rect x="902" y="528" width="236" height="86" rx="13" fill="#F8FAFF" stroke="#DCE5F8" stroke-width="1.2"/>
-<text x="916" y="553" font-size="13.6" font-weight="700" fill="#304169">Open API &amp; Integration</text>
+<text x="916" y="553" font-size="13.6" font-weight="700" fill="#304169">Open Platform &amp; Integration</text>
 <text x="916" y="576" font-size="10.6" fill="#60708F">Token rotation · explicit scopes</text>
 <text x="916" y="594" font-size="10.6" fill="#60708F">Signed webhooks · SCIM 2.0 · export</text>
 <rect x="1154" y="528" width="236" height="86" rx="13" fill="#F8FAFF" stroke="#DCE5F8" stroke-width="1.2"/>
@@ -227,7 +227,7 @@
 <text x="1470" y="764" font-size="12.0" fill="#435D56">Webhooks · SCIM · Directory export</text>
 <rect x="1456" y="804" width="270" height="164" rx="12" fill="#E8F5EF" stroke="#CDE4D8" stroke-width="1.1"/>
 <text x="1470" y="830" font-size="13.3" font-weight="700" fill="#3B6555">One Entry · Three SDKs</text>
-<text x="1470" y="854" font-size="11.2" fill="#527469">The admin console and UC sign in via OIDC</text>
+<text x="1470" y="854" font-size="11.2" fill="#527469">The Admin Console and User Center sign in via OIDC</text>
 <text x="1470" y="874" font-size="11.2" fill="#527469">as ordinary apps, reusing auth sessions.</text>
 <text x="1470" y="894" font-size="11.2" fill="#527469">Python, Java and Rust SDKs bring business apps</text>
 <text x="1470" y="914" font-size="11.2" fill="#527469">onto one five-protocol SSO and logout contract.</text>

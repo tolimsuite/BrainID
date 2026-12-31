@@ -350,7 +350,7 @@ mod tests {
             id: "audit-1".to_string(),
             event_type: Some("brainid:event:login:uc".to_string()),
             event_content: Some(
-                json!({"auth_type": "mail", "desc": "alice: Sign in to uc"}).to_string(),
+                json!({"auth_type": "mail", "desc": "alice: Sign in to User Center"}).to_string(),
             ),
             event_status: Some("success".to_string()),
             actor_auth_type: Some("username_password".to_string()),
