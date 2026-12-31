@@ -51,6 +51,15 @@ These rules apply to every frontend application and shared UI package in the rep
 - The root route owns the document shell and global chrome and must define not-found and error
   fallbacks.
 
+## Permissions
+
+- Every new Admin Console menu entry, page, or action must declare and check an RBAC permission
+  code; use `useAdministratorPermission` and never hardcode role names or bypass backend
+  `admin_guard` checks.
+- When adding a permission code, update `crates/brainid-core/src/security/admin_rbac.rs`, both
+  Fluent message bundles, `apps/brainid-mgt/src/admin_guard.rs`, MGT route/menu/page/action
+  checks, and tests. Add a backfill migration for existing roles when introducing a new code.
+
 ## Theme
 
 - Every app wraps its root in `SiteThemeProvider` from `@brainid/site-ui`; pass the Ant Design
