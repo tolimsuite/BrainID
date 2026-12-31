@@ -13,6 +13,8 @@ import {
 import React from 'react';
 import type { ReactNode } from 'react';
 
+export type RoutePermission = string | string[];
+
 export interface AppRoute {
   path?: string;
   component?: string;
@@ -20,7 +22,7 @@ export interface AppRoute {
   name?: string;
   icon?: ReactNode;
   hideInMenu?: boolean;
-  permission?: string;
+  permission?: RoutePermission;
   routes?: AppRoute[];
 }
 
@@ -139,7 +141,7 @@ const routes: AppRoute[] = [
           {
             path: '/app/create',
             name: 'menu.app.create',
-            permission: 'app:view',
+            permission: 'app:manage',
             component: '@/modules/app/app-create'
           },
           {
@@ -158,7 +160,7 @@ const routes: AppRoute[] = [
           {
             path: '/app/access-request',
             name: 'menu.app.access_request',
-            permission: 'app:view',
+            permission: 'app:access_request:view',
             component: '@/modules/app/app-access-request'
           }
         ]
@@ -186,7 +188,7 @@ const routes: AppRoute[] = [
           {
             path: '/security/setting',
             name: 'menu.security.setting',
-            permission: 'security:setting:view',
+            permission: ['security:setting:view', 'authn:view'],
             component: '@/modules/security/setting'
           },
           {

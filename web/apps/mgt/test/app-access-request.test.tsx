@@ -78,7 +78,9 @@ function renderWithProviders(node: ReactNode) {
 }
 
 beforeEach(() => {
-  mocks.hasPermission.mockImplementation((code: string) => code === 'app:manage');
+  mocks.hasPermission.mockImplementation(
+    (code: string) => code === 'app:access_request:manage'
+  );
   mocks.getAppAccessRequestList.mockResolvedValue({
     list: [pendingRequest, approvedRequest],
     total: 2
@@ -112,7 +114,7 @@ describe('AppAccessRequestPage', () => {
     expect(screen.getAllByText('驳回')).toHaveLength(1);
   });
 
-  it('hides review actions without app:manage permission', async () => {
+  it('hides review actions without app:access_request:manage permission', async () => {
     mocks.hasPermission.mockReturnValue(false);
     renderWithProviders(<AppAccessRequestPage />);
 
