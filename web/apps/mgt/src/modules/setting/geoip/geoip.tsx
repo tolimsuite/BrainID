@@ -12,6 +12,8 @@ import type { ReactElement } from 'react';
 
 import type { GeoIpProviderResult, GeoIpProviderSaveParam } from '@brainid/api-client';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import MaxMind from './components/maxmind';
 import { GeoIpProvider } from './constant';
 import { disableGeoIpConfig, getGeoIpConfig, saveGeoIpConfig } from './service';
@@ -53,6 +55,8 @@ export const GeoIp = (): ReactElement => {
   const t = useTranslation();
   const [form] = Form.useForm<GeoIpFormValues>();
   const { message } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('setting:manage');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -98,6 +102,7 @@ export const GeoIp = (): ReactElement => {
               layout="horizontal"
               labelAlign="right"
               {...layout}
+              readonly={!canManage}
               initialValues={{ provider: GeoIpProvider.DEFAULT }}
               onReset={() => {
                 form.resetFields();
@@ -107,13 +112,17 @@ export const GeoIp = (): ReactElement => {
                   void onProviderChange(changed.provider);
                 }
               }}
-              submitter={{
-                render: (_props, dom) => (
-                  <Form.Item {...tailFormItemLayout}>
-                    <Space>{dom}</Space>
-                  </Form.Item>
-                )
-              }}
+              submitter={
+                canManage
+                  ? {
+                      render: (_props, dom) => (
+                        <Form.Item {...tailFormItemLayout}>
+                          <Space>{dom}</Space>
+                        </Form.Item>
+                      )
+                    }
+                  : false
+              }
               onFinish={async (values) => {
                 setLoading(true);
                 try {

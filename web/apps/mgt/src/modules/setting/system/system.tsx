@@ -16,6 +16,8 @@ import { createStyles } from 'antd-style';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import {
   getSystemConfig,
   getSystemUiConfig,
@@ -298,6 +300,8 @@ export const System = (): ReactElement => {
   const t = useTranslation();
   const { styles, cx } = useStyles();
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('setting:manage');
   const { reload: reloadSystemConfig } = useSystemConfig();
   const [form] = Form.useForm<InterfaceConfigFormValues>();
   const selectedBackground = Form.useWatch('loginBackground', form);
@@ -536,24 +540,28 @@ export const System = (): ReactElement => {
   return (
     <PageContainer
       content={t('pages.setting.system.desc')}
-      extra={[
-        <Button
-          key="refresh"
-          icon={<ReloadOutlined />}
-          loading={refreshing}
-          onClick={() => void handleRefreshCache()}
-        >
-          {t('pages.setting.system.refresh_cache')}
-        </Button>,
-        <Button
-          key="restore"
-          danger
-          loading={restoring}
-          onClick={handleRestore}
-        >
-          {t('pages.setting.system.restore')}
-        </Button>
-      ]}
+      extra={
+        canManage
+          ? [
+              <Button
+                key="refresh"
+                icon={<ReloadOutlined />}
+                loading={refreshing}
+                onClick={() => void handleRefreshCache()}
+              >
+                {t('pages.setting.system.refresh_cache')}
+              </Button>,
+              <Button
+                key="restore"
+                danger
+                loading={restoring}
+                onClick={handleRestore}
+              >
+                {t('pages.setting.system.restore')}
+              </Button>
+            ]
+          : []
+      }
     >
       <ProCard>
         <Container>
@@ -563,14 +571,21 @@ export const System = (): ReactElement => {
             {...layout}
             layout="horizontal"
             labelAlign="left"
+            readonly={!canManage}
             initialValues={{ name: 'BrainID', ...DEFAULT_APPEARANCE_VALUES }}
             onFinish={(values) => void handleSave(values)}
-            submitter={{
-              searchConfig: { submitText: t('app.save') },
-              submitButtonProps: { loading: saving },
-              resetButtonProps: { style: { display: 'none' } },
-              render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
-            }}
+            submitter={
+              canManage
+                ? {
+                    searchConfig: { submitText: t('app.save') },
+                    submitButtonProps: { loading: saving },
+                    resetButtonProps: { style: { display: 'none' } },
+                    render: (_, dom) => (
+                      <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>
+                    )
+                  }
+                : false
+            }
           >
             <Spin spinning={loading}>
               <Form.Item
@@ -603,29 +618,33 @@ export const System = (): ReactElement => {
                       <img src={displayedIconUrl} alt={t('pages.setting.system.icon')} />
                     </div>
                     <Space wrap>
-                      <Upload
-                        accept="image/png,image/jpeg,image/svg+xml,image/x-icon,.png,.jpg,.jpeg,.svg,.ico"
-                        maxCount={1}
-                        showUploadList={false}
-                        beforeUpload={handleBeforeUpload}
-                      >
-                        <Button icon={<UploadOutlined />}>
-                          {t(
-                            selectedFile
-                              ? 'pages.setting.system.icon.replace'
-                              : 'pages.setting.system.icon.upload'
+                      {canManage && (
+                        <>
+                          <Upload
+                            accept="image/png,image/jpeg,image/svg+xml,image/x-icon,.png,.jpg,.jpeg,.svg,.ico"
+                            maxCount={1}
+                            showUploadList={false}
+                            beforeUpload={handleBeforeUpload}
+                          >
+                            <Button icon={<UploadOutlined />}>
+                              {t(
+                                selectedFile
+                                  ? 'pages.setting.system.icon.replace'
+                                  : 'pages.setting.system.icon.upload'
+                              )}
+                            </Button>
+                          </Upload>
+                          {canRemoveIcon && (
+                            <Button
+                              danger
+                              icon={<DeleteOutlined />}
+                              disabled={removeIcon}
+                              onClick={handleRemoveIcon}
+                            >
+                              {t('pages.setting.system.icon.remove')}
+                            </Button>
                           )}
-                        </Button>
-                      </Upload>
-                      {canRemoveIcon && (
-                        <Button
-                          danger
-                          icon={<DeleteOutlined />}
-                          disabled={removeIcon}
-                          onClick={handleRemoveIcon}
-                        >
-                          {t('pages.setting.system.icon.remove')}
-                        </Button>
+                        </>
                       )}
                     </Space>
                     <div>

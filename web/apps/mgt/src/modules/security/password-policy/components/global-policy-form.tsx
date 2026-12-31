@@ -5,6 +5,8 @@ import { App, Form, Spin } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import PasswordPolicyFields from './password-policy-fields';
 import { getPasswordPolicyConfig, savePasswordPolicyConfig } from '../service';
 
@@ -17,6 +19,8 @@ export const GlobalPolicyForm = (): ReactElement => {
   const t = useTranslation();
   const [form] = Form.useForm();
   const { message } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('security:password_policy:manage');
   const [spinning, setSpinning] = useState(true);
 
   useEffect(() => {
@@ -47,6 +51,7 @@ export const GlobalPolicyForm = (): ReactElement => {
           {...layout}
           layout="horizontal"
           labelAlign="left"
+          readonly={!canManage}
           onFinish={async (values) => {
             setSpinning(true);
             const { success } = await savePasswordPolicyConfig(
@@ -58,10 +63,14 @@ export const GlobalPolicyForm = (): ReactElement => {
               message.success(t('app.save_success'));
             }
           }}
-          submitter={{
-            render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>,
-            resetButtonProps: { style: { display: 'none' } }
-          }}
+          submitter={
+            canManage
+              ? {
+                  render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>,
+                  resetButtonProps: { style: { display: 'none' } }
+                }
+              : false
+          }
         >
           <Spin spinning={spinning}>
             <PasswordPolicyFields />

@@ -15,7 +15,14 @@ const mocks = vi.hoisted(() => ({
   updateRole: vi.fn(),
   deleteRole: vi.fn(),
   enableRole: vi.fn(),
-  disableRole: vi.fn()
+  disableRole: vi.fn(),
+  hasPermission: vi.fn()
+}));
+
+vi.mock('../src/components/administrator-permission', () => ({
+  useAdministratorPermission: () => ({
+    hasPermission: mocks.hasPermission
+  })
 }));
 
 vi.mock('../src/modules/security/role/service', () => ({
@@ -81,6 +88,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  mocks.hasPermission.mockReturnValue(true);
   mocks.getRoleList.mockResolvedValue({ list: roles, total: roles.length });
   mocks.getPermissionList.mockResolvedValue(permissionGroups);
   mocks.createRole.mockResolvedValue({ success: true, result: roles[1] });
@@ -150,6 +158,19 @@ describe('RolePage', () => {
         permissionCodes: ['app:view']
       });
     });
+  });
+
+  it('hides role management actions without manage permission', async () => {
+    mocks.hasPermission.mockReturnValue(false);
+    renderPage();
+
+    expect(await screen.findByText('只读角色')).toBeDefined();
+    expect(screen.queryByRole('button', { name: /新建角色/ })).toBeNull();
+    const viewerRow = screen.getByText('只读角色').closest('tr') as HTMLElement;
+    const disabledActions = within(viewerRow)
+      .getAllByText(/编辑|停用|删除/)
+      .map((element) => element.getAttribute('aria-disabled'));
+    expect(disabledActions).toEqual(['true', 'true', 'true']);
   });
 
   it('opens a custom role for editing with the code read-only', async () => {

@@ -7,6 +7,8 @@ import { App, Badge, Popconfirm, Space, Table, Tag, Tooltip } from 'antd';
 import { useRef } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import type { SessionList as SessionRow } from './data';
 import { getSessionList, removeAllByUser, removeByDevice, removeSessions } from './service';
 import useStyles from './style';
@@ -15,6 +17,8 @@ export const Session = (): ReactElement => {
   const t = useTranslation();
   const actionRef = useRef<ActionType>(undefined);
   const { message, modal } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('session:manage');
   const { styles } = useStyles();
 
   const confirmTerminateDevice = (userId: string, deviceId: string): void => {
@@ -243,6 +247,9 @@ export const Session = (): ReactElement => {
       align: 'center',
       fixed: 'right',
       render: (_, row) => {
+        if (!canManage) {
+          return '-';
+        }
         const userId = row.userId;
         const deviceId = row.deviceId;
         const deviceIds = row.deviceIds?.length ? row.deviceIds.join(',') : deviceId;
@@ -320,9 +327,13 @@ export const Session = (): ReactElement => {
         scroll={{ x: 1600 }}
         search={{ labelWidth: 'auto' }}
         columns={columns}
-        rowSelection={{
-          selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
-        }}
+        rowSelection={
+          canManage
+            ? {
+                selections: [Table.SELECTION_ALL, Table.SELECTION_INVERT]
+              }
+            : undefined
+        }
         tableAlertRender={({ selectedRowKeys, onCleanSelected }) => (
           <Space size={24}>
             <span>
@@ -333,7 +344,9 @@ export const Session = (): ReactElement => {
             </span>
           </Space>
         )}
-        tableAlertOptionRender={({ selectedRowKeys, onCleanSelected }) => (
+        tableAlertOptionRender={
+          canManage
+            ? ({ selectedRowKeys, onCleanSelected }) => (
           <Space size={16}>
             <Popconfirm
               title={t('pages.other.session.batch-delete.confirm')}
@@ -356,7 +369,9 @@ export const Session = (): ReactElement => {
               </a>
             </Popconfirm>
           </Space>
-        )}
+        )
+            : undefined
+        }
         actionRef={actionRef}
         pagination={{ defaultPageSize: 10 }}
         form={{

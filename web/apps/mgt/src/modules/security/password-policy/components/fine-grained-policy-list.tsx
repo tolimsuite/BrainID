@@ -7,6 +7,8 @@ import { App, Button, Space } from 'antd';
 import { useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import PolicyForm from './policy-form';
 import {
   deletePasswordPolicy,
@@ -22,6 +24,8 @@ export const FineGrainedPolicyList = (): ReactElement => {
   const t = useTranslation();
   const { message, modal } = App.useApp();
   const { styles, cx } = useStyles();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('security:password_policy:manage');
   const actionRef = useRef<ActionType>(undefined);
   const [editingPolicy, setEditingPolicy] = useState<PasswordPolicyResult | 'create'>();
   const [listRevision, setListRevision] = useState(0);
@@ -169,6 +173,9 @@ export const FineGrainedPolicyList = (): ReactElement => {
       fixed: 'right',
       search: false,
       render: (_, record) => {
+        if (!canManage) {
+          return '-';
+        }
         const index = rows.findIndex((item) => item.id === record.id);
         const canMoveUp = index > 0;
         const canMoveDown = index >= 0 && index < rows.length - 1;
@@ -276,16 +283,20 @@ export const FineGrainedPolicyList = (): ReactElement => {
         pagination={{ defaultPageSize: 10 }}
         dateFormatter="string"
         scroll={{ x: 1100 }}
-        toolBarRender={() => [
-          <Button
-            key="create"
-            icon={<PlusOutlined />}
-            type="primary"
-            onClick={() => setEditingPolicy('create')}
-          >
-            {t('pages.setting.security.password_policy.fine_grained.create')}
-          </Button>
-        ]}
+        toolBarRender={() =>
+          canManage
+            ? [
+                <Button
+                  key="create"
+                  icon={<PlusOutlined />}
+                  type="primary"
+                  onClick={() => setEditingPolicy('create')}
+                >
+                  {t('pages.setting.security.password_policy.fine_grained.create')}
+                </Button>
+              ]
+            : []
+        }
       />
     </ProCard>
   );

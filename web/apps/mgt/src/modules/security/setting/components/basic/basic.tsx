@@ -4,6 +4,8 @@ import { App, Form, Spin } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import { FORM_LAYOUT } from '../../constant';
 import { getBasicSettingConfig, saveBasicSettingConfig } from '../../service';
 
@@ -11,6 +13,8 @@ export const Basic = (): ReactElement => {
   const t = useTranslation();
   const [form] = Form.useForm();
   const { message } = App.useApp();
+  const { hasPermission } = useAdministratorPermission();
+  const canManage = hasPermission('security:setting:manage');
   const [spinning, setSpinning] = useState(true);
   const [submitLoading, setSubmitLoading] = useState(false);
 
@@ -41,6 +45,7 @@ export const Basic = (): ReactElement => {
         layout="horizontal"
         requiredMark={false}
         labelAlign="left"
+        readonly={!canManage}
         {...FORM_LAYOUT}
         onFinish={async (values) => {
           let data = values;
@@ -61,11 +66,15 @@ export const Basic = (): ReactElement => {
             message.success(t('app.operation_success'));
           }
         }}
-        submitter={{
-          render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>,
-          submitButtonProps: { loading: submitLoading },
-          resetButtonProps: { style: { display: 'none' } }
-        }}
+        submitter={
+          canManage
+            ? {
+                render: (_, dom) => <FooterToolbar>{dom.map((item) => item)}</FooterToolbar>,
+                submitButtonProps: { loading: submitLoading },
+                resetButtonProps: { style: { display: 'none' } }
+              }
+            : false
+        }
       >
         <Spin spinning={spinning}>
           <ProFormDigit
