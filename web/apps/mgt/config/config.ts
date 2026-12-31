@@ -7,7 +7,7 @@ const API_PROXY_TARGET = process.env.BRAINID_MGT_API_PROXY_TARGET ?? 'http://loc
 
 export default defineConfig({
   favicons: ['/ui-assets/BrainID.svg'],
-  title: 'BrainID Console',
+  title: 'BrainID Admin Console',
   hash: true,
   esbuildMinifyIIFE: true,
 

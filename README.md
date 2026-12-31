@@ -43,10 +43,11 @@ system across their internal tools and business applications. Rust is the only b
 implementation: a Cargo workspace with four axum services on Tokio, shared protocol and domain
 crates, the in-house BD-Token authentication kernel, and the Liquibase-managed PostgreSQL schema.
 
-- **Single sign-on and unified logout.** `brainid-auth` is the only protocol provider and owns the
-  login chain. User Center (UC), the administration console and every business application are
-  ordinary application records that complete SSO through app-scoped protocol endpoints under
-  `/connect/{appCode}/...` (OIDC, SAML 2.0, CAS, JWT and Form). The unified login entry is
+- **Single sign-on and unified logout.** The Authentication Center (AUTH, `brainid-auth`) is the
+  only protocol provider and owns the login chain. The User Center (UC), Admin Console (MGT) and
+  every business application are ordinary application records that complete SSO through
+  app-scoped protocol endpoints under `/connect/{appCode}/...` (OIDC, SAML 2.0, CAS, JWT and
+  Form). The unified login entry is
   `/connect/{appCode}/login` and the single logout entry is `/connect/logout`: ending a central
   session revokes every session and grant of the account across all devices and applications, then
   sends a signed RS256 `logout+jwt` to every participating application over HTTP POST and
@@ -67,13 +68,15 @@ crates, the in-house BD-Token authentication kernel, and the Liquibase-managed P
   extension fields integrate with authorization, authentication and password policies.
 - **Identity source sync.** Departments and users are pulled from DingTalk and Feishu and
   reconciled by origin, source and external identity.
-- **Business Open API and integration.** The committed OpenAPI contract under
+- **Open Platform and integration.** The Open Platform (Open-API, `brainid-open-api`) provides the
+  business Open API and integration capabilities. The committed OpenAPI contract under
   `api-docs/openapi/v3_0/` covers management, self-service and integration operations: users,
   organizations, user groups, applications and protocol configuration, authentication
   policies/MFA/identity providers, identity sources, sessions and tokens, audit and statistics,
   settings and storage, administrators, signed webhook subscriptions, read-only SCIM 2.0
   synchronization and directory export. Management routes require explicit Open API scopes; user
-  self-service routes require a user OIDC JWT access token verified through auth introspection.
+  self-service routes require a user OIDC JWT access token verified through Authentication Center
+  introspection.
 - **Official platform SDKs.** Python, Java and Rust SDKs under `platform/` bring business systems
   onto the same identity platform. Each SDK implements unified login for all five protocols,
   back-channel logout receiving and verification, L1 challenge-response and L2 session-check
@@ -93,14 +96,14 @@ crates, the in-house BD-Token authentication kernel, and the Liquibase-managed P
 The repository root is a Rust workspace. Four applications run on [axum](https://github.com/tokio-rs/axum)
 and Tokio:
 
-- `apps/brainid-auth` — login service, the only protocol provider (OIDC, SAML 2.0, CAS, JWT and
-  Form) and the sign-in SPA backend;
+- `apps/brainid-auth` — Authentication Center (AUTH), the only protocol provider (OIDC, SAML 2.0,
+  CAS, JWT and Form) and the sign-in SPA backend;
 - `apps/brainid-uc` — User Center (UC), an ordinary OIDC client for self-service account
   management;
-- `apps/brainid-mgt` — administration console API and OIDC client;
-- `apps/brainid-open-api` — business Open API, token management, signed webhooks, SCIM and export
-  endpoints, and the background workers for identity-source sync, dynamic user-group refresh and
-  webhook delivery.
+- `apps/brainid-mgt` — Admin Console (MGT) API and OIDC client;
+- `apps/brainid-open-api` — Open Platform (Open-API), providing the business Open API, token
+  management, signed webhooks, SCIM and export endpoints, and the background workers for
+  identity-source sync, dynamic user-group refresh and webhook delivery.
 
 Shared crates under `crates/` cover core HTTP, security, sessions and scheduling, storage, audit,
 application protocols, identity sources, messaging and synchronization; `brainid-bd-token`
@@ -112,9 +115,10 @@ refresh, session revocation, logout notifications and mail/SMS delivery. Elastic
 audit events. The deployment image runs the four Rust binaries, three frontend builds and nginx
 under supervisord.
 
-The web frontends in `web/` are a Bun workspace of React 19 and Ant Design applications: the login
-SPA (`@brainid/auth`), the user center (`@brainid/uc`), and the administration console
-(`@brainid/mgt`), plus shared UI, motion, i18n, authentication and generated API-client packages.
+The web frontends in `web/` are a Bun workspace of React 19 and Ant Design applications: the
+Authentication Center login SPA (`@brainid/auth`), the User Center (`@brainid/uc`), and the Admin
+Console (`@brainid/mgt`), plus shared UI, motion, i18n, authentication and generated API-client
+packages.
 
 The official SDKs in `platform/` let business systems integrate without implementing protocol and
 logout details themselves. They share one behavior contract and test fixtures, and each provides
@@ -214,7 +218,7 @@ set. Copy the example environment file and fill in the empty secret values; at m
 `BRAINID_DATASOURCE_PASSWORD`, `BRAINID_RABBITMQ_PASSWORD`,
 `BRAINID_AUTH_CLIENTS_UC_SECRET`, `BRAINID_AUTH_CLIENTS_MGT_SECRET`,
 `BRAINID_AUTH_UC_CLIENT_SECRET`, and `BRAINID_AUTH_MGT_CLIENT_SECRET`. Each client's own secret
-must match the copy registered on the auth service.
+must match the copy registered on the Authentication Center.
 
 ```bash
 docker login ccr.ccs.tencentyun.com
@@ -230,10 +234,10 @@ overridden in that file. The default HTTP endpoints are:
 
 | Service | URL |
 | --- | --- |
-| Auth / SSO | `http://sso.localhost:8080` |
-| User Center | `http://uc.localhost:8080` |
-| Administration console | `http://mgt.localhost:8080` |
-| Open API | `http://openapi.localhost:8080` |
+| AUTH · Authentication Center | `http://sso.localhost:8080` |
+| UC · User Center | `http://uc.localhost:8080` |
+| MGT · Admin Console | `http://mgt.localhost:8080` |
+| Open-API · Open Platform | `http://openapi.localhost:8080` |
 | Container health check | `GET /healthz` on each domain |
 
 Browsers resolve `*.localhost` to the local machine; add hosts entries if yours does not. The
@@ -328,10 +332,10 @@ individual `platform/oapi-sdk-*/README.md` files.
 | `BRAINID_RABBITMQ_USERNAME` / `BRAINID_RABBITMQ_PASSWORD` | `brainid` / required | RabbitMQ credentials |
 | `BRAINID_ELASTICSEARCH_URIS` | `http://host.docker.internal:9200` | Elasticsearch endpoints |
 | `BRAINID_UC_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | `*.localhost` | Public domains |
-| `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | required | Client secrets registered in the auth service |
+| `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | required | Client secrets registered in the Authentication Center |
 | `BRAINID_AUTH_UC_CLIENT_SECRET` / `BRAINID_AUTH_MGT_CLIENT_SECRET` | required | The same secrets on the clients |
 | `BRAINID_SERVER_*PUBLICBASEURL` | derived from domains | Public base URLs for OIDC issuers, callbacks, and links |
-| `BRAINID_SERVER_AUTHINTERNALBASEURL` | auth public URL (container: `http://127.0.0.1:1990`) | Internal auth base URL for server-to-server OIDC token and JWKS calls; set this when the host publishes the container port on a different port or uses a split internal/public hostname |
+| `BRAINID_SERVER_AUTHINTERNALBASEURL` | Authentication Center public URL (container: `http://127.0.0.1:1990`) | Internal Authentication Center base URL for server-to-server OIDC token and JWKS calls; set this when the host publishes the container port on a different port or uses a split internal/public hostname |
 | `BRAINID_HTTP_ONLY` | `true` | Serve plain HTTP; use `false` with `deploy/certs/` for built-in TLS |
 | `BRAINID_HTTPS_PUBLIC_PORT` | `8443` | Host TLS port used in derived HTTPS URLs and redirects |
 | `BRAINID_SESSION_COOKIE_DOMAIN` | empty | Shared parent domain for the four applications |
@@ -356,8 +360,8 @@ bash scripts/verify-all.sh
 
 This runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
 `cargo test --workspace`, the deploy/config regression suite
-(`python3 -m unittest discover -s scripts/tests`), and then the auth HTTP contract smoke test
-(`apps/brainid-auth/tests/http_contract.rs`) against local PostgreSQL and Redis. To build the
+(`python3 -m unittest discover -s scripts/tests`), and then the Authentication Center HTTP contract
+smoke test (`apps/brainid-auth/tests/http_contract.rs`) against local PostgreSQL and Redis. To build the
 workspace separately:
 
 ```bash
@@ -394,8 +398,9 @@ bunx playwright install chromium
 bun run test:e2e
 ```
 
-It expects auth on `http://localhost:1990`, UC on `http://localhost:1989`, and the console on
-`http://localhost:1898`. Override these with `BRAINID_E2E_AUTH_URL`, `BRAINID_E2E_UC_URL`, and
+It expects the Authentication Center on `http://localhost:1990`, the User Center on
+`http://localhost:1989`, and the Admin Console on `http://localhost:1898`. Override these with
+`BRAINID_E2E_AUTH_URL`, `BRAINID_E2E_UC_URL`, and
 `BRAINID_E2E_MGT_URL`; set `BRAINID_E2E_BROWSER_CHANNEL` to use an installed browser, and set
 `BRAINID_E2E_ADMIN_PASSWORD` / `BRAINID_E2E_TARGET_PASSWORD` for the forced password reset.
 

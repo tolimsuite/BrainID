@@ -25,7 +25,7 @@ pub async fn ensure_first_party_apps(pool: &PgPool) -> Result<(), String> {
     let apps = [
         FirstPartyApp {
             code: "uc",
-            name: "BrainID UC",
+            name: "BrainID User Center",
             base_url: server
                 .uc_public_base_url
                 .trim()
@@ -35,7 +35,7 @@ pub async fn ensure_first_party_apps(pool: &PgPool) -> Result<(), String> {
         },
         FirstPartyApp {
             code: "mgt",
-            name: "BrainID Console",
+            name: "BrainID Admin Console",
             base_url: server
                 .mgt_public_base_url
                 .trim()

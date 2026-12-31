@@ -176,7 +176,7 @@ error-core-session-username_required = Username is required
 
 error-core-sms-provider_unsupported = Unsupported SMS provider [{ $arg0 }] configuration
 
-error-core-sms-template_not_configured = No SMS template is configured for "{ $arg0 }". Configure its template code in Settings → Messages → SMS in the admin console.
+error-core-sms-template_not_configured = No SMS template is configured for "{ $arg0 }". Configure its template code in Settings → Messages → SMS in the Admin Console.
 
 error-core-user-type_unknown = Unknown user type
 
@@ -590,7 +590,7 @@ error-status-ex000104 = Account is disabled; contact the administrator
 
 error-status-ex000105 = No permission available; contact the administrator
 
-error-status-ex000106 = Internal authentication service error; contact the administrator
+error-status-ex000106 = Authentication Center internal error; contact the administrator
 
 error-status-ex000107 = User not found
 
@@ -1068,11 +1068,11 @@ log-mgt-auth-failed = Administrator authentication failed
 
 log-mgt-auth-unknown_administrator = Authentication failed for an unknown administrator account
 
-log-mgt-oidc-login_failed = Management console OIDC login failed: { $arg0 }
+log-mgt-oidc-login_failed = Admin Console OIDC login failed: { $arg0 }
 
 log-mgt-geolocation-connectivity_check_failed = MaxMind connectivity check failed
 
-log-mgt-initializer-default_administrator_created = MGT initialization created the default administrator. The initial password was written to { $arg0 }
+log-mgt-initializer-default_administrator_created = Admin Console initialization created the default administrator. The initial password was written to { $arg0 }
 
 log-mgt-initializer-geo_ip_provider = Initialize the default IP geolocation provider
 
@@ -1150,7 +1150,7 @@ log-uc-account-password_changed = Password changed for user ID [{ $arg0 }]
 
 log-uc-account-password_mismatch = Password mismatch for user ID [{ $arg0 }]
 
-log-uc-oidc-login_failed = UC OIDC login failed: { $arg0 }
+log-uc-oidc-login_failed = User Center OIDC login failed: { $arg0 }
 
 log-uc-account-password_reset = Password reset for user ID [{ $arg0 }]
 
@@ -1158,7 +1158,7 @@ log-uc-account-password_reset_failed = Password reset failed for user ID [{ $arg
 
 log-uc-account-user_not_found = No user found for ID [{ $arg0 }]
 
-log-uc-authentication-failed = UC authentication failed
+log-uc-authentication-failed = User Center authentication failed
 
 log-uc-authentication-unknown_account = Authentication failed for an unknown account
 
@@ -1976,13 +1976,13 @@ display-audit-event-idp_enabled = Enable identity provider
 
 display-audit-event-idp_update = Update identity provider
 
-display-audit-event-login-mgt = Sign in to MGT
+display-audit-event-login-mgt = Sign in to Admin Console
 
-display-audit-event-login-uc = Sign in to uc
+display-audit-event-login-uc = Sign in to User Center
 
-display-audit-event-logout-mgt = Sign out of MGT
+display-audit-event-logout-mgt = Sign out of Admin Console
 
-display-audit-event-logout-uc = Sign out of uc
+display-audit-event-logout-uc = Sign out of User Center
 
 display-audit-event-monitor-down_line_session = Terminate session
 
@@ -2096,13 +2096,13 @@ display-audit-target_type-identity_source = Identity source
 
 display-audit-target_type-mail_template = Mail template
 
-display-audit-target_type-mgt = MGT
+display-audit-target_type-mgt = Admin Console
 
 display-audit-target_type-organization = Organization
 
 display-audit-target_type-password_policy = Password policy
 
-display-audit-target_type-uc = UC
+display-audit-target_type-uc = User Center
 
 display-audit-target_type-role = System role
 
@@ -2478,15 +2478,15 @@ log-uc-database-migration_failed = Database migration failed
 
 log-uc-startup-listening = brainid-uc is listening
 
-log-mgt-otp-mail_not_wired = Mail delivery is not wired for this mgt handler
+log-mgt-otp-mail_not_wired = Mail delivery is not wired for this Admin Console handler
 
-log-mgt-otp-mail_verification_code_not_wired = Mail verification code delivery is not wired for this mgt handler
+log-mgt-otp-mail_verification_code_not_wired = Mail verification code delivery is not wired for this Admin Console handler
 
-log-mgt-otp-sms_not_wired = SMS delivery is not wired for this mgt handler
+log-mgt-otp-sms_not_wired = SMS delivery is not wired for this Admin Console handler
 
-log-mgt-otp-sms_verification_code_not_wired = SMS verification code delivery is not wired for this mgt handler
+log-mgt-otp-sms_verification_code_not_wired = SMS verification code delivery is not wired for this Admin Console handler
 
-log-mgt-session-read_failed = Failed to read the mgt session
+log-mgt-session-read_failed = Failed to read the Admin Console session
 
 log-mgt-database-migration_failed = Database migration failed
 
@@ -2502,13 +2502,13 @@ log-mgt-identity_source_sync-repository_failed = Identity source sync repository
 
 log-mgt-application-repository_failed = Application repository operation failed
 
-log-mgt-session-scan_failed = Failed to scan mgt sessions
+log-mgt-session-scan_failed = Failed to scan Admin Console sessions
 
-log-mgt-session-status_read_failed = Failed to read mgt session status
+log-mgt-session-status_read_failed = Failed to read Admin Console session status
 
 log-mgt-identity_source-event_publish_failed = Failed to publish the identity source event
 
-log-mgt-database-operation_failed = mgt database operation failed
+log-mgt-database-operation_failed = Admin Console database operation failed
 
 log-auth-storage_setting_read_failed = Failed to read the auth storage setting
 
@@ -2561,9 +2561,9 @@ log-open_api-database-migration_failed = Database migration failed
 
 log-open_api-startup-listening = brainid-open-api is listening
 
-log-open_api-service_error = Open API service error
+log-open_api-service_error = Open Platform service error
 
-log-open_api-internal_error = Open API internal error
+log-open_api-internal_error = Open Platform internal error
 
 log-open_api-access_token_lookup_failed = Failed to look up the access token
 

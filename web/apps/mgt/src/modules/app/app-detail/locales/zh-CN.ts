@@ -224,7 +224,7 @@ export default {
   'pages.app.config.detail.protocol_config.oidc.init_login_type.option.0': '只允许应用发起',
   'pages.app.config.detail.protocol_config.oidc.init_login_type.option.1': '支持用户中心和应用发起',
   'pages.app.config.detail.protocol_config.oidc.init_login_type.extra.0':
-    '用户中心发起：由 IAM 用户中心页点击进行 SSO 。',
+    '用户中心发起：在用户中心点击应用进行 SSO。',
   'pages.app.config.detail.protocol_config.oidc.init_login_type.extra.1':
     '应用发起：由应用登录主动发起。',
   'pages.app.config.detail.protocol_config.oidc.init_login_url': '登录发起地址',
@@ -232,7 +232,7 @@ export default {
     '登录发起地址不能为空',
   'pages.app.config.detail.protocol_config.oidc.init_login_url.field_props': '请输入登录链接',
   'pages.app.config.detail.protocol_config.oidc.init_login_url.extra':
-    '在用户中心端点击应用图标时，会跳转到此 URL，默认为 BrainID 登录页。 ',
+    '在用户中心点击应用图标时，会跳转到此 URL，默认为 BrainID 登录页。',
   'pages.app.config.detail.protocol_config.oidc.advanced': '高级配置',
   'pages.app.config.detail.protocol_config.oidc.grant_scopes': '用户信息范围',
   'pages.app.config.detail.protocol_config.oidc.grant_scopes.rule.0.message': '请勾选用户信息范围',

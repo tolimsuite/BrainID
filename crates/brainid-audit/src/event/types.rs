@@ -648,13 +648,13 @@ impl AuthenticationEventType {
     );
     pub const LOGIN_MGT: Type = Type::new(
         "brainid:event:login:mgt",
-        "Sign in to MGT",
+        "Sign in to Admin Console",
         MgtResource::AUTHENTICATION_RESOURCE,
         &[UserKind::Admin],
     );
     pub const LOGOUT_MGT: Type = Type::new(
         "brainid:event:logout:mgt",
-        "Sign out of MGT",
+        "Sign out of Admin Console",
         MgtResource::AUTHENTICATION_RESOURCE,
         &[UserKind::Admin],
     );
@@ -1017,13 +1017,13 @@ impl UcEventType {
     );
     pub const LOGIN_UC: Type = Type::new(
         "brainid:event:login:uc",
-        "Sign in to uc",
+        "Sign in to User Center",
         MgtResource::AUTHENTICATION_RESOURCE,
         &[UserKind::User],
     );
     pub const LOGOUT_UC: Type = Type::new(
         "brainid:event:logout:uc",
-        "Sign out of uc",
+        "Sign out of User Center",
         MgtResource::AUTHENTICATION_RESOURCE,
         &[UserKind::User],
     );

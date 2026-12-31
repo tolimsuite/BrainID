@@ -108,10 +108,10 @@ describe('LoginRecordsView', () => {
     const records = createRecords();
     renderView();
 
-    expect(await screen.findByText('认证中心登录')).toBeDefined();
+    expect(await screen.findByText('用户中心登录')).toBeDefined();
     expect(mocks.fetchLoginRecords).toHaveBeenCalledWith({ current: 1, pageSize: 10 });
 
-    expect(screen.getByText('管理台登录')).toBeDefined();
+    expect(screen.getByText('管理后台登录')).toBeDefined();
     expect(screen.getByText('审批门户')).toBeDefined();
     expect(screen.getByText('账号名称+密码')).toBeDefined();
     expect(screen.getByText('邮箱验证码')).toBeDefined();
@@ -141,7 +141,7 @@ describe('LoginRecordsView', () => {
 
   it('renders localized pagination and loads the next page', async () => {
     renderView();
-    await screen.findByText('认证中心登录');
+    await screen.findByText('用户中心登录');
 
     expect(screen.getByText('共 25 条')).toBeDefined();
     expect(screen.getByText(/10\s*条\/页/)).toBeDefined();
@@ -162,7 +162,7 @@ describe('LoginRecordsView', () => {
     expect(await screen.findByText('加载登录记录失败')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: /重\s?试/ }));
 
-    expect(await screen.findByText('认证中心登录')).toBeDefined();
+    expect(await screen.findByText('用户中心登录')).toBeDefined();
     expect(mocks.fetchLoginRecords).toHaveBeenCalledTimes(2);
   });
 

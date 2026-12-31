@@ -78,7 +78,7 @@ mod tests {
         with_locale(Locale::EnUs, async {
             assert_eq!(
                 AuditLocalization::event_type_name(EventType::LoginUc.code_str()),
-                "Sign in to uc"
+                "Sign in to User Center"
             );
             assert_eq!(
                 AuditLocalization::resource_label(MgtResource::AUTHENTICATION_RESOURCE),
