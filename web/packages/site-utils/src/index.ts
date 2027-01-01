@@ -6,6 +6,7 @@ export * from './datetime';
 export * from './download';
 export * from './object';
 export * from './params';
+export * from './popup';
 export * from './random';
 export * from './redirect';
 export * from './string';

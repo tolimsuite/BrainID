@@ -2,11 +2,14 @@ use async_trait::async_trait;
 use axum::body::Body;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use brainid_core::web::{self, SessionCookie};
+use base64::Engine;
+use brainid_core::context::ServerProperties;
+use brainid_core::security::configurer::first_party_origins;
+use brainid_core::web::{self, ContentSecurityPolicyNonce, SessionCookie};
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::result::ApiRestResult;
-use chrono::Utc;
+use rand::Rng;
 use serde::Serialize;
 
 use crate::error::exception_response;
@@ -90,9 +93,58 @@ fn js_string_escape(value: &str) -> String {
     escaped
 }
 
-pub fn bind_redirect_html(result_json: &str) -> String {
-    let nonce = Utc::now().timestamp_millis();
+const CSP_NONCE_BYTES: usize = 18;
+
+pub fn generate_csp_nonce() -> String {
+    let mut bytes = [0u8; CSP_NONCE_BYTES];
+    rand::rng().fill_bytes(&mut bytes);
+    base64::engine::general_purpose::URL_SAFE.encode(bytes)
+}
+
+fn html_attribute_escape(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for character in value.chars() {
+        match character {
+            '&' => escaped.push_str("&amp;"),
+            '"' => escaped.push_str("&quot;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            other => escaped.push(other),
+        }
+    }
+    escaped
+}
+
+fn normalize_origin(value: &str) -> Option<String> {
+    let url = url::Url::parse(value.trim()).ok()?;
+    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+        return None;
+    }
+    Some(url.origin().ascii_serialization())
+}
+
+// Only first-party origins are targeted; the caller origin is added in the browser.
+pub fn popup_opener_origins() -> Vec<String> {
+    let mut origins = Vec::new();
+    for origin in first_party_origins(&ServerProperties::from_env())
+        .into_iter()
+        .filter_map(|base| normalize_origin(&base))
+    {
+        if !origins.contains(&origin) {
+            origins.push(origin);
+        }
+    }
+    origins
+}
+
+pub fn bind_redirect_html(result_json: &str, nonce: &str) -> String {
     let escaped = js_string_escape(result_json);
+    let escaped_nonce = html_attribute_escape(nonce);
+    let allowed_origins = popup_opener_origins()
+        .iter()
+        .map(|origin| format!("'{}'", js_string_escape(origin)))
+        .collect::<Vec<_>>()
+        .join(", ");
     let mut html = String::new();
     html.push_str("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n");
     html.push_str("    <title>Redirect - BrainID</title>\n");
@@ -105,11 +157,21 @@ pub fn bind_redirect_html(result_json: &str) -> String {
     html.push_str("        <strong>Note:</strong> Since your browser does not support JavaScript, you must press the\n");
     html.push_str("        Continue button once to proceed.\n    </p>\n</noscript>\n<div id=\"root\">\n</div>\n");
     html.push_str(&format!(
-        "<script type=\"text/javascript\" nonce=\"{nonce}\">\n"
+        "<script type=\"text/javascript\" nonce=\"{escaped_nonce}\">\n"
     ));
-    html.push_str(&format!(
-        "    window.opener.postMessage('{escaped}', '*')\n"
-    ));
+    html.push_str(&format!("    var message = '{escaped}';\n"));
+    html.push_str(&format!("    var allowedOrigins = [{allowed_origins}];\n"));
+    html.push_str("    var targetOrigins = [window.location.origin];\n");
+    html.push_str("    for (var index = 0; index < allowedOrigins.length; index += 1) {\n");
+    html.push_str("        if (targetOrigins.indexOf(allowedOrigins[index]) === -1) {\n");
+    html.push_str("            targetOrigins.push(allowedOrigins[index]);\n");
+    html.push_str("        }\n");
+    html.push_str("    }\n");
+    html.push_str("    if (window.opener) {\n");
+    html.push_str("        for (var targetIndex = 0; targetIndex < targetOrigins.length; targetIndex += 1) {\n");
+    html.push_str("            window.opener.postMessage(message, targetOrigins[targetIndex]);\n");
+    html.push_str("        }\n");
+    html.push_str("    }\n");
     html.push_str("    window.close()\n</script>\n</body>\n</html>");
     html
 }
@@ -124,7 +186,12 @@ pub fn html_response(html: String) -> Response {
 }
 
 pub fn bind_redirect_response(result_json: &str) -> Response {
-    html_response(bind_redirect_html(result_json))
+    let nonce = generate_csp_nonce();
+    let mut response = html_response(bind_redirect_html(result_json, &nonce));
+    response
+        .extensions_mut()
+        .insert(ContentSecurityPolicyNonce(nonce));
+    response
 }
 
 pub fn bind_redirect_ok_html() -> String {
@@ -327,13 +394,118 @@ mod tests {
 
     #[test]
     fn renders_the_popup_template_with_escaped_result_json_and_nonce() {
-        let html = bind_redirect_html(r#"{"status":"login_denied","message":"a'b"}"#);
+        let html = bind_redirect_html(
+            r#"{"status":"login_denied","message":"a'b"}"#,
+            "fixedNonce123",
+        );
         assert!(html.starts_with("<!DOCTYPE html>"));
-        assert!(html.contains("window.opener.postMessage('"));
+        assert!(html.contains("window.opener.postMessage(message, targetOrigins[targetIndex])"));
         assert!(html.contains("window.close()"));
-        assert!(html.contains("<script type=\"text/javascript\" nonce=\""));
+        assert!(html.contains("<script type=\"text/javascript\" nonce=\"fixedNonce123\">"));
+        assert!(html.contains("var targetOrigins = [window.location.origin];"));
+        assert!(!html.contains("'*'"));
         assert!(html.contains("\\u0026") || !html.contains('&'));
         assert!(!html.contains("a'b"));
+    }
+
+    #[test]
+    fn generates_cryptographic_popup_nonces_per_response() {
+        let first = generate_csp_nonce();
+        let second = generate_csp_nonce();
+        assert_eq!(first.len(), 24);
+        assert_eq!(second.len(), 24);
+        assert_ne!(first, second);
+        assert!(
+            first.bytes().all(|byte| byte.is_ascii_alphanumeric()
+                || matches!(byte, b'-' | b'_' | b'+' | b'/' | b'='))
+        );
+    }
+
+    #[tokio::test]
+    async fn bind_redirect_response_attaches_the_nonce_for_the_csp_header() {
+        let response = bind_redirect_response(&bind_redirect_ok_html());
+        let nonce = response
+            .extensions()
+            .get::<ContentSecurityPolicyNonce>()
+            .map(|nonce| nonce.0.clone())
+            .expect("popup response must carry its CSP nonce");
+        assert_eq!(nonce.len(), 24);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains(&format!("nonce=\"{nonce}\"")));
+    }
+
+    #[tokio::test]
+    async fn popup_response_csp_header_carries_the_same_nonce_as_the_script() {
+        use axum::Router;
+        use axum::routing::get;
+        use tower::ServiceExt;
+
+        async fn inject(
+            mut request: axum::extract::Request,
+            next: axum::middleware::Next,
+        ) -> Response {
+            request
+                .extensions_mut()
+                .insert(web::ContentSecurityPolicy(web::CSP.to_string()));
+            next.run(request).await
+        }
+
+        async fn popup() -> Response {
+            bind_redirect_response(&bind_redirect_ok_html())
+        }
+
+        let app = Router::new()
+            .route("/popup", get(popup))
+            .layer(axum::middleware::from_fn(web::context_middleware))
+            .layer(axum::middleware::from_fn(inject));
+        let response = app
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/popup")
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let policy = response
+            .headers()
+            .get("content-security-policy")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        let nonce = html
+            .split("nonce=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .expect("popup script must carry a nonce attribute")
+            .to_string();
+        assert_eq!(nonce.len(), 24);
+        assert!(policy.contains(&format!("script-src 'nonce-{nonce}' 'self';")));
+        assert!(!policy.contains("unsafe-eval"));
+        assert!(policy.contains("style-src 'self' 'unsafe-inline';"));
+    }
+
+    #[test]
+    fn normalizes_first_party_origins_and_rejects_non_http_schemes() {
+        assert_eq!(
+            normalize_origin("https://auth.example.com/base/").as_deref(),
+            Some("https://auth.example.com")
+        );
+        assert_eq!(
+            normalize_origin("http://localhost:1989").as_deref(),
+            Some("http://localhost:1989")
+        );
+        assert_eq!(normalize_origin("javascript:alert(1)"), None);
+        assert_eq!(normalize_origin("file:///tmp/x"), None);
+        assert_eq!(normalize_origin(""), None);
     }
 
     #[test]

@@ -59,6 +59,7 @@ export class AuthService implements AuthServiceLike {
     return response.data.success ? response.data.result?.secret : undefined;
   }
 
+  // Password encryption is log-redaction defense-in-depth; server TLS, CSRF and Argon2 remain the controls.
   async login(credentials: LoginCredentials): Promise<AuthResultEnvelope> {
     const secret = await this.getLoginSecret();
     if (!secret) {

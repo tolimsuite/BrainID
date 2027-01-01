@@ -3,6 +3,7 @@
   "version": "0.1.14-ga",
   "private": true,
   "type": "module",
+  "trustedDependencies": [],
   "workspaces": [
     "apps/*",
     "packages/*",
@@ -15,7 +16,8 @@
     "test:site-i18n": "bun run --filter @brainid/site-i18n test",
     "test:site-utils": "bun run --filter @brainid/site-utils test",
     "test:site-authentication": "bun run --filter @brainid/site-authentication test",
-    "test": "bun run --workspaces --if-present test",
+    "test:config": "vitest run config/obfuscation.test.ts",
+    "test": "bun run test:config && bun run --workspaces --if-present test",
     "test:e2e": "bun run build:api-client && bun run --filter @brainid/e2e test:e2e",
     "typecheck": "bun run --workspaces --if-present typecheck",
     "version:sync": "bun ./scripts/sync-version.mjs",
@@ -45,6 +47,6 @@
     "terser@5.49.0": "^5.51.4"
   },
   "devDependencies": {
-    "javascript-obfuscator": "^5.12.3"
+    "javascript-obfuscator": "5.12.3"
   }
 }

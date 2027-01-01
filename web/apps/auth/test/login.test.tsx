@@ -618,7 +618,10 @@ describe('LoginPage', () => {
       fireEvent.click(await screen.findByRole('button', { name: /^验\s?证$/ }));
 
       await waitFor(() => {
-        expect(postMessage).toHaveBeenCalledWith(JSON.stringify({ success: true }), '*');
+        expect(postMessage).toHaveBeenCalledWith(
+          JSON.stringify({ success: true }),
+          window.location.origin
+        );
         expect(closeSpy).toHaveBeenCalled();
       });
       expect(mocked.redirectToContinue).not.toHaveBeenCalled();

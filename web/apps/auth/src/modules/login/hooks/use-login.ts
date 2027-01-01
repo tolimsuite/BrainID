@@ -1,6 +1,11 @@
 import type { AuthIdentityProviderResult } from '@brainid/api-client';
 import { useTranslation } from '@brainid/site-i18n/react';
 import type { AuthResultEnvelope } from '@brainid/site-authentication';
+import {
+  isTrustedPopupMessage,
+  postPopupMessage,
+  resolvePopupOrigin
+} from '@brainid/site-utils';
 import { message } from 'antd';
 import { useEffect, useState } from 'react';
 
@@ -99,7 +104,7 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
 
   const completeMfa = async (): Promise<void> => {
     if (mfaChallenge?.bindRedirect && window.opener) {
-      window.opener.postMessage(JSON.stringify({ success: true }), '*');
+      postPopupMessage(window.opener, JSON.stringify({ success: true }), window.location.origin);
       window.close();
       return;
     }
@@ -170,8 +175,9 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
     if (!idp.authorizationUri) {
       return;
     }
+    const expectedOrigin = resolvePopupOrigin(idp.authorizationUri);
     openPopup(idp.authorizationUri, (event, popup) => {
-      if (event.source !== popup || typeof event.data !== 'string') {
+      if (!isTrustedPopupMessage(event, popup, expectedOrigin) || typeof event.data !== 'string') {
         return;
       }
       let payload: { success?: boolean; message?: string };
