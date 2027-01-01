@@ -154,6 +154,48 @@ describe('SessionPage', () => {
     });
   });
 
+  it('terminates every grouped session id when batch terminating selected rows', async () => {
+    mocks.getSessionList.mockResolvedValueOnce({
+      list: [
+        {
+          id: 'user-1',
+          userId: 'user-1',
+          sessionId: 'sess_1000',
+          sessionIds: ['sess_1000', 'sess_1001'],
+          username: 'Brenda',
+          loginTime: '2026-12-09 09:00:00',
+          lastRequest: '2026-12-09 18:22:00'
+        },
+        {
+          id: 'user-2',
+          userId: 'user-2',
+          sessionId: 'sess_2000',
+          sessionIds: ['sess_2000', 'sess_2001'],
+          username: 'Alice',
+          loginTime: '2026-12-09 09:10:00',
+          lastRequest: '2026-12-09 18:25:00'
+        }
+      ],
+      total: 2
+    });
+    renderWithProviders(<Session />);
+
+    const brendaRow = (await screen.findByText('Brenda')).closest('tr');
+    const aliceRow = (await screen.findByText('Alice')).closest('tr');
+    expect(brendaRow).not.toBeNull();
+    expect(aliceRow).not.toBeNull();
+    fireEvent.click(within(brendaRow as HTMLElement).getByRole('checkbox'));
+    fireEvent.click(within(aliceRow as HTMLElement).getByRole('checkbox'));
+
+    fireEvent.click(await screen.findByText('批量下线'));
+    expect(await screen.findByText('确定要批量下线选中用户吗？')).toBeDefined();
+    fireEvent.click(await screen.findByRole('button', { name: '是' }));
+
+    await waitFor(() => {
+      expect(mocks.removeSessions).toHaveBeenCalledWith('sess_1000,sess_1001,sess_2000,sess_2001');
+    });
+  });
+
   it('terminates all sessions for a user after confirmation', async () => {
     renderWithProviders(<Session />);
 

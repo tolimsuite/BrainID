@@ -50,7 +50,13 @@ describe('redirectToContinue', () => {
     expect(replace).toHaveBeenCalledWith(`${apiBasePath}/login/continue`);
   });
 
-  it.each(['?redirect=%2F%2Fevil.example', '?redirect=https%3A%2F%2Fevil.example'])(
+  it.each([
+    '?redirect=%2F%2Fevil.example',
+    '?redirect=https%3A%2F%2Fevil.example',
+    '?redirect=%2F..%2F%2Fevil.example',
+    '?redirect=%2F.%2F..%2F%2Fevil.example',
+    '?redirect=%2F%2e%2e%2F%2Fevil.example'
+  ])(
     'ignores an unsafe redirect query %s',
     (search) => {
       const replace = mockLocation('/login', search);

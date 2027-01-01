@@ -9,6 +9,7 @@ import { AuthUtilities } from '../../components/auth-utilities';
 import { Brand } from '../../components/brand';
 import { SESSION_STATUS } from '../../constant';
 import { continueLogin, fetchSessionStatus } from '../../requests';
+import { resolvePasswordResetContinuation } from './model';
 import { resetPassword } from './service';
 import useStyles from './style';
 
@@ -65,7 +66,12 @@ export const ResetPasswordPage = (): ReactElement => {
       const result = await resetPassword(values.oldPassword, values.newPassword);
       if (result.success) {
         message.success(t('pages.reset_password.success'));
-        continueLogin();
+        const continuation = resolvePasswordResetContinuation(window.location.search);
+        if (continuation.kind === 'redirect') {
+          window.location.replace(continuation.url);
+        } else {
+          continueLogin();
+        }
         return true;
       }
       message.error(result.message ?? t('pages.reset_password.error'));
