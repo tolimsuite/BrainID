@@ -133,6 +133,7 @@ pub struct IdentityProviderResult {
     pub displayed: Option<bool>,
     pub remark: Option<String>,
     pub redirect_uri: Option<String>,
+    pub has_secret: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -3,11 +3,67 @@ use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use serde_json::Value;
 
-fn secret_fields(provider: Option<IdentitySourceProvider>) -> &'static [&'static str] {
+pub fn secret_fields(provider: Option<IdentitySourceProvider>) -> &'static [&'static str] {
     match provider {
         Some(IdentitySourceProvider::Dingtalk) => &["appSecret", "aesKey", "token"],
         Some(IdentitySourceProvider::Feishu) => &["appSecret", "encryptKey", "verificationToken"],
         None => &[],
+    }
+}
+
+/// Replaces stored secret fields with the shared mask placeholder on a read result.
+/// Returns whether at least one secret field was present.
+pub fn mask_secret_fields(provider: Option<IdentitySourceProvider>, value: &mut Value) -> bool {
+    let Some(object) = value.as_object_mut() else {
+        return false;
+    };
+    let mut any = false;
+    for field in secret_fields(provider) {
+        let present = object
+            .get(*field)
+            .and_then(Value::as_str)
+            .is_some_and(|raw| !raw.trim().is_empty());
+        if present {
+            any = true;
+            object.insert(
+                (*field).to_string(),
+                Value::String(crate::services::secret_mask::SECRET_MASK.to_string()),
+            );
+        }
+    }
+    any
+}
+
+/// Keeps previously stored secret fields when the request submits an empty or masked value.
+///
+/// `stored_raw` is the stored JSON text (encrypted at rest or legacy plaintext); the stored
+/// value is copied verbatim and re-encrypted by `encrypt_config_json`.
+pub fn preserve_secret_fields(
+    provider: Option<IdentitySourceProvider>,
+    incoming: &mut serde_json::Map<String, Value>,
+    stored_raw: Option<&str>,
+) {
+    let stored: Option<Value> = stored_raw.and_then(|raw| serde_json::from_str(raw).ok());
+    for field in secret_fields(provider) {
+        let unchanged = crate::services::secret_mask::is_unchanged_secret(
+            incoming.get(*field).and_then(Value::as_str),
+        );
+        if !unchanged {
+            continue;
+        }
+        let stored_value = stored
+            .as_ref()
+            .and_then(|value| value.get(*field))
+            .and_then(Value::as_str)
+            .filter(|raw| !raw.trim().is_empty());
+        match stored_value {
+            Some(value) => {
+                incoming.insert((*field).to_string(), Value::String(value.to_string()));
+            }
+            None => {
+                incoming.remove(*field);
+            }
+        }
     }
 }
 
@@ -131,5 +187,49 @@ mod tests {
         let mut restored = stored.clone();
         decrypt_json(provider, &mut restored, Some(&secret)).unwrap();
         assert_eq!(restored, plaintext);
+    }
+
+    #[test]
+    fn mask_and_preserve_helpers_round_trip_secret_fields() {
+        let secret = brainid_support::util::aes::generate_key();
+        let provider = Some(IdentitySourceProvider::Dingtalk);
+        let plaintext = serde_json::json!({"appKey":"key","appSecret":"app-secret","aesKey":"aes-key","token":"token","corpId":"corp"});
+        let mut stored = plaintext.clone();
+        encrypt_json(provider, &mut stored, Some(&secret)).unwrap();
+        // Masking a read result never reveals the stored secret.
+        let mut masked = stored.clone();
+        assert!(mask_secret_fields(provider, &mut masked));
+        assert_eq!(
+            masked["appSecret"],
+            crate::services::secret_mask::SECRET_MASK
+        );
+        assert_eq!(masked["aesKey"], crate::services::secret_mask::SECRET_MASK);
+        // Saving with masked/empty values keeps the stored secret.
+        let mut incoming = serde_json::json!({"appKey":"key","appSecret":crate::services::secret_mask::SECRET_MASK,"aesKey":"","corpId":"corp"});
+        preserve_secret_fields(
+            provider,
+            incoming.as_object_mut().unwrap(),
+            Some(&stored.to_string()),
+        );
+        let reencrypted =
+            encrypt_config_json(&incoming.to_string(), provider, Some(&secret)).unwrap();
+        let mut restored: Value = serde_json::from_str(&reencrypted).unwrap();
+        decrypt_json(provider, &mut restored, Some(&secret)).unwrap();
+        assert_eq!(restored["appSecret"], "app-secret");
+        assert_eq!(restored["aesKey"], "aes-key");
+        assert_eq!(restored["token"], "token");
+        // Supplying a new secret replaces the stored one.
+        let mut replaced = serde_json::json!({"appKey":"key","appSecret":"new-secret","aesKey":"aes-key","token":"token"});
+        preserve_secret_fields(
+            provider,
+            replaced.as_object_mut().unwrap(),
+            Some(&stored.to_string()),
+        );
+        let mut restored_new: Value = serde_json::from_str(
+            &encrypt_config_json(&replaced.to_string(), provider, Some(&secret)).unwrap(),
+        )
+        .unwrap();
+        decrypt_json(provider, &mut restored_new, Some(&secret)).unwrap();
+        assert_eq!(restored_new["appSecret"], "new-secret");
     }
 }

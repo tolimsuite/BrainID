@@ -9,6 +9,11 @@ import type { ReactElement } from 'react';
 import type { StorageConfigSaveParam, StorageProviderConfigResult } from '@brainid/api-client';
 
 import { useAdministratorPermission } from '@/components/administrator-permission';
+import {
+  STORAGE_SECRET_FIELDS,
+  clearLoadedSecrets,
+  omitUnchangedSecrets
+} from '@/utils/secret';
 
 import AliCloud from './components/ali-cloud';
 import MinIo from './components/minio';
@@ -49,7 +54,10 @@ interface StorageFormValues {
 function toFormValues(result: StorageProviderConfigResult): StorageFormValues {
   return {
     provider: result.provider,
-    config: result.config as StorageFormValues['config']
+    config: clearLoadedSecrets(
+      result.config as Record<string, unknown> | undefined,
+      STORAGE_SECRET_FIELDS
+    ) as StorageFormValues['config']
   };
 }
 
@@ -189,7 +197,10 @@ export const Storage = (): ReactElement => {
                 try {
                   const { success } = await saveStorageConfig({
                     provider: values.provider as StorageConfigSaveParam['provider'],
-                    config: values.config as StorageConfigSaveParam['config']
+                    config: omitUnchangedSecrets(
+                      (values.config ?? {}) as Record<string, unknown>,
+                      STORAGE_SECRET_FIELDS
+                    ) as StorageConfigSaveParam['config']
                   });
                   if (success) {
                     message.success(t('app.save_success'));

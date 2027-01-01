@@ -73,6 +73,27 @@ fn total_pages(total: i64, page_size: i32) -> i32 {
 
 const APP_COLUMNS: &str = "id_, name_, code_, client_id, client_secret, protocol_, type_, template_, icon_, init_login_type, init_login_url, authorization_type, require_auth_consent, is_configured, is_enabled, create_by, update_by, remark_, open_api_scopes, open_api_organization_ids, create_time, update_time";
 
+pub const FIRST_PARTY_LOCKED_MESSAGE: &str = "error.mgt.app.first_party_forbidden";
+
+fn is_first_party_app(id: &str) -> bool {
+    id.trim().starts_with(FIRST_PARTY_APP_ID_PREFIX)
+}
+
+fn first_party_forbidden() -> ApiError {
+    ApiError(BrainIdException::with_status(
+        Messages::get0(FIRST_PARTY_LOCKED_MESSAGE),
+        403,
+    ))
+}
+
+fn forbidden_error(key: &str) -> ApiError {
+    ApiError(BrainIdException::with_status(Messages::get0(key), 403))
+}
+
+fn bad_request_error(key: &str) -> ApiError {
+    ApiError(BrainIdException::with_status(Messages::get0(key), 400))
+}
+
 fn parse_string_set(value: Option<String>) -> Vec<String> {
     value
         .as_deref()
@@ -252,7 +273,14 @@ pub async fn app_list(
     )))
 }
 
-async fn app_get(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<Response> {
+async fn app_get(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Path(id): Path<String>,
+) -> ApiResult<Response> {
+    if is_first_party_app(&id) {
+        return Err(first_party_forbidden());
+    }
     let Some(entity) = load_app(&state.pool, &id).await? else {
         return Ok(ok_response(None::<crate::models::app::AppGetResult>));
     };
@@ -290,7 +318,18 @@ async fn app_get(State(state): State<AppState>, Path(id): Path<String>) -> ApiRe
         result.open_api_organization_ids = parse_optional_string_set(organizations);
         result.logout_notification_url = row.try_get("logout_notification_url")?;
     }
+    redact_client_secret_for_caller(&mut result, &identity);
     Ok(ok_response(result))
+}
+
+fn redact_client_secret_for_caller(
+    result: &mut crate::models::app::AppGetResult,
+    identity: &AdminIdentity,
+) {
+    if identity.is_open_api() {
+        // Open-API callers must never receive application client secrets.
+        result.client_secret = None;
+    }
 }
 
 async fn app_update(
@@ -308,6 +347,12 @@ async fn app_update(
             "error.mgt.app.operation_failed_not_found",
         ))));
     };
+    if is_first_party_app(&id) {
+        return Err(first_party_forbidden());
+    }
+    if identity.is_open_api() {
+        enforce_open_api_app_update(&identity, &param)?;
+    }
     let merged = svc::merge_app_update(&existing, &param)?;
     let current_logout_notification_url: Option<String> =
         sqlx::query_scalar("SELECT logout_notification_url FROM brainid_app WHERE id_ = $1")
@@ -404,6 +449,9 @@ async fn app_set_status(
     enabled: bool,
     identity: &AdminIdentity,
 ) -> ApiResult<Response> {
+    if is_first_party_app(id) {
+        return Err(first_party_forbidden());
+    }
     let Some(_) = load_app(&state.pool, id).await? else {
         return Err(ApiError(BrainIdException::new(Messages::get0(
             "error.mgt.app.operation_failed_not_found",
@@ -991,6 +1039,9 @@ async fn app_create(
 }
 
 async fn app_delete(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<Response> {
+    if is_first_party_app(&id) {
+        return Err(first_party_forbidden());
+    }
     let Some(entity) = load_app(&state.pool, &id).await? else {
         return Err(ApiError(BrainIdException::new(Messages::get0(
             "error.mgt.app.operation_failed_not_found",
@@ -1034,9 +1085,23 @@ async fn app_save_config(
             &messages,
         )));
     }
-    let loader = application_loader(&state);
-    let service = loader.get_application_service(param.template.as_deref().unwrap_or_default())?;
     let id = param.id.clone().unwrap_or_default();
+    if is_first_party_app(&id) {
+        return Err(first_party_forbidden());
+    }
+    let Some(existing) = load_app(&state.pool, &id).await? else {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.app.operation_failed_not_found",
+        ))));
+    };
+    let requested_template = param.template.as_deref().unwrap_or_default().trim();
+    let existing_template = existing.template.as_deref().unwrap_or_default().trim();
+    if requested_template.is_empty() || !requested_template.eq_ignore_ascii_case(existing_template)
+    {
+        return Err(bad_request_error("error.mgt.app.template_mismatch"));
+    }
+    let loader = application_loader(&state);
+    let service = loader.get_application_service(existing_template)?;
     let config = param.config.clone().unwrap_or_default();
     service.save_config(&id, config).await?;
     Ok(ok_response(true))
@@ -1046,6 +1111,9 @@ async fn app_get_config(
     State(state): State<AppState>,
     Path(app_id): Path<String>,
 ) -> ApiResult<Response> {
+    if is_first_party_app(&app_id) {
+        return Err(first_party_forbidden());
+    }
     let Some(entity) = load_app(&state.pool, &app_id).await? else {
         return Err(ApiError(app_not_exist_exception()));
     };
@@ -1455,6 +1523,36 @@ async fn app_group_app_list(
         Pagination::new(total, total_pages(total, page.page_size), page.current),
     )))
 }
+fn enforce_open_api_app_update(identity: &AdminIdentity, param: &AppUpdateParam) -> ApiResult<()> {
+    let changes_protected_field = param.open_api_scopes.is_some()
+        || param.open_api_organization_ids.is_some()
+        || param.logout_notification_url.is_some();
+    if !changes_protected_field {
+        return Ok(());
+    }
+    if !identity.holds_open_api_scope("system:write") {
+        return Err(forbidden_error("error.mgt.app.scope_write_forbidden"));
+    }
+    if let Some(scopes) = &param.open_api_scopes
+        && !scopes
+            .iter()
+            .all(|scope| identity.holds_open_api_scope(scope))
+    {
+        return Err(forbidden_error("error.mgt.app.scope_subset_forbidden"));
+    }
+    if let Some(organization_ids) = &param.open_api_organization_ids
+        && !organization_ids.iter().all(|organization_id| {
+            identity
+                .open_api_organization_ids
+                .iter()
+                .any(|owned| owned == organization_id)
+        })
+    {
+        return Err(forbidden_error("error.mgt.app.scope_subset_forbidden"));
+    }
+    Ok(())
+}
+
 pub fn router() -> Router<AppState> {
     let mut router = router_without_app_list();
     router = router.route(&format!("{API_PREFIX}/app/list"), get(app_list));
@@ -1576,6 +1674,106 @@ mod tests {
             parsed.into_iter().collect::<Vec<_>>(),
             vec!["a".to_string(), "b".to_string()]
         );
+    }
+
+    #[test]
+    fn first_party_app_ids_follow_the_reserved_prefix() {
+        assert!(is_first_party_app("first-party-mgt"));
+        assert!(is_first_party_app("first-party-uc"));
+        assert!(is_first_party_app(" first-party-other "));
+        assert!(!is_first_party_app("app-1"));
+        assert!(!is_first_party_app("my-first-party-app"));
+    }
+
+    fn open_api_identity(scopes: &[&str], organizations: &[&str]) -> AdminIdentity {
+        AdminIdentity {
+            auth_type: Some("open_api".to_string()),
+            open_api_scopes: scopes.iter().map(|value| (*value).to_string()).collect(),
+            open_api_organization_ids: organizations
+                .iter()
+                .map(|value| (*value).to_string())
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn open_api_scope_write_requires_system_write_and_a_subset_of_caller_scopes() {
+        let scopes = std::collections::BTreeSet::from(["application:write".to_string()]);
+        let param = AppUpdateParam {
+            id: Some("app-1".to_string()),
+            open_api_scopes: Some(scopes.clone()),
+            ..Default::default()
+        };
+        let no_system = open_api_identity(&["application:write", "application:read"], &[]);
+        let error = enforce_open_api_app_update(&no_system, &param).unwrap_err();
+        assert_eq!(error.0.http_status(), 403);
+
+        let system_write = open_api_identity(
+            &["application:write", "system:write", "application:read"],
+            &[],
+        );
+        assert!(enforce_open_api_app_update(&system_write, &param).is_ok());
+
+        let narrower = open_api_identity(&["system:write", "application:read"], &[]);
+        let error = enforce_open_api_app_update(&narrower, &param).unwrap_err();
+        assert_eq!(error.0.http_status(), 403);
+        assert_eq!(
+            error.0.description(),
+            Messages::get0("error.mgt.app.scope_subset_forbidden")
+        );
+    }
+
+    #[test]
+    fn open_api_organization_and_logout_url_writes_require_system_write_and_owned_orgs() {
+        let org_param = AppUpdateParam {
+            id: Some("app-1".to_string()),
+            open_api_organization_ids: Some(std::collections::BTreeSet::from(
+                ["org-1".to_string()],
+            )),
+            ..Default::default()
+        };
+        let caller_without_org = open_api_identity(&["system:write"], &[]);
+        assert!(enforce_open_api_app_update(&caller_without_org, &org_param).is_err());
+        let caller_with_org = open_api_identity(&["system:write"], &["org-1"]);
+        assert!(enforce_open_api_app_update(&caller_with_org, &org_param).is_ok());
+
+        let url_param = AppUpdateParam {
+            id: Some("app-1".to_string()),
+            logout_notification_url: Some("https://app.example.com/logout".to_string()),
+            ..Default::default()
+        };
+        let read_only = open_api_identity(&["application:write", "application:read"], &[]);
+        assert!(enforce_open_api_app_update(&read_only, &url_param).is_err());
+        assert!(enforce_open_api_app_update(&caller_with_org, &url_param).is_ok());
+    }
+
+    #[test]
+    fn open_api_app_get_never_returns_the_client_secret() {
+        let mut result = crate::models::app::AppGetResult {
+            client_secret: Some("super-secret".to_string()),
+            ..Default::default()
+        };
+        let mgt_caller = AdminIdentity {
+            auth_type: Some("oidc".to_string()),
+            ..Default::default()
+        };
+        redact_client_secret_for_caller(&mut result, &mgt_caller);
+        assert_eq!(result.client_secret.as_deref(), Some("super-secret"));
+        let open_api = open_api_identity(&["application:read"], &[]);
+        redact_client_secret_for_caller(&mut result, &open_api);
+        assert!(result.client_secret.is_none());
+    }
+
+    #[test]
+    fn open_api_update_without_protected_fields_needs_no_system_write() {
+        let param = AppUpdateParam {
+            id: Some("app-1".to_string()),
+            name: Some("Renamed".to_string()),
+            ..Default::default()
+        };
+        let caller = open_api_identity(&["application:write"], &[]);
+        assert!(enforce_open_api_app_update(&caller, &param).is_ok());
     }
 
     #[test]

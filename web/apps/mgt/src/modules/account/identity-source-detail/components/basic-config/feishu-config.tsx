@@ -7,6 +7,7 @@ import { useCallback, useImperativeHandle } from 'react';
 import type React from 'react';
 
 import { BASIC_CONFIG_FROM_PARAM } from '../../constant';
+import { isUnchangedSecret } from '@/utils/secret';
 import type { BasicConfigInstance } from './index';
 import { IdentitySourceProvider } from '../../../identity-source-list/constant';
 
@@ -19,6 +20,7 @@ export interface FeiShuConfigProps {
 }
 
 export const FeiShuConfig = ({
+  configured = false,
   canManage = false,
   formRef,
   basicConfigRef,
@@ -30,6 +32,12 @@ export const FeiShuConfig = ({
   const configValidator = useCallback(async (): Promise<boolean> => {
     const current = formRef?.current;
     try {
+      if (
+        configured &&
+        isUnchangedSecret(current?.getFieldValue(BASIC_CONFIG_FROM_PARAM.appSecret))
+      ) {
+        return true;
+      }
       await current?.validateFields([
         BASIC_CONFIG_FROM_PARAM.appId,
         BASIC_CONFIG_FROM_PARAM.appSecret
@@ -83,15 +91,25 @@ export const FeiShuConfig = ({
       <ProFormText.Password
         name={BASIC_CONFIG_FROM_PARAM.appSecret}
         label={t('pages.account.identity_source_detail.common.app_secret')}
-        placeholder={t('pages.account.identity_source_detail.common.app_secret.placeholder')}
+        placeholder={
+          configured
+            ? t('common.secret.stored_placeholder')
+            : t('pages.account.identity_source_detail.common.app_secret.placeholder')
+        }
         extra={t('pages.account.identity_source_detail.basic_config.fei_shu.app_secret.extra')}
         fieldProps={{ autoComplete: 'new-password' }}
-        rules={[
-          {
-            required: true,
-            message: t('pages.account.identity_source_detail.common.app_secret.rule.0.message')
-          }
-        ]}
+        rules={
+          configured
+            ? []
+            : [
+                {
+                  required: true,
+                  message: t(
+                    'pages.account.identity_source_detail.common.app_secret.rule.0.message'
+                  )
+                }
+              ]
+        }
         addonWarpStyle={{ flexWrap: 'nowrap' }}
         addonAfter={
           canManage ? (

@@ -156,7 +156,7 @@ impl ApplicationService for OidcStandardApplicationService {
             redirect_uris: Vec::new(),
             grant_scopes: vec!["openid".to_string()],
             require_auth_consent: Some(false),
-            require_proof_key: Some(false),
+            require_proof_key: Some(true),
             token_endpoint_auth_signing_algorithm: Some("RS256".to_string()),
             authorization_code_time_to_live: Some(Duration::minutes(5)),
             device_code_time_to_live: Some(Duration::minutes(5)),
@@ -862,6 +862,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn save_config_defaults_omitted_require_proof_key_to_true() {
+        let repos = Arc::new(FakeRepos::default());
+        repos.seed_app("app-1");
+        let mut entity = full_oidc_po().entity;
+        entity.require_proof_key = Some(false);
+        repos
+            .oidc_entities
+            .lock()
+            .unwrap()
+            .insert("app-1".to_string(), entity);
+        let mut config = valid_config();
+        config.as_object_mut().unwrap().remove("requireProofKey");
+        service(repos.clone())
+            .save_config("app-1", config.as_object().unwrap().clone())
+            .await
+            .unwrap();
+        let entities = repos.oidc_entities.lock().unwrap();
+        assert_eq!(entities.get("app-1").unwrap().require_proof_key, Some(true));
+    }
+
+    #[tokio::test]
     async fn create_saves_defaults_and_oidc_jwk_certificate() {
         let repos = Arc::new(FakeRepos::default());
         let id = service(repos.clone())
@@ -900,7 +921,7 @@ mod tests {
         );
         assert_eq!(entity.grant_scopes, vec!["openid"]);
         assert_eq!(entity.require_auth_consent, Some(false));
-        assert_eq!(entity.require_proof_key, Some(false));
+        assert_eq!(entity.require_proof_key, Some(true));
         assert_eq!(
             entity.token_endpoint_auth_signing_algorithm.as_deref(),
             Some("RS256")

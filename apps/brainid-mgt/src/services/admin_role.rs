@@ -4,6 +4,7 @@ use brainid_core::security::admin_rbac::{
     ADMIN_PERMISSION_GROUPS, ADMIN_PERMISSION_WILDCARD, ADMIN_PERMISSIONS, SUPER_ADMIN_ROLE_CODE,
     SUPER_ADMIN_ROLE_ID, is_known_permission, load_admin_authorization,
 };
+use brainid_support::constant::DEFAULT_ADMIN_USERNAME;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::repository::page::{Page, PageModel, Pagination};
@@ -105,6 +106,90 @@ fn super_admin_action_forbidden() -> BrainIdException {
 
 fn super_admin_assignment_forbidden() -> BrainIdException {
     BrainIdException::with_status(Messages::get0("error.mgt.authorization.forbidden"), 403)
+}
+
+fn permission_escalation_forbidden() -> BrainIdException {
+    BrainIdException::with_status(
+        Messages::get0("error.mgt.admin_role.permission_escalation_forbidden"),
+        403,
+    )
+}
+
+/// Returns whether a caller may grant or manage every permission in `required`.
+pub fn caller_covers_permissions(
+    caller_is_super_admin: bool,
+    caller_permissions: &[String],
+    required: &[String],
+) -> bool {
+    caller_is_super_admin
+        || required.iter().all(|permission| {
+            caller_permissions
+                .iter()
+                .any(|granted| granted == ADMIN_PERMISSION_WILDCARD || granted == permission)
+        })
+}
+
+async fn ensure_caller_covers_role_permissions(
+    pool: &PgPool,
+    role_ids: &[String],
+    caller_is_super_admin: bool,
+    caller_permissions: &[String],
+) -> AdminRoleOutcome<()> {
+    if caller_is_super_admin || role_ids.is_empty() {
+        return Ok(());
+    }
+    let rows = sqlx::query(
+        "SELECT p.permission_code FROM brainid_admin_role_permissions p INNER JOIN brainid_admin_roles r ON r.id_ = p.role_id WHERE p.role_id = ANY($1) AND (r.is_deleted IS NULL OR r.is_deleted = FALSE)",
+    )
+    .bind(role_ids)
+    .fetch_all(pool)
+    .await?;
+    let mut required = Vec::new();
+    for row in rows {
+        let permission: String = row.try_get("permission_code")?;
+        required.push(permission);
+    }
+    if !caller_covers_permissions(caller_is_super_admin, caller_permissions, &required) {
+        return Err(permission_escalation_forbidden().into());
+    }
+    Ok(())
+}
+
+/// Rejects management actions on an administrator who outranks the caller or is the
+/// built-in root super administrator.
+pub async fn ensure_target_administrator_manageable(
+    pool: &PgPool,
+    target_user_id: &str,
+    caller_is_super_admin: bool,
+    caller_permissions: &[String],
+) -> AdminRoleOutcome<()> {
+    if caller_is_super_admin {
+        return Ok(());
+    }
+    let username: Option<String> = sqlx::query_scalar(
+        "SELECT username_ FROM brainid_user WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
+    )
+    .bind(target_user_id)
+    .fetch_optional(pool)
+    .await?
+    .flatten();
+    if username
+        .as_deref()
+        .is_some_and(|name| name.eq_ignore_ascii_case(DEFAULT_ADMIN_USERNAME))
+    {
+        return Err(permission_escalation_forbidden().into());
+    }
+    let authorization = load_admin_authorization(pool, target_user_id).await?;
+    if authorization.is_super_admin()
+        || !caller_covers_permissions(
+            caller_is_super_admin,
+            caller_permissions,
+            &authorization.permissions,
+        )
+    {
+        return Err(permission_escalation_forbidden().into());
+    }
+    Ok(())
 }
 
 fn total_pages(total: i64, page_size: i32) -> i32 {
@@ -313,6 +398,7 @@ pub async fn resolve_initial_admin_role_ids(
     pool: &PgPool,
     role_ids: Option<&[String]>,
     caller_is_super_admin: bool,
+    caller_permissions: &[String],
 ) -> AdminRoleOutcome<Vec<String>> {
     if !caller_is_super_admin && role_ids.is_none() {
         return Err(constraint_violation(&[Messages::get0(
@@ -323,6 +409,13 @@ pub async fn resolve_initial_admin_role_ids(
     let role_ids = resolve_initial_role_ids(role_ids)?;
     ensure_super_admin_assignment_allowed(pool, &role_ids, caller_is_super_admin).await?;
     validate_role_ids_exist(pool, &role_ids).await?;
+    ensure_caller_covers_role_permissions(
+        pool,
+        &role_ids,
+        caller_is_super_admin,
+        caller_permissions,
+    )
+    .await?;
     Ok(role_ids)
 }
 
@@ -369,9 +462,9 @@ pub async fn assign_admin_roles(
     pool: &PgPool,
     param: &AdministratorAssignRolesParam,
     caller_is_super_admin: bool,
+    caller_permissions: &[String],
 ) -> AdminRoleOutcome<()> {
     let (user_id, role_ids) = validate_assign_roles_param(param)?;
-    ensure_super_admin_assignment_allowed(pool, &role_ids, caller_is_super_admin).await?;
     let user_id = user_id.as_str();
     let is_admin: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM brainid_user WHERE id_ = $1 AND user_type = 'admin' AND (is_deleted IS NULL OR is_deleted = FALSE))",
@@ -386,7 +479,22 @@ pub async fn assign_admin_roles(
         )
         .into());
     }
+    ensure_super_admin_assignment_allowed(pool, &role_ids, caller_is_super_admin).await?;
     validate_role_ids_exist(pool, &role_ids).await?;
+    ensure_target_administrator_manageable(
+        pool,
+        user_id,
+        caller_is_super_admin,
+        caller_permissions,
+    )
+    .await?;
+    ensure_caller_covers_role_permissions(
+        pool,
+        &role_ids,
+        caller_is_super_admin,
+        caller_permissions,
+    )
+    .await?;
     let mut tx = pool.begin().await?;
     replace_admin_roles_tx(&mut tx, user_id, &role_ids).await?;
     tx.commit().await?;
@@ -501,8 +609,17 @@ pub async fn create_role(
     pool: &PgPool,
     actor: &str,
     param: &AdminRoleCreateParam,
+    caller_is_super_admin: bool,
+    caller_permissions: &[String],
 ) -> AdminRoleOutcome<AdminRoleResult> {
     let validated = validate_role_create(param)?;
+    if !caller_covers_permissions(
+        caller_is_super_admin,
+        caller_permissions,
+        &validated.permissions,
+    ) {
+        return Err(permission_escalation_forbidden().into());
+    }
     let code = validated.code.unwrap_or_default();
     let mut tx = pool.begin().await?;
     let exists: bool =
@@ -552,10 +669,17 @@ pub async fn update_role(
     actor: &str,
     id: &str,
     param: &AdminRoleUpdateParam,
+    caller_is_super_admin: bool,
+    caller_permissions: &[String],
 ) -> AdminRoleOutcome<AdminRoleResult> {
     let Some(role) = load_role_row(pool, id).await? else {
         return Err(role_not_found().into());
     };
+    if !caller_is_super_admin
+        && !caller_covers_permissions(false, caller_permissions, &role.permissions)
+    {
+        return Err(permission_escalation_forbidden().into());
+    }
     let mut effective = param.clone();
     if effective.description.is_none() {
         effective.description = role.description.clone();
@@ -564,6 +688,13 @@ pub async fn update_role(
         effective.permission_codes = Some(role.permissions.clone());
     }
     let validated = validate_role_update(&role.id, &role.code, role.builtin, &effective)?;
+    if !caller_covers_permissions(
+        caller_is_super_admin,
+        caller_permissions,
+        &validated.permissions,
+    ) {
+        return Err(permission_escalation_forbidden().into());
+    }
     let mut tx = pool.begin().await?;
     sqlx::query(
         "UPDATE brainid_admin_roles SET name_ = $1, description = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE id_ = $4",
@@ -592,7 +723,12 @@ pub async fn update_role(
     get_role(pool, id).await
 }
 
-pub async fn delete_role(pool: &PgPool, id: &str) -> AdminRoleOutcome<()> {
+pub async fn delete_role(
+    pool: &PgPool,
+    id: &str,
+    caller_is_super_admin: bool,
+    caller_permissions: &[String],
+) -> AdminRoleOutcome<()> {
     let Some(role) = load_role_row(pool, id).await? else {
         return Err(role_not_found().into());
     };
@@ -602,6 +738,11 @@ pub async fn delete_role(pool: &PgPool, id: &str) -> AdminRoleOutcome<()> {
             400,
         )
         .into());
+    }
+    if !caller_is_super_admin
+        && !caller_covers_permissions(false, caller_permissions, &role.permissions)
+    {
+        return Err(permission_escalation_forbidden().into());
     }
     let assigned: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM brainid_admin_user_roles WHERE role_id = $1)",
@@ -628,12 +769,19 @@ pub async fn set_role_enabled(
     actor: &str,
     id: &str,
     enabled: bool,
+    caller_is_super_admin: bool,
+    caller_permissions: &[String],
 ) -> AdminRoleOutcome<()> {
     let Some(role) = load_role_row(pool, id).await? else {
         return Err(role_not_found().into());
     };
     if role.is_super_admin() {
         return Err(super_admin_action_forbidden().into());
+    }
+    if !caller_is_super_admin
+        && !caller_covers_permissions(false, caller_permissions, &role.permissions)
+    {
+        return Err(permission_escalation_forbidden().into());
     }
     sqlx::query(
         "UPDATE brainid_admin_roles SET is_enabled = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE id_ = $1",
@@ -929,7 +1077,7 @@ mod tests {
             .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
             .unwrap();
 
-        let omitted = resolve_initial_admin_role_ids(&pool, None, false)
+        let omitted = resolve_initial_admin_role_ids(&pool, None, false, &[])
             .await
             .unwrap_err();
         let AdminRoleError::Domain(omitted) = omitted else {
@@ -945,7 +1093,7 @@ mod tests {
         );
 
         let explicit_ids = vec![format!(" {SUPER_ADMIN_ROLE_ID} ")];
-        let explicit = resolve_initial_admin_role_ids(&pool, Some(&explicit_ids), false)
+        let explicit = resolve_initial_admin_role_ids(&pool, Some(&explicit_ids), false, &[])
             .await
             .unwrap_err();
         let AdminRoleError::Domain(explicit) = explicit else {
@@ -957,5 +1105,26 @@ mod tests {
             resolve_initial_role_ids(None).unwrap(),
             vec![SUPER_ADMIN_ROLE_ID.to_string()]
         );
+    }
+
+    #[test]
+    fn caller_only_covers_permissions_it_holds() {
+        let held = vec!["app:view".to_string(), "audit:view".to_string()];
+        assert!(caller_covers_permissions(
+            false,
+            &held,
+            &["app:view".to_string()]
+        ));
+        assert!(!caller_covers_permissions(
+            false,
+            &held,
+            &["system:write".to_string()]
+        ));
+        assert!(!caller_covers_permissions(false, &held, &["*".to_string()]));
+        assert!(caller_covers_permissions(
+            true,
+            &held,
+            &["system:write".to_string()]
+        ));
     }
 }

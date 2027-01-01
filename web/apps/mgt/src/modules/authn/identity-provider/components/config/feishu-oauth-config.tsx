@@ -18,13 +18,15 @@ export const FeiShuOAuthConfig = ({ isCreate }: ProviderOAuthConfigProps): React
         placeholder={t('pages.authn.identity_provider.config.ding_talk_oauth.app_id.placeholder')}
       />
       <ProFormText.Password
-        rules={[{ required: true }]}
+        rules={isCreate ? [{ required: true }] : []}
         name={['config', 'appSecret']}
         label="AppSecret"
         extra={t('pages.authn.identity_provider.config.feishu_scan_code.app_id.extra')}
-        placeholder={t(
-          'pages.authn.identity_provider.config.ding_talk_oauth.app_secret.placeholder'
-        )}
+        placeholder={
+          isCreate
+            ? t('pages.authn.identity_provider.config.ding_talk_oauth.app_secret.placeholder')
+            : t('common.secret.stored_placeholder')
+        }
         fieldProps={{ autoComplete: 'off' }}
       />
       {!isCreate && <CallbackUrl />}

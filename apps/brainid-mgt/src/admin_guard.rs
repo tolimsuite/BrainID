@@ -24,6 +24,10 @@ pub struct AdminIdentity {
     pub auth_type: Option<String>,
     pub roles: Vec<AdminRoleGrant>,
     pub permissions: Vec<String>,
+    /// Scopes granted to the calling application when the request arrives through Open-API.
+    pub open_api_scopes: Vec<String>,
+    /// Organization restrictions of the calling application when the request arrives through Open-API.
+    pub open_api_organization_ids: Vec<String>,
 }
 
 impl AdminIdentity {
@@ -35,6 +39,24 @@ impl AdminIdentity {
 
     pub fn is_super_admin(&self) -> bool {
         self.has_permission(admin_rbac::ADMIN_PERMISSION_WILDCARD)
+    }
+
+    /// Returns whether this caller is an Open-API application identity rather than an MGT session.
+    pub fn is_open_api(&self) -> bool {
+        self.auth_type.as_deref() == Some("open_api")
+    }
+
+    /// A super administrator covers every permission; other callers only cover permissions
+    /// they already hold themselves.
+    pub fn covers_permissions(&self, required: &[String]) -> bool {
+        self.is_super_admin()
+            || required
+                .iter()
+                .all(|permission| self.has_permission(permission))
+    }
+
+    pub fn holds_open_api_scope(&self, scope: &str) -> bool {
+        self.open_api_scopes.iter().any(|granted| granted == scope)
     }
 }
 
@@ -223,6 +245,8 @@ pub fn admin_identity_from_context(context: &Value, session_id: &str) -> Option<
         auth_type,
         roles: Vec::new(),
         permissions: Vec::new(),
+        open_api_scopes: Vec::new(),
+        open_api_organization_ids: Vec::new(),
     })
 }
 
@@ -255,7 +279,7 @@ pub fn session_expired(entries: &HashMap<String, String>, now_millis: i64) -> bo
 enum SessionState {
     Missing,
     Existing,
-    Admin(AdminIdentity),
+    Admin(Box<AdminIdentity>),
 }
 
 fn security_context_value(value: &Value) -> Option<Value> {
@@ -292,7 +316,7 @@ async fn session_state(state: &AppState, headers: &header::HeaderMap) -> Session
         return SessionState::Existing;
     };
     match admin_identity_from_context(&context, &session_id) {
-        Some(identity) => SessionState::Admin(identity),
+        Some(identity) => SessionState::Admin(Box::new(identity)),
         None => SessionState::Existing,
     }
 }
@@ -383,7 +407,7 @@ pub async fn require_admin(
                     return forbidden_response();
                 }
             }
-            request.extensions_mut().insert(identity);
+            request.extensions_mut().insert(*identity);
             next.run(request).await
         }
         SessionState::Existing => existing_session_unauthorized_response(),

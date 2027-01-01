@@ -28,6 +28,7 @@ import {
 } from './service';
 import useStyle from './style';
 import { getPageQuery } from '@/utils';
+import { omitUnchangedSecrets } from '@/utils/secret';
 
 const prefixCls = 'identity_provider-list';
 
@@ -285,7 +286,10 @@ const IdentityProviderList = ({ category }: IdentityProviderListProps): ReactEle
               type: values.type as string,
               remark: values.remark,
               displayed: values.displayed,
-              config: values.config as unknown as IdpUpdateParam['config']
+              config: omitUnchangedSecrets(
+                (values.config ?? {}) as Record<string, unknown>,
+                ['appSecret']
+              ) as unknown as IdpUpdateParam['config']
             });
             if (success) {
               void message.success(t('app.operation_success'));

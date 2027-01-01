@@ -17,6 +17,7 @@
  * Get social identity providers
  */
 export interface IdentityProviderResult {
+    'hasSecret'?: boolean;
     'config'?: object;
     'displayed'?: boolean;
     'id'?: string;

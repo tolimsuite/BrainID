@@ -17,6 +17,7 @@
  * Mail provider configuration response
  */
 export interface EmailProviderConfigResult {
+    'hasSecret'?: boolean;
     'config'?: string;
     'desc'?: string;
     'enabled'?: boolean;

@@ -232,6 +232,7 @@ async fn administrator_create(
         &state.pool,
         param.role_ids.as_deref(),
         identity.is_super_admin(),
+        &identity.permissions,
     )
     .await?;
     let mut tx = state.pool.begin().await?;
@@ -257,7 +258,13 @@ async fn administrator_assign_roles(
     Extension(identity): Extension<AdminIdentity>,
     Json(param): Json<AdministratorAssignRolesParam>,
 ) -> ApiResult<Response> {
-    admin_role_svc::assign_admin_roles(&state.pool, &param, identity.is_super_admin()).await?;
+    admin_role_svc::assign_admin_roles(
+        &state.pool,
+        &param,
+        identity.is_super_admin(),
+        &identity.permissions,
+    )
+    .await?;
     Ok(ok_response(true))
 }
 
@@ -276,6 +283,13 @@ async fn administrator_update(
             "error.mgt.administrator.not_found",
         ))));
     };
+    admin_role_svc::ensure_target_administrator_manageable(
+        &state.pool,
+        &id,
+        identity.is_super_admin(),
+        &identity.permissions,
+    )
+    .await?;
     let updated = svc::apply_administrator_update(&entity, &param)?;
     let actor = actor(&identity);
     sqlx::query(
@@ -306,6 +320,13 @@ async fn administrator_delete(
             "error.mgt.common.operation_failed",
         ))));
     };
+    admin_role_svc::ensure_target_administrator_manageable(
+        &state.pool,
+        &id,
+        identity.is_super_admin(),
+        &identity.permissions,
+    )
+    .await?;
     if entity
         .username
         .as_deref()
@@ -344,6 +365,13 @@ async fn administrator_set_status(
             "error.mgt.common.operation_failed",
         ))));
     };
+    admin_role_svc::ensure_target_administrator_manageable(
+        &state.pool,
+        id,
+        identity.is_super_admin(),
+        &identity.permissions,
+    )
+    .await?;
     if entity
         .username
         .as_deref()
@@ -517,6 +545,13 @@ async fn administrator_reset_password(
             "error.mgt.administrator.reset_password_failed_not_found",
         ))));
     };
+    admin_role_svc::ensure_target_administrator_manageable(
+        &state.pool,
+        &id,
+        identity.is_super_admin(),
+        &identity.permissions,
+    )
+    .await?;
     let stored = entity.password.as_deref().unwrap_or_default();
     if crate::password::Argon2PasswordEncoder.matches(&plain, stored) {
         return Err(ApiError(BrainIdException::new(Messages::get0(
@@ -858,6 +893,7 @@ mod tests {
                     role_ids: Some(vec![SUPER_ADMIN_ROLE_ID.to_string()]),
                 },
                 false,
+                &["security:administrator:manage".to_string()],
             )
             .await
             .expect_err("service-level non-super-admin super-admin assignment must fail");
@@ -1019,5 +1055,267 @@ mod tests {
             .expect("cleanup rbac test roles");
 
         outcome.expect("non-super-admin super-admin RBAC regression assertions failed");
+    }
+
+    async fn insert_role_permission(
+        pool: &sqlx::PgPool,
+        role_id: &str,
+        permission: &str,
+    ) -> Result<(), String> {
+        sqlx::query("INSERT INTO brainid_admin_role_permissions (id_, role_id, permission_code, create_time, update_time) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (role_id, permission_code) DO NOTHING")
+            .bind(uuid::Uuid::new_v4().to_string())
+            .bind(role_id)
+            .bind(permission)
+            .execute(pool)
+            .await
+            .map_err(|error| format!("insert role permission: {error}"))?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn non_super_admin_cannot_manage_super_admin_or_grant_unheld_permissions() {
+        use brainid_core::security::admin_rbac::SUPER_ADMIN_ROLE_ID;
+
+        let Some(pool) = rbac_test_pool().await else {
+            return;
+        };
+        let state = rbac_test_state(&pool).await;
+        let non_super = admin_caller(&["security:administrator:manage"]);
+        let open_api_caller = AdminIdentity {
+            auth_type: Some("open_api".to_string()),
+            ..Default::default()
+        };
+        let unique = uuid::Uuid::new_v4().simple().to_string();
+        let role_limited = format!("role_lim_{}", uuid::Uuid::new_v4().simple());
+        let role_broad = format!("role_brd_{}", uuid::Uuid::new_v4().simple());
+        let role_ids = vec![role_limited.clone(), role_broad.clone()];
+        let user_ids: Vec<String> = (0..5)
+            .map(|_| format!("user_{}", uuid::Uuid::new_v4().simple()))
+            .collect();
+        let usernames: Vec<String> = (0..5)
+            .map(|index| format!("mgt_guard_{}_{}", index, &unique[..12]))
+            .collect();
+
+        let outcome: Result<(), String> = async {
+            insert_rbac_role(
+                &pool,
+                &role_limited,
+                &format!("mgt_lim_{unique}"),
+                &format!("Limited {unique}"),
+            )
+            .await?;
+            insert_rbac_role(
+                &pool,
+                &role_broad,
+                &format!("mgt_brd_{unique}"),
+                &format!("Broad {unique}"),
+            )
+            .await?;
+            insert_role_permission(&pool, &role_limited, "security:administrator:manage").await?;
+            insert_role_permission(&pool, &role_broad, "app:manage").await?;
+
+            // target_super holds the built-in super admin role.
+            insert_rbac_user(&pool, &user_ids[0], &usernames[0], "admin").await?;
+            grant_rbac_role(&pool, &user_ids[0], SUPER_ADMIN_ROLE_ID).await?;
+            // target_delegated holds a broader role than the caller.
+            insert_rbac_user(&pool, &user_ids[1], &usernames[1], "admin").await?;
+            grant_rbac_role(&pool, &user_ids[1], &role_broad).await?;
+            // target_normal holds only the caller's own permission set.
+            insert_rbac_user(&pool, &user_ids[2], &usernames[2], "admin").await?;
+            grant_rbac_role(&pool, &user_ids[2], &role_limited).await?;
+            // directory users for promotion attempts.
+            insert_rbac_user(&pool, &user_ids[3], &usernames[3], "user").await?;
+            insert_rbac_user(&pool, &user_ids[4], &usernames[4], "user").await?;
+
+            // 1. Reset password of built-in super admin is rejected for delegated admins.
+            let super_reset = administrator_reset_password(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorResetPasswordParam {
+                    id: Some(user_ids[0].clone()),
+                    password: Some("TakenOver#123".to_string()),
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("non-super admin must not reset the built-in super admin");
+            check(
+                super_reset.0.http_status() == 403,
+                format!(
+                    "expected 403 resetting super admin, got {}",
+                    super_reset.0.http_status()
+                ),
+            )?;
+
+            // 2. Updating the built-in super admin profile is rejected too.
+            let super_update = administrator_update(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorUpdateParam {
+                    id: Some(user_ids[0].clone()),
+                    full_name: Some("Hijacked".to_string()),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("non-super admin must not update the built-in super admin");
+            check(super_update.0.http_status() == 403, "update super admin must be 403")?;
+
+            // 3. Real built-in account (DEFAULT_ADMIN_USERNAME), when present, is protected.
+            let default_admin_id: Option<String> = sqlx::query_scalar(
+                "SELECT id_ FROM brainid_user WHERE username_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
+            )
+            .bind(brainid_support::constant::DEFAULT_ADMIN_USERNAME)
+            .fetch_optional(&pool)
+            .await
+            .map_err(|error| error.to_string())?;
+            if let Some(default_id) = default_admin_id {
+                let default_reset = administrator_reset_password(
+                    State(state.clone()),
+                    Extension(non_super.clone()),
+                    Json(AdministratorResetPasswordParam {
+                        id: Some(default_id),
+                        password: Some("TakenOver#123".to_string()),
+                    }),
+                )
+                .await
+                .map(|_| ())
+                .expect_err("non-super admin must not reset the built-in root account");
+                check(default_reset.0.http_status() == 403, "built-in root reset must be 403")?;
+            }
+
+            // 4. A broader admin cannot be managed by a narrower caller.
+            let broader_reset = administrator_reset_password(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorResetPasswordParam {
+                    id: Some(user_ids[1].clone()),
+                    password: Some("TakenOver#123".to_string()),
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("non-super admin must not reset a broader admin");
+            check(broader_reset.0.http_status() == 403, "broader admin reset must be 403")?;
+
+            // 5. Open-API identities hold no RBAC permissions, so they cannot reset admins.
+            let open_api_reset = administrator_reset_password(
+                State(state.clone()),
+                Extension(open_api_caller.clone()),
+                Json(AdministratorResetPasswordParam {
+                    id: Some(user_ids[2].clone()),
+                    password: Some("TakenOver#123".to_string()),
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("open-api identity must not reset admins");
+            check(open_api_reset.0.http_status() == 403, "open-api admin reset must be 403")?;
+
+            // 6. Creating a custom role with permissions the caller does not hold is rejected.
+            let escalation_role = admin_role_svc::create_role(
+                &pool,
+                "test",
+                &crate::models::admin_role::AdminRoleCreateParam {
+                    name: Some("Escalated".to_string()),
+                    code: Some(format!("mgt_esc_{unique}")),
+                    description: None,
+                    permission_codes: Some(vec!["app:manage".to_string()]),
+                },
+                false,
+                &non_super.permissions,
+            )
+            .await
+            .map(|_| ())
+            .expect_err("non-super admin must not create a role with unheld permissions");
+            let admin_role_svc::AdminRoleError::Domain(escalation_role) = escalation_role else {
+                return Err("expected domain error for escalated role creation".to_string());
+            };
+            check(escalation_role.http_status() == 403, "escalated role creation must be 403")?;
+
+            // 7. Promoting a user with a role that exceeds the caller's permissions is rejected.
+            let promote_error = administrator_create(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorCreateParam {
+                    user_id: Some(user_ids[3].clone()),
+                    role_ids: Some(vec![role_broad.clone()]),
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("non-super admin must not grant a role with unheld permissions");
+            check(promote_error.0.http_status() == 403, "broad role promotion must be 403")?;
+            check(
+                user_type_of(&pool, &user_ids[3]).await? == "user",
+                "denied promotion must not promote the user",
+            )?;
+
+            // 8. A matching-permission role works for both role creation and promotion.
+            admin_role_svc::create_role(
+                &pool,
+                "test",
+                &crate::models::admin_role::AdminRoleCreateParam {
+                    name: Some("Scoped".to_string()),
+                    code: Some(format!("mgt_scp_{unique}")),
+                    description: None,
+                    permission_codes: Some(vec!["security:administrator:manage".to_string()]),
+                },
+                false,
+                &non_super.permissions,
+            )
+            .await
+            .map_err(|error| format!("scoped role creation failed: {error:?}"))?;
+            administrator_create(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorCreateParam {
+                    user_id: Some(user_ids[4].clone()),
+                    role_ids: Some(vec![role_limited.clone()]),
+                }),
+            )
+            .await
+            .map_err(|error| format!("scoped promotion failed: {:?}", error.0))?;
+            check(
+                user_type_of(&pool, &user_ids[4]).await? == "admin",
+                "scoped promotion must succeed",
+            )?;
+            Ok(())
+        }
+        .await;
+
+        sqlx::query("DELETE FROM brainid_admin_user_roles WHERE user_id = ANY($1)")
+            .bind(&user_ids)
+            .execute(&pool)
+            .await
+            .expect("cleanup admin user roles");
+        sqlx::query("DELETE FROM brainid_user WHERE id_ = ANY($1)")
+            .bind(&user_ids)
+            .execute(&pool)
+            .await
+            .expect("cleanup guard test users");
+        sqlx::query("DELETE FROM brainid_admin_role_permissions WHERE role_id = ANY($1)")
+            .bind(&role_ids)
+            .execute(&pool)
+            .await
+            .expect("cleanup role permissions");
+        sqlx::query("DELETE FROM brainid_admin_roles WHERE id_ = ANY($1)")
+            .bind(&role_ids)
+            .execute(&pool)
+            .await
+            .expect("cleanup guard test roles");
+        sqlx::query("DELETE FROM brainid_admin_roles WHERE code_ = $1")
+            .bind(format!("mgt_esc_{unique}"))
+            .execute(&pool)
+            .await
+            .expect("cleanup escalated role");
+        sqlx::query("DELETE FROM brainid_admin_roles WHERE code_ = $1")
+            .bind(format!("mgt_scp_{unique}"))
+            .execute(&pool)
+            .await
+            .expect("cleanup scoped role");
+
+        outcome.expect("administrator privilege-escalation guard assertions failed");
     }
 }

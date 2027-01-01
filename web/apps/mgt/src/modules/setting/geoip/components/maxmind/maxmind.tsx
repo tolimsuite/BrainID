@@ -8,13 +8,7 @@ export const MaxMind = (): ReactElement => {
     <ProFormText.Password
       name={['config', 'sessionKey']}
       label={t('pages.setting.geoip.maxmind.form_text.label')}
-      placeholder={t('pages.setting.geoip.maxmind.form_text.placeholder')}
-      rules={[
-        {
-          required: true,
-          message: t('pages.setting.geoip.maxmind.form_text.rule.0.message')
-        }
-      ]}
+      placeholder={t('common.secret.stored_placeholder')}
       fieldProps={{ autoComplete: 'new-password' }}
     />
   );

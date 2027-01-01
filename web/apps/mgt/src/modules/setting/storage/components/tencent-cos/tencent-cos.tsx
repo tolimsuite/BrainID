@@ -55,17 +55,7 @@ export const TencentCos = (): ReactElement => {
       <ProFormText.Password
         name={['config', 'secretKey']}
         label="SecretKey"
-        placeholder={t(
-          'pages.setting.storage_provider.provider.tencent_cos.secret_key.placeholder'
-        )}
-        rules={[
-          {
-            required: true,
-            message: t(
-              'pages.setting.storage_provider.provider.tencent_cos.secret_key.rule.0.message'
-            )
-          }
-        ]}
+        placeholder={t('common.secret.stored_placeholder')}
         fieldProps={{ autoComplete: 'off' }}
       />
       <ProFormText

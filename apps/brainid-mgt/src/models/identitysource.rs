@@ -14,6 +14,7 @@ pub struct IdentitySourceConfigGetResult {
     pub basic_config: Option<serde_json::Value>,
     pub strategy_config: Option<StrategyConfig>,
     pub job_config: Option<JobConfig>,
+    pub has_secret: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

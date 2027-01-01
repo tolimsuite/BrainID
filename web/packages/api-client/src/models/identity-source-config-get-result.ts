@@ -23,6 +23,7 @@ import type { StrategyConfig } from './strategy-config';
  * Get identity source configuration
  */
 export interface IdentitySourceConfigGetResult {
+        'hasSecret'?: boolean;
     'basicConfig'?: object;
     'configured'?: boolean;
     'id'?: string;

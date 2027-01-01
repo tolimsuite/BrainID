@@ -18,6 +18,7 @@ import type { ReactElement } from 'react';
 import type { SmsProviderSaveParam, TemplateConfig } from '@brainid/api-client';
 
 import { useAdministratorPermission } from '@/components/administrator-permission';
+import { SMS_SECRET_FIELDS, clearLoadedSecrets, omitUnchangedSecrets } from '@/utils/secret';
 
 import { Language, SmsProvider as SmsProviderEnum } from '../../constant';
 import type { SmsTemplateRow } from '../../data';
@@ -226,7 +227,10 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
           setEnabled(Boolean(result?.enabled));
           if (result?.enabled) {
             form.setFieldsValue({
-              ...(result.config as unknown as Record<string, unknown>),
+              ...clearLoadedSecrets(
+                result.config as unknown as Record<string, unknown>,
+                SMS_SECRET_FIELDS
+              ),
               provider: result.provider
             });
             setProvider(result.provider ?? defaultProvider);
@@ -328,7 +332,10 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
                     const result = await getSmsProviderConfig();
                     if (result?.enabled && result.provider === changed.provider) {
                       form.setFieldsValue({
-                        ...(result.config as unknown as Record<string, unknown>),
+                        ...clearLoadedSecrets(
+                          result.config as unknown as Record<string, unknown>,
+                          SMS_SECRET_FIELDS
+                        ),
                         provider: result.provider
                       });
                       setLanguage(result.language ?? Language.ZH);
@@ -378,7 +385,10 @@ export const SmsProvider = ({ visible }: SmsProviderProps): ReactElement => {
               try {
                 const { success } = await saveSmsProviderConfig({
                   provider: values.provider as SmsProviderSaveParam['provider'],
-                  config: values as unknown as SmsProviderSaveParam['config'],
+                  config: omitUnchangedSecrets(
+                    values,
+                    SMS_SECRET_FIELDS
+                  ) as unknown as SmsProviderSaveParam['config'],
                   templates,
                   language: language as SmsProviderSaveParam['language']
                 });

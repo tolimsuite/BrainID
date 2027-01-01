@@ -178,6 +178,7 @@ export const OidcProtocolConfig = ({ app }: OidcProtocolConfigProps): ReactEleme
                         'pages.app.config.detail.protocol_config.oidc.require_proof_key'
                       )}
                       name="requireProofKey"
+                      initialValue={true}
                       extra={t(
                         'pages.app.config.detail.protocol_config.oidc.require_proof_key.extra'
                       )}

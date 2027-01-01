@@ -11,6 +11,7 @@ pub mod oidc_client;
 pub mod otp;
 pub mod password;
 pub mod public_secret;
+pub mod rate_limit;
 pub mod repository;
 pub mod services;
 pub mod session_termination;

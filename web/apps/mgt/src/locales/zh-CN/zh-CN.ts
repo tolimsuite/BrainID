@@ -210,6 +210,7 @@ export default {
   'error.forbiddenDescription': '你没有访问该页面或执行此操作的权限。',
   'error.generalTitle': '页面出错了',
   'error.generalDescription': '页面渲染出现异常，请刷新或重新登录后再试。',
+  'common.secret.stored_placeholder': '已保存，留空或保持掩码表示不修改',
   'error.backToLogin': '重新登录',
   'error.backToHome': '返回首页'
 };

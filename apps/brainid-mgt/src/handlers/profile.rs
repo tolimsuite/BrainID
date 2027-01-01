@@ -501,42 +501,73 @@ async fn send_forget_password_otp_ignoring_throttle(
 
 async fn forget_password_code(
     State(state): State<AppState>,
+    client_ip: Option<Extension<crate::rate_limit::ResolvedClientIp>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Response> {
+    let ip = client_ip
+        .map(|Extension(client_ip)| client_ip.0)
+        .unwrap_or_default();
+    match crate::rate_limit::check_otp_send_rate_limit(&state.redis, &ip).await {
+        crate::rate_limit::OtpSendRateLimitOutcome::Limited { .. } => {
+            tracing::info!("{}", Messages::get0("log.mgt.rate_limit.otp_send_exceeded"));
+            return Err(ApiError(BrainIdException::with_status(
+                Messages::get0("error.mgt.rate_limit.otp_send_exceeded"),
+                429,
+            )));
+        }
+        crate::rate_limit::OtpSendRateLimitOutcome::Allowed
+        | crate::rate_limit::OtpSendRateLimitOutcome::Unavailable => {}
+    }
     let recipient = query
         .get("recipient")
         .map(String::as_str)
         .unwrap_or_default()
         .trim()
         .to_string();
-    if is_email_validate(&recipient) {
-        if find_admin_by_email(&state, &recipient).await?.is_some() {
-            send_forget_password_otp_ignoring_throttle(
-                &state,
-                &recipient,
-                MailType::ForgetPassword.code_str(),
-                MessageNoticeChannel::Mail,
+    let (admin_exists, otp_type, channel) = if is_email_validate(&recipient) {
+        (
+            find_admin_by_email(&state, &recipient).await?.is_some(),
+            MailType::ForgetPassword.code_str(),
+            MessageNoticeChannel::Mail,
+        )
+    } else if is_phone_validate(&recipient) {
+        (
+            find_admin_by_phone(&state, &recipient).await?.is_some(),
+            SmsType::ForgetPassword.code_str(),
+            MessageNoticeChannel::Sms,
+        )
+    } else {
+        return Err(ApiError(BrainIdException::with_status(
+            Messages::get0("error.mgt.user.valid_phone_or_email_required"),
+            400,
+        )));
+    };
+    if admin_exists {
+        // Send asynchronously so the response timing does not reveal whether the recipient is
+        // a registered administrator.
+        let state_for_send = state.clone();
+        let recipient_for_send = recipient.clone();
+        tokio::spawn(async move {
+            if let Err(error) = send_forget_password_otp_ignoring_throttle(
+                &state_for_send,
+                &recipient_for_send,
+                otp_type,
+                channel,
             )
-            .await?;
-        }
-        return Ok(ok_response(true));
+            .await
+            {
+                tracing::error!(
+                    error = %error.0.description(),
+                    "{}",
+                    Messages::get(
+                        "log.mgt.profile.forget_password_send_failed",
+                        &[error.0.description().to_string()]
+                    )
+                );
+            }
+        });
     }
-    if is_phone_validate(&recipient) {
-        if find_admin_by_phone(&state, &recipient).await?.is_some() {
-            send_forget_password_otp_ignoring_throttle(
-                &state,
-                &recipient,
-                SmsType::ForgetPassword.code_str(),
-                MessageNoticeChannel::Sms,
-            )
-            .await?;
-        }
-        return Ok(ok_response(true));
-    }
-    Err(ApiError(BrainIdException::with_status(
-        Messages::get0("error.mgt.user.valid_phone_or_email_required"),
-        400,
-    )))
+    Ok(ok_response(true))
 }
 
 async fn prepare_forget_password(
@@ -767,6 +798,9 @@ pub fn public_router() -> Router<AppState> {
             &format!("{API_PREFIX}/user/profile/forget_password"),
             put(forget_password),
         )
+        .layer(axum::middleware::from_fn(
+            crate::rate_limit::resolve_client_ip_middleware,
+        ))
 }
 
 #[cfg(test)]

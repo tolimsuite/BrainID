@@ -17,6 +17,9 @@ import { useAdministratorPermission } from '@/components/administrator-permissio
 import MaxMind from './components/maxmind';
 import { GeoIpProvider } from './constant';
 import { disableGeoIpConfig, getGeoIpConfig, saveGeoIpConfig } from './service';
+import { clearLoadedSecrets, omitUnchangedSecrets } from '@/utils/secret';
+
+const GEOIP_SECRET_FIELDS = ['sessionKey'] as const;
 
 const layout = {
   labelCol: {
@@ -47,7 +50,10 @@ interface GeoIpFormValues {
 function toFormValues(result: GeoIpProviderResult): GeoIpFormValues {
   return {
     provider: result.provider,
-    config: result.config as GeoIpFormValues['config']
+    config: clearLoadedSecrets(
+      result.config as Record<string, unknown> | undefined,
+      GEOIP_SECRET_FIELDS
+    ) as GeoIpFormValues['config']
   };
 }
 
@@ -131,7 +137,10 @@ export const GeoIp = (): ReactElement => {
                       ? await disableGeoIpConfig()
                       : await saveGeoIpConfig({
                           provider: values.provider as string,
-                          config: values.config as GeoIpProviderSaveParam['config']
+                          config: omitUnchangedSecrets(
+                            (values.config ?? {}) as Record<string, unknown>,
+                            GEOIP_SECRET_FIELDS
+                          ) as GeoIpProviderSaveParam['config']
                         });
                   if (success) {
                     const refreshed = await getGeoIpConfig();

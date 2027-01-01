@@ -16643,6 +16643,9 @@
         "type" : "object",
         "description" : "Mail provider configuration response",
         "properties" : {
+          "hasSecret" : {
+            "type" : "boolean"
+          },
           "config" : {
             "type" : "string"
           },
@@ -16765,6 +16768,9 @@
         "type" : "object",
         "description" : "Get geolocation provider configuration",
         "properties" : {
+          "hasSecret" : {
+            "type" : "boolean"
+          },
           "config" : {
             "$ref" : "#/components/schemas/GeoLocationConfig"
           },
@@ -17061,6 +17067,9 @@
         "type" : "object",
         "description" : "Get social identity providers",
         "properties" : {
+          "hasSecret" : {
+            "type" : "boolean"
+          },
           "config" : {
             "$ref" : "#/components/schemas/IdentityProviderConfig"
           },
@@ -17088,6 +17097,9 @@
         "type" : "object",
         "description" : "Get identity source configuration",
         "properties" : {
+          "hasSecret" : {
+            "type" : "boolean"
+          },
           "basicConfig" : {
             "type" : "object"
           },
@@ -19595,6 +19607,9 @@
         "type" : "object",
         "description" : "SMS provider configuration response",
         "properties" : {
+          "hasSecret" : {
+            "type" : "boolean"
+          },
           "config" : {
             "$ref" : "#/components/schemas/SmsProviderConfig"
           },
@@ -19760,6 +19775,9 @@
         "type" : "object",
         "description" : "Storage configuration response",
         "properties" : {
+          "hasSecret" : {
+            "type" : "boolean"
+          },
           "config" : {
             "$ref" : "#/components/schemas/Config"
           },

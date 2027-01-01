@@ -17,6 +17,7 @@ import type { ReactElement } from 'react';
 import type { EmailProviderConfigResult, MailProviderSaveParam } from '@brainid/api-client';
 
 import { useAdministratorPermission } from '@/components/administrator-permission';
+import { secretForSubmit } from '@/utils/secret';
 
 import { Language, MailProvider as MailProviderEnum } from '../../constant';
 import { disableMailProvider, getMailProviderConfig, saveMailProvider } from '../../service';
@@ -59,7 +60,7 @@ function toFormValues(result: EmailProviderConfigResult): MailProviderFormValues
     port: result.port,
     safetyType: result.safetyType,
     username: result.username,
-    secret: result.secret,
+    secret: undefined,
     language: result.language ?? Language.ZH
   };
 }
@@ -206,7 +207,7 @@ export const MailProvider = ({ visible }: MailProviderProps): ReactElement => {
                   port: values.port,
                   safetyType: values.safetyType as MailProviderSaveParam['safetyType'],
                   username: values.username,
-                  secret: values.secret,
+                  secret: secretForSubmit(values.secret),
                   language: values.language as MailProviderSaveParam['language']
                 });
                 if (success) {
@@ -364,13 +365,7 @@ export const MailProvider = ({ visible }: MailProviderProps): ReactElement => {
             <ProFormText.Password
               name="secret"
               label={t('pages.setting.message.mail_provider.provider.secret')}
-              rules={[
-                {
-                  required: true,
-                  message: t('pages.setting.message.mail_provider.provider.secret.placeholder')
-                }
-              ]}
-              placeholder={t('pages.setting.message.mail_provider.provider.secret.placeholder')}
+              placeholder={t('common.secret.stored_placeholder')}
               fieldProps={{
                 autoComplete: 'new-password',
                 iconRender: (value) => (value ? <EyeTwoTone /> : <EyeInvisibleOutlined />)
