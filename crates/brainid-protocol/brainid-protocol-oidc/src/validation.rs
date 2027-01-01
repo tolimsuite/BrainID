@@ -138,8 +138,10 @@ impl ImplicitRequestConverter {
             ));
         }
         let response_types: BTreeSet<String> = response_type.map(split_scope).unwrap_or_default();
-        if !response_types.contains(response_types::TOKEN)
-            && !response_types.contains(response_types::ID_TOKEN)
+        if response_types.is_empty()
+            || response_types
+                .iter()
+                .any(|value| value != response_types::TOKEN && value != response_types::ID_TOKEN)
         {
             return Err(implicit_converter_error(
                 UNSUPPORTED_RESPONSE_TYPE,
@@ -270,6 +272,29 @@ impl ImplicitRequestValidator {
         self.validate_scope(registered_client, request)?;
         self.validate_grant_type(registered_client, request)?;
         self.validate_response_mode(registered_client, request)?;
+        self.validate_nonce(registered_client, request)?;
+        Ok(())
+    }
+
+    fn validate_nonce(
+        &self,
+        registered_client: &RegisteredClient,
+        request: &ImplicitRequestToken,
+    ) -> Result<(), ImplicitAuthorizationError> {
+        if request
+            .response_types
+            .contains(crate::constants::response_types::ID_TOKEN)
+            && !request
+                .additional_parameter_str(params::NONCE)
+                .is_some_and(has_text)
+        {
+            return Err(implicit_request_error(
+                INVALID_REQUEST,
+                params::NONCE,
+                request,
+                registered_client,
+            ));
+        }
         Ok(())
     }
 
@@ -376,7 +401,6 @@ impl ImplicitRequestValidator {
     ) -> Result<(), ImplicitAuthorizationError> {
         if let Some(response_mode) = request.response_mode.as_deref()
             && response_mode != params::FRAGMENT
-            && response_mode != params::QUERY
         {
             return Err(implicit_request_error(
                 INVALID_REQUEST,
@@ -651,12 +675,50 @@ mod tests {
     }
 
     #[test]
-    fn implicit_validator_accepts_id_token_requests_without_nonce_like_legacy() {
+    fn implicit_validator_requires_nonce_when_id_token_is_requested() {
         let validator = ImplicitRequestValidator;
         let client = implicit_client();
         let mut request = implicit_request(None);
         request.additional_parameters.clear();
-        assert!(validator.validate(&client, &request).is_ok());
+        let error = validator.validate(&client, &request).unwrap_err();
+        assert_eq!(error.error_code(), INVALID_REQUEST);
+        let description = error.error.description.unwrap_or_default();
+        assert!(description.contains("nonce"), "{description}");
+
+        let token_only = ImplicitRequestToken::new(
+            "https://sso.example.com/oauth2/authorize",
+            "client-id",
+            PrincipalAuthentication::with_username("alice"),
+            Some("https://app.example.com/callback".into()),
+            Some("state".into()),
+            Some(BTreeSet::from(["openid".to_string()])),
+            BTreeSet::from(["token".to_string()]),
+            None,
+            Some(BTreeMap::new()),
+        );
+        assert!(validator.validate(&client, &token_only).is_ok());
+    }
+
+    #[test]
+    fn implicit_converter_rejects_hybrid_and_unknown_response_types() {
+        for response_type in ["code id_token", "code token", "id_token token unknown"] {
+            let parameters = RequestParameters::from_pairs([
+                ("response_type", response_type),
+                ("client_id", "client-id"),
+                ("redirect_uri", "https://app.example.com/callback"),
+                ("scope", "openid"),
+                ("nonce", "nonce-value"),
+            ]);
+            let error = ImplicitRequestConverter
+                .convert(
+                    &Method::GET,
+                    &parameters,
+                    "https://sso.example.com/oauth2/authorize",
+                    Some(PrincipalAuthentication::with_username("alice")),
+                )
+                .unwrap_err();
+            assert_eq!(error.error_code(), UNSUPPORTED_RESPONSE_TYPE);
+        }
     }
 
     #[test]
@@ -728,7 +790,7 @@ mod tests {
     }
 
     #[test]
-    fn implicit_validator_accepts_supported_response_modes() {
+    fn implicit_validator_accepts_fragment_and_rejects_query_response_modes() {
         let client = implicit_client();
         let validator = ImplicitRequestValidator;
         assert!(validator.validate(&client, &implicit_request(None)).is_ok());
@@ -737,14 +799,17 @@ mod tests {
                 .validate(&client, &implicit_request(Some("fragment")))
                 .is_ok()
         );
-        assert!(
-            validator
-                .validate(&client, &implicit_request(Some("query")))
-                .is_ok()
-        );
+        let query_error = validator
+            .validate(&client, &implicit_request(Some("query")))
+            .unwrap_err();
+        assert_eq!(query_error.error_code(), INVALID_REQUEST);
         let mut token_request = implicit_request(Some("query"));
         token_request.response_types = BTreeSet::from(["token".to_string()]);
-        assert!(validator.validate(&client, &token_request).is_ok());
+        let query_error = validator.validate(&client, &token_request).unwrap_err();
+        assert_eq!(query_error.error_code(), INVALID_REQUEST);
+        let mut token_fragment = token_request;
+        token_fragment.response_mode = Some("fragment".into());
+        assert!(validator.validate(&client, &token_fragment).is_ok());
         let error = validator
             .validate(&client, &implicit_request(Some("form_post")))
             .unwrap_err();

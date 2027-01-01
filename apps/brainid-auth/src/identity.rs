@@ -11,9 +11,10 @@ use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::repository::base::BaseEntity;
 use brainid_support::security::userdetails::UserType;
-use chrono::NaiveDateTime;
+use chrono::{NaiveDateTime, Utc};
 
 use crate::login_failure::{LoginFailureContext, LoginFailureRecorder};
+use crate::password::{DUMMY_PASSWORD_HASH, encode_blocking, matches_blocking};
 use crate::ports::PasswordEncoder;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -62,12 +63,66 @@ pub fn to_third_party_user(
     }
 }
 
-const DUMMY_PASSWORD_HASH: &str = "{argon2}$argon2id$v=19$m=16384,t=2,p=1$e/9WsFzHoWKGXLSVeqDZLw$ox1mAkXY+cBQ+47MHO6KG5FiI5IjJEjF/rAJGtmcqtk";
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PasswordGrantPolicyDecision {
+    pub allowed: bool,
+    pub mfa_required: bool,
+}
+
+#[async_trait]
+pub trait PasswordGrantPolicyEvaluator: Send + Sync {
+    async fn evaluate(
+        &self,
+        user_id: &str,
+        client_ip: Option<&str>,
+    ) -> Result<PasswordGrantPolicyDecision, BrainIdException>;
+}
+
+pub struct PgPasswordGrantPolicy {
+    pool: sqlx::PgPool,
+}
+
+impl PgPasswordGrantPolicy {
+    pub fn new(pool: sqlx::PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+#[async_trait]
+impl PasswordGrantPolicyEvaluator for PgPasswordGrantPolicy {
+    async fn evaluate(
+        &self,
+        user_id: &str,
+        client_ip: Option<&str>,
+    ) -> Result<PasswordGrantPolicyDecision, BrainIdException> {
+        let snapshot = crate::infra::load_policy_snapshot(&self.pool, user_id).await?;
+        let settings = crate::infra::load_all_settings_map(&self.pool)
+            .await
+            .unwrap_or_default();
+        let geo = client_ip.and_then(|ip| {
+            let setting = settings
+                .get(brainid_communal::geo::GEOIP_SETTING_NAME)
+                .map(String::as_str);
+            serde_json::from_value(brainid_communal::geo::geo_location_for_setting(ip, setting))
+                .ok()
+        });
+        let decision = crate::policy::AuthenticationPolicyEvaluator::new(&snapshot).evaluate(
+            user_id,
+            geo.as_ref(),
+            Utc::now(),
+        )?;
+        Ok(PasswordGrantPolicyDecision {
+            allowed: decision.allowed(),
+            mfa_required: decision.mfa_required(),
+        })
+    }
+}
 
 pub struct PasswordGrantAuthenticator {
     users: Arc<dyn SsoUserLookup>,
     encoder: Arc<dyn PasswordEncoder>,
     failure_recorder: Option<Arc<dyn LoginFailureRecorder>>,
+    policy: Option<Arc<dyn PasswordGrantPolicyEvaluator>>,
 }
 
 impl PasswordGrantAuthenticator {
@@ -76,12 +131,38 @@ impl PasswordGrantAuthenticator {
             users,
             encoder,
             failure_recorder: None,
+            policy: None,
         }
     }
 
     pub fn with_failure_recorder(mut self, recorder: Arc<dyn LoginFailureRecorder>) -> Self {
         self.failure_recorder = Some(recorder);
         self
+    }
+
+    pub fn with_policy(mut self, policy: Arc<dyn PasswordGrantPolicyEvaluator>) -> Self {
+        self.policy = Some(policy);
+        self
+    }
+
+    async fn upgrade_password_hash(&self, user_id: &str, password: &str, encoded: &str) {
+        if !self.encoder.needs_rehash(encoded) {
+            return;
+        }
+        match encode_blocking(self.encoder.clone(), password.to_string()).await {
+            Ok(new_hash) => {
+                if let Err(error) = self.users.update_password_hash(user_id, &new_hash).await {
+                    tracing::warn!(
+                        %error,
+                        "{}",
+                        Messages::get0("log.auth.password.rehash_failed")
+                    );
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "{}", Messages::get0("log.auth.password.rehash_failed"));
+            }
+        }
     }
 }
 
@@ -92,12 +173,30 @@ impl crate::oidc_http::OidcPasswordAuthenticator for PasswordGrantAuthenticator 
         username: &str,
         password: &str,
     ) -> Result<PrincipalAuthentication, PasswordAuthenticationError> {
-        let result = self.authenticate_password_inner(username, password).await;
+        self.authenticate_password_from(username, password, None)
+            .await
+    }
+
+    async fn authenticate_password_from(
+        &self,
+        username: &str,
+        password: &str,
+        client_ip: Option<&str>,
+    ) -> Result<PrincipalAuthentication, PasswordAuthenticationError> {
+        let result = self
+            .authenticate_password_inner(username, password, client_ip)
+            .await;
         if result.is_err()
             && let Some(recorder) = &self.failure_recorder
         {
             recorder
-                .record(username, LoginFailureContext::default())
+                .record(
+                    username,
+                    LoginFailureContext {
+                        client_ip: client_ip.map(str::to_string),
+                        ..Default::default()
+                    },
+                )
                 .await;
         }
         result
@@ -109,25 +208,26 @@ impl PasswordGrantAuthenticator {
         &self,
         username: &str,
         password: &str,
+        client_ip: Option<&str>,
     ) -> Result<PrincipalAuthentication, PasswordAuthenticationError> {
-        let user = self.users.find_user(username).await.map_err(|_| {
-            PasswordAuthenticationError::BadCredentials {
-                description: Messages::get0("error.uc.userdetail.invalid_credentials"),
-            }
-        })?;
+        let invalid_credentials = || PasswordAuthenticationError::BadCredentials {
+            description: Messages::get0("error.uc.userdetail.invalid_credentials"),
+        };
+        let user = self
+            .users
+            .find_user(username)
+            .await
+            .map_err(|_| invalid_credentials())?;
         let Some(user) = user else {
-            let _ = self.encoder.matches(password, DUMMY_PASSWORD_HASH);
-            return Err(PasswordAuthenticationError::BadCredentials {
-                description: Messages::get0("error.uc.userdetail.invalid_credentials"),
-            });
+            let _ = matches_blocking(
+                self.encoder.clone(),
+                password.to_string(),
+                DUMMY_PASSWORD_HASH.to_string(),
+            )
+            .await;
+            return Err(invalid_credentials());
         };
         let details = SsoUserDetails::from_user(&user, Vec::new());
-        let encoded_password = details
-            .password
-            .as_deref()
-            .filter(|value| !value.is_empty())
-            .unwrap_or(DUMMY_PASSWORD_HASH);
-        let password_matches = self.encoder.matches(password, encoded_password);
         if !details.enabled {
             return Err(PasswordAuthenticationError::AccountStatus {
                 description: Messages::get0("error.core.authentication.account_disabled"),
@@ -138,15 +238,63 @@ impl PasswordGrantAuthenticator {
                 description: Messages::get0("error.core.authentication.account_locked"),
             });
         }
+        let stored_password = details
+            .password
+            .as_deref()
+            .filter(|value| !value.trim().is_empty());
+        let password_matches = match stored_password {
+            Some(encoded) => {
+                matches_blocking(
+                    self.encoder.clone(),
+                    password.to_string(),
+                    encoded.to_string(),
+                )
+                .await
+            }
+            None => {
+                let _ = matches_blocking(
+                    self.encoder.clone(),
+                    password.to_string(),
+                    DUMMY_PASSWORD_HASH.to_string(),
+                )
+                .await;
+                false
+            }
+        };
         if !password_matches {
-            return Err(PasswordAuthenticationError::BadCredentials {
-                description: Messages::get0("error.uc.userdetail.invalid_credentials"),
-            });
+            return Err(invalid_credentials());
         }
         if details.need_change_password {
             return Err(PasswordAuthenticationError::AccountStatus {
                 description: Messages::get0("error.core.authentication.password_expired"),
             });
+        }
+        if let Some(encoded) = stored_password {
+            self.upgrade_password_hash(&details.id, password, encoded)
+                .await;
+        }
+        if let Some(policy) = &self.policy {
+            match policy.evaluate(&details.id, client_ip).await {
+                Ok(decision) if !decision.allowed => {
+                    return Err(PasswordAuthenticationError::AccountStatus {
+                        description: Messages::get0("error.auth.mfa.policy_denied"),
+                    });
+                }
+                Ok(decision) if decision.mfa_required => {
+                    return Err(PasswordAuthenticationError::AccountStatus {
+                        description: Messages::get0("error.auth.mfa.policy_denied"),
+                    });
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        "{}",
+                        Messages::get0("log.auth.password_grant.policy_evaluation_failed")
+                    );
+                    return Err(invalid_credentials());
+                }
+            }
         }
         let principal = UserPrincipal {
             id: details.id.clone(),
@@ -215,6 +363,14 @@ impl SsoUserDetails {
 #[async_trait]
 pub trait SsoUserLookup: Send + Sync {
     async fn find_user(&self, keyword: &str) -> Result<Option<UserEntity>, BrainIdException>;
+
+    async fn update_password_hash(
+        &self,
+        _user_id: &str,
+        _encoded_password: &str,
+    ) -> Result<(), BrainIdException> {
+        Ok(())
+    }
 }
 
 pub struct SsoUserDetailsService {
@@ -1038,7 +1194,244 @@ mod tests {
                 error,
                 PasswordAuthenticationError::AccountStatus { .. }
             ));
-            assert_eq!(calls.load(Ordering::SeqCst), 1);
+            assert_eq!(calls.load(Ordering::SeqCst), 0);
         }
+
+        calls.store(0, Ordering::SeqCst);
+        *lookup.user.lock().unwrap() = Some(UserEntity {
+            password: None,
+            ..base_user.clone()
+        });
+        let error = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password(
+            &authenticator,
+            "alice",
+            "secret",
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            PasswordAuthenticationError::BadCredentials { .. }
+        ));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    struct RecordingPolicy {
+        ip: Mutex<Option<String>>,
+        allowed: bool,
+        mfa_required: bool,
+        fail: bool,
+    }
+
+    #[async_trait]
+    impl PasswordGrantPolicyEvaluator for RecordingPolicy {
+        async fn evaluate(
+            &self,
+            _user_id: &str,
+            client_ip: Option<&str>,
+        ) -> Result<PasswordGrantPolicyDecision, BrainIdException> {
+            *self.ip.lock().unwrap() = client_ip.map(str::to_string);
+            if self.fail {
+                return Err(BrainIdException::new("policy snapshot unavailable"));
+            }
+            Ok(PasswordGrantPolicyDecision {
+                allowed: self.allowed,
+                mfa_required: self.mfa_required,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn password_grant_evaluates_the_authentication_policy_with_the_client_ip() {
+        let password = crate::password::Argon2PasswordEncoder
+            .encode("secret")
+            .unwrap();
+        let lookup = Arc::new(FakeLookup {
+            user: Mutex::new(Some(UserEntity {
+                base: BaseEntity {
+                    id: Some("user-1".into()),
+                    ..Default::default()
+                },
+                username: Some("alice".into()),
+                password: Some(password),
+                status: Some(brainid_communal::enums::UserStatus::Enabled),
+                ..Default::default()
+            })),
+        });
+        for (allowed, mfa_required, expect_status) in [
+            (false, false, true),
+            (true, true, true),
+            (true, false, false),
+        ] {
+            let policy = Arc::new(RecordingPolicy {
+                ip: Mutex::new(None),
+                allowed,
+                mfa_required,
+                fail: false,
+            });
+            let authenticator = PasswordGrantAuthenticator::new(
+                lookup.clone(),
+                Arc::new(crate::password::Argon2PasswordEncoder),
+            )
+            .with_policy(policy.clone());
+            let result = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password_from(
+                &authenticator,
+                "alice",
+                "secret",
+                Some("203.0.113.10"),
+            )
+            .await;
+            assert_eq!(result.is_err(), expect_status);
+            assert_eq!(policy.ip.lock().unwrap().as_deref(), Some("203.0.113.10"));
+            if expect_status {
+                assert!(matches!(
+                    result.unwrap_err(),
+                    PasswordAuthenticationError::AccountStatus { .. }
+                ));
+            }
+        }
+
+        let failing = Arc::new(RecordingPolicy {
+            ip: Mutex::new(None),
+            allowed: true,
+            mfa_required: false,
+            fail: true,
+        });
+        let authenticator = PasswordGrantAuthenticator::new(
+            lookup,
+            Arc::new(crate::password::Argon2PasswordEncoder),
+        )
+        .with_policy(failing);
+        let error = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password_from(
+            &authenticator,
+            "alice",
+            "secret",
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            PasswordAuthenticationError::BadCredentials { .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn password_grant_records_the_client_ip_on_failures() {
+        let password = crate::password::Argon2PasswordEncoder
+            .encode("secret")
+            .unwrap();
+        let lookup = Arc::new(FakeLookup {
+            user: Mutex::new(Some(UserEntity {
+                base: BaseEntity {
+                    id: Some("user-1".into()),
+                    ..Default::default()
+                },
+                username: Some("alice".into()),
+                password: Some(password),
+                ..Default::default()
+            })),
+        });
+        struct RecordingContext {
+            contexts: Mutex<Vec<LoginFailureContext>>,
+        }
+        #[async_trait]
+        impl LoginFailureRecorder for RecordingContext {
+            async fn record(&self, _keyword: &str, context: LoginFailureContext) {
+                self.contexts.lock().unwrap().push(context);
+            }
+        }
+        let recorder = Arc::new(RecordingContext {
+            contexts: Mutex::new(Vec::new()),
+        });
+        let authenticator = PasswordGrantAuthenticator::new(
+            lookup,
+            Arc::new(crate::password::Argon2PasswordEncoder),
+        )
+        .with_failure_recorder(recorder.clone());
+        let error = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password_from(
+            &authenticator,
+            "alice",
+            "wrong",
+            Some("198.51.100.7"),
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            PasswordAuthenticationError::BadCredentials { .. }
+        ));
+        let contexts = recorder.contexts.lock().unwrap();
+        assert_eq!(contexts.len(), 1);
+        assert_eq!(contexts[0].client_ip.as_deref(), Some("198.51.100.7"));
+    }
+
+    struct RehashLookup {
+        user: Mutex<Option<UserEntity>>,
+        updates: Mutex<Vec<String>>,
+    }
+
+    #[async_trait]
+    impl SsoUserLookup for RehashLookup {
+        async fn find_user(&self, _keyword: &str) -> Result<Option<UserEntity>, BrainIdException> {
+            Ok(self.user.lock().unwrap().clone())
+        }
+
+        async fn update_password_hash(
+            &self,
+            _user_id: &str,
+            encoded_password: &str,
+        ) -> Result<(), BrainIdException> {
+            self.updates
+                .lock()
+                .unwrap()
+                .push(encoded_password.to_string());
+            Ok(())
+        }
+    }
+
+    struct UpgradingEncoder;
+
+    impl PasswordEncoder for UpgradingEncoder {
+        fn matches(&self, raw_password: &str, encoded_password: &str) -> bool {
+            raw_password == "secret" && encoded_password == "legacy-hash"
+        }
+
+        fn encode(&self, raw_password: &str) -> Result<String, BrainIdException> {
+            Ok(format!("new-hash:{raw_password}"))
+        }
+
+        fn needs_rehash(&self, encoded_password: &str) -> bool {
+            encoded_password != "new-hash:secret"
+        }
+    }
+
+    #[tokio::test]
+    async fn password_grant_upgrades_legacy_hashes_after_successful_authentication() {
+        let lookup = Arc::new(RehashLookup {
+            user: Mutex::new(Some(UserEntity {
+                base: BaseEntity {
+                    id: Some("user-1".into()),
+                    ..Default::default()
+                },
+                username: Some("alice".into()),
+                password: Some("legacy-hash".into()),
+                ..Default::default()
+            })),
+            updates: Mutex::new(Vec::new()),
+        });
+        let authenticator =
+            PasswordGrantAuthenticator::new(lookup.clone(), Arc::new(UpgradingEncoder));
+        crate::oidc_http::OidcPasswordAuthenticator::authenticate_password(
+            &authenticator,
+            "alice",
+            "secret",
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            lookup.updates.lock().unwrap().as_slice(),
+            ["new-hash:secret".to_string()]
+        );
     }
 }

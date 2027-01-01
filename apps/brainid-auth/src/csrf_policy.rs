@@ -10,7 +10,6 @@ const IGNORED_ENDPOINTS: &[(&str, &[&str])] = &[
     ),
     (oidc::WELL_KNOWN_OPENID_CONFIGURATION, &["GET"]),
     (oidc::JWK_SET_ENDPOINT, &["GET"]),
-    (oidc::OIDC_LOGOUT_ENDPOINT, &["GET", "POST"]),
     (oidc::AUTHORIZATION_ENDPOINT, &["GET", "POST"]),
     (oidc::TOKEN_ENDPOINT, &["POST"]),
     (oidc::TOKEN_INTROSPECTION_ENDPOINT, &["POST"]),
@@ -62,11 +61,15 @@ mod tests {
                 format!("{BASE}/.well-known/openid-configuration"),
             ),
             (Method::GET, format!("{BASE}/jwks")),
-            (Method::GET, "/connect/logout".to_string()),
-            (Method::POST, "/connect/logout".to_string()),
         ] {
             assert!(ignored(&method, &path), "{method} {path}");
         }
+    }
+
+    #[test]
+    fn logout_endpoint_is_not_csrf_exempt_for_get_or_post() {
+        assert!(!ignored(&Method::GET, "/connect/logout"));
+        assert!(!ignored(&Method::POST, "/connect/logout"));
     }
 
     #[test]
@@ -98,6 +101,6 @@ mod tests {
     #[test]
     fn paths_outside_the_business_api_are_left_to_the_other_filter_chains() {
         assert!(ignored(&Method::POST, "/oauth2/token"));
-        assert!(ignored(&Method::POST, "/connect/logout"));
+        assert!(!ignored(&Method::POST, "/connect/logout"));
     }
 }

@@ -1217,24 +1217,26 @@ impl PasswordPolicy for PgPasswordPolicy {
             phone: user.phone.clone().unwrap_or_default(),
             email: user.email.clone().unwrap_or_default(),
         };
-        let weak_lib: Arc<dyn PasswordWeakLib + Send + Sync> =
-            Arc::new(DefaultPasswordWeakLib::new());
-        let manager = DefaultPasswordPolicyManager::new(
-            Arc::new(SnapshotUserRepository {
-                user: user_info.clone(),
-            }),
-            Arc::new(SnapshotHistoryRepository { history }),
-            Arc::new(SnapshotSettings::new(settings)),
-            weak_lib,
-            Arc::new(Argon2Matcher),
-        )
-        .map_err(core_error)?;
-        manager
-            .validate_for_user(&user_info, password)
-            .map_err(|error| {
-                let exception = core_error(error);
-                password_invalid(exception.description().to_string())
-            })
+        let password = password.to_string();
+        crate::password::run_password_hashing(move || {
+            let weak_lib: Arc<dyn PasswordWeakLib + Send + Sync> =
+                Arc::new(DefaultPasswordWeakLib::new());
+            let manager = DefaultPasswordPolicyManager::new(
+                Arc::new(SnapshotUserRepository {
+                    user: user_info.clone(),
+                }),
+                Arc::new(SnapshotHistoryRepository { history }),
+                Arc::new(SnapshotSettings::new(settings)),
+                weak_lib,
+                Arc::new(Argon2Matcher),
+            )?;
+            manager.validate_for_user(&user_info, &password)
+        })
+        .await?
+        .map_err(|error| {
+            let exception = core_error(error);
+            password_invalid(exception.description().to_string())
+        })
     }
 }
 
@@ -1660,6 +1662,22 @@ impl OtpPort for CoreOtpPort {
 impl SsoUserLookup for PgUserRepository {
     async fn find_user(&self, keyword: &str) -> Result<Option<UserEntity>, BrainIdException> {
         self.find_for_login(keyword).await
+    }
+
+    async fn update_password_hash(
+        &self,
+        user_id: &str,
+        encoded_password: &str,
+    ) -> Result<(), BrainIdException> {
+        sqlx::query(
+            "UPDATE brainid_user SET password_ = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1 AND COALESCE(is_deleted, false) = false",
+        )
+        .bind(user_id)
+        .bind(encoded_password)
+        .execute(&self.pool)
+        .await
+        .map_err(storage_error)?;
+        Ok(())
     }
 }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.14.0-refresh-token-rotation-default">
+        <sql>UPDATE ${brainid_table_prefix}app_oidc_config SET reuse_refresh_token = FALSE WHERE reuse_refresh_token IS NULL</sql>
+    </changeSet>
+</databaseChangeLog>

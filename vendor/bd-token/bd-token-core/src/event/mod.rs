@@ -535,6 +535,12 @@ impl Default for BdTokenEventBus {
     }
 }
 
+fn token_fingerprint(token: &str) -> String {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(token.as_bytes());
+    hex::encode(digest).chars().take(16).collect()
+}
+
 pub struct LoggingListener;
 
 #[async_trait]
@@ -542,7 +548,7 @@ impl BdTokenListener for LoggingListener {
     async fn on_login(&self, login_id: &str, token: &str, login_type: &str) {
         tracing::info!(
             login_id = %login_id,
-            token = %token,
+            token_fingerprint = %token_fingerprint(token),
             login_type = %login_type,
             "用户登录"
         );
@@ -551,7 +557,7 @@ impl BdTokenListener for LoggingListener {
     async fn on_logout(&self, login_id: &str, token: &str, login_type: &str) {
         tracing::info!(
             login_id = %login_id,
-            token = %token,
+            token_fingerprint = %token_fingerprint(token),
             login_type = %login_type,
             "用户登出"
         );
@@ -560,7 +566,7 @@ impl BdTokenListener for LoggingListener {
     async fn on_kick_out(&self, login_id: &str, token: &str, login_type: &str) {
         tracing::warn!(
             login_id = %login_id,
-            token = %token,
+            token_fingerprint = %token_fingerprint(token),
             login_type = %login_type,
             "用户被踢出下线"
         );
@@ -575,7 +581,7 @@ impl BdTokenListener for LoggingListener {
     ) {
         tracing::debug!(
             login_id = %login_id,
-            token = %token,
+            token_fingerprint = %token_fingerprint(token),
             login_type = %login_type,
             timeout_seconds = timeout_seconds,
             "Token 续期"
@@ -585,7 +591,7 @@ impl BdTokenListener for LoggingListener {
     async fn on_replaced(&self, login_id: &str, token: &str, login_type: &str) {
         tracing::warn!(
             login_id = %login_id,
-            token = %token,
+            token_fingerprint = %token_fingerprint(token),
             login_type = %login_type,
             "用户被顶下线"
         );
@@ -610,7 +616,7 @@ impl BdTokenListener for LoggingListener {
 
     async fn on_safe_verify(&self, token: &str, service: &str) {
         tracing::debug!(
-            token = %token,
+            token_fingerprint = %token_fingerprint(token),
             service = %service,
             "二级认证校验通过"
         );
@@ -668,5 +674,14 @@ mod tests {
         assert_eq!(event.event_type, BdTokenEventType::Login);
         assert_eq!(event.login_id, "user_123");
         assert_eq!(event.token, "token_abc");
+    }
+
+    #[test]
+    fn logging_listener_fingerprint_does_not_expose_the_token() {
+        let fingerprint = token_fingerprint("super-secret-token");
+        assert_eq!(fingerprint.len(), 16);
+        assert!(!fingerprint.contains("super-secret-token"));
+        assert_eq!(fingerprint, token_fingerprint("super-secret-token"));
+        assert_ne!(fingerprint, token_fingerprint("other-token"));
     }
 }

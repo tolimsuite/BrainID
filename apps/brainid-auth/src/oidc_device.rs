@@ -288,11 +288,21 @@ pub async fn device_authorization(
 ) -> Response {
     let params = RequestParameters::from_query(std::str::from_utf8(&body).unwrap_or(""));
     let authorization = oidc_http::authorization_header(&headers);
-    let client =
-        match oidc_http::authenticate_client_for_state(&state, authorization.as_deref(), &params) {
-            Ok(client) => client,
-            Err(error) => return oidc_http::client_auth_failure(&error),
-        };
+    let client_state = state.clone();
+    let client_params = params.clone();
+    let client = match tokio::task::spawn_blocking(move || {
+        oidc_http::authenticate_client_for_state(
+            &client_state,
+            authorization.as_deref(),
+            &client_params,
+        )
+    })
+    .await
+    {
+        Ok(Ok(client)) => client,
+        Ok(Err(error)) => return oidc_http::client_auth_failure(&error),
+        Err(_) => return oidc_http::internal_error_response(),
+    };
     let requested_scopes = match requested_scopes(&params) {
         Ok(scopes) => scopes,
         Err(error) => return oidc_http::oauth_error(&error),

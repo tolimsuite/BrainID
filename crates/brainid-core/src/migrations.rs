@@ -85,6 +85,10 @@ const MIGRATION_FILES: &[(&str, &str)] = &[
         "db/1.13.1-changelog.xml",
         include_str!("../../../migrations/db/1.13.1-changelog.xml"),
     ),
+    (
+        "db/1.14.0-changelog.xml",
+        include_str!("../../../migrations/db/1.14.0-changelog.xml"),
+    ),
 ];
 
 const MIGRATION_LOCK_KEY: i64 = 0x0042_5241_494e_4944;
@@ -630,7 +634,7 @@ mod tests {
     #[test]
     fn renders_all_changesets_without_unresolved_properties() {
         let changesets = load_changesets().expect("valid migrations");
-        assert_eq!(changesets.len(), 22);
+        assert_eq!(changesets.len(), 23);
         assert_eq!(
             changesets
                 .iter()
@@ -659,6 +663,7 @@ mod tests {
                 "1.12.0-app-access-request-permissions",
                 "1.13.0-audit-login-record-index",
                 "1.13.1-soft-delete-partial-unique-indexes",
+                "1.14.0-refresh-token-rotation-default",
             ]
         );
         let statements: Vec<&str> = changesets

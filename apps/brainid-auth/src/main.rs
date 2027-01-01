@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use axum::Json;
 use axum::Router;
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use axum::extract::{ConnectInfo, Extension, FromRef, Query, RawQuery, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::middleware::{self, Next};
@@ -18,7 +18,7 @@ use brainid_auth::auth_flow::{
     BIND_REDIRECT_ATTRIBUTE, REQUIRE_MFA, continue_redirect, remember_me_requested,
 };
 use brainid_auth::error::{bad_request, exception_response, unauthorized};
-use brainid_auth::identity::{PasswordGrantAuthenticator, SsoUserLookup};
+use brainid_auth::identity::{PasswordGrantAuthenticator, PgPasswordGrantPolicy, SsoUserLookup};
 use brainid_auth::idp_login::{
     IDP_NOT_BIND_ATTRIBUTE, IdpLoginState, ReqwestIdpOAuthClient, bind_handler, callback_handler,
     redirect_handler,
@@ -69,7 +69,7 @@ use brainid_auth::password_reset::PasswordResetService;
 use brainid_auth::policy::AuthenticationPolicyEvaluator;
 use brainid_auth::ports::{OtpPort, SessionRevocation};
 use brainid_auth::rate_limit::{
-    RateLimitSettings, classify_rate_limit, counter_key, is_token_endpoint,
+    RateLimitBucket, RateLimitSettings, classify_rate_limit, counter_key, is_token_endpoint,
 };
 use brainid_auth::remember_me::{
     DEFAULT_REMEMBER_ME_VALIDITY_SECONDS, clear_remember_me_cookie_header,
@@ -104,6 +104,7 @@ use brainid_support::security::savedredirect::SavedRedirect;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::security::web::ClientIpResolver;
 use chrono::{Local, Utc};
+use futures::StreamExt;
 use rand::Rng;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -115,8 +116,15 @@ mod unified_login;
 const SESSION_AUTHENTICATION_ATTRIBUTE: &str = "brainid.auth.authentication";
 const BRAINID_SAVED_REQUEST_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REQUEST";
 const SAVED_REDIRECT_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REDIRECT";
+const LOGIN_SECRET_ATTRIBUTE: &str = "BRAINID_LOGIN_SECRET";
+const LOGIN_SECRET_ALIAS_ATTRIBUTE: &str = "login";
+const PUBLIC_SECRET_PATH: &str = "/apis/brainid.tolim.cn/v1/public_secret";
+const CLIENT_IP_HEADER: &str = "x-brainid-client-ip";
 const CACHE_PREFIX: &str = "brainid";
-const PASSWORD_GRANT_LOCKOUT_ENV: &str = "BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT";
+const RATE_LIMIT_WINDOW_SECONDS: u64 = 60;
+const RATE_LIMIT_FALLBACK_MAX_ENTRIES: usize = 10_000;
+const TOKEN_GRANT_PREFIX_LIMIT: usize = 4 * 1024;
+const LOGOUT_CSRF_BODY_LIMIT: usize = 128 * 1024;
 
 #[derive(Clone)]
 struct AppState {
@@ -127,10 +135,11 @@ struct AppState {
     settings: Arc<SnapshotSettings>,
     otp: Arc<dyn OtpPort>,
     rate_limits: RateLimitSettings,
+    rate_limit_fallback: Arc<InProcessRateLimiter>,
     client_ip: ClientIpResolver,
     oidc: OidcState,
     app_oidc: AppOidcState,
-    remember_me_key: String,
+    remember_me_key: Option<String>,
     rabbitmq: Option<brainid_core::message::rabbitmq::RabbitMqPublisherFactory>,
     protocol: brainid_protocol_hosting::AppState,
 }
@@ -236,16 +245,13 @@ fn redirect_response(location: impl Into<String>) -> Response {
     }
 }
 
-fn remember_me_key_from_env() -> String {
+fn remember_me_key_from_env() -> Option<String> {
     let configured = brainid_support::config::var("brainid.auth.remember-me-key")
         .or_else(|_| brainid_support::config::var("BRAINID_AUTH_REMEMBER_ME_KEY"))
         .or_else(|_| brainid_support::config::var("BRAINID_AUTH_REMEMBERMEKEY"))
         .unwrap_or_default();
-    if configured.trim().is_empty() {
-        uuid::Uuid::new_v4().to_string()
-    } else {
-        configured
-    }
+    let configured = configured.trim();
+    (!configured.is_empty()).then(|| configured.to_string())
 }
 
 fn geo_location_with_setting(
@@ -586,19 +592,31 @@ impl RememberMeUserLookup for PgUserRepository {
     }
 }
 
+fn has_remember_me_cookie(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|cookie| web::cookie_value(cookie, REMEMBER_ME_COOKIE_NAME).is_some())
+}
+
 async fn resolve_remember_me(state: &AppState, headers: &HeaderMap) -> RememberMeOutcome {
     let store = RedisSessionStore::new(state.redis.clone());
     let users = PgUserRepository::new(state.pool.clone());
     if let Some(outcome) = resolve_remember_me_token(&store, &users, headers).await {
         return outcome;
     }
-    resolve_remember_me_with(
-        &users,
-        &state.remember_me_key,
-        headers,
-        Utc::now().timestamp_millis(),
-    )
-    .await
+    let Some(key) = state
+        .remember_me_key
+        .as_deref()
+        .filter(|key| !key.trim().is_empty())
+    else {
+        return if has_remember_me_cookie(headers) {
+            RememberMeOutcome::Invalid
+        } else {
+            RememberMeOutcome::Absent
+        };
+    };
+    resolve_remember_me_with(&users, key, headers, Utc::now().timestamp_millis()).await
 }
 
 async fn resolve_remember_me_token(
@@ -782,6 +800,31 @@ fn has_oidc_logout_parameter(uri: &Uri, body: &[u8]) -> bool {
     uri.query().is_some_and(contains_hint) || std::str::from_utf8(body).is_ok_and(contains_hint)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LogoutRequestKind {
+    ProtocolOidc,
+    Confirmation,
+    SessionLogout,
+}
+
+fn logout_request_kind(method: &Method, has_id_token_hint: bool) -> LogoutRequestKind {
+    if has_id_token_hint {
+        LogoutRequestKind::ProtocolOidc
+    } else if matches!(*method, Method::GET | Method::HEAD) {
+        LogoutRequestKind::Confirmation
+    } else {
+        LogoutRequestKind::SessionLogout
+    }
+}
+
+fn logout_confirmation_page(uri: &Uri, headers: &HeaderMap) -> Response {
+    brainid_protocol_hosting::protocol_support::logout_confirmation_response(
+        "/connect/logout",
+        uri.query(),
+        headers,
+    )
+}
+
 async fn unified_logout(
     State(state): State<AppState>,
     method: Method,
@@ -790,10 +833,13 @@ async fn unified_logout(
     client_ip: Option<Extension<LoginClientIp>>,
     body: Bytes,
 ) -> Response {
-    if has_oidc_logout_parameter(&uri, &body) {
-        return oidc_http::logout(State(state.oidc.clone()), method, uri, headers, body).await;
+    match logout_request_kind(&method, has_oidc_logout_parameter(&uri, &body)) {
+        LogoutRequestKind::ProtocolOidc => {
+            oidc_http::logout(State(state.oidc.clone()), method, uri, headers, body).await
+        }
+        LogoutRequestKind::Confirmation => logout_confirmation_page(&uri, &headers),
+        LogoutRequestKind::SessionLogout => session_logout(State(state), headers, client_ip).await,
     }
-    session_logout(State(state), headers, client_ip).await
 }
 
 async fn notify_auth_session_destroyed(state: &AppState, session_id: &str) {
@@ -874,6 +920,12 @@ fn generate_aes_key() -> String {
     let mut bytes = [0u8; 32];
     rand::rng().fill_bytes(&mut bytes);
     base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+async fn clear_login_secret_attributes(store: &RedisSessionStore, session_id: &str) {
+    for attribute in [LOGIN_SECRET_ATTRIBUTE, LOGIN_SECRET_ALIAS_ATTRIBUTE] {
+        let _ = brainid_auth::ports::SessionAttributes::remove(store, session_id, attribute).await;
+    }
 }
 
 async fn store_session_value(
@@ -1253,15 +1305,11 @@ async fn finalize_login(state: &AppState, request: LoginCompletionRequest) -> Re
         request.user_agent.as_deref(),
         geo.as_ref(),
     );
-    for attribute in [
-        "BRAINID_LOGIN_SECRET",
-        "login",
-        IDP_NOT_BIND_ATTRIBUTE,
-        "bind_after_auth",
-    ] {
+    for attribute in [IDP_NOT_BIND_ATTRIBUTE, "bind_after_auth"] {
         let _ =
             brainid_auth::ports::SessionAttributes::remove(&store, &session_id, attribute).await;
     }
+    clear_login_secret_attributes(&store, &session_id).await;
     let _ = brainid_auth::ports::SessionAttributes::remove(
         &store,
         &session_id,
@@ -1309,6 +1357,7 @@ async fn clear_login_policy_attributes(state: &AppState, session_id: &str) {
     for attribute in [SESSION_AUTHENTICATION_ATTRIBUTE, BIND_REDIRECT_ATTRIBUTE] {
         let _ = brainid_auth::ports::SessionAttributes::remove(&store, session_id, attribute).await;
     }
+    clear_login_secret_attributes(&store, session_id).await;
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1396,6 +1445,7 @@ async fn complete_login(state: &AppState, request: LoginCompletionRequest) -> Re
             SESSION_AUTHENTICATION_ATTRIBUTE,
         )
         .await;
+        clear_login_secret_attributes(&store, &request.session_id).await;
         let authentication = MfaAuthenticationSnapshot::new(
             request.details.id.clone(),
             request.details.username.clone(),
@@ -1477,7 +1527,7 @@ async fn password_login(
     let secret = match brainid_auth::ports::SessionAttributes::get(
         &store,
         &session_id,
-        "BRAINID_LOGIN_SECRET",
+        LOGIN_SECRET_ATTRIBUTE,
     )
     .await
     {
@@ -1485,6 +1535,7 @@ async fn password_login(
         _ => return ex_900005_response(),
     };
     let Some(password) = decrypt_submitted_password(&submitted_password, &secret) else {
+        clear_login_secret_attributes(&store, &session_id).await;
         return ex_900005_response();
     };
     let Some(username) = form
@@ -1493,6 +1544,7 @@ async fn password_login(
         .map(str::trim)
         .filter(|value| !value.is_empty())
     else {
+        clear_login_secret_attributes(&store, &session_id).await;
         record_login_failure_for(
             &state,
             &username_hint,
@@ -1510,12 +1562,7 @@ async fn password_login(
     let details = match service.authenticate(username, &password).await {
         Ok(details) => details,
         Err(error) => {
-            let _ = brainid_auth::ports::SessionAttributes::remove(
-                &store,
-                &session_id,
-                "BRAINID_LOGIN_SECRET",
-            )
-            .await;
+            clear_login_secret_attributes(&store, &session_id).await;
             record_login_failure_for(&state, username, failure_context(Some(session_id.clone())))
                 .await;
             let mut response = login_error_response(&error);
@@ -1671,6 +1718,7 @@ async fn mfa_verify(
                 &session_id,
             )
             .await;
+            clear_login_secret_attributes(&store, &session_id).await;
             if let Err(exception) =
                 store_session_authentication(&state, &session_id, &completion).await
             {
@@ -1888,13 +1936,21 @@ fn client_ip_for_request(state: &AppState, request: &Request) -> String {
     state.client_ip.resolve(&remote, &references)
 }
 
+fn apply_client_ip(request: &mut Request, ip: String) {
+    request.headers_mut().remove(CLIENT_IP_HEADER);
+    if let Ok(value) = HeaderValue::from_str(&ip) {
+        request.headers_mut().insert(CLIENT_IP_HEADER, value);
+    }
+    request.extensions_mut().insert(LoginClientIp(ip));
+}
+
 async fn attach_client_ip(
     State(state): State<AppState>,
     mut request: Request,
     next: Next,
 ) -> Response {
     let ip = client_ip_for_request(&state, &request);
-    request.extensions_mut().insert(LoginClientIp(ip));
+    apply_client_ip(&mut request, ip);
     next.run(request).await
 }
 
@@ -2050,6 +2106,170 @@ async fn remember_me_middleware(
     }
 }
 
+struct RateWindowEntry {
+    started: Instant,
+    count: i64,
+}
+
+struct InProcessRateLimiter {
+    entries: Mutex<HashMap<String, RateWindowEntry>>,
+    max_entries: usize,
+}
+
+impl InProcessRateLimiter {
+    fn new(max_entries: usize) -> Self {
+        Self {
+            entries: Mutex::new(HashMap::new()),
+            max_entries,
+        }
+    }
+
+    fn increment(&self, key: &str, window: Duration, now: Instant) -> Option<i64> {
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        entries.retain(|_, entry| now.saturating_duration_since(entry.started) < window);
+        if let Some(entry) = entries.get_mut(key) {
+            entry.count += 1;
+            return Some(entry.count);
+        }
+        if entries.len() >= self.max_entries {
+            return None;
+        }
+        entries.insert(
+            key.to_string(),
+            RateWindowEntry {
+                started: now,
+                count: 1,
+            },
+        );
+        Some(1)
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.entries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .len()
+    }
+}
+
+fn evaluate_fallback_rate_limit(
+    limiter: &InProcessRateLimiter,
+    settings: &RateLimitSettings,
+    bucket: RateLimitBucket,
+    key: &str,
+    now: Instant,
+) -> bool {
+    match limiter.increment(key, Duration::from_secs(RATE_LIMIT_WINDOW_SECONDS), now) {
+        Some(count) => settings.allows(bucket, count),
+        None => false,
+    }
+}
+
+fn classify_auth_rate_limit(
+    method: &str,
+    path: &str,
+    grant_type: Option<&str>,
+) -> Option<RateLimitBucket> {
+    classify_rate_limit(method, path, grant_type).or_else(|| {
+        (method.eq_ignore_ascii_case("GET") && path == PUBLIC_SECRET_PATH)
+            .then_some(RateLimitBucket::Login)
+    })
+}
+
+fn rate_limit_counter_key(bucket: RateLimitBucket, path: &str, ip: &str) -> String {
+    if bucket == RateLimitBucket::Login && path == PUBLIC_SECRET_PATH {
+        format!("{CACHE_PREFIX}:rate_limit:public_secret:{ip}")
+    } else {
+        counter_key(CACHE_PREFIX, bucket, ip)
+    }
+}
+
+fn rate_limit_exceeded_response(bucket: RateLimitBucket, ip: &str) -> Response {
+    tracing::info!(
+        "{}",
+        Messages::get(
+            "log.auth.rate_limit.exceeded",
+            &[bucket.name().to_ascii_uppercase(), ip.to_string()]
+        )
+    );
+    let mut response = web::json_response(
+        &ApiRestResult::<()>::err().message(Messages::get0("error.auth.rate_limit.exceeded")),
+    );
+    *response.status_mut() = StatusCode::TOO_MANY_REQUESTS;
+    response
+}
+
+async fn read_bounded_token_grant_type(body: Body) -> (Option<String>, Body) {
+    let mut stream = Box::pin(body.into_data_stream());
+    let mut frames: Vec<Bytes> = Vec::new();
+    let mut leftover: Option<Bytes> = None;
+    let mut total = 0usize;
+    let mut exhausted = false;
+    while total < TOKEN_GRANT_PREFIX_LIMIT {
+        match stream.next().await {
+            Some(Ok(bytes)) => {
+                if bytes.is_empty() {
+                    continue;
+                }
+                let remaining = TOKEN_GRANT_PREFIX_LIMIT - total;
+                if bytes.len() > remaining {
+                    frames.push(bytes.slice(..remaining));
+                    leftover = Some(bytes.slice(remaining..));
+                    total = TOKEN_GRANT_PREFIX_LIMIT;
+                    break;
+                }
+                total += bytes.len();
+                frames.push(bytes);
+            }
+            Some(Err(_)) => {
+                exhausted = true;
+                break;
+            }
+            None => {
+                exhausted = true;
+                break;
+            }
+        }
+    }
+    if leftover.is_none() && total < TOKEN_GRANT_PREFIX_LIMIT {
+        exhausted = true;
+    }
+    let mut buffer = Vec::with_capacity(total);
+    for frame in &frames {
+        buffer.extend_from_slice(frame);
+    }
+    let prefix = Bytes::from(buffer);
+    let parse_slice: &[u8] = if exhausted {
+        &prefix
+    } else {
+        match prefix.iter().rposition(|byte| *byte == b'&') {
+            Some(index) => &prefix[..index],
+            None => &[],
+        }
+    };
+    let found = url::form_urlencoded::parse(parse_slice)
+        .find(|(key, _)| key == "grant_type")
+        .map(|(_, value)| value.into_owned());
+    let grant_type = match found {
+        Some(value) => Some(value),
+        None if !exhausted => Some("password".to_string()),
+        None => None,
+    };
+    let replay = if exhausted {
+        Body::from(prefix)
+    } else {
+        let head = futures::stream::once(async move { Ok::<Bytes, std::io::Error>(prefix) });
+        let leftover = futures::stream::iter(leftover.into_iter().map(Ok::<Bytes, std::io::Error>));
+        let remaining = stream.map(|item| item.map_err(std::io::Error::other));
+        Body::from_stream(head.chain(leftover).chain(remaining))
+    };
+    (grant_type, replay)
+}
+
 async fn rate_limit_middleware(
     State(state): State<AppState>,
     mut request: Request,
@@ -2057,51 +2277,46 @@ async fn rate_limit_middleware(
 ) -> Response {
     let method = request.method().as_str().to_string();
     let path = request.uri().path().to_string();
-    let grant_type = if is_token_endpoint(&path) {
+    let grant_type = if method.eq_ignore_ascii_case("POST") && is_token_endpoint(&path) {
         let (parts, body) = request.into_parts();
-        let bytes = match axum::body::to_bytes(body, 2 * 1024 * 1024).await {
-            Ok(bytes) => bytes,
-            Err(_) => return StatusCode::PAYLOAD_TOO_LARGE.into_response(),
-        };
-        let grant_type = url::form_urlencoded::parse(&bytes)
-            .find(|(key, _)| key == "grant_type")
-            .map(|(_, value)| value.into_owned());
-        request = Request::from_parts(parts, axum::body::Body::from(bytes));
+        let (grant_type, replay) = read_bounded_token_grant_type(body).await;
+        request = Request::from_parts(parts, replay);
         grant_type
     } else {
         None
     };
-    let Some(bucket) = classify_rate_limit(&method, &path, grant_type.as_deref()) else {
+    let Some(bucket) = classify_auth_rate_limit(&method, &path, grant_type.as_deref()) else {
         return next.run(request).await;
     };
     let ip = client_ip_for_request(&state, &request);
-    let key = counter_key(CACHE_PREFIX, bucket, &ip);
+    let key = rate_limit_counter_key(bucket, &path, &ip);
     let mut redis = state.redis.clone();
     let script = redis::Script::new(
         "local count = redis.call('INCR', KEYS[1]) if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return count",
     );
-    let count: Result<i64, redis::RedisError> =
-        script.key(&key).arg(60u64).invoke_async(&mut redis).await;
+    let count: Result<i64, redis::RedisError> = script
+        .key(&key)
+        .arg(RATE_LIMIT_WINDOW_SECONDS)
+        .invoke_async(&mut redis)
+        .await;
     match count {
         Ok(count) if !state.rate_limits.allows(bucket, count) => {
-            tracing::info!(
-                "{}",
-                Messages::get(
-                    "log.auth.rate_limit.exceeded",
-                    &[bucket.name().to_ascii_uppercase(), ip]
-                )
-            );
-            let mut response = web::json_response(
-                &ApiRestResult::<()>::err()
-                    .message(Messages::get0("error.auth.rate_limit.exceeded")),
-            );
-            *response.status_mut() = StatusCode::TOO_MANY_REQUESTS;
-            response
+            rate_limit_exceeded_response(bucket, &ip)
         }
         Ok(_) => next.run(request).await,
         Err(error) => {
-            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.rate_limit.counter_unavailable"));
-            next.run(request).await
+            tracing::warn!(%error, "{}", Messages::get0("log.auth.rate_limit.counter_unavailable"));
+            if evaluate_fallback_rate_limit(
+                &state.rate_limit_fallback,
+                &state.rate_limits,
+                bucket,
+                &key,
+                Instant::now(),
+            ) {
+                next.run(request).await
+            } else {
+                rate_limit_exceeded_response(bucket, &ip)
+            }
         }
     }
 }
@@ -2117,21 +2332,10 @@ fn trusted_proxy_cidrs() -> Vec<String> {
         .collect()
 }
 
-fn password_grant_lockout_enabled() -> bool {
-    password_grant_lockout_enabled_from(
-        brainid_support::config::var(PASSWORD_GRANT_LOCKOUT_ENV)
-            .ok()
-            .as_deref(),
-    )
-}
-
-fn password_grant_lockout_enabled_from(value: Option<&str>) -> bool {
-    value.is_some_and(|value| {
-        matches!(
-            value.trim().to_ascii_lowercase().as_str(),
-            "true" | "1" | "yes" | "on"
-        )
-    })
+fn build_client_ip_resolver(
+    cidrs: Vec<String>,
+) -> Result<ClientIpResolver, brainid_support::security::web::ProxyAddressError> {
+    ClientIpResolver::new(cidrs)
 }
 
 async fn build_state() -> AppState {
@@ -2250,8 +2454,30 @@ async fn build_state() -> AppState {
             .spawn_consumers(handler)
             .expect("rabbitmq consumers");
     }
-    let client_ip = ClientIpResolver::new(trusted_proxy_cidrs())
-        .unwrap_or_else(|_| ClientIpResolver::without_configured_proxies());
+    let trusted_proxies = trusted_proxy_cidrs();
+    let client_ip = match build_client_ip_resolver(trusted_proxies.clone()) {
+        Ok(resolver) => {
+            tracing::info!(
+                "{}",
+                Messages::get(
+                    "log.auth.trusted_proxy.effective",
+                    &[format!("127.0.0.1,::1,{}", trusted_proxies.join(","))]
+                )
+            );
+            resolver
+        }
+        Err(error) => {
+            tracing::error!(
+                %error,
+                "{}",
+                Messages::get(
+                    "log.auth.trusted_proxy.invalid",
+                    &[error.to_string()]
+                )
+            );
+            std::process::exit(1);
+        }
+    };
     let server = ServerProperties::from_env();
     let auth_base = resolve_auth_public_base_url(&server);
     let clients: Arc<dyn RegisteredClientRepository> =
@@ -2305,20 +2531,18 @@ async fn build_state() -> AppState {
     let sessions: Arc<dyn OidcSessions> = Arc::new(RedisOidcSessions::new(redis.clone()));
     let users: Arc<dyn OidcUserLookup> = Arc::new(PgOidcUserLookup::new(pool.clone()));
     let audit = AuditRuntime::from_env(pool.clone());
-    let password_authenticator: Arc<dyn OidcPasswordAuthenticator> =
-        {
-            let authenticator = PasswordGrantAuthenticator::new(
-                Arc::new(PgUserRepository::new(pool.clone())),
-                Arc::new(Argon2PasswordEncoder),
-            );
-            if password_grant_lockout_enabled() {
-                Arc::new(authenticator.with_failure_recorder(Arc::new(
-                    PgLoginFailureRecorder::new(pool.clone(), redis.clone(), audit.clone()),
-                )))
-            } else {
-                Arc::new(authenticator)
-            }
-        };
+    let password_authenticator: Arc<dyn OidcPasswordAuthenticator> = Arc::new(
+        PasswordGrantAuthenticator::new(
+            Arc::new(PgUserRepository::new(pool.clone())),
+            Arc::new(Argon2PasswordEncoder),
+        )
+        .with_failure_recorder(Arc::new(PgLoginFailureRecorder::new(
+            pool.clone(),
+            redis.clone(),
+            audit.clone(),
+        )))
+        .with_policy(Arc::new(PgPasswordGrantPolicy::new(pool.clone()))),
+    );
     let device_authorizations: Arc<dyn brainid_auth::oidc_device::DeviceAuthorizationStore> =
         brainid_auth::oidc_bdtoken::wrap_device_authorization_store(Arc::new(
             RedisDeviceAuthorizationStore::new(prefixed_store.clone()),
@@ -2399,6 +2623,10 @@ async fn build_state() -> AppState {
         ),
         consent,
     };
+    let remember_me_key = remember_me_key_from_env();
+    if remember_me_key.is_none() {
+        tracing::warn!("{}", Messages::get0("log.auth.remember_me.legacy_disabled"));
+    }
     AppState {
         audit,
         pool,
@@ -2407,16 +2635,38 @@ async fn build_state() -> AppState {
         settings: otp_settings_store,
         otp,
         rate_limits: RateLimitSettings::from_env(),
+        rate_limit_fallback: Arc::new(InProcessRateLimiter::new(RATE_LIMIT_FALLBACK_MAX_ENTRIES)),
         client_ip,
         oidc,
         app_oidc,
-        remember_me_key: remember_me_key_from_env(),
+        remember_me_key,
         rabbitmq,
         protocol,
     }
 }
 
-async fn csrf_middleware(State(state): State<AppState>, request: Request, next: Next) -> Response {
+fn csrf_ignored(method: &Method, path: &str) -> bool {
+    brainid_auth::csrf_policy::ignored(method, path)
+        || brainid_protocol_hosting::csrf_policy::ignored(method, path)
+}
+
+async fn csrf_middleware(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    if request.method() == Method::POST && request.uri().path() == "/connect/logout" {
+        let (parts, body) = request.into_parts();
+        let bytes = match axum::body::to_bytes(body, LOGOUT_CSRF_BODY_LIMIT).await {
+            Ok(bytes) => bytes,
+            Err(_) => return StatusCode::PAYLOAD_TOO_LARGE.into_response(),
+        };
+        let has_hint = has_oidc_logout_parameter(&parts.uri, &bytes);
+        request = Request::from_parts(parts, Body::from(bytes));
+        if has_hint {
+            return next.run(request).await;
+        }
+    }
     if let Some(kind) = brainid_protocol_hosting::csrf_policy::protocol_sso_post_kind(
         request.method(),
         request.uri().path(),
@@ -2435,10 +2685,7 @@ async fn csrf_middleware(State(state): State<AppState>, request: Request, next: 
     brainid_core::csrf::enforce_in_scope(
         request,
         next,
-        |method, path| {
-            brainid_auth::csrf_policy::ignored(method, path)
-                || brainid_protocol_hosting::csrf_policy::ignored(method, path)
-        },
+        csrf_ignored,
         brainid_core::csrf::CsrfFailureMode::Forbidden,
         |path| web::is_api_path(path) || path.starts_with("/connect/") || path == "/connect",
     )
@@ -2929,11 +3176,271 @@ mod tests {
     }
 
     #[test]
-    fn password_grant_lockout_is_opt_in() {
-        assert!(!password_grant_lockout_enabled_from(None));
-        assert!(!password_grant_lockout_enabled_from(Some("false")));
-        assert!(password_grant_lockout_enabled_from(Some("true")));
-        assert!(password_grant_lockout_enabled_from(Some(" ON ")));
+    fn in_process_rate_limiter_counts_within_the_window_and_resets_afterwards() {
+        let limiter = InProcessRateLimiter::new(8);
+        let start = Instant::now();
+        let window = Duration::from_secs(60);
+        assert_eq!(limiter.increment("k", window, start), Some(1));
+        assert_eq!(limiter.increment("k", window, start), Some(2));
+        assert_eq!(
+            limiter.increment("k", window, start + Duration::from_secs(30)),
+            Some(3)
+        );
+        assert_eq!(
+            limiter.increment("k", window, start + Duration::from_secs(61)),
+            Some(1)
+        );
+        assert_eq!(limiter.len(), 1);
+    }
+
+    #[test]
+    fn in_process_rate_limiter_is_bounded_and_fails_closed_when_full() {
+        let limiter = InProcessRateLimiter::new(2);
+        let start = Instant::now();
+        let window = Duration::from_secs(60);
+        assert_eq!(limiter.increment("k1", window, start), Some(1));
+        assert_eq!(limiter.increment("k2", window, start), Some(1));
+        assert_eq!(limiter.increment("k3", window, start), None);
+        assert_eq!(limiter.len(), 2);
+        assert_eq!(
+            limiter.increment("k3", window, start + Duration::from_secs(60)),
+            Some(1)
+        );
+        assert_eq!(limiter.len(), 1);
+    }
+
+    #[test]
+    fn fallback_rate_limit_honours_the_configured_limit() {
+        let limiter = InProcessRateLimiter::new(8);
+        let settings = RateLimitSettings {
+            login: 2,
+            otp_send: 5,
+            otp_verify: 30,
+        };
+        let now = Instant::now();
+        let key =
+            rate_limit_counter_key(RateLimitBucket::Login, PUBLIC_SECRET_PATH, "203.0.113.10");
+        assert!(evaluate_fallback_rate_limit(
+            &limiter,
+            &settings,
+            RateLimitBucket::Login,
+            &key,
+            now
+        ));
+        assert!(evaluate_fallback_rate_limit(
+            &limiter,
+            &settings,
+            RateLimitBucket::Login,
+            &key,
+            now
+        ));
+        assert!(!evaluate_fallback_rate_limit(
+            &limiter,
+            &settings,
+            RateLimitBucket::Login,
+            &key,
+            now
+        ));
+    }
+
+    #[test]
+    fn classifies_public_secret_requests_under_the_login_bucket_with_a_distinct_key() {
+        assert_eq!(
+            classify_auth_rate_limit("GET", PUBLIC_SECRET_PATH, None),
+            Some(RateLimitBucket::Login)
+        );
+        assert_eq!(
+            classify_auth_rate_limit("POST", PUBLIC_SECRET_PATH, None),
+            None
+        );
+        assert_eq!(
+            rate_limit_counter_key(RateLimitBucket::Login, PUBLIC_SECRET_PATH, "10.0.0.1"),
+            "brainid:rate_limit:public_secret:10.0.0.1"
+        );
+        assert_eq!(
+            rate_limit_counter_key(
+                RateLimitBucket::Login,
+                "/apis/brainid.tolim.cn/v1/login",
+                "10.0.0.1"
+            ),
+            "brainid:rate_limit:login:10.0.0.1"
+        );
+    }
+
+    #[tokio::test]
+    async fn token_grant_type_is_read_from_a_bounded_prefix_and_the_body_is_replayed() {
+        let mut body_bytes = b"padding=".to_vec();
+        body_bytes.extend(vec![b'a'; 8 * 1024]);
+        body_bytes.extend_from_slice(b"&grant_type=password");
+        let original = Bytes::from(body_bytes);
+        let (grant_type, replay) =
+            read_bounded_token_grant_type(Body::from(original.clone())).await;
+        assert_eq!(grant_type.as_deref(), Some("password"));
+        let replayed = axum::body::to_bytes(replay, 64 * 1024).await.unwrap();
+        assert_eq!(replayed, original);
+
+        let mut padded_after = b"grant_type=refresh_token&pad=".to_vec();
+        padded_after.extend(vec![b'b'; 8 * 1024]);
+        let original = Bytes::from(padded_after);
+        let (grant_type, replay) =
+            read_bounded_token_grant_type(Body::from(original.clone())).await;
+        assert_eq!(grant_type.as_deref(), Some("refresh_token"));
+        let replayed = axum::body::to_bytes(replay, 64 * 1024).await.unwrap();
+        assert_eq!(replayed, original);
+
+        let mut hidden = b"pad=".to_vec();
+        hidden.extend(vec![b'c'; 8 * 1024]);
+        hidden.extend_from_slice(b"&grant_type=refresh_token");
+        let (grant_type, replay) =
+            read_bounded_token_grant_type(Body::from(Bytes::from(hidden))).await;
+        assert_eq!(grant_type.as_deref(), Some("password"));
+        let replayed = axum::body::to_bytes(replay, 64 * 1024).await.unwrap();
+        assert!(replayed.len() > 8 * 1024);
+
+        let (grant_type, replay) =
+            read_bounded_token_grant_type(Body::from("grant_type=authorization_code")).await;
+        assert_eq!(grant_type.as_deref(), Some("authorization_code"));
+        let replayed = axum::body::to_bytes(replay, 1024).await.unwrap();
+        assert_eq!(replayed.as_ref(), b"grant_type=authorization_code");
+
+        let (grant_type, _) = read_bounded_token_grant_type(Body::from("client_id=uc")).await;
+        assert_eq!(grant_type, None);
+    }
+
+    #[test]
+    fn logout_request_kind_confirms_plain_get_and_keeps_protocol_logout() {
+        assert_eq!(
+            logout_request_kind(&Method::GET, false),
+            LogoutRequestKind::Confirmation
+        );
+        assert_eq!(
+            logout_request_kind(&Method::POST, false),
+            LogoutRequestKind::SessionLogout
+        );
+        assert_eq!(
+            logout_request_kind(&Method::GET, true),
+            LogoutRequestKind::ProtocolOidc
+        );
+        assert_eq!(
+            logout_request_kind(&Method::POST, true),
+            LogoutRequestKind::ProtocolOidc
+        );
+    }
+
+    #[test]
+    fn logout_confirmation_page_requires_a_csrf_cookie_and_renders_a_post_form() {
+        let uri: Uri = "/connect/logout?lc=1".parse().unwrap();
+        let mut headers = HeaderMap::new();
+        let redirect = logout_confirmation_page(&uri, &headers);
+        assert_eq!(redirect.status(), StatusCode::FOUND);
+        assert_eq!(
+            redirect.headers().get(header::LOCATION).unwrap(),
+            "/connect/logout?lc=1"
+        );
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_str(&format!("{}=csrf-token", web::CSRF_COOKIE_NAME)).unwrap(),
+        );
+        let page = logout_confirmation_page(&uri, &headers);
+        assert_eq!(page.status(), StatusCode::OK);
+    }
+
+    #[test]
+    fn attach_client_ip_replaces_any_client_supplied_header() {
+        let mut request = Request::builder()
+            .header(CLIENT_IP_HEADER, "192.0.2.1")
+            .body(Body::empty())
+            .unwrap();
+        apply_client_ip(&mut request, "203.0.113.10".to_string());
+        assert_eq!(
+            request.headers().get(CLIENT_IP_HEADER).unwrap(),
+            "203.0.113.10"
+        );
+        assert_eq!(
+            request
+                .extensions()
+                .get::<LoginClientIp>()
+                .map(|ip| ip.0.as_str()),
+            Some("203.0.113.10")
+        );
+    }
+
+    #[test]
+    fn builds_the_client_ip_resolver_and_rejects_invalid_trusted_proxy_cidrs() {
+        let resolver = build_client_ip_resolver(vec!["10.0.0.0/8".to_string()]).unwrap();
+        assert_eq!(
+            resolver.resolve("127.0.0.1", &["203.0.113.10, 10.2.3.4"]),
+            "203.0.113.10"
+        );
+        let error = build_client_ip_resolver(vec!["not-a-cidr".to_string()]).unwrap_err();
+        assert!(error.to_string().contains("not-a-cidr"));
+    }
+
+    #[test]
+    fn has_remember_me_cookie_detects_only_the_remember_me_cookie() {
+        let mut headers = HeaderMap::new();
+        assert!(!has_remember_me_cookie(&headers));
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_str(&format!("{REMEMBER_ME_COOKIE_NAME}=value")).unwrap(),
+        );
+        assert!(has_remember_me_cookie(&headers));
+    }
+
+    #[tokio::test]
+    async fn logout_post_requires_csrf_unless_it_carries_an_id_token_hint() {
+        use axum::Router;
+        use axum::http::Request as HttpRequest;
+        use tower::ServiceExt;
+
+        async fn logout_endpoint() -> StatusCode {
+            StatusCode::OK
+        }
+        async fn protect(request: Request, next: Next) -> Response {
+            brainid_core::csrf::enforce_in_scope(
+                request,
+                next,
+                csrf_ignored,
+                brainid_core::csrf::CsrfFailureMode::Forbidden,
+                |path| {
+                    web::is_api_path(path) || path.starts_with("/connect/") || path == "/connect"
+                },
+            )
+            .await
+        }
+        let app = Router::new()
+            .route("/connect/logout", post(logout_endpoint))
+            .layer(middleware::from_fn(protect));
+        let denied = app
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("POST")
+                    .uri("/connect/logout")
+                    .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .body(Body::from(""))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+        let allowed = app
+            .oneshot(
+                HttpRequest::builder()
+                    .method("POST")
+                    .uri("/connect/logout")
+                    .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .header(
+                        header::COOKIE,
+                        format!("{}=csrf-token", web::CSRF_COOKIE_NAME),
+                    )
+                    .header(brainid_core::csrf::CSRF_HEADER_NAME, "csrf-token")
+                    .body(Body::from(""))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(allowed.status(), StatusCode::OK);
     }
 
     #[test]
@@ -3089,6 +3596,42 @@ mod tests {
             .delete_session(&non_remember)
             .await
             .expect("cleanup non-remember session");
+    }
+
+    #[tokio::test]
+    async fn clearing_login_secrets_removes_both_session_attributes() {
+        let Ok(url) = std::env::var("BRAINID_TEST_REDIS_URL") else {
+            return;
+        };
+        let client = redis::Client::open(url).expect("redis url");
+        let connection = redis::aio::ConnectionManager::new(client)
+            .await
+            .expect("redis connection");
+        let store = RedisSessionStore::new(connection);
+        let session_id = uuid::Uuid::new_v4().to_string();
+        for attribute in [LOGIN_SECRET_ATTRIBUTE, LOGIN_SECRET_ALIAS_ATTRIBUTE] {
+            brainid_auth::ports::SessionAttributes::set(
+                &store,
+                &session_id,
+                attribute,
+                Value::String("secret".to_string()),
+            )
+            .await
+            .expect("set login secret attribute");
+        }
+        clear_login_secret_attributes(&store, &session_id).await;
+        for attribute in [LOGIN_SECRET_ATTRIBUTE, LOGIN_SECRET_ALIAS_ATTRIBUTE] {
+            assert!(
+                brainid_auth::ports::SessionAttributes::get(&store, &session_id, attribute)
+                    .await
+                    .expect("read login secret attribute")
+                    .is_none()
+            );
+        }
+        store
+            .delete_session(&session_id)
+            .await
+            .expect("cleanup session");
     }
 }
 
@@ -3357,10 +3900,13 @@ mod mfa_regression_tests {
             settings: Arc::new(SnapshotSettings::new(HashMap::new())),
             otp,
             rate_limits: RateLimitSettings::default(),
+            rate_limit_fallback: Arc::new(InProcessRateLimiter::new(
+                RATE_LIMIT_FALLBACK_MAX_ENTRIES,
+            )),
             client_ip: ClientIpResolver::without_configured_proxies(),
             oidc,
             app_oidc,
-            remember_me_key: "test-remember-me-key".to_string(),
+            remember_me_key: Some("test-remember-me-key".to_string()),
             rabbitmq: None,
             protocol,
         }
@@ -3939,6 +4485,77 @@ mod mfa_regression_tests {
             StatusCode::INTERNAL_SERVER_ERROR
         );
 
+        fixture.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn mfa_challenge_clears_login_secret_session_attributes() {
+        let Some(fixture) = fixture().await else {
+            return;
+        };
+        let policy_id = format!("mfa-secret-policy-{}", uuid::Uuid::new_v4().simple());
+        insert_policy(
+            &fixture.state.pool,
+            &policy_id,
+            AuthenticationPolicyEffect::Allow,
+            true,
+            "EMAIL",
+            1,
+        )
+        .await;
+        let session_id = uuid::Uuid::new_v4().to_string();
+        fixture.track_session(&session_id);
+        let store = RedisSessionStore::new(fixture.state.redis.clone());
+        for attribute in [LOGIN_SECRET_ATTRIBUTE, LOGIN_SECRET_ALIAS_ATTRIBUTE] {
+            SessionAttributes::set(
+                &store,
+                &session_id,
+                attribute,
+                Value::String("plaintext-login-key".to_string()),
+            )
+            .await
+            .expect("store login secret attribute");
+        }
+        let user = PgUserRepository::new(fixture.state.pool.clone())
+            .find_by_id(&fixture.user_id)
+            .await
+            .expect("load user")
+            .expect("fixture user");
+        let details = brainid_auth::identity::SsoUserDetails::from_user(&user, Vec::new());
+        let response = complete_login(
+            &fixture.state,
+            LoginCompletionRequest {
+                session_id: session_id.clone(),
+                details,
+                provider_type: "username_password".to_string(),
+                remember_me: false,
+                is_html: false,
+                bind_redirect: false,
+                bind_after_auth: false,
+                client_ip: None,
+                user_agent: None,
+            },
+        )
+        .await;
+        assert_ne!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        for attribute in [LOGIN_SECRET_ATTRIBUTE, LOGIN_SECRET_ALIAS_ATTRIBUTE] {
+            assert!(
+                SessionAttributes::get(&store, &session_id, attribute)
+                    .await
+                    .expect("read login secret attribute")
+                    .is_none()
+            );
+        }
+        assert!(
+            SessionAttributes::get(
+                &store,
+                &session_id,
+                brainid_auth::mfa::CHALLENGE_SESSION_ATTRIBUTE
+            )
+            .await
+            .expect("read challenge attribute")
+            .is_some()
+        );
         fixture.cleanup().await;
     }
 }

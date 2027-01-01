@@ -182,14 +182,22 @@ impl PasswordResetService {
             return Ok(false);
         };
         let current_password = user.password.clone().unwrap_or_default();
-        if self.encoder.matches(new_password, &current_password) {
+        if crate::password::matches_blocking(
+            self.encoder.clone(),
+            new_password.to_string(),
+            current_password.clone(),
+        )
+        .await
+        {
             return Err(password_invalid(Messages::get0(
                 "error.uc.password.same_as_current",
             )));
         }
         self.policy.validate(&user, new_password).await?;
         let change_time: NaiveDateTime = Local::now().naive_local();
-        let encoded = self.encoder.encode(new_password)?;
+        let encoded =
+            crate::password::encode_blocking(self.encoder.clone(), new_password.to_string())
+                .await?;
         self.users
             .apply_password_change(&user_id, &encoded, change_time)
             .await?;
@@ -226,7 +234,13 @@ impl PasswordResetService {
             ));
         };
         let current_password = user.password.clone().unwrap_or_default();
-        if !self.encoder.matches(old_password, &current_password) {
+        if !crate::password::matches_blocking(
+            self.encoder.clone(),
+            old_password.to_string(),
+            current_password.clone(),
+        )
+        .await
+        {
             tracing::error!(
                 "{}",
                 Messages::get(
@@ -238,14 +252,22 @@ impl PasswordResetService {
                 "error.uc.password.incorrect_current",
             )));
         }
-        if self.encoder.matches(new_password, &current_password) {
+        if crate::password::matches_blocking(
+            self.encoder.clone(),
+            new_password.to_string(),
+            current_password,
+        )
+        .await
+        {
             return Err(password_invalid(Messages::get0(
                 "error.uc.password.same_as_current",
             )));
         }
         self.policy.validate(&user, new_password).await?;
         let change_time: NaiveDateTime = Local::now().naive_local();
-        let encoded = self.encoder.encode(new_password)?;
+        let encoded =
+            crate::password::encode_blocking(self.encoder.clone(), new_password.to_string())
+                .await?;
         self.users
             .apply_password_change(user_id, &encoded, change_time)
             .await?;

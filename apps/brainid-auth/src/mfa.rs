@@ -49,7 +49,7 @@ impl MfaAuthenticationSnapshot {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct MfaChallengeState {
     pub challenge_id: String,
@@ -58,6 +58,23 @@ pub struct MfaChallengeState {
     pub expires_at: DateTime<Utc>,
     pub methods: Vec<MfaMethod>,
     pub pending_totp_secret: Option<String>,
+}
+
+impl std::fmt::Debug for MfaChallengeState {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MfaChallengeState")
+            .field("challenge_id", &self.challenge_id)
+            .field("authentication", &self.authentication)
+            .field("remember_me", &self.remember_me)
+            .field("expires_at", &self.expires_at)
+            .field("methods", &self.methods)
+            .field(
+                "pending_totp_secret",
+                &self.pending_totp_secret.as_ref().map(|_| "<redacted>"),
+            )
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -239,10 +256,12 @@ impl MfaChallengeService {
             });
         }
         if !state.pending_totp_secret.as_deref().is_some_and(has_text) {
-            state.pending_totp_secret = Some(totp::generate_secret());
+            let secret = totp::generate_secret();
+            state.pending_totp_secret = Some(self.cipher.encrypt(&secret).await?);
             self.save_state(session_id, &state).await?;
         }
-        let secret = state.pending_totp_secret.clone().unwrap_or_default();
+        let stored = state.pending_totp_secret.clone().unwrap_or_default();
+        let secret = self.cipher.decrypt(&stored).await?;
         Ok(MfaTotpSetupResult {
             bound: false,
             secret: Some(secret.clone()),
@@ -338,10 +357,14 @@ impl MfaChallengeService {
         let mut credential = self
             .find_totp_credential(&state.authentication.user_id)
             .await?;
-        let pending_secret = state
+        let pending_secret = match state
             .pending_totp_secret
             .clone()
-            .filter(|secret| has_text(secret));
+            .filter(|secret| has_text(secret))
+        {
+            Some(cipher_text) => Some(self.cipher.decrypt(&cipher_text).await?),
+            None => None,
+        };
         if let Some(pending) = pending_secret.as_deref()
             && !credential
                 .as_ref()
@@ -1377,6 +1400,43 @@ mod tests {
         assert_eq!(secret.len(), 32);
         assert_eq!(second.secret.as_deref(), Some(secret.as_str()));
         assert!(first.otpauth_uri.unwrap().contains("algorithm=SHA256"));
+    }
+
+    #[tokio::test]
+    async fn stores_the_pending_totp_secret_encrypted_and_redacts_debug_output() {
+        let fixture = fixture();
+        fixture
+            .service
+            .start_challenge("session-1", &password_authentication(), false, now())
+            .await
+            .unwrap();
+        let setup = fixture
+            .service
+            .setup_totp("session-1", now())
+            .await
+            .unwrap();
+        let secret = setup.secret.unwrap();
+        let raw = fixture
+            .sessions
+            .get("session-1", CHALLENGE_SESSION_ATTRIBUTE)
+            .await
+            .unwrap()
+            .expect("challenge state stored");
+        assert_ne!(
+            raw.get("pendingTotpSecret").and_then(Value::as_str),
+            Some(secret.as_str())
+        );
+        let stored = fixture.state("session-1").await.unwrap();
+        assert_eq!(stored.pending_totp_secret, Some(format!("enc({secret})")));
+        let debug = format!("{stored:?}");
+        assert!(!debug.contains(&secret), "{debug}");
+        assert!(debug.contains("<redacted>"), "{debug}");
+        let repeated = fixture
+            .service
+            .setup_totp("session-1", now())
+            .await
+            .unwrap();
+        assert_eq!(repeated.secret.as_deref(), Some(secret.as_str()));
     }
 
     #[tokio::test]

@@ -18,6 +18,11 @@ pub const OTP_CODE_VALUE_PREFIX: &str = "code";
 pub const OTP_CODE_INTERVAL_PREFIX: &str = "interval";
 pub const OTP_CODE_CHECK_COUNT_PREFIX: &str = "check";
 pub const OTP_CODE_CONSUMED_SUFFIX: &str = "consumed";
+// OTP members are stored as HMAC-SHA256(code); the key is derived from security.aes_secret
+// when loaded, otherwise from BRAINID_SECURITY_OTPHMACKKEY/BRAINID_DATASOURCE_PASSWORD/BRAINID_REDIS_PASSWORD,
+// falling back to an ephemeral per-process key.
+pub const OTP_HMAC_SECRET_SETTING: &str = "security.aes_secret";
+const OTP_HMAC_KEY_DOMAIN: &[u8] = b"brainid:otp:hmac:v1";
 const FREQUENCY_THRESHOLD: i64 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,6 +124,50 @@ impl OtpContextHelp {
         )
     }
 
+    fn hmac_key(&self) -> Result<Vec<u8>, CoreError> {
+        let configured = self
+            .setting_repository
+            .find_by_name(OTP_HMAC_SECRET_SETTING)?
+            .filter(|value| !value.trim().is_empty());
+        if let Some(secret) = configured {
+            return brainid_support::crypto::hmac_sha256(
+                secret.trim().as_bytes(),
+                OTP_HMAC_KEY_DOMAIN,
+            )
+            .map_err(CoreError::dependency);
+        }
+        for name in [
+            "BRAINID_SECURITY_OTPHMACKKEY",
+            "BRAINID_DATASOURCE_PASSWORD",
+            "BRAINID_REDIS_PASSWORD",
+        ] {
+            if let Ok(secret) = brainid_support::config::var(name) {
+                let secret = secret.trim();
+                if !secret.is_empty() {
+                    return brainid_support::crypto::hmac_sha256(
+                        secret.as_bytes(),
+                        OTP_HMAC_KEY_DOMAIN,
+                    )
+                    .map_err(CoreError::dependency);
+                }
+            }
+        }
+        static PROCESS_KEY: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+        Ok(PROCESS_KEY
+            .get_or_init(|| {
+                tracing::warn!("{}", Messages::get0("log.core.otp.ephemeral_hmac_key"));
+                brainid_support::crypto::random_bytes(32)
+            })
+            .clone())
+    }
+
+    fn code_digest(&self, code: &str) -> Result<String, CoreError> {
+        let key = self.hmac_key()?;
+        let digest = brainid_support::crypto::hmac_sha256(&key, code.as_bytes())
+            .map_err(CoreError::dependency)?;
+        Ok(brainid_support::crypto::encode_hex(&digest))
+    }
+
     pub fn send_otp(
         &self,
         recipient: &str,
@@ -182,8 +231,9 @@ impl OtpContextHelp {
                     name: VERIFY_CODE_VALID_TIME.to_string(),
                     value: valid_minutes.to_string(),
                 })?;
+        let stored_code = self.code_digest(code)?;
         self.redis
-            .zset_add(code_key, code, expire_time.timestamp() as f64)?;
+            .zset_add(code_key, &stored_code, expire_time.timestamp() as f64)?;
         let ttl = expire_time
             .signed_duration_since(now)
             .to_std()
@@ -227,9 +277,18 @@ impl OtpContextHelp {
         let code_key = self.redis_key(OTP_CODE_VALUE_PREFIX, recipient, r#type, channel);
         let check_key = self.redis_key(OTP_CODE_CHECK_COUNT_PREFIX, recipient, r#type, channel);
         let now = Utc::now().timestamp() as f64;
+        let verify_digest = self
+            .code_digest(verify_code)
+            .map_err(CoreError::into_brain_id_exception)?;
         let outcome = self
             .redis
-            .check_and_consume(&code_key, &check_key, verify_code, now, FREQUENCY_THRESHOLD)
+            .check_and_consume(
+                &code_key,
+                &check_key,
+                &verify_digest,
+                now,
+                FREQUENCY_THRESHOLD,
+            )
             .map_err(CoreError::into_brain_id_exception)?;
         match outcome {
             OtpCheckOutcome::Accepted => Ok(true),
@@ -289,6 +348,26 @@ mod tests {
         fn save(&self, _name: &str, _value: &str) -> Result<(), CoreError> {
             Ok(())
         }
+    }
+
+    struct OtpKeySettings;
+
+    impl SettingRepository for OtpKeySettings {
+        fn find_by_name(&self, name: &str) -> Result<Option<String>, CoreError> {
+            Ok((name == OTP_HMAC_SECRET_SETTING).then(|| "test-aes-secret".to_string()))
+        }
+
+        fn save(&self, _name: &str, _value: &str) -> Result<(), CoreError> {
+            Ok(())
+        }
+    }
+
+    fn expected_digest(code: &str) -> String {
+        let key =
+            brainid_support::crypto::hmac_sha256(b"test-aes-secret", OTP_HMAC_KEY_DOMAIN).unwrap();
+        brainid_support::crypto::encode_hex(
+            &brainid_support::crypto::hmac_sha256(&key, code.as_bytes()).unwrap(),
+        )
     }
 
     #[derive(Debug, Clone, PartialEq)]
@@ -514,7 +593,7 @@ mod tests {
         mail: Arc<RecordingMailPublisher>,
         sms: Arc<RecordingSmsPublisher>,
     ) -> OtpContextHelp {
-        OtpContextHelp::new(store, mail, sms, "brainid", Arc::new(EmptySettings))
+        OtpContextHelp::new(store, mail, sms, "brainid", Arc::new(OtpKeySettings))
     }
 
     fn keys(type_name: &str, recipient: &str) -> (String, String, String) {
@@ -552,6 +631,10 @@ mod tests {
                 .operations()
                 .contains(&Operation::DeleteMany(vec![code_key, check_key]))
         );
+        assert!(store.operations().iter().any(|operation| matches!(
+            operation,
+            Operation::ZsetScore(_, member) if member == &expected_digest("123456")
+        )));
     }
 
     #[test]
@@ -691,15 +774,20 @@ mod tests {
         let operations = store.operations();
         let (code_key, check_key, interval_key) = keys("login", "user@example.com");
         assert!(operations.contains(&Operation::Delete(code_key.clone())));
-        let code = operations
+        let calls = mail.verify_calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 1);
+        let code = calls[0].2.clone();
+        assert_eq!(code.len(), 6);
+        assert!(code.chars().all(|character| character.is_ascii_digit()));
+        let stored = operations
             .iter()
             .find_map(|operation| match operation {
                 Operation::ZsetAdd(key, member, _) if *key == code_key => Some(member.clone()),
                 _ => None,
             })
             .unwrap();
-        assert_eq!(code.len(), 6);
-        assert!(code.chars().all(|character| character.is_ascii_digit()));
+        assert_eq!(stored, expected_digest(&code));
+        assert_ne!(stored, code);
         assert!(
             operations.iter().any(
                 |operation| matches!(operation, Operation::Expire(key, _) if *key == code_key)
@@ -708,7 +796,6 @@ mod tests {
         assert!(operations
             .iter()
             .any(|operation| matches!(operation, Operation::Set(key, value, _) if *key == check_key && value == "0")));
-        let calls = mail.verify_calls.lock().unwrap().clone();
         assert_eq!(
             calls,
             vec![("user@example.com".to_string(), MailType::Login, code)]
@@ -865,6 +952,57 @@ mod tests {
             Messages::get_locale(Locale::ZhCn, "error.core.otp.send_too_frequently", &[])
         );
         assert!(mail.verify_calls.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn falls_back_to_a_process_key_when_no_configured_secret_is_available() {
+        let store = Arc::new(RecordingStore::new());
+        store.set_if_absent_result(true);
+        let mail = Arc::new(RecordingMailPublisher::default());
+        let service = OtpContextHelp::new(
+            store.clone(),
+            mail.clone(),
+            Arc::new(RecordingSmsPublisher::default()),
+            "brainid",
+            Arc::new(EmptySettings),
+        );
+        service
+            .send_otp(
+                "user@example.com",
+                MailType::Login.code_str(),
+                MessageNoticeChannel::Mail,
+            )
+            .unwrap();
+        let calls = mail.verify_calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 1);
+        let code = &calls[0].2;
+        let (code_key, _, _) = keys("login", "user@example.com");
+        let stored = store
+            .operations()
+            .iter()
+            .find_map(|operation| match operation {
+                Operation::ZsetAdd(key, member, _) if *key == code_key => Some(member.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(stored.len(), 64);
+        assert_ne!(&stored, code);
+        store.push_has_key(true);
+        store.push_has_key(true);
+        store.push_increment(Some(1));
+        let accepted = service
+            .check_otp(
+                MailType::Login.code_str(),
+                MessageNoticeChannel::Mail,
+                "user@example.com",
+                code,
+            )
+            .unwrap();
+        assert!(accepted);
+        assert!(store.operations().iter().any(|operation| matches!(
+            operation,
+            Operation::ZsetScore(_, member) if member == &stored
+        )));
     }
 
     #[test]

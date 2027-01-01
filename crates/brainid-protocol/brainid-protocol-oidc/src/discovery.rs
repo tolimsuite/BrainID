@@ -90,7 +90,6 @@ impl ProviderConfiguration {
             client_authentication_methods::CLIENT_SECRET_BASIC.to_string(),
             client_authentication_methods::CLIENT_SECRET_POST.to_string(),
             client_authentication_methods::CLIENT_SECRET_JWT.to_string(),
-            client_authentication_methods::PRIVATE_KEY_JWT.to_string(),
         ];
         Self {
             issuer: settings.issuer.clone(),
@@ -229,9 +228,14 @@ mod tests {
             vec![
                 "client_secret_basic",
                 "client_secret_post",
-                "client_secret_jwt",
-                "private_key_jwt"
+                "client_secret_jwt"
             ]
+        );
+        assert!(
+            !configuration
+                .token_endpoint_auth_methods_supported
+                .iter()
+                .any(|method| method == "private_key_jwt")
         );
         assert_eq!(
             configuration.revocation_endpoint_auth_methods_supported,

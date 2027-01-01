@@ -70,7 +70,16 @@ use crate::token_generator::JwtTokenGenerator;
 
 pub const SESSION_AUTHENTICATION_ATTRIBUTE: &str = "brainid.auth.authentication";
 pub const BRAINID_SAVED_REQUEST_ATTRIBUTE: &str = "BRAINID_SECURITY_SAVED_REQUEST";
+pub const CLIENT_IP_HEADER: &str = "x-brainid-client-ip";
 const IMPLICIT_REQUEST_ATTRIBUTE: &str = "implicit_request";
+const CLIENT_ASSERTION_MAX_LIFETIME_SECONDS: i64 = 300;
+const CLIENT_ASSERTION_SKEW_SECONDS: i64 = 60;
+const CLIENT_ASSERTION_REPLAY_PREFIX: &str = "brainid:auth:client_assertion:v1:";
+const CLIENT_ASSERTION_MEMORY_MAX_ENTRIES: usize = 10_000;
+
+static CLIENT_ASSERTION_MEMORY_REPLAY: std::sync::OnceLock<
+    std::sync::Mutex<BTreeMap<String, i64>>,
+> = std::sync::OnceLock::new();
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionAuthentication {
@@ -134,6 +143,15 @@ pub trait OidcPasswordAuthenticator: Send + Sync {
         username: &str,
         password: &str,
     ) -> Result<PrincipalAuthentication, PasswordAuthenticationError>;
+
+    async fn authenticate_password_from(
+        &self,
+        username: &str,
+        password: &str,
+        _client_ip: Option<&str>,
+    ) -> Result<PrincipalAuthentication, PasswordAuthenticationError> {
+        self.authenticate_password(username, password).await
+    }
 }
 
 #[derive(Clone)]
@@ -428,7 +446,7 @@ pub(crate) fn authenticate_client(
     params: &RequestParameters,
     app_scoped: bool,
 ) -> Result<ClientPrincipal, OAuth2Error> {
-    authenticate_client_with(clients, authorization, params, app_scoped, &[])
+    authenticate_client_with(clients, authorization, params, app_scoped, &[], None)
 }
 
 const JWT_CLIENT_ASSERTION_TYPE: &str = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
@@ -474,6 +492,7 @@ pub(crate) fn authenticate_client_for_state(
         params,
         state.app_scoped,
         &client_assertion_audiences(state),
+        state.redis.as_ref(),
     )
 }
 
@@ -515,6 +534,7 @@ fn authenticate_jwt_client_assertion(
     clients: &Arc<dyn RegisteredClientRepository>,
     params: &RequestParameters,
     audiences: &[String],
+    redis: Option<&redis::aio::ConnectionManager>,
 ) -> Result<ClientPrincipal, OAuth2Error> {
     if params.len(parameter_names::CLIENT_ASSERTION_TYPE) != 1
         || params.len(parameter_names::CLIENT_ASSERTION) != 1
@@ -532,9 +552,7 @@ fn authenticate_jwt_client_assertion(
         .find_by_client_id(client_id)
         .map_err(|_| invalid_client())?
         .ok_or_else(invalid_client)?;
-    if !client.has_authentication_method(client_authentication_methods::CLIENT_SECRET_JWT)
-        && !client.has_authentication_method(client_authentication_methods::PRIVATE_KEY_JWT)
-    {
+    if !client.has_authentication_method(client_authentication_methods::CLIENT_SECRET_JWT) {
         return Err(invalid_client());
     }
     let algorithm = client
@@ -605,19 +623,99 @@ fn authenticate_jwt_client_assertion(
                 .or_else(|| value.as_f64().map(|number| number as i64))
         })
         .ok_or_else(invalid_client)?;
+    let iat = claims
+        .get("iat")
+        .and_then(|value| {
+            value
+                .as_i64()
+                .or_else(|| value.as_f64().map(|number| number as i64))
+        })
+        .ok_or_else(invalid_client)?;
+    let jti = claims
+        .get("jti")
+        .and_then(Value::as_str)
+        .filter(|value| has_text(value) && value.len() <= 256)
+        .ok_or_else(invalid_client)?;
     let now = Utc::now().timestamp();
-    if now > exp.saturating_add(60) {
+    if now > exp.saturating_add(CLIENT_ASSERTION_SKEW_SECONDS) {
+        return Err(invalid_client());
+    }
+    if iat > now.saturating_add(CLIENT_ASSERTION_SKEW_SECONDS) {
+        return Err(invalid_client());
+    }
+    if exp <= iat || exp.saturating_sub(iat) > CLIENT_ASSERTION_MAX_LIFETIME_SECONDS {
         return Err(invalid_client());
     }
     if let Some(nbf) = claims.get("nbf").and_then(Value::as_i64)
-        && now + 60 < nbf
+        && now + CLIENT_ASSERTION_SKEW_SECONDS < nbf
     {
         return Err(invalid_client());
     }
+    enforce_client_assertion_replay(redis, client_id, jti, exp, now)?;
     Ok(ClientPrincipal::authenticated(
         client,
         client_authentication_methods::CLIENT_SECRET_JWT,
     ))
+}
+
+fn enforce_client_assertion_replay(
+    redis: Option<&redis::aio::ConnectionManager>,
+    client_id: &str,
+    jti: &str,
+    exp: i64,
+    now: i64,
+) -> Result<(), OAuth2Error> {
+    let replay_key = format!("{CLIENT_ASSERTION_REPLAY_PREFIX}{client_id}:{jti}");
+    let ttl = exp
+        .saturating_add(CLIENT_ASSERTION_SKEW_SECONDS)
+        .saturating_sub(now);
+    if ttl <= 0 {
+        return Err(invalid_client());
+    }
+    if let Some(connection) = redis {
+        let mut connection = connection.clone();
+        let key = replay_key.clone();
+        let result = tokio::runtime::Handle::current().block_on(async move {
+            let acquired: Result<Option<String>, redis::RedisError> = redis::cmd("SET")
+                .arg(&key)
+                .arg("1")
+                .arg("NX")
+                .arg("EX")
+                .arg(ttl as u64)
+                .query_async(&mut connection)
+                .await;
+            acquired
+        });
+        match result {
+            Ok(Some(_)) => Ok(()),
+            Ok(None) => Err(invalid_client()),
+            Err(error) => {
+                tracing::warn!(
+                    %error,
+                    "{}",
+                    brainid_support::i18n::Messages::get0(
+                        "log.auth.client_assertion.replay_check_failed"
+                    )
+                );
+                Err(invalid_client())
+            }
+        }
+    } else {
+        let expires_at = exp.saturating_add(CLIENT_ASSERTION_SKEW_SECONDS);
+        let mut replay = CLIENT_ASSERTION_MEMORY_REPLAY
+            .get_or_init(|| std::sync::Mutex::new(BTreeMap::new()))
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        replay.retain(|_, expires| *expires > now);
+        if replay.contains_key(&replay_key) {
+            return Err(invalid_client());
+        }
+        if replay.len() >= CLIENT_ASSERTION_MEMORY_MAX_ENTRIES {
+            return Err(invalid_client());
+        }
+        replay.insert(replay_key, expires_at);
+        Ok(())
+    }
 }
 
 fn authenticate_client_with(
@@ -626,6 +724,7 @@ fn authenticate_client_with(
     params: &RequestParameters,
     app_scoped: bool,
     audiences: &[String],
+    redis: Option<&redis::aio::ConnectionManager>,
 ) -> Result<ClientPrincipal, OAuth2Error> {
     if params
         .get_first(parameter_names::CLIENT_ASSERTION_TYPE)
@@ -641,7 +740,7 @@ fn authenticate_client_with(
             .get_first(parameter_names::CLIENT_ASSERTION_TYPE)
             .is_some_and(|value| value == JWT_CLIENT_ASSERTION_TYPE)
         {
-            return authenticate_jwt_client_assertion(clients, params, audiences);
+            return authenticate_jwt_client_assertion(clients, params, audiences, redis);
         }
     }
     if let Some(header_value) = authorization.filter(|value| has_text(value)) {
@@ -2835,6 +2934,12 @@ pub async fn token(State(state): State<OidcState>, headers: HeaderMap, body: Byt
         Err(_) => return internal_error_response(),
     };
     let grant_type = params.get_first(parameter_names::GRANT_TYPE);
+    let password_client_ip = headers
+        .get(CLIENT_IP_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
     let password_authentication = if grant_type == Some(grant_types::PASSWORD) {
         let username = params
             .get_first(parameter_names::USERNAME)
@@ -2845,7 +2950,7 @@ pub async fn token(State(state): State<OidcState>, headers: HeaderMap, body: Byt
         Some(match state.password_authenticator.as_ref() {
             Some(authenticator) => {
                 authenticator
-                    .authenticate_password(username, password)
+                    .authenticate_password_from(username, password, password_client_ip.as_deref())
                     .await
             }
             None => Err(PasswordAuthenticationError::BadCredentials {
@@ -4693,6 +4798,78 @@ mod tests {
         );
     }
 
+    struct RecordingIpPasswordAuthenticator {
+        seen: Arc<std::sync::Mutex<Vec<Option<String>>>>,
+        reject: bool,
+    }
+
+    #[async_trait]
+    impl OidcPasswordAuthenticator for RecordingIpPasswordAuthenticator {
+        async fn authenticate_password(
+            &self,
+            _username: &str,
+            _password: &str,
+        ) -> Result<PrincipalAuthentication, PasswordAuthenticationError> {
+            Err(PasswordAuthenticationError::BadCredentials {
+                description: "not expected".into(),
+            })
+        }
+
+        async fn authenticate_password_from(
+            &self,
+            _username: &str,
+            _password: &str,
+            client_ip: Option<&str>,
+        ) -> Result<PrincipalAuthentication, PasswordAuthenticationError> {
+            self.seen
+                .lock()
+                .unwrap()
+                .push(client_ip.map(str::to_string));
+            if self.reject {
+                return Err(PasswordAuthenticationError::AccountStatus {
+                    description: "policy denied".into(),
+                });
+            }
+            Ok(PrincipalAuthentication::authenticated(test_user()))
+        }
+    }
+
+    #[tokio::test]
+    async fn password_grant_forwards_the_resolved_client_ip_to_policy_aware_authenticators() {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let fixture = fixture_with_authenticator(
+            password_client(),
+            false,
+            vec![],
+            Arc::new(RecordingIpPasswordAuthenticator {
+                seen: seen.clone(),
+                reject: true,
+            }),
+        )
+        .await;
+        let request = HttpRequest::builder()
+            .method("POST")
+            .uri("/oauth2/token")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .header(header::AUTHORIZATION, basic("uc", "secret"))
+            .header(CLIENT_IP_HEADER, "203.0.113.10")
+            .body(Body::from(form(&[
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "secret"),
+            ])))
+            .unwrap();
+        let response = send(&fixture.app, request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = body_json(response).await;
+        assert_eq!(body["error"], "invalid_grant");
+        assert!(body.get("error_description").is_none());
+        assert_eq!(
+            seen.lock().unwrap().as_slice(),
+            [Some("203.0.113.10".to_string())]
+        );
+    }
+
     #[tokio::test]
     async fn implicit_authorize_redirects_fragment_with_access_and_id_token() {
         let fixture = fixture_with(implicit_client(), true, vec![]).await;
@@ -5315,7 +5492,9 @@ mod tests {
                 "iss": "app-client",
                 "sub": "app-client",
                 "aud": "https://auth.example.com/oauth2/token",
+                "iat": Utc::now().timestamp(),
                 "exp": Utc::now().timestamp() + 300,
+                "jti": format!("jti-{algorithm}"),
             });
             let assertion = hmac_assertion("jwt-secret", algorithm, &claims);
             let response = post_form(
@@ -5366,11 +5545,11 @@ mod tests {
         .await;
         let now = Utc::now().timestamp();
         let invalid_claims = [
-            serde_json::json!({"iss": "other", "sub": "app-client", "aud": "https://auth.example.com", "exp": now + 300}),
-            serde_json::json!({"iss": "app-client", "sub": "other", "aud": "https://auth.example.com", "exp": now + 300}),
-            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://other.example.com", "exp": now + 300}),
-            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://auth.example.com", "exp": now - 120}),
-            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://auth.example.com"}),
+            serde_json::json!({"iss": "other", "sub": "app-client", "aud": "https://auth.example.com", "iat": now, "exp": now + 300, "jti": "wrong-issuer"}),
+            serde_json::json!({"iss": "app-client", "sub": "other", "aud": "https://auth.example.com", "iat": now, "exp": now + 300, "jti": "wrong-subject"}),
+            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://other.example.com", "iat": now, "exp": now + 300, "jti": "wrong-audience"}),
+            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://auth.example.com", "iat": now - 300, "exp": now - 120, "jti": "expired"}),
+            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://auth.example.com", "iat": now, "jti": "missing-exp"}),
         ];
         for claims in invalid_claims {
             let assertion = hmac_assertion("jwt-secret", "HS256", &claims);
@@ -5404,7 +5583,9 @@ mod tests {
             "iss": "app-client",
             "sub": "app-client",
             "aud": "https://auth.example.com",
+            "iat": Utc::now().timestamp(),
             "exp": Utc::now().timestamp() + 300,
+            "jti": "duplicate-parameters",
         });
         let assertion = hmac_assertion("jwt-secret", "HS256", &claims);
         let response = post_form(
@@ -5440,6 +5621,116 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn client_secret_jwt_requires_jti_bounds_lifetime_and_rejects_replay() {
+        let fixture = fixture_with(
+            jwt_client("HS256", client_authentication_methods::CLIENT_SECRET_JWT),
+            true,
+            vec![],
+        )
+        .await;
+        let now = Utc::now().timestamp();
+        for claims in [
+            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://auth.example.com", "iat": now, "exp": now + 300}),
+            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://auth.example.com", "exp": now + 300, "jti": "missing-iat"}),
+            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://auth.example.com", "iat": now, "exp": now + 3600, "jti": "too-long"}),
+            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://auth.example.com", "iat": now + 120, "exp": now + 420, "jti": "future-iat"}),
+            serde_json::json!({"iss": "app-client", "sub": "app-client", "aud": "https://auth.example.com", "iat": now, "exp": now - 1, "jti": "expired-before-iat"}),
+        ] {
+            let assertion = hmac_assertion("jwt-secret", "HS256", &claims);
+            let response = post_form(
+                &fixture.app,
+                "/oauth2/token",
+                None,
+                form(&[
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", "missing"),
+                    ("client_id", "app-client"),
+                    ("client_assertion_type", JWT_CLIENT_ASSERTION_TYPE),
+                    ("client_assertion", &assertion),
+                ]),
+            )
+            .await;
+            assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+            assert_eq!(body_json(response).await["error"], "invalid_client");
+        }
+
+        let replay_claims = serde_json::json!({
+            "iss": "app-client",
+            "sub": "app-client",
+            "aud": "https://auth.example.com",
+            "iat": now,
+            "exp": now + 300,
+            "jti": "replayed-jti",
+        });
+        let assertion = hmac_assertion("jwt-secret", "HS256", &replay_claims);
+        let response = post_form(
+            &fixture.app,
+            "/oauth2/token",
+            None,
+            form(&[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", "missing"),
+                ("client_id", "app-client"),
+                ("client_assertion_type", JWT_CLIENT_ASSERTION_TYPE),
+                ("client_assertion", &assertion),
+            ]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(response).await["error"], "invalid_grant");
+        let response = post_form(
+            &fixture.app,
+            "/oauth2/token",
+            None,
+            form(&[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", "missing"),
+                ("client_id", "app-client"),
+                ("client_assertion_type", JWT_CLIENT_ASSERTION_TYPE),
+                ("client_assertion", &assertion),
+            ]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(body_json(response).await["error"], "invalid_client");
+    }
+
+    #[tokio::test]
+    async fn private_key_jwt_only_client_rejects_hmac_assertions() {
+        let fixture = fixture_with(
+            jwt_client("HS256", client_authentication_methods::PRIVATE_KEY_JWT),
+            true,
+            vec![],
+        )
+        .await;
+        let now = Utc::now().timestamp();
+        let claims = serde_json::json!({
+            "iss": "app-client",
+            "sub": "app-client",
+            "aud": "https://auth.example.com",
+            "iat": now,
+            "exp": now + 300,
+            "jti": "private-key-jwt-not-supported",
+        });
+        let assertion = hmac_assertion("jwt-secret", "HS256", &claims);
+        let response = post_form(
+            &fixture.app,
+            "/oauth2/token",
+            None,
+            form(&[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", "missing"),
+                ("client_id", "app-client"),
+                ("client_assertion_type", JWT_CLIENT_ASSERTION_TYPE),
+                ("client_assertion", &assertion),
+            ]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(body_json(response).await["error"], "invalid_client");
+    }
+
+    #[tokio::test]
     async fn private_key_jwt_configuration_without_jwk_set_url_fails_like_legacy() {
         let fixture = fixture_with(
             jwt_client("RS256", client_authentication_methods::PRIVATE_KEY_JWT),
@@ -5451,7 +5742,9 @@ mod tests {
             "iss": "app-client",
             "sub": "app-client",
             "aud": "https://auth.example.com",
+            "iat": Utc::now().timestamp(),
             "exp": Utc::now().timestamp() + 300,
+            "jti": "rs256-unsupported",
         });
         let assertion = hmac_assertion("jwt-secret", "HS256", &claims);
         let response = post_form(

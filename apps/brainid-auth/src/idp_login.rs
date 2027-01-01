@@ -838,15 +838,41 @@ impl IdpLoginState {
         {
             Ok(user) => user,
             Err(_) => {
+                let _ = crate::password::matches_blocking(
+                    self.password_encoder.clone(),
+                    password.clone(),
+                    crate::password::DUMMY_PASSWORD_HASH.to_string(),
+                )
+                .await;
                 self.record_bind_failure(username, failure_context.clone())
                     .await;
                 return bad_credentials_response();
             }
         };
-        if !self
-            .password_encoder
-            .matches(&password, user.password.as_deref().unwrap_or_default())
-        {
+        let stored_password = user
+            .password
+            .as_deref()
+            .filter(|value| !value.trim().is_empty());
+        let password_matches = match stored_password {
+            Some(encoded) => {
+                crate::password::matches_blocking(
+                    self.password_encoder.clone(),
+                    password.clone(),
+                    encoded.to_string(),
+                )
+                .await
+            }
+            None => {
+                let _ = crate::password::matches_blocking(
+                    self.password_encoder.clone(),
+                    password.clone(),
+                    crate::password::DUMMY_PASSWORD_HASH.to_string(),
+                )
+                .await;
+                false
+            }
+        };
+        if !password_matches {
             tracing::debug!(
                 "{}",
                 Messages::get0("log.authentication.idp_bind.password_mismatch")
@@ -862,6 +888,18 @@ impl IdpLoginState {
         {
             self.record_bind_failure(username, failure_context).await;
             return bad_credentials_response();
+        }
+        if let Some(encoded) = stored_password
+            && self.password_encoder.needs_rehash(encoded)
+            && let Ok(new_hash) =
+                crate::password::encode_blocking(self.password_encoder.clone(), password.clone())
+                    .await
+            && let Err(error) = self
+                .keyword_users
+                .update_password_hash(&user.id, &new_hash)
+                .await
+        {
+            tracing::warn!(%error, "{}", Messages::get0("log.auth.password.rehash_failed"));
         }
         let bind_service = IdentityProviderBindService::new(self.store.clone());
         match bind_service
