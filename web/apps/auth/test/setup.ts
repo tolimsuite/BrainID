@@ -1,7 +1,16 @@
 import { MotionGlobalConfig } from '@brainid/site-motion';
-import { vi } from 'vitest';
+import { act } from '@testing-library/react';
+import { afterEach, vi } from 'vitest';
 
 MotionGlobalConfig.skipAnimations = true;
+
+afterEach(async () => {
+  // Flush pending React scheduler work before Vitest tears down the jsdom environment.
+  await act(async () => {
+    await new Promise<void>((resolve) => setImmediate(() => resolve()));
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
+});
 
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {
