@@ -470,7 +470,7 @@ dependencies = [
 name = "bd-token-cookie-envelope"
 version = "0.2.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "bd-token-adapter",
 ]
 
@@ -481,7 +481,7 @@ dependencies = [
  "anyhow",
  "argon2",
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bd-token-adapter",
  "chrono",
  "getrandom 0.4.4",
