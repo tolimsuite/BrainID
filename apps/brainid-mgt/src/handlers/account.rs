@@ -314,7 +314,11 @@ async fn phone_exists(
     Ok(query.fetch_one(pool).await? > 0)
 }
 
-fn apply_user_filters(builder: &mut QueryBuilder<'_, Postgres>, query: &HashMap<String, String>) {
+fn apply_user_filters(
+    builder: &mut QueryBuilder<'_, Postgres>,
+    query: &HashMap<String, String>,
+    allow_include_administrator: bool,
+) {
     builder.push(" AND (u.is_deleted IS NULL OR u.is_deleted = FALSE)");
     if let Some(organization_id) = query
         .get("organizationId")
@@ -388,27 +392,46 @@ fn apply_user_filters(builder: &mut QueryBuilder<'_, Postgres>, query: &HashMap<
             .push(" AND u.data_origin = ")
             .push_bind(value.clone());
     }
-    if query
-        .get("includeAdministrator")
-        .is_none_or(|value| value != "true")
+    if !allow_include_administrator
+        || query
+            .get("includeAdministrator")
+            .is_none_or(|value| value != "true")
     {
         builder.push(" AND u.user_type <> 'admin'");
     }
+}
+
+fn can_include_administrators(identity: &AdminIdentity) -> bool {
+    // Open-API delegated identities never hold MGT RBAC permissions and must not list
+    // administrator accounts through the merged user-management routes.
+    !identity.is_open_api()
 }
 
 const USER_FROM: &str = "FROM brainid_user u LEFT JOIN brainid_organization_member om ON om.user_id = u.id_ AND (om.is_deleted IS NULL OR om.is_deleted = FALSE) LEFT JOIN brainid_organization o ON o.id_ = om.org_id AND (o.is_deleted IS NULL OR o.is_deleted = FALSE)";
 
 async fn user_list(
     State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Response> {
     let page = parse_page(&query);
     validate_page(&page)?;
+    let allow_include_administrator = can_include_administrators(&identity);
+    if !allow_include_administrator
+        && query
+            .get("includeAdministrator")
+            .is_some_and(|value| value == "true")
+    {
+        return Err(ApiError(BrainIdException::with_status(
+            Messages::get0("error.mgt.authorization.forbidden"),
+            403,
+        )));
+    }
     let mut list_builder = QueryBuilder::<Postgres>::new(
         "SELECT u.id_, u.username_, u.password_, u.email_, u.phone_, u.phone_area_code, u.full_name, u.nick_name, u.avatar_, u.data_origin, u.identity_source_id, u.email_verified, u.phone_verified, u.external_id, u.expire_date, u.lock_expired_time, u.need_change_password, u.status_, u.auth_total, u.last_auth_ip, u.last_auth_time, u.expand_, u.last_update_password_time, u.create_by, u.update_by, u.remark_, u.user_type, u.create_time, u.update_time, STRING_AGG(o.display_path, ',') AS org_display_path ",
     );
     list_builder.push(USER_FROM).push(" WHERE 1 = 1");
-    apply_user_filters(&mut list_builder, &query);
+    apply_user_filters(&mut list_builder, &query, allow_include_administrator);
     list_builder.push(" GROUP BY u.id_ ORDER BY u.create_time DESC NULLS LAST LIMIT ");
     list_builder.push_bind(i64::from(page.page_size));
     list_builder.push(" OFFSET ");
@@ -425,7 +448,7 @@ async fn user_list(
     }
     let mut count_builder = QueryBuilder::<Postgres>::new("SELECT COUNT(DISTINCT u.id_) ");
     count_builder.push(USER_FROM).push(" WHERE 1 = 1");
-    apply_user_filters(&mut count_builder, &query);
+    apply_user_filters(&mut count_builder, &query, allow_include_administrator);
     let total: i64 = count_builder
         .build_query_scalar()
         .fetch_one(&state.pool)
@@ -1920,6 +1943,11 @@ async fn user_reset_password(
             "error.mgt.user.operation_failed_not_found",
         ))));
     };
+    if svc::is_administrator(&user) {
+        return Err(ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.common.operation_failed",
+        ))));
+    }
     use base64::Engine as _;
     let raw = param.password.clone().unwrap_or_default();
     let decoded = base64::engine::general_purpose::URL_SAFE
@@ -3329,6 +3357,89 @@ mod tests {
 
         cleanup_users_by_name(&pool, &username).await;
         outcome.expect("user_reset_password same-password regression assertions failed");
+    }
+
+    #[tokio::test]
+    async fn user_reset_password_rejects_administrator_accounts() {
+        use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let state = test_app_state(&pool).await;
+        let user_id = format!("admin_{}", uuid::Uuid::new_v4().simple());
+        let username = format!("mgt_ta_{}", uuid::Uuid::new_v4().simple());
+        let original_hash = crate::password::Argon2PasswordEncoder
+            .encode("AdminPass#123")
+            .unwrap();
+        let outcome: Result<(), String> = async {
+            insert_test_user(&pool, &user_id, &username, &original_hash, "admin")
+                .await
+                .map_err(|error| error.to_string())?;
+            let error = user_reset_password(
+                State(state.clone()),
+                Extension(test_admin_identity()),
+                Json(ResetPasswordParam {
+                    id: Some(user_id.clone()),
+                    password: Some(URL_SAFE_NO_PAD.encode("AttackerPass#456")),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("admin password reset must be rejected");
+            check(
+                error.0.description() == Messages::get0("error.mgt.common.operation_failed"),
+                format!("unexpected description: {}", error.0.description()),
+            )?;
+            let stored_after: String =
+                sqlx::query_scalar("SELECT password_ FROM brainid_user WHERE id_ = $1")
+                    .bind(&user_id)
+                    .fetch_one(&pool)
+                    .await
+                    .map_err(|error| error.to_string())?;
+            check(
+                stored_after == original_hash,
+                "rejected admin reset must not change password hash",
+            )?;
+            Ok(())
+        }
+        .await;
+        cleanup_users_by_name(&pool, &username).await;
+        outcome.expect("user_reset_password admin guard assertions failed");
+    }
+
+    #[test]
+    fn open_api_identities_cannot_include_administrators_in_user_lists() {
+        let mut open_api = AdminIdentity {
+            auth_type: Some("open_api".to_string()),
+            ..Default::default()
+        };
+        open_api.open_api_scopes = vec!["directory:read".to_string()];
+        assert!(!can_include_administrators(&open_api));
+        let mut mgt = AdminIdentity {
+            auth_type: Some("oidc".to_string()),
+            permissions: vec!["account:user:view".to_string()],
+            ..Default::default()
+        };
+        assert!(can_include_administrators(&mgt));
+        mgt.permissions.push("account:user:manage".to_string());
+        assert!(can_include_administrators(&mgt));
+    }
+
+    #[test]
+    fn apply_user_filters_hides_administrators_unless_allowed() {
+        let query = HashMap::from([("includeAdministrator".to_string(), "true".to_string())]);
+        let mut hidden = QueryBuilder::<Postgres>::new("SELECT 1 FROM brainid_user u WHERE 1 = 1");
+        apply_user_filters(&mut hidden, &query, false);
+        assert!(hidden.sql().contains("u.user_type <> 'admin'"));
+        let mut visible = QueryBuilder::<Postgres>::new("SELECT 1 FROM brainid_user u WHERE 1 = 1");
+        apply_user_filters(&mut visible, &query, true);
+        assert!(!visible.sql().contains("u.user_type <> 'admin'"));
+        let mut default_hidden =
+            QueryBuilder::<Postgres>::new("SELECT 1 FROM brainid_user u WHERE 1 = 1");
+        apply_user_filters(&mut default_hidden, &HashMap::new(), true);
+        assert!(default_hidden.sql().contains("u.user_type <> 'admin'"));
     }
 
     #[tokio::test]

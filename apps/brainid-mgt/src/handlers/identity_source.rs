@@ -25,6 +25,7 @@ use brainid_support::enums::BaseEnum;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::repository::page::{Page, PageModel, Pagination};
+use serde::Deserialize;
 use sqlx::postgres::PgRow;
 use sqlx::{Postgres, QueryBuilder, Row};
 
@@ -400,13 +401,13 @@ async fn identity_source_save_config(
             "error.communal.identity_source.provider_not_supported",
         )))
     })?;
-    let decoded_basic_config = decode_provider_config(
-        provider,
-        param
-            .basic_config
-            .as_ref()
-            .unwrap_or(&serde_json::Map::new()),
-    )?;
+    let mut incoming_basic_config = param.basic_config.clone().unwrap_or_default();
+    crate::services::identity_source_secrets::preserve_secret_fields(
+        Some(provider),
+        &mut incoming_basic_config,
+        entity.basic_config.as_deref(),
+    );
+    let decoded_basic_config = decode_provider_config(provider, &incoming_basic_config)?;
     let aes_secret = crate::handlers::db::aes_secret(&state.pool).await?;
     let basic_config = crate::services::identity_source_secrets::encrypt_config_json(
         &decoded_basic_config,
@@ -478,27 +479,40 @@ async fn identity_source_get_config(
         "callbackUrl".to_string(),
         serde_json::Value::String(callback_url),
     );
+    let mut has_secret = false;
     if let Some(raw) = entity.basic_config.as_deref() {
-        let aes_secret = crate::handlers::db::aes_secret(&state.pool).await?;
-        let decrypted = crate::services::identity_source_secrets::parse_stored_json(
-            raw,
-            entity.provider,
-            aes_secret.as_deref(),
-        )
-        .map_err(ApiError)?;
+        // Read endpoints must not decrypt stored credentials; secret fields are masked and
+        // reported through `hasSecret`.
+        let stored: serde_json::Value = serde_json::from_str(raw).map_err(|_| {
+            ApiError(BrainIdException::new(Messages::get0(
+                "error.mgt.identity_source.parse_failed",
+            )))
+        })?;
         match entity.provider {
             Some(IdentitySourceProvider::Dingtalk) => {
-                if let Ok(parsed) = serde_json::from_value::<DingTalkConfig>(clean_json(&decrypted))
-                    && let Ok(serde_json::Value::Object(map)) = serde_json::to_value(&parsed)
+                if let Ok(parsed) = serde_json::from_value::<DingTalkConfig>(clean_json(&stored))
+                    && let Ok(mut value) = serde_json::to_value(&parsed)
                 {
-                    basic.extend(map);
+                    has_secret = crate::services::identity_source_secrets::mask_secret_fields(
+                        entity.provider,
+                        &mut value,
+                    );
+                    if let serde_json::Value::Object(map) = value {
+                        basic.extend(map);
+                    }
                 }
             }
             Some(IdentitySourceProvider::Feishu) => {
-                if let Ok(parsed) = serde_json::from_value::<FeiShuConfig>(clean_json(&decrypted))
-                    && let Ok(serde_json::Value::Object(map)) = serde_json::to_value(&parsed)
+                if let Ok(parsed) = serde_json::from_value::<FeiShuConfig>(clean_json(&stored))
+                    && let Ok(mut value) = serde_json::to_value(&parsed)
                 {
-                    basic.extend(map);
+                    has_secret = crate::services::identity_source_secrets::mask_secret_fields(
+                        entity.provider,
+                        &mut value,
+                    );
+                    if let serde_json::Value::Object(map) = value {
+                        basic.extend(map);
+                    }
                 }
             }
             None => {}
@@ -510,6 +524,7 @@ async fn identity_source_get_config(
         basic_config: Some(serde_json::Value::Object(basic)),
         strategy_config: entity.strategy_config,
         job_config: entity.job_config,
+        has_secret: Some(has_secret),
     }))
 }
 
@@ -878,12 +893,83 @@ async fn identity_source_sync_record_list(
     )))
 }
 
+pub const WEBHOOK_MAX_BODY_BYTES: usize = 256 * 1024;
+
+#[derive(Debug, Deserialize)]
+struct WebhookEnvelope<'a> {
+    #[serde(borrow)]
+    encrypt: Option<&'a str>,
+}
+
+fn invalid_webhook_callback() -> ApiError {
+    ApiError(BrainIdException::with_status(
+        Messages::get0("error.mgt.identity_source.invalid_callback"),
+        400,
+    ))
+}
+
+fn webhook_rate_limited() -> ApiError {
+    ApiError(BrainIdException::with_status(
+        Messages::get0("error.mgt.identity_source.rate_limit_exceeded"),
+        429,
+    ))
+}
+
+async fn enforce_webhook_bucket(state: &AppState, key: &str, limit: i64) -> Result<(), ApiError> {
+    match crate::rate_limit::check_bucket_rate_limit(&state.redis, key, limit).await {
+        crate::rate_limit::BucketRateLimitOutcome::Limited { .. } => Err(webhook_rate_limited()),
+        crate::rate_limit::BucketRateLimitOutcome::Allowed { .. }
+        | crate::rate_limit::BucketRateLimitOutcome::Unavailable => Ok(()),
+    }
+}
+
+fn dingtalk_precheck(event_request: &EventRequest) -> bool {
+    let Some(timestamp) = event_request
+        .parameter("timestamp")
+        .and_then(brainid_identity_source_all::brainid_identity_source_core::event::parse_provider_timestamp_millis)
+    else {
+        return false;
+    };
+    let within_window =
+        brainid_identity_source_all::brainid_identity_source_core::event::is_within_webhook_window(
+            brainid_identity_source_all::brainid_identity_source_core::event::now_millis(),
+            timestamp,
+        );
+    within_window
+        && event_request.parameter("msg_signature").is_some()
+        && event_request.parameter("nonce").is_some()
+}
+
 async fn identity_source_event_receive(
     State(state): State<AppState>,
+    client_ip: Option<Extension<crate::rate_limit::ResolvedClientIp>>,
     Path(code): Path<String>,
     RawQuery(raw): RawQuery,
     body: Bytes,
 ) -> Result<Response, ApiError> {
+    let ip = client_ip
+        .map(|Extension(client_ip)| client_ip.0)
+        .unwrap_or_default();
+    enforce_webhook_bucket(
+        &state,
+        &crate::rate_limit::webhook_ip_counter_key(&ip),
+        crate::rate_limit::WEBHOOK_IP_LIMIT_PER_MINUTE,
+    )
+    .await?;
+    if body.len() > WEBHOOK_MAX_BODY_BYTES {
+        return Err(ApiError(BrainIdException::with_status(
+            Messages::get0("error.mgt.identity_source.payload_too_large"),
+            413,
+        )));
+    }
+    // Borrow the request body as UTF-8 and only inspect the minimal `{ "encrypt": "..." }`
+    // envelope before the provider-specific decoding; never copy the full body.
+    let body_text = std::str::from_utf8(&body).map_err(|_| invalid_webhook_callback())?;
+    let envelope: WebhookEnvelope<'_> =
+        serde_json::from_str(body_text).map_err(|_| invalid_webhook_callback())?;
+    if envelope.encrypt.is_none_or(|value| value.trim().is_empty()) {
+        return Err(invalid_webhook_callback());
+    }
     let sql = format!(
         "SELECT {SOURCE_COLUMNS} FROM brainid_identity_source WHERE code_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1"
     );
@@ -906,6 +992,12 @@ async fn identity_source_event_receive(
             503,
         )));
     }
+    enforce_webhook_bucket(
+        &state,
+        &crate::rate_limit::webhook_code_counter_key(&code),
+        crate::rate_limit::WEBHOOK_CODE_LIMIT_PER_MINUTE,
+    )
+    .await?;
     let source = state
         .identity_sources
         .get()
@@ -920,8 +1012,12 @@ async fn identity_source_event_receive(
         })
         .unwrap_or_default();
     let event_request = EventRequest::from_pairs(parameters);
-    let body_text = String::from_utf8_lossy(&body).to_string();
-    let result = source.event(&event_request, &body_text).await?;
+    if entity.provider == Some(IdentitySourceProvider::Dingtalk)
+        && !dingtalk_precheck(&event_request)
+    {
+        return Err(invalid_webhook_callback());
+    }
+    let result = source.event(&event_request, body_text).await?;
     Ok(brainid_core::web::json_response(&result))
 }
 
@@ -986,8 +1082,66 @@ pub fn router() -> Router<AppState> {
 }
 
 pub fn public_router() -> Router<AppState> {
-    Router::new().route(
-        &format!("{EVENT_RECEIVE_PATH}/{{code}}"),
-        axum::routing::any(identity_source_event_receive),
-    )
+    Router::new()
+        .route(
+            &format!("{EVENT_RECEIVE_PATH}/{{code}}"),
+            axum::routing::any(identity_source_event_receive),
+        )
+        .layer(axum::extract::DefaultBodyLimit::max(WEBHOOK_MAX_BODY_BYTES))
+        .layer(axum::middleware::from_fn(
+            crate::rate_limit::resolve_client_ip_middleware,
+        ))
+}
+
+#[cfg(test)]
+mod webhook_hardening_tests {
+    use super::*;
+
+    #[test]
+    fn webhook_envelope_borrows_only_the_encrypt_field() {
+        let body = r#"{"encrypt":"ciphertext","extra":{"nested":[1,2,3]}}"#;
+        let envelope: WebhookEnvelope<'_> = serde_json::from_str(body).unwrap();
+        assert_eq!(envelope.encrypt, Some("ciphertext"));
+        assert!(
+            serde_json::from_str::<WebhookEnvelope<'_>>(r#"{"encrypt":""}"#)
+                .unwrap()
+                .encrypt
+                .is_some()
+        );
+        let empty = serde_json::from_str::<WebhookEnvelope<'_>>(r#"{"encrypt":"   "}"#).unwrap();
+        assert!(empty.encrypt.is_none_or(|value| value.trim().is_empty()));
+        assert!(serde_json::from_str::<WebhookEnvelope<'_>>("not json").is_err());
+    }
+
+    #[test]
+    fn dingtalk_precheck_requires_fresh_timestamp_signature_and_nonce() {
+        let now = brainid_identity_source_all::brainid_identity_source_core::event::now_millis();
+        let fresh = EventRequest::from_pairs(vec![
+            ("timestamp".to_string(), now.to_string()),
+            ("msg_signature".to_string(), "sig".to_string()),
+            ("nonce".to_string(), "n".to_string()),
+        ]);
+        assert!(dingtalk_precheck(&fresh));
+        let stale = EventRequest::from_pairs(vec![
+            (
+                "timestamp".to_string(),
+                (now - 48 * 60 * 60 * 1000).to_string(),
+            ),
+            ("msg_signature".to_string(), "sig".to_string()),
+            ("nonce".to_string(), "n".to_string()),
+        ]);
+        assert!(!dingtalk_precheck(&stale));
+        let missing_signature = EventRequest::from_pairs(vec![
+            ("timestamp".to_string(), now.to_string()),
+            ("nonce".to_string(), "n".to_string()),
+        ]);
+        assert!(!dingtalk_precheck(&missing_signature));
+    }
+
+    #[test]
+    fn webhook_body_limit_is_bounded_to_256_kib() {
+        let limit = std::hint::black_box(WEBHOOK_MAX_BODY_BYTES);
+        assert_eq!(limit, 256 * 1024);
+        assert!(limit < 2 * 1024 * 1024);
+    }
 }

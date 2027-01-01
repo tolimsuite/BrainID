@@ -23,6 +23,7 @@ import type { TemplateConfig } from './template-config';
  * SMS provider configuration response
  */
 export interface SmsProviderConfigResult {
+    'hasSecret'?: boolean;
     'config'?: SmsProviderConfig;
     'desc'?: string;
     'enabled'?: boolean;

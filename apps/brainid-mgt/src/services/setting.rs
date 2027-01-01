@@ -561,7 +561,6 @@ pub fn mail_provider_config_to_setting(
 
 pub fn mail_provider_config_result(
     entity: Option<&SettingEntity>,
-    aes_secret: Option<&str>,
 ) -> Result<EmailProviderConfigResult, BrainIdException> {
     let Some(entity) = entity else {
         return Ok(EmailProviderConfigResult {
@@ -569,26 +568,20 @@ pub fn mail_provider_config_result(
             ..Default::default()
         });
     };
-    let mut config: MailProviderConfig =
-        serde_json::from_str(entity.value.as_deref().unwrap_or("{}"))
-            .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.mail.parse_failed")))?;
-
-    if let (Some(cipher), Some(secret)) = (config.secret.as_deref(), aes_secret)
-        && !cipher.trim().is_empty()
-    {
-        config.secret = brainid_support::util::aes::decrypt(cipher, secret).map_err(|_| {
-            BrainIdException::new(Messages::get0("error.mgt.common.operation_failed"))
-        })?;
-    }
+    let config: MailProviderConfig = serde_json::from_str(entity.value.as_deref().unwrap_or("{}"))
+        .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.mail.parse_failed")))?;
+    let (secret, has_secret) =
+        crate::services::secret_mask::mask_secret_field(config.secret.as_deref());
     Ok(EmailProviderConfigResult {
         provider: config.provider,
         port: config.port,
         safety_type: config.safety_type,
         username: config.username,
-        secret: config.secret,
+        secret,
         smtp_url: config.smtp_url,
         language: Some(config.language.unwrap_or(Language::Zh)),
         enabled: Some(true),
+        has_secret: Some(has_secret),
         ..Default::default()
     })
 }
@@ -751,7 +744,6 @@ pub fn sms_provider_config_to_setting(
 
 pub fn sms_provider_config_result(
     entity: Option<&SettingEntity>,
-    aes_secret: Option<&str>,
 ) -> Result<SmsProviderConfigResult, BrainIdException> {
     let Some(entity) = entity else {
         return Ok(SmsProviderConfigResult {
@@ -761,19 +753,17 @@ pub fn sms_provider_config_result(
     };
     let mut config: StoredSmsConfig = serde_json::from_str(entity.value.as_deref().unwrap_or("{}"))
         .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.common.operation_failed")))?;
+    let mut has_secret = false;
     if let Some(detail) = config.config.as_mut() {
-        let cipher = match config.provider {
-            Some(SmsProvider::Aliyun) => detail.access_key_secret.clone(),
-            _ => detail.secret_key.clone(),
+        let stored = match config.provider {
+            Some(SmsProvider::Aliyun) => detail.access_key_secret.as_deref(),
+            _ => detail.secret_key.as_deref(),
         };
-        if let (Some(cipher), Some(secret)) = (cipher, aes_secret) {
-            let plain = brainid_support::util::aes::decrypt(&cipher, secret).map_err(|_| {
-                BrainIdException::new(Messages::get0("error.mgt.common.operation_failed"))
-            })?;
-            match config.provider {
-                Some(SmsProvider::Aliyun) => detail.access_key_secret = plain,
-                _ => detail.secret_key = plain,
-            }
+        let (masked, present) = crate::services::secret_mask::mask_secret_field(stored);
+        has_secret = present;
+        match config.provider {
+            Some(SmsProvider::Aliyun) => detail.access_key_secret = masked,
+            _ => detail.secret_key = masked,
         }
     }
     Ok(SmsProviderConfigResult {
@@ -783,6 +773,7 @@ pub fn sms_provider_config_result(
         enabled: Some(true),
         language: Some(config.language.unwrap_or(Language::Zh).locale().to_string()),
         desc: None,
+        has_secret: Some(has_secret),
     })
 }
 
@@ -954,12 +945,27 @@ pub fn storage_config_result(
             ..Default::default()
         });
     };
-    let config: StoredStorageConfig = serde_json::from_str(entity.value.as_deref().unwrap_or("{}"))
-        .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.storage.parse_failed")))?;
+    let mut config: StoredStorageConfig =
+        serde_json::from_str(entity.value.as_deref().unwrap_or("{}"))
+            .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.storage.parse_failed")))?;
+    let mut has_secret = false;
+    if let Some(detail) = config.config.as_mut() {
+        for field in [
+            &mut detail.access_key_secret,
+            &mut detail.secret_key,
+            &mut detail.secret_access_key,
+        ] {
+            let (masked, present) =
+                crate::services::secret_mask::mask_secret_field(field.as_deref());
+            has_secret |= present;
+            *field = masked;
+        }
+    }
     Ok(StorageProviderConfigResult {
         provider: config.provider,
         enabled: Some(true),
         config: config.config,
+        has_secret: Some(has_secret),
     })
 }
 
@@ -1028,10 +1034,21 @@ pub fn geo_location_config_result(
     if provider != MAXMIND_PROVIDER && provider != DEFAULT_GEOIP_PROVIDER {
         return Ok(None);
     }
+    let mut config = config.config;
+    let mut has_secret = false;
+    if let Some(session_key) = config.as_mut().and_then(|value| value.session_key.as_mut()) {
+        let (masked, present) =
+            crate::services::secret_mask::mask_secret_field(Some(session_key.as_str()));
+        has_secret = present;
+        if let Some(masked) = masked {
+            *session_key = masked;
+        }
+    }
     Ok(Some(GeoIpProviderResult {
         provider: Some(provider),
-        config: config.config,
+        config,
         enabled: Some(true),
+        has_secret: Some(has_secret),
     }))
 }
 
@@ -1680,7 +1697,7 @@ mod tests {
 
     #[test]
     fn mail_provider_result_is_disabled_when_unset_and_parses_when_set() {
-        let none = mail_provider_config_result(None, None).unwrap();
+        let none = mail_provider_config_result(None).unwrap();
         assert_eq!(none.enabled, Some(false));
         let config = MailProviderConfig {
             provider: Some(MailProvider::Customize),
@@ -1692,18 +1709,20 @@ mod tests {
             language: None,
         };
         let entity = mail_provider_config_to_setting(&config).unwrap();
-        let result = mail_provider_config_result(Some(&entity), None).unwrap();
+        let result = mail_provider_config_result(Some(&entity)).unwrap();
         assert_eq!(result.enabled, Some(true));
         assert_eq!(result.language, Some(Language::Zh));
         assert_eq!(result.port, Some(587));
+        assert_eq!(
+            result.secret.as_deref(),
+            Some(crate::services::secret_mask::SECRET_MASK)
+        );
+        assert_eq!(result.has_secret, Some(true));
     }
 
     #[test]
-    fn mail_provider_config_round_trip_decrypts_once_and_reencrypts_once() {
-        let secret_key = brainid_support::util::aes::generate_key();
-        let cipher = brainid_support::util::aes::encrypt("mail-secret", &secret_key)
-            .unwrap()
-            .unwrap();
+    fn mail_provider_config_result_masks_the_stored_secret_and_reports_presence() {
+        let cipher = "ciphertext-at-rest".to_string();
         let param = MailProviderSaveParam {
             provider: Some(MailProvider::Customize),
             language: Some(Language::Zh),
@@ -1714,17 +1733,15 @@ mod tests {
             safety_type: Some(MailSafetyType::None),
         };
         let stored = build_mail_provider_config(&param, Some(cipher.clone())).unwrap();
+        assert_eq!(stored.secret.as_deref(), Some(cipher.as_str()));
         let entity = mail_provider_config_to_setting(&stored).unwrap();
-        let result = mail_provider_config_result(Some(&entity), Some(&secret_key)).unwrap();
-        assert_eq!(result.secret.as_deref(), Some("mail-secret"));
-        let resaved_cipher =
-            brainid_support::util::aes::encrypt(result.secret.as_deref().unwrap(), &secret_key)
-                .unwrap()
-                .unwrap();
-        let resaved = build_mail_provider_config(&param, Some(resaved_cipher)).unwrap();
-        let entity = mail_provider_config_to_setting(&resaved).unwrap();
-        let round_trip = mail_provider_config_result(Some(&entity), Some(&secret_key)).unwrap();
-        assert_eq!(round_trip.secret.as_deref(), Some("mail-secret"));
+        let result = mail_provider_config_result(Some(&entity)).unwrap();
+        assert_eq!(
+            result.secret.as_deref(),
+            Some(crate::services::secret_mask::SECRET_MASK)
+        );
+        assert_eq!(result.has_secret, Some(true));
+        assert_ne!(result.secret.as_deref(), Some("mail-secret"));
     }
 
     #[test]
@@ -1746,18 +1763,21 @@ mod tests {
         assert_eq!(detail.access_key_id.as_deref(), Some("ak"));
         assert_eq!(detail.access_key_secret.as_deref(), Some("cipher"));
         let entity = sms_provider_config_to_setting(&config).unwrap();
-        let result = sms_provider_config_result(Some(&entity), None).unwrap();
+        let result = sms_provider_config_result(Some(&entity)).unwrap();
         assert_eq!(result.enabled, Some(true));
         assert_eq!(result.language.as_deref(), Some("en"));
         assert_eq!(result.templates.as_ref().map(Vec::len), Some(1));
+        assert_eq!(result.has_secret, Some(true));
+        let detail = result.config.unwrap();
+        assert_eq!(
+            detail.access_key_secret.as_deref(),
+            Some(crate::services::secret_mask::SECRET_MASK)
+        );
     }
 
     #[test]
-    fn sms_provider_config_result_decrypts_secret_without_provider_field() {
-        let secret_key = brainid_support::util::aes::generate_key();
-        let cipher = brainid_support::util::aes::encrypt("sms-secret", &secret_key)
-            .unwrap()
-            .unwrap();
+    fn sms_provider_config_result_masks_secret_without_provider_field() {
+        let cipher = "cipher-at-rest".to_string();
         let mut map = serde_json::Map::new();
         map.insert("accessKey".to_string(), serde_json::json!("ak"));
         let param = SmsProviderSaveParam {
@@ -1768,10 +1788,15 @@ mod tests {
         };
         let config = build_sms_provider_config(&param, Some(cipher)).unwrap();
         let entity = sms_provider_config_to_setting(&config).unwrap();
-        let result = sms_provider_config_result(Some(&entity), Some(&secret_key)).unwrap();
+        let result = sms_provider_config_result(Some(&entity)).unwrap();
         let detail = result.config.unwrap();
         assert_eq!(detail.provider, Some(SmsProvider::Qiniu));
-        assert_eq!(detail.secret_key.as_deref(), Some("sms-secret"));
+        assert_eq!(
+            detail.secret_key.as_deref(),
+            Some(crate::services::secret_mask::SECRET_MASK)
+        );
+        assert_ne!(detail.secret_key.as_deref(), Some("sms-secret"));
+        assert_eq!(result.has_secret, Some(true));
         assert_eq!(detail.access_key.as_deref(), Some("ak"));
     }
 
@@ -1802,6 +1827,14 @@ mod tests {
         let result = storage_config_result(Some(&entity)).unwrap();
         assert_eq!(result.enabled, Some(true));
         assert_eq!(result.provider, Some(StorageProvider::AliyunOss));
+        assert_eq!(result.has_secret, Some(true));
+        assert_eq!(
+            result
+                .config
+                .as_ref()
+                .and_then(|config| config.access_key_secret.as_deref()),
+            Some(crate::services::secret_mask::SECRET_MASK)
+        );
     }
 
     #[test]
@@ -1821,7 +1854,11 @@ mod tests {
         };
         let result = geo_location_config_result(Some(&entity)).unwrap().unwrap();
         assert_eq!(result.provider.as_deref(), Some("maxmind"));
-        assert_eq!(result.config.unwrap().session_key.as_deref(), Some("key"));
+        assert_eq!(result.has_secret, Some(true));
+        assert_eq!(
+            result.config.unwrap().session_key.as_deref(),
+            Some(crate::services::secret_mask::SECRET_MASK)
+        );
     }
 
     #[test]

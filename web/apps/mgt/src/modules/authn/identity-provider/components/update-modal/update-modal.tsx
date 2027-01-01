@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useForm } from 'antd/es/form/Form';
 
+import { clearLoadedSecrets } from '@/utils/secret';
+
 import { DRAWER_FORM_ITEM_LAYOUT } from '../../constant';
 import { getIdentityProvider } from '../../service';
 import Config from '../config';
@@ -43,7 +45,10 @@ export const UpdateModal = ({
               remark: result.remark,
               displayed: result.displayed,
               redirectUri: result.redirectUri,
-              config: result.config as IdentityProviderFormValues['config']
+              config: clearLoadedSecrets(
+                (result.config ?? {}) as Record<string, unknown>,
+                ['appSecret']
+              ) as IdentityProviderFormValues['config']
             });
           }
         })

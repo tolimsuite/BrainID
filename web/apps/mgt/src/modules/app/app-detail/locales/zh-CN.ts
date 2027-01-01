@@ -93,6 +93,7 @@ export default {
   'pages.app.config.detail.protocol_config.form.password_field.extra': 'password 标签的 name 属性',
   'pages.app.config.detail.protocol_config.form.password_field.rule.0.message':
     '登录密码属性名称为必填项',
+  'pages.app.config.detail.protocol_config.form.password_encrypt_type.rule.0.message': '请选择登录密码加密算法',
   'pages.app.config.detail.protocol_config.form.password_encrypt_type': '登录密码加密算法',
   'pages.app.config.detail.protocol_config.form.password_encrypt_type.extra':
     '登录密码加密算法类型。',

@@ -167,6 +167,83 @@ async fn sms_provider_test(
     }
     Ok(empty_ok_response())
 }
+async fn stored_mail_secret(
+    state: &AppState,
+    provider: Option<brainid_communal::message::enums::MailProvider>,
+) -> ApiResult<Option<String>> {
+    let Some(provider) = provider else {
+        return Ok(None);
+    };
+    let entity = db::load_setting(&state.pool, svc::MESSAGE_PROVIDER_EMAIL).await?;
+    Ok(entity
+        .as_ref()
+        .and_then(|entity| {
+            serde_json::from_str::<crate::models::setting::MailProviderConfig>(
+                entity.value.as_deref().unwrap_or("{}"),
+            )
+            .ok()
+        })
+        .filter(|config| config.provider == Some(provider))
+        .and_then(|config| config.secret))
+}
+
+async fn stored_sms_secret(
+    state: &AppState,
+    provider: brainid_communal::message::enums::SmsProvider,
+) -> ApiResult<Option<String>> {
+    let entity = db::load_setting(&state.pool, svc::MESSAGE_SMS_PROVIDER).await?;
+    Ok(entity
+        .as_ref()
+        .and_then(|entity| {
+            serde_json::from_str::<svc::StoredSmsConfig>(entity.value.as_deref().unwrap_or("{}"))
+                .ok()
+        })
+        .filter(|stored| stored.provider == Some(provider))
+        .and_then(|stored| stored.config)
+        .and_then(|detail| match provider {
+            brainid_communal::message::enums::SmsProvider::Aliyun => detail.access_key_secret,
+            _ => detail.secret_key,
+        }))
+}
+
+async fn stored_storage_secret(
+    state: &AppState,
+    provider: crate::models::setting::StorageProvider,
+) -> ApiResult<Option<String>> {
+    let entity = db::load_setting(&state.pool, STORAGE_PROVIDER_KEY).await?;
+    Ok(entity
+        .as_ref()
+        .and_then(|entity| {
+            serde_json::from_str::<svc::StoredStorageConfig>(
+                entity.value.as_deref().unwrap_or("{}"),
+            )
+            .ok()
+        })
+        .filter(|stored| stored.provider == Some(provider))
+        .and_then(|stored| stored.config)
+        .and_then(|detail| match provider {
+            crate::models::setting::StorageProvider::AliyunOss => detail.access_key_secret,
+            crate::models::setting::StorageProvider::TencentCos => detail.secret_key,
+            crate::models::setting::StorageProvider::QiniuKodo => detail.secret_key,
+            crate::models::setting::StorageProvider::Minio => detail.secret_key,
+            crate::models::setting::StorageProvider::S3 => detail.secret_access_key,
+        }))
+}
+
+async fn stored_geoip_secret(state: &AppState) -> ApiResult<Option<String>> {
+    let entity = db::load_setting(&state.pool, svc::IPADDRESS_SETTING_NAME).await?;
+    Ok(entity
+        .as_ref()
+        .and_then(|entity| {
+            serde_json::from_str::<svc::StoredGeoLocationProviderConfig>(
+                entity.value.as_deref().unwrap_or("{}"),
+            )
+            .ok()
+        })
+        .and_then(|stored| stored.config)
+        .and_then(|config| config.session_key))
+}
+
 async fn geoip_get_location(Query(query): Query<HashMap<String, String>>) -> ApiResult<Response> {
     let ip = query.get("ip").cloned().unwrap_or_default();
     Ok(ok_response(brainid_communal::geo::get_geo_location(&ip)))
@@ -357,8 +434,7 @@ async fn weak_password_lib() -> Response {
 
 async fn mail_provider_get(State(state): State<AppState>) -> ApiResult<Response> {
     let entity = db::load_setting(&state.pool, svc::MESSAGE_PROVIDER_EMAIL).await?;
-    let aes_secret = db::aes_secret(&state.pool).await?;
-    let result = svc::mail_provider_config_result(entity.as_ref(), aes_secret.as_deref())?;
+    let result = svc::mail_provider_config_result(entity.as_ref())?;
     Ok(ok_response(result))
 }
 
@@ -367,9 +443,11 @@ async fn mail_provider_save(
     Extension(identity): Extension<AdminIdentity>,
     Json(param): Json<MailProviderSaveParam>,
 ) -> ApiResult<Response> {
-    let encrypted_secret = match param.secret.as_deref() {
-        Some(secret) => db::encrypt_secret(&state.pool, secret).await?,
-        None => None,
+    let incoming = param.secret.as_deref();
+    let encrypted_secret = if crate::services::secret_mask::is_unchanged_secret(incoming) {
+        stored_mail_secret(&state, param.provider).await?
+    } else {
+        db::encrypt_secret(&state.pool, incoming.unwrap_or_default().trim()).await?
     };
     let config = svc::build_mail_provider_config(&param, encrypted_secret)?;
     let entity = svc::mail_provider_config_to_setting(&config)?;
@@ -388,8 +466,7 @@ async fn mail_provider_disable(State(state): State<AppState>) -> ApiResult<Respo
 
 async fn sms_provider_get(State(state): State<AppState>) -> ApiResult<Response> {
     let entity = db::load_setting(&state.pool, svc::MESSAGE_SMS_PROVIDER).await?;
-    let aes_secret = db::aes_secret(&state.pool).await?;
-    let result = svc::sms_provider_config_result(entity.as_ref(), aes_secret.as_deref())?;
+    let result = svc::sms_provider_config_result(entity.as_ref())?;
     Ok(ok_response(result))
 }
 
@@ -411,16 +488,15 @@ async fn sms_provider_save(
             brainid_support::i18n::Messages::get0("validation.mgt.sms_provider.required"),
         ])));
     };
-    let encrypted_secret = if let Some(map) = &param.config {
-        match map
-            .get(sms_secret_field(provider))
-            .and_then(serde_json::Value::as_str)
-        {
-            Some(secret) => db::encrypt_secret(&state.pool, secret).await?,
-            None => None,
-        }
+    let incoming = param
+        .config
+        .as_ref()
+        .and_then(|map| map.get(sms_secret_field(provider)))
+        .and_then(serde_json::Value::as_str);
+    let encrypted_secret = if crate::services::secret_mask::is_unchanged_secret(incoming) {
+        stored_sms_secret(&state, provider).await?
     } else {
-        None
+        db::encrypt_secret(&state.pool, incoming.unwrap_or_default().trim()).await?
     };
     let config = svc::build_sms_provider_config(&param, encrypted_secret)?;
     let entity = svc::sms_provider_config_to_setting(&config)?;
@@ -439,14 +515,7 @@ async fn sms_provider_disable(State(state): State<AppState>) -> ApiResult<Respon
 
 async fn storage_get(State(state): State<AppState>) -> ApiResult<Response> {
     let entity = db::load_setting(&state.pool, STORAGE_PROVIDER_KEY).await?;
-    let mut result = svc::storage_config_result(entity.as_ref())?;
-    if let Some(config) = &mut result.config {
-        config.access_key_secret =
-            db::decrypt_optional(&state.pool, config.access_key_secret.clone()).await?;
-        config.secret_key = db::decrypt_optional(&state.pool, config.secret_key.clone()).await?;
-        config.secret_access_key =
-            db::decrypt_optional(&state.pool, config.secret_access_key.clone()).await?;
-    }
+    let result = svc::storage_config_result(entity.as_ref())?;
     Ok(ok_response(result))
 }
 
@@ -467,13 +536,15 @@ async fn storage_save(
         crate::models::setting::StorageProvider::Minio => "secretKey",
         crate::models::setting::StorageProvider::S3 => "secretAccessKey",
     };
-    let encrypted_secret = if let Some(map) = &param.config {
-        match map.get(secret_field).and_then(serde_json::Value::as_str) {
-            Some(secret) => db::encrypt_secret(&state.pool, secret).await?,
-            None => None,
-        }
+    let incoming = param
+        .config
+        .as_ref()
+        .and_then(|map| map.get(secret_field))
+        .and_then(serde_json::Value::as_str);
+    let encrypted_secret = if crate::services::secret_mask::is_unchanged_secret(incoming) {
+        stored_storage_secret(&state, provider).await?
     } else {
-        None
+        db::encrypt_secret(&state.pool, incoming.unwrap_or_default().trim()).await?
     };
     let config = svc::build_storage_config(&param, encrypted_secret)?;
     let entity = svc::storage_config_to_setting(&config)?;
@@ -492,10 +563,7 @@ async fn storage_disable(State(state): State<AppState>) -> ApiResult<Response> {
 
 async fn geoip_get(State(state): State<AppState>) -> ApiResult<Response> {
     let entity = db::load_setting(&state.pool, svc::IPADDRESS_SETTING_NAME).await?;
-    let mut result = svc::geo_location_config_result(entity.as_ref())?;
-    if let Some(config) = result.as_mut().and_then(|value| value.config.as_mut()) {
-        config.session_key = db::decrypt_optional(&state.pool, config.session_key.clone()).await?;
-    }
+    let result = svc::geo_location_config_result(entity.as_ref())?;
     Ok(ok_response(result))
 }
 
@@ -504,19 +572,29 @@ async fn geoip_save(
     Extension(identity): Extension<AdminIdentity>,
     Json(mut param): Json<GeoIpProviderSaveParam>,
 ) -> ApiResult<Response> {
-    let encrypted = if let Some(map) = &param.config {
-        match map.get("sessionKey").and_then(serde_json::Value::as_str) {
-            Some(secret) => db::encrypt_secret(&state.pool, secret).await?,
-            None => None,
-        }
+    let incoming = param
+        .config
+        .as_ref()
+        .and_then(|map| map.get("sessionKey"))
+        .and_then(serde_json::Value::as_str);
+    let encrypted = if crate::services::secret_mask::is_unchanged_secret(incoming) {
+        stored_geoip_secret(&state).await?
     } else {
-        None
+        db::encrypt_secret(&state.pool, incoming.unwrap_or_default().trim()).await?
     };
-    if let (Some(encrypted), Some(map)) = (&encrypted, &mut param.config) {
-        map.insert(
-            "sessionKey".to_string(),
-            serde_json::Value::String(encrypted.clone()),
-        );
+    if let Some(map) = param.config.as_mut() {
+        match &encrypted {
+            Some(encrypted) => {
+                map.insert(
+                    "sessionKey".to_string(),
+                    serde_json::Value::String(encrypted.clone()),
+                );
+            }
+            None => {
+                // Empty or masked values without a stored secret must never be persisted as-is.
+                map.remove("sessionKey");
+            }
+        }
     }
     let config = svc::build_geo_location_config(&param)?;
     let desc = config

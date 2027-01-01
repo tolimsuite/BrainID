@@ -8,7 +8,7 @@ use base64::Engine;
 use brainid_communal::entity::app::AppEntity;
 use brainid_communal::enums::app::OpenApiScope;
 use brainid_core::web;
-use brainid_mgt::admin_guard::AdminIdentity;
+use brainid_mgt::admin_guard::{AdminIdentity, RouteAccess as MgtRouteAccess};
 use brainid_mgt::state::AppState as MgtState;
 use brainid_support::crypto::sha256_hex;
 use brainid_support::i18n::Messages;
@@ -96,6 +96,68 @@ pub fn route_access(method: &Method, suffix: &str) -> RouteAccess {
     RouteAccess::AppOnly
 }
 
+/// Maps an MGT RBAC permission code to the Open-API scope that grants it.
+///
+/// Security-sensitive MGT permissions (`security:*`, `setting:manage`, administrator and
+/// application access-request management) require the stronger `system:read` / `system:write`
+/// scopes instead of the coarse `setting` or `application` scopes.
+fn scope_from_mgt_permission(permission: &str) -> Option<OpenApiScope> {
+    let write = permission.ends_with(":manage") || permission.ends_with(":write");
+    let (read_scope, write_scope) = match permission {
+        "dashboard:view" => return Some(OpenApiScope::StatisticsRead),
+        "audit:view" => return Some(OpenApiScope::AuditRead),
+        "app:access_request:view" | "app:access_request:manage" => {
+            (OpenApiScope::SystemRead, OpenApiScope::SystemWrite)
+        }
+        value if value.starts_with("session:") => {
+            (OpenApiScope::SessionRead, OpenApiScope::SessionWrite)
+        }
+        value if value.starts_with("account:identity_source:") => (
+            OpenApiScope::IdentitySourceRead,
+            OpenApiScope::IdentitySourceWrite,
+        ),
+        value if value.starts_with("account:") => {
+            (OpenApiScope::DirectoryRead, OpenApiScope::DirectoryWrite)
+        }
+        value if value.starts_with("identity_source:") => (
+            OpenApiScope::IdentitySourceRead,
+            OpenApiScope::IdentitySourceWrite,
+        ),
+        value if value.starts_with("app:") => (
+            OpenApiScope::ApplicationRead,
+            OpenApiScope::ApplicationWrite,
+        ),
+        value if value.starts_with("authn:") => (OpenApiScope::AuthnRead, OpenApiScope::AuthnWrite),
+        value if value.starts_with("security:") => {
+            (OpenApiScope::SystemRead, OpenApiScope::SystemWrite)
+        }
+        value if value.starts_with("setting:") => {
+            (OpenApiScope::SettingRead, OpenApiScope::SettingWrite)
+        }
+        _ => return None,
+    };
+    Some(if write { write_scope } else { read_scope })
+}
+
+/// Resolves the Open-API scope for a management route by reusing the MGT RBAC route table so
+/// Open-API authorization can never be coarser than the Admin Console route guards.
+fn required_mgt_scope(method: &Method, suffix: &str) -> Option<OpenApiScope> {
+    let path = format!("{}{}", web::API_PREFIX, suffix);
+    match brainid_mgt::admin_guard::required_route_access(method.as_str(), &path) {
+        MgtRouteAccess::Require(permission) => scope_from_mgt_permission(permission),
+        MgtRouteAccess::Allow => {
+            if suffix.starts_with("/setting/administrator/") {
+                Some(OpenApiScope::SystemRead)
+            } else if suffix == "/session/current_user" {
+                Some(OpenApiScope::AccountRead)
+            } else {
+                None
+            }
+        }
+        MgtRouteAccess::Deny => None,
+    }
+}
+
 pub fn required_scope(method: &Method, suffix: &str, user_principal: bool) -> Option<OpenApiScope> {
     let write = !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS);
     if suffix == "/app/list" {
@@ -147,46 +209,14 @@ pub fn required_scope(method: &Method, suffix: &str, user_principal: bool) -> Op
             OpenApiScope::AppAccountRead
         });
     }
-    let category = if suffix.starts_with("/user/")
-        || suffix.starts_with("/user_group/")
-        || suffix.starts_with("/organization/")
-        || suffix.starts_with("/position/")
-        || suffix.starts_with("/custom_field/")
-    {
-        (OpenApiScope::DirectoryRead, OpenApiScope::DirectoryWrite)
-    } else if suffix.starts_with("/app/") {
-        (
-            OpenApiScope::ApplicationRead,
-            OpenApiScope::ApplicationWrite,
-        )
-    } else if suffix.starts_with("/authn/") {
-        (OpenApiScope::AuthnRead, OpenApiScope::AuthnWrite)
-    } else if suffix.starts_with("/identity_source/") {
-        (
-            OpenApiScope::IdentitySourceRead,
-            OpenApiScope::IdentitySourceWrite,
-        )
-    } else if suffix.starts_with("/session/") {
-        (OpenApiScope::SessionRead, OpenApiScope::SessionWrite)
-    } else if suffix.starts_with("/audit/") {
-        (OpenApiScope::AuditRead, OpenApiScope::AuditRead)
-    } else if suffix.starts_with("/analysis/") {
-        (OpenApiScope::StatisticsRead, OpenApiScope::StatisticsRead)
-    } else if suffix.starts_with("/setting/administrator/") {
-        (OpenApiScope::SystemRead, OpenApiScope::SystemWrite)
-    } else if suffix.starts_with("/setting/") {
-        (OpenApiScope::SettingRead, OpenApiScope::SettingWrite)
-    } else if suffix.starts_with("/storage/") {
-        (OpenApiScope::StorageRead, OpenApiScope::StorageWrite)
-    } else if suffix.starts_with("/integration/") {
-        (
-            OpenApiScope::IntegrationRead,
-            OpenApiScope::IntegrationWrite,
-        )
-    } else {
-        return None;
-    };
-    Some(if write { category.1 } else { category.0 })
+    if suffix.starts_with("/integration/") {
+        return Some(if write {
+            OpenApiScope::IntegrationWrite
+        } else {
+            OpenApiScope::IntegrationRead
+        });
+    }
+    required_mgt_scope(method, suffix)
 }
 
 fn error_response(status: OpenApiStatus) -> Response {
@@ -370,7 +400,7 @@ async fn introspect_user_token(
         return Ok(None);
     };
     let row: Option<(Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT username_, status_ FROM brainid_user WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
+        "SELECT username_, status_ FROM brainid_user WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) AND (expire_date IS NULL OR expire_date > CURRENT_DATE) LIMIT 1",
     )
     .bind(&user_id)
     .fetch_optional(&state.pool)
@@ -382,13 +412,19 @@ async fn introspect_user_token(
     let Some((username, status)) = row else {
         return Ok(None);
     };
-    if status.as_deref() == Some("disabled") {
+    if !user_status_allows_access(status.as_deref()) {
         return Ok(None);
     }
     Ok(Some(DelegatedUser {
         id: user_id,
         username: username.or(introspection.username),
     }))
+}
+
+/// Mirrors AUTH login semantics: only enabled accounts may use delegated Open-API tokens.
+/// Legacy rows with a NULL status are treated as enabled.
+fn user_status_allows_access(status: Option<&str>) -> bool {
+    status.is_none_or(|value| value.trim().eq_ignore_ascii_case("enabled"))
 }
 
 async fn resolve_user_token(
@@ -502,6 +538,8 @@ pub async fn inject_mgt_identity(mut request: Request, next: Next) -> Response {
             auth_type: Some("open_api".to_string()),
             roles: Vec::new(),
             permissions: Vec::new(),
+            open_api_scopes: principal.app.open_api_scopes.to_vec(),
+            open_api_organization_ids: principal.app.open_api_organization_ids.to_vec(),
         });
     }
     next.run(request).await
@@ -706,9 +744,172 @@ mod tests {
         );
         assert_eq!(
             required_scope(&Method::POST, "/storage/upload", false),
-            Some(OpenApiScope::StorageWrite)
+            Some(OpenApiScope::SettingWrite)
+        );
+        assert_eq!(
+            required_scope(&Method::GET, "/storage/get", false),
+            Some(OpenApiScope::SettingRead)
         );
         assert_eq!(required_scope(&Method::GET, "/unknown", false), None);
+    }
+
+    #[test]
+    fn management_scopes_follow_mgt_rbac_route_granularity() {
+        let cases: &[(Method, &str, OpenApiScope)] = &[
+            // Security-sensitive settings require system scopes, never setting:write.
+            (
+                Method::GET,
+                "/setting/security/basic/config",
+                OpenApiScope::SystemRead,
+            ),
+            (
+                Method::POST,
+                "/setting/security/basic/save",
+                OpenApiScope::SystemWrite,
+            ),
+            (
+                Method::POST,
+                "/setting/security/defense_policy/save",
+                OpenApiScope::SystemWrite,
+            ),
+            (
+                Method::POST,
+                "/setting/security/password_policy/save",
+                OpenApiScope::SystemWrite,
+            ),
+            (
+                Method::GET,
+                "/setting/security/password_policy/list",
+                OpenApiScope::SystemRead,
+            ),
+            (
+                Method::POST,
+                "/setting/administrator/role/create",
+                OpenApiScope::SystemWrite,
+            ),
+            (
+                Method::POST,
+                "/setting/administrator/assign_roles",
+                OpenApiScope::SystemWrite,
+            ),
+            (
+                Method::POST,
+                "/setting/administrator/reset_password",
+                OpenApiScope::SystemWrite,
+            ),
+            // Non-security settings stay on setting scopes.
+            (
+                Method::GET,
+                "/setting/message/mail_provider/config",
+                OpenApiScope::SettingRead,
+            ),
+            (
+                Method::POST,
+                "/setting/message/mail_provider/save",
+                OpenApiScope::SettingWrite,
+            ),
+            (
+                Method::GET,
+                "/setting/message/mail_provider/test",
+                OpenApiScope::SettingWrite,
+            ),
+            (
+                Method::POST,
+                "/setting/system/save",
+                OpenApiScope::SettingWrite,
+            ),
+            // Admin access-request management requires system scopes, not application scopes.
+            (
+                Method::GET,
+                "/app/access_request/list",
+                OpenApiScope::SystemRead,
+            ),
+            (
+                Method::PUT,
+                "/app/access_request/approve",
+                OpenApiScope::SystemWrite,
+            ),
+            (
+                Method::PUT,
+                "/app/access_request/reject",
+                OpenApiScope::SystemWrite,
+            ),
+            (Method::GET, "/app/get/app-1", OpenApiScope::ApplicationRead),
+            (Method::PUT, "/app/update", OpenApiScope::ApplicationWrite),
+            (
+                Method::PUT,
+                "/app/save/config",
+                OpenApiScope::ApplicationWrite,
+            ),
+            (
+                Method::GET,
+                "/identity_source/get/config/is-1",
+                OpenApiScope::IdentitySourceRead,
+            ),
+            (
+                Method::PUT,
+                "/identity_source/save/config",
+                OpenApiScope::IdentitySourceWrite,
+            ),
+            (Method::GET, "/authn/idp/list", OpenApiScope::AuthnRead),
+            (Method::PUT, "/authn/idp/update", OpenApiScope::AuthnWrite),
+            (
+                Method::GET,
+                "/analysis/overview",
+                OpenApiScope::StatisticsRead,
+            ),
+            (Method::GET, "/audit/list", OpenApiScope::AuditRead),
+            (Method::GET, "/session/list", OpenApiScope::SessionRead),
+            (
+                Method::DELETE,
+                "/session/remove_all",
+                OpenApiScope::SessionWrite,
+            ),
+            (
+                Method::POST,
+                "/integration/webhooks",
+                OpenApiScope::IntegrationWrite,
+            ),
+            // Unknown management routes are denied by the MGT default-deny table.
+            (Method::GET, "/unknown/module", OpenApiScope::SystemRead),
+        ];
+        for (method, suffix, expected) in cases {
+            let actual = required_scope(method, suffix, false);
+            if *suffix == "/unknown/module" {
+                assert_eq!(actual, None, "{method} {suffix}");
+                continue;
+            }
+            assert_eq!(actual, Some(*expected), "{method} {suffix}");
+        }
+    }
+
+    #[test]
+    fn security_settings_cannot_be_reached_with_setting_write_only() {
+        let required = required_scope(&Method::POST, "/setting/security/basic/save", false);
+        assert_eq!(required, Some(OpenApiScope::SystemWrite));
+        assert_ne!(required, Some(OpenApiScope::SettingWrite));
+        let access_request = required_scope(&Method::GET, "/app/access_request/list", false);
+        assert_eq!(access_request, Some(OpenApiScope::SystemRead));
+        assert_ne!(access_request, Some(OpenApiScope::ApplicationRead));
+    }
+
+    #[test]
+    fn delegated_user_tokens_require_enabled_status() {
+        assert!(user_status_allows_access(None));
+        assert!(user_status_allows_access(Some("enabled")));
+        assert!(user_status_allows_access(Some("ENABLED")));
+        for blocked in [
+            "disabled",
+            "locked",
+            "expired_locked",
+            "password_expired_locked",
+            "unknown",
+        ] {
+            assert!(
+                !user_status_allows_access(Some(blocked)),
+                "{blocked} must be rejected"
+            );
+        }
     }
 
     #[test]

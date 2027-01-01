@@ -5,6 +5,7 @@ pub mod authn;
 pub mod identity_source_secrets;
 pub mod identity_source_sync;
 pub mod password_policy;
+pub mod secret_mask;
 pub mod setting;
 pub mod system_ui_config;
 pub mod wire;

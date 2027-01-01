@@ -1,4 +1,4 @@
-use brainid_application_core::validation::is_valid_url;
+use brainid_application_core::validation::{is_http_url, is_valid_url};
 use brainid_communal::enums::app::AuthorizationType;
 use brainid_communal::validation::ValidationViolation;
 use serde::{Deserialize, Serialize};
@@ -39,7 +39,7 @@ impl Default for AppOidcStandardSaveConfigParam {
             init_login_url: None,
             grant_scopes: None,
             client_auth_methods: Vec::new(),
-            require_proof_key: Some(false),
+            require_proof_key: Some(true),
             access_token_time_to_live: None,
             access_token_format: None,
             refresh_token_time_to_live: None,
@@ -108,6 +108,15 @@ impl AppOidcStandardSaveConfigParam {
                     "validation.application.oidc.post_logout_redirect_uri.invalid",
                 ));
             }
+        }
+        if let Some(init_login_url) = self.init_login_url.as_deref()
+            && !init_login_url.trim().is_empty()
+            && !is_http_url(init_login_url)
+        {
+            violations.push(ValidationViolation::new(
+                "initLoginUrl",
+                "validation.application.oidc.init_login_url.invalid",
+            ));
         }
         if self.grant_scopes.is_none() {
             violations.push(ValidationViolation::new(
@@ -213,21 +222,40 @@ mod tests {
     }
 
     #[test]
-    fn defaults_require_proof_key_to_false() {
+    fn defaults_require_proof_key_to_true() {
         assert_eq!(
             AppOidcStandardSaveConfigParam::default().require_proof_key,
-            Some(false)
+            Some(true)
         );
     }
 
     #[test]
-    fn absent_proof_key_deserializes_as_false_but_null_stays_none() {
+    fn absent_proof_key_deserializes_as_true_but_null_stays_none() {
         let absent: AppOidcStandardSaveConfigParam =
             serde_json::from_str("{}").expect("empty json deserializes");
-        assert_eq!(absent.require_proof_key, Some(false));
+        assert_eq!(absent.require_proof_key, Some(true));
         let null: AppOidcStandardSaveConfigParam =
             serde_json::from_str("{ \"requireProofKey\": null }").expect("null deserializes");
         assert_eq!(null.require_proof_key, None);
+    }
+
+    #[test]
+    fn rejects_non_http_and_credentialed_init_login_urls() {
+        let mut param = valid_param();
+        param.init_login_url = Some("javascript:alert(1)".to_string());
+        let violations = param
+            .validate()
+            .expect_err("invalid init login URL is rejected");
+        assert_eq!(
+            violations[0].message_key(),
+            "validation.application.oidc.init_login_url.invalid"
+        );
+        param.init_login_url = Some("https://user:pass@app.example.com/login".to_string());
+        assert!(param.validate().is_err());
+        param.init_login_url = Some("https://app.example.com/login".to_string());
+        assert!(param.validate().is_ok());
+        param.init_login_url = Some("   ".to_string());
+        assert!(param.validate().is_ok());
     }
 
     #[test]
@@ -313,7 +341,7 @@ mod tests {
         let param: AppOidcStandardSaveConfigParam =
             serde_json::from_value(json).expect("oidc param deserializes");
         assert_eq!(param.access_token_time_to_live, Some(20));
-        assert_eq!(param.require_proof_key, Some(false));
+        assert_eq!(param.require_proof_key, Some(true));
         assert!(param.validate().is_ok());
     }
 }

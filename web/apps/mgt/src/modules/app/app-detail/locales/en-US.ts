@@ -104,6 +104,7 @@ export default {
     'The name attribute of the password input',
   'pages.app.config.detail.protocol_config.form.password_field.rule.0.message':
     'The password field name is required',
+  'pages.app.config.detail.protocol_config.form.password_encrypt_type.rule.0.message': 'Select a password encryption type',
   'pages.app.config.detail.protocol_config.form.password_encrypt_type':
     'Password Encryption Algorithm',
   'pages.app.config.detail.protocol_config.form.password_encrypt_type.extra':

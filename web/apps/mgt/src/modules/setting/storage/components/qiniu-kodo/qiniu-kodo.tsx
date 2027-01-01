@@ -40,17 +40,7 @@ export const QiNiu = (): ReactElement => {
       <ProFormText.Password
         name={['config', 'secretKey']}
         label="SecretKey"
-        rules={[
-          {
-            required: true,
-            message: t(
-              'pages.setting.storage_provider.provider.qiniu_kodo.secret_key.rule.0.message'
-            )
-          }
-        ]}
-        placeholder={t(
-          'pages.setting.storage_provider.provider.qiniu_kodo.secret_key.placeholder'
-        )}
+        placeholder={t('common.secret.stored_placeholder')}
         fieldProps={{
           autoComplete: 'new-password',
           iconRender: (value) => (value ? <EyeTwoTone /> : <EyeInvisibleOutlined />)

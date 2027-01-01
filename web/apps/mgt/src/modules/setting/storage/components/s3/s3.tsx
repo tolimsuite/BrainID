@@ -48,17 +48,7 @@ export const S3 = (): ReactElement => {
       <ProFormText.Password
         name={['config', 'secretAccessKey']}
         label="SecretAccessKey"
-        placeholder={t(
-          'pages.setting.storage_provider.provider.s3.secret_access_key.placeholder'
-        )}
-        rules={[
-          {
-            required: true,
-            message: t(
-              'pages.setting.storage_provider.provider.s3.secret_access_key.rule.0.message'
-            )
-          }
-        ]}
+        placeholder={t('common.secret.stored_placeholder')}
         fieldProps={{ autoComplete: 'off' }}
       />
       <ProFormText

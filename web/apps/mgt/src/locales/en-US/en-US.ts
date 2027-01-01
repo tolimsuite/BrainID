@@ -212,6 +212,7 @@ export default {
   'error.forbiddenDescription': 'You do not have permission to access this page or perform this action.',
   'error.generalTitle': 'Page error',
   'error.generalDescription': 'The page failed to render. Refresh or sign in again.',
+  'common.secret.stored_placeholder': 'Stored. Leave blank to keep unchanged.',
   'error.backToLogin': 'Sign in again',
   'error.backToHome': 'Back to home'
 };

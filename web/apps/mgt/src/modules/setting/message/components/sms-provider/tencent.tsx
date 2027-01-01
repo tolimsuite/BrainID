@@ -58,17 +58,7 @@ export const Tencent = (): ReactElement => {
       <ProFormText.Password
         name="secretKey"
         label="SecretKey"
-        rules={[
-          {
-            required: true,
-            message: t(
-              'pages.setting.message.sms_provider.provider.tencent.secret_key.rule.0.message'
-            )
-          }
-        ]}
-        placeholder={t(
-          'pages.setting.message.sms_provider.provider.tencent.secret_key.placeholder'
-        )}
+        placeholder={t('common.secret.stored_placeholder')}
         fieldProps={{
           iconRender: (value) => (value ? <EyeTwoTone /> : <EyeInvisibleOutlined />)
         }}

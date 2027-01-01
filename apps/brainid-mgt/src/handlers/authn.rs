@@ -686,21 +686,24 @@ async fn idp_update(
             Messages::get0("validation.mgt.id.required"),
         ])));
     };
-    let exists: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM brainid_identity_provider WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
-    )
+    let row = sqlx::query(&format!(
+        "SELECT {} FROM brainid_identity_provider WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        IDP_COLUMNS
+    ))
     .bind(&id)
-    .fetch_one(&state.pool)
+    .fetch_optional(&state.pool)
     .await?;
-    if exists == 0 {
+    let Some(row) = row else {
         return Err(ApiError(BrainIdException::detailed(
             "idp_not_exist",
             Messages::get0("error.authentication.idp.not_exist"),
             400,
         )));
-    }
+    };
+    let existing = idp_from_row(&row)?;
     let provider_type = param.r#type.clone().unwrap_or_default();
-    let map = param.config.clone().unwrap_or_default();
+    let mut map = param.config.clone().unwrap_or_default();
+    svc::preserve_existing_idp_secret(&mut map, existing.config.as_deref());
     let config = svc::identity_provider_config_from_map(&provider_type, &map)?;
     let config_json = serde_json::to_string(&config).map_err(|_| {
         ApiError(BrainIdException::new(Messages::get0(

@@ -79,7 +79,14 @@ async fn role_create(
     Extension(identity): Extension<AdminIdentity>,
     Json(param): Json<AdminRoleCreateParam>,
 ) -> ApiResult<Response> {
-    let result = svc::create_role(&state.pool, &actor(&identity), &param).await?;
+    let result = svc::create_role(
+        &state.pool,
+        &actor(&identity),
+        &param,
+        identity.is_super_admin(),
+        &identity.permissions,
+    )
+    .await?;
     Ok(ok_response(result))
 }
 
@@ -89,12 +96,30 @@ async fn role_update(
     Path(id): Path<String>,
     Json(param): Json<AdminRoleUpdateParam>,
 ) -> ApiResult<Response> {
-    let result = svc::update_role(&state.pool, &actor(&identity), &id, &param).await?;
+    let result = svc::update_role(
+        &state.pool,
+        &actor(&identity),
+        &id,
+        &param,
+        identity.is_super_admin(),
+        &identity.permissions,
+    )
+    .await?;
     Ok(ok_response(result))
 }
 
-async fn role_delete(State(state): State<AppState>, Path(id): Path<String>) -> ApiResult<Response> {
-    svc::delete_role(&state.pool, &id).await?;
+async fn role_delete(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
+    Path(id): Path<String>,
+) -> ApiResult<Response> {
+    svc::delete_role(
+        &state.pool,
+        &id,
+        identity.is_super_admin(),
+        &identity.permissions,
+    )
+    .await?;
     Ok(ok_response(true))
 }
 
@@ -103,7 +128,15 @@ async fn role_enable(
     Extension(identity): Extension<AdminIdentity>,
     Path(id): Path<String>,
 ) -> ApiResult<Response> {
-    svc::set_role_enabled(&state.pool, &actor(&identity), &id, true).await?;
+    svc::set_role_enabled(
+        &state.pool,
+        &actor(&identity),
+        &id,
+        true,
+        identity.is_super_admin(),
+        &identity.permissions,
+    )
+    .await?;
     Ok(ok_response(true))
 }
 
@@ -112,7 +145,15 @@ async fn role_disable(
     Extension(identity): Extension<AdminIdentity>,
     Path(id): Path<String>,
 ) -> ApiResult<Response> {
-    svc::set_role_enabled(&state.pool, &actor(&identity), &id, false).await?;
+    svc::set_role_enabled(
+        &state.pool,
+        &actor(&identity),
+        &id,
+        false,
+        identity.is_super_admin(),
+        &identity.permissions,
+    )
+    .await?;
     Ok(ok_response(true))
 }
 

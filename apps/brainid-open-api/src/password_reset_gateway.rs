@@ -1,13 +1,17 @@
 use std::collections::HashMap;
 
 use axum::Json;
-use axum::extract::{Query, State};
+use axum::extract::{Extension, Query, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
-use brainid_auth::error::{bad_request, exception_response};
+use brainid_auth::error::{bad_request, exception_response, rate_limited};
 use brainid_auth::models::{ForgetPasswordRequest, PrepareForgetPasswordRequest};
 use brainid_core::web::{self, SessionCookie};
+use brainid_mgt::rate_limit::{OtpSendRateLimitOutcome, ResolvedClientIp};
+use brainid_support::i18n::Messages;
 use brainid_support::result::ApiRestResult;
+use brainid_support::util::email::is_email_validate;
+use brainid_support::util::phone::is_phone_validate;
 
 use crate::AppState;
 
@@ -35,8 +39,24 @@ fn attach_session_cookie(mut response: Response, session_id: &str, created: bool
 
 pub async fn forget_password_code(
     State(state): State<AppState>,
+    client_ip: Option<Extension<ResolvedClientIp>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
+    let ip = client_ip
+        .map(|Extension(client_ip)| client_ip.0)
+        .unwrap_or_default();
+    match brainid_mgt::rate_limit::check_otp_send_rate_limit(&state.redis, &ip).await {
+        OtpSendRateLimitOutcome::Limited { .. } => {
+            tracing::info!(
+                "{}",
+                Messages::get0("log.open_api.rate_limit.otp_send_exceeded")
+            );
+            return exception_response(&rate_limited(
+                "error.open_api.rate_limit.otp_send_exceeded",
+            ));
+        }
+        OtpSendRateLimitOutcome::Allowed | OtpSendRateLimitOutcome::Unavailable => {}
+    }
     let recipient = query
         .get("recipient")
         .map(String::as_str)
@@ -45,10 +65,25 @@ pub async fn forget_password_code(
     let Some(recipient) = recipient else {
         return exception_response(&bad_request("validation.uc.recipient.required"));
     };
-    match state.password_reset.forget_password_code(recipient).await {
-        Ok(result) => web::json_response(&ApiRestResult::ok(result)),
-        Err(exception) => exception_response(&exception),
+    if !is_email_validate(recipient) && !is_phone_validate(recipient) {
+        return exception_response(&bad_request("error.uc.account.invalid_recipient"));
     }
+    // Dispatch asynchronously so responses are timing-uniform for known and unknown accounts.
+    let service = state.password_reset.clone();
+    let recipient = recipient.to_string();
+    tokio::spawn(async move {
+        if let Err(exception) = service.forget_password_code(&recipient).await {
+            tracing::info!(
+                error = %exception.description(),
+                "{}",
+                Messages::get(
+                    "log.open_api.password_reset.forget_password_code_failed",
+                    &[exception.description().to_string()]
+                )
+            );
+        }
+    });
+    web::json_response(&ApiRestResult::ok(true))
 }
 
 pub async fn prepare_forget_password(

@@ -562,6 +562,7 @@ mod tests {
             "usernameField": "user",
             "passwordField": "pass",
             "usernameEncryptType": "aes",
+            "passwordEncryptType": "aes",
             "submitType": "post",
             "otherField": [{"fieldName": "tenant", "fieldValue": "brainid"}]
         });
@@ -592,7 +593,7 @@ mod tests {
         assert_eq!(entity.username_field.as_deref(), Some("user"));
         assert_eq!(entity.password_field.as_deref(), Some("pass"));
         assert_eq!(entity.username_encrypt_type, Some(FormEncryptType::Aes));
-        assert_eq!(entity.password_encrypt_type, None);
+        assert_eq!(entity.password_encrypt_type, Some(FormEncryptType::Aes));
         assert_eq!(entity.other_field.len(), 1);
     }
 
@@ -613,11 +614,51 @@ mod tests {
             "loginUrl": "https://login.example.com",
             "usernameField": "username",
             "passwordField": "password",
+            "passwordEncryptType": "md5",
             "submitType": "post"
         })
         .as_object()
         .unwrap()
         .clone()
+    }
+
+    #[tokio::test]
+    async fn save_config_rejects_get_submission_and_plaintext_passwords() {
+        let repos = Arc::new(FakeRepos::default());
+        repos.seed_app("app-1");
+        repos.form_entities.lock().unwrap().insert(
+            "app-1".to_string(),
+            AppFormConfigEntity {
+                app_id: Some("app-1".to_string()),
+                ..AppFormConfigEntity::default()
+            },
+        );
+        let mut get_config = valid_config();
+        get_config.insert("submitType".to_string(), serde_json::json!("get"));
+        let error = service(repos.clone())
+            .save_config("app-1", get_config)
+            .await
+            .unwrap_err();
+        assert_eq!(error.error_code(), "constraint_violation_exception");
+        assert_eq!(error.http_status(), 400);
+        let mut plaintext = valid_config();
+        plaintext.remove("passwordEncryptType");
+        let error = service(repos.clone())
+            .save_config("app-1", plaintext)
+            .await
+            .unwrap_err();
+        assert_eq!(error.error_code(), "constraint_violation_exception");
+        assert_eq!(error.http_status(), 400);
+        let mut javascript = valid_config();
+        javascript.insert(
+            "loginUrl".to_string(),
+            serde_json::json!("javascript:alert(1)"),
+        );
+        let error = service(repos)
+            .save_config("app-1", javascript)
+            .await
+            .unwrap_err();
+        assert_eq!(error.error_code(), "constraint_violation_exception");
     }
 
     #[tokio::test]

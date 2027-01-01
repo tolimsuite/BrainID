@@ -1257,6 +1257,18 @@ fn forbidden_logout_redirect(
 }
 
 fn client_ip_for_request(headers: &HeaderMap, remote_address: &str) -> String {
+    client_ip_for_request_with(
+        headers,
+        remote_address,
+        brainid_audit::request::configured_client_ip_resolver(),
+    )
+}
+
+fn client_ip_for_request_with(
+    headers: &HeaderMap,
+    remote_address: &str,
+    resolver: &ClientIpResolver,
+) -> String {
     let forwarded: Vec<String> = headers
         .get_all("x-forwarded-for")
         .iter()
@@ -1264,7 +1276,7 @@ fn client_ip_for_request(headers: &HeaderMap, remote_address: &str) -> String {
         .map(str::to_string)
         .collect();
     let references: Vec<&str> = forwarded.iter().map(String::as_str).collect();
-    ClientIpResolver::without_configured_proxies().resolve(remote_address, &references)
+    resolver.resolve(remote_address, &references)
 }
 
 fn build_geo_location_json(ip: &str) -> Value {

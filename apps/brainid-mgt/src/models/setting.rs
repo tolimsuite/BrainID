@@ -213,6 +213,7 @@ pub struct EmailProviderConfigResult {
     pub desc: Option<String>,
     pub enabled: Option<bool>,
     pub language: Option<Language>,
+    pub has_secret: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -247,6 +248,7 @@ pub struct SmsProviderConfigResult {
     pub desc: Option<String>,
     pub enabled: Option<bool>,
     pub language: Option<String>,
+    pub has_secret: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -279,6 +281,7 @@ pub struct StorageProviderConfigResult {
     pub provider: Option<StorageProvider>,
     pub enabled: Option<bool>,
     pub config: Option<StorageConfigDetail>,
+    pub has_secret: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -300,6 +303,7 @@ pub struct GeoIpProviderResult {
     pub provider: Option<String>,
     pub config: Option<MaxmindProviderConfig>,
     pub enabled: Option<bool>,
+    pub has_secret: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -2306,3 +2306,43 @@ async fn ticket_callback_consumes_the_ticket_and_creates_a_uc_session() {
     assert!(server.validate_ticket(&ticket, &service).await.is_err());
     let _ = server.logout(&login_id).await;
 }
+
+#[test]
+fn callback_client_ip_uses_configured_trusted_proxies() {
+    use brainid_support::security::web::ClientIpResolver;
+
+    let (resolver, invalid) = ClientIpResolver::from_proxy_entries(["10.0.0.0/8"]);
+    assert!(invalid.is_empty());
+    let mut headers = HeaderMap::new();
+    headers.insert("x-forwarded-for", "203.0.113.10, 10.0.0.5".parse().unwrap());
+    assert_eq!(
+        super::client_ip_for_request_with(&headers, "10.0.0.5", &resolver),
+        "203.0.113.10"
+    );
+    assert_eq!(
+        super::client_ip_for_request_with(&headers, "198.51.100.20", &resolver),
+        "198.51.100.20"
+    );
+}
+
+#[test]
+fn callback_client_ip_malformed_proxy_entry_never_grants_trust() {
+    use brainid_support::security::web::ClientIpResolver;
+
+    let (resolver, invalid) = ClientIpResolver::from_proxy_entries(["bogus", "10.0.0.0/8"]);
+    assert_eq!(invalid, vec!["bogus".to_string()]);
+    let mut headers = HeaderMap::new();
+    headers.insert("x-forwarded-for", "203.0.113.9, 10.1.2.3".parse().unwrap());
+    assert_eq!(
+        super::client_ip_for_request_with(&headers, "10.1.2.3", &resolver),
+        "203.0.113.9"
+    );
+    let (malformed_only, invalid) = ClientIpResolver::from_proxy_entries(["bogus"]);
+    assert_eq!(invalid, vec!["bogus".to_string()]);
+    let mut spoofed = HeaderMap::new();
+    spoofed.insert("x-forwarded-for", "203.0.113.9".parse().unwrap());
+    assert_eq!(
+        super::client_ip_for_request_with(&spoofed, "203.0.113.10", &malformed_only),
+        "203.0.113.10"
+    );
+}

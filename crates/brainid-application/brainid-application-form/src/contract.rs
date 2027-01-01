@@ -1,3 +1,4 @@
+use brainid_application_core::validation::is_http_url;
 use brainid_communal::entity::app::OtherField;
 use brainid_communal::enums::app::{FormEncryptType, FormSubmitType};
 use brainid_communal::validation::ValidationViolation;
@@ -27,6 +28,17 @@ impl AppFormSaveConfigParam {
             "validation.application.form.login_url.required",
             self.login_url.as_deref(),
         );
+        if self
+            .login_url
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty())
+            && !is_http_url(self.login_url.as_deref().unwrap_or_default())
+        {
+            violations.push(ValidationViolation::new(
+                "loginUrl",
+                "validation.application.form.login_url.invalid",
+            ));
+        }
         require_not_blank(
             &mut violations,
             "usernameField",
@@ -39,10 +51,21 @@ impl AppFormSaveConfigParam {
             "validation.application.form.password_field.required",
             self.password_field.as_deref(),
         );
-        if self.submit_type.is_none() {
-            violations.push(ValidationViolation::new(
+        match self.submit_type {
+            None => violations.push(ValidationViolation::new(
                 "submitType",
                 "validation.application.form.submit_type.required",
+            )),
+            Some(FormSubmitType::Get) => violations.push(ValidationViolation::new(
+                "submitType",
+                "validation.application.form.submit_type.get_forbidden",
+            )),
+            Some(FormSubmitType::Post) => {}
+        }
+        if self.password_encrypt_type.is_none() {
+            violations.push(ValidationViolation::new(
+                "passwordEncryptType",
+                "validation.application.form.password_encrypt_type.required",
             ));
         }
         if violations.is_empty() {
@@ -97,6 +120,7 @@ mod tests {
             username_field: Some("username".to_string()),
             password_field: Some("password".to_string()),
             submit_type: Some(FormSubmitType::Post),
+            password_encrypt_type: Some(FormEncryptType::Aes),
             ..AppFormSaveConfigParam::default()
         }
     }
@@ -114,8 +138,45 @@ mod tests {
         let fields: Vec<_> = violations.iter().map(ValidationViolation::field).collect();
         assert_eq!(
             fields,
-            vec!["loginUrl", "usernameField", "passwordField", "submitType"]
+            vec![
+                "loginUrl",
+                "usernameField",
+                "passwordField",
+                "submitType",
+                "passwordEncryptType"
+            ]
         );
+    }
+
+    #[test]
+    fn rejects_get_submission_and_plaintext_credentials_and_invalid_login_urls() {
+        let mut param = valid_param();
+        param.submit_type = Some(FormSubmitType::Get);
+        let violations = param.validate().expect_err("GET submission is rejected");
+        assert_eq!(
+            violations[0].message_key(),
+            "validation.application.form.submit_type.get_forbidden"
+        );
+        let mut param = valid_param();
+        param.password_encrypt_type = None;
+        let violations = param
+            .validate()
+            .expect_err("plaintext password is rejected");
+        assert_eq!(
+            violations[0].message_key(),
+            "validation.application.form.password_encrypt_type.required"
+        );
+        let mut param = valid_param();
+        param.login_url = Some("javascript:alert(1)".to_string());
+        let violations = param
+            .validate()
+            .expect_err("non-http login url is rejected");
+        assert_eq!(
+            violations[0].message_key(),
+            "validation.application.form.login_url.invalid"
+        );
+        param.login_url = Some("https://user:pass@login.example.com".to_string());
+        assert!(param.validate().is_err());
     }
 
     #[test]

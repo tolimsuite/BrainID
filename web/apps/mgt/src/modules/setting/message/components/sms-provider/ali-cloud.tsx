@@ -26,17 +26,7 @@ export const AliCloud = (): ReactElement => {
       <ProFormText.Password
         name="accessKeySecret"
         label="AccessKey Secret"
-        rules={[
-          {
-            required: true,
-            message: t(
-              'pages.setting.message.sms_provider.provider.aliyun.access_key_secret.rule.0.message'
-            )
-          }
-        ]}
-        placeholder={t(
-          'pages.setting.message.sms_provider.provider.aliyun.access_key_secret.placeholder'
-        )}
+        placeholder={t('common.secret.stored_placeholder')}
         fieldProps={{
           autoComplete: 'new-password',
           iconRender: (value) => (value ? <EyeTwoTone /> : <EyeInvisibleOutlined />)

@@ -349,11 +349,12 @@ pub fn identity_provider_config_from_map(
             .and_then(serde_json::Value::as_str)
             .map(str::to_string)
     };
+    let app_secret = text("appSecret")
+        .filter(|value| !crate::services::secret_mask::is_unchanged_secret(Some(value.as_str())));
     let mut messages = Vec::new();
     let config = match provider_type {
         "dingtalk_oauth" => {
             let app_key = text("appKey");
-            let app_secret = text("appSecret");
             if app_key
                 .as_deref()
                 .is_none_or(|value| value.trim().is_empty())
@@ -379,7 +380,6 @@ pub fn identity_provider_config_from_map(
         }
         "feishu_oauth" => {
             let app_id = text("appId");
-            let app_secret = text("appSecret");
             if app_id
                 .as_deref()
                 .is_none_or(|value| value.trim().is_empty())
@@ -440,7 +440,7 @@ pub fn identity_provider_detail_result(
     let kind = identity_provider_type(provider_type).ok_or_else(|| {
         BrainIdException::new(Messages::get0("error.authentication.idp.unknown_type"))
     })?;
-    let config = entity
+    let mut config = entity
         .config
         .as_deref()
         .map(serde_json::from_str::<IdentityProviderConfig>)
@@ -448,6 +448,14 @@ pub fn identity_provider_detail_result(
         .map_err(|_| {
             BrainIdException::new(Messages::get0("error.mgt.identity_provider.parse_failed"))
         })?;
+    let (masked_secret, has_secret) = crate::services::secret_mask::mask_secret_field(
+        config
+            .as_ref()
+            .and_then(|value| value.app_secret.as_deref()),
+    );
+    if let Some(config) = config.as_mut() {
+        config.app_secret = masked_secret;
+    }
     Ok(IdentityProviderResult {
         id: entity.base.id.clone(),
         name: entity.name.clone(),
@@ -461,7 +469,36 @@ pub fn identity_provider_detail_result(
             identity_provider_login_path(kind),
             entity.code.as_deref().unwrap_or_default()
         )),
+        has_secret: Some(has_secret),
     })
+}
+
+/// Fills in the previously stored `appSecret` when an update submits an empty or masked value.
+pub fn preserve_existing_idp_secret(
+    map: &mut serde_json::Map<String, serde_json::Value>,
+    existing_config: Option<&str>,
+) {
+    let incoming = map.get("appSecret").and_then(serde_json::Value::as_str);
+    if !crate::services::secret_mask::is_unchanged_secret(incoming) {
+        return;
+    }
+    let stored = existing_config
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|value| {
+            value
+                .get("appSecret")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        })
+        .filter(|value| !value.trim().is_empty());
+    match stored {
+        Some(secret) => {
+            map.insert("appSecret".to_string(), serde_json::Value::String(secret));
+        }
+        None => {
+            map.remove("appSecret");
+        }
+    }
 }
 
 #[cfg(test)]
@@ -757,6 +794,49 @@ mod tests {
                 "/login/feishu_oauth/abc"
             ))
         );
-        assert_eq!(result.config.unwrap().app_id.as_deref(), Some("a"));
+        let config = result.config.unwrap();
+        assert_eq!(config.app_id.as_deref(), Some("a"));
+        assert_eq!(
+            config.app_secret.as_deref(),
+            Some(crate::services::secret_mask::SECRET_MASK)
+        );
+        assert_eq!(result.has_secret, Some(true));
+    }
+
+    #[test]
+    fn idp_config_rejects_masked_secret_as_new_value() {
+        let mut map = serde_json::Map::new();
+        map.insert("appId".to_string(), serde_json::json!("a"));
+        map.insert(
+            "appSecret".to_string(),
+            serde_json::json!(crate::services::secret_mask::SECRET_MASK),
+        );
+        let error = identity_provider_config_from_map("feishu_oauth", &map).unwrap_err();
+        assert_eq!(
+            error.description(),
+            &Messages::get0("validation.authentication.oauth2_config.app_secret.required")
+        );
+    }
+
+    #[test]
+    fn idp_update_keeps_stored_secret_when_masked_or_empty() {
+        let mut map = serde_json::Map::new();
+        map.insert("appId".to_string(), serde_json::json!("a"));
+        map.insert(
+            "appSecret".to_string(),
+            serde_json::json!(crate::services::secret_mask::SECRET_MASK),
+        );
+        preserve_existing_idp_secret(
+            &mut map,
+            Some(r#"{"appId":"a","appSecret":"stored-secret"}"#),
+        );
+        let config = identity_provider_config_from_map("feishu_oauth", &map).unwrap();
+        assert_eq!(config.app_secret.as_deref(), Some("stored-secret"));
+        let mut empty = serde_json::Map::new();
+        empty.insert("appId".to_string(), serde_json::json!("a"));
+        empty.insert("appSecret".to_string(), serde_json::json!(""));
+        preserve_existing_idp_secret(&mut empty, Some(r#"{"appSecret":"stored-secret"}"#));
+        let config = identity_provider_config_from_map("feishu_oauth", &empty).unwrap();
+        assert_eq!(config.app_secret.as_deref(), Some("stored-secret"));
     }
 }

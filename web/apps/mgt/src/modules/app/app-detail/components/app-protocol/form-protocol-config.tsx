@@ -155,10 +155,7 @@ export const FormProtocolConfig = ({ app }: FormProtocolConfigProps): ReactEleme
             name="submitType"
             label={t('pages.app.config.detail.protocol_config.form.submit_type')}
             initialValue="post"
-            options={[
-              { value: 'post', label: 'POST' },
-              { value: 'get', label: 'GET' }
-            ]}
+            options={[{ value: 'post', label: 'POST' }]}
             rules={[
               {
                 required: true,
@@ -210,7 +207,14 @@ export const FormProtocolConfig = ({ app }: FormProtocolConfigProps): ReactEleme
               { value: FormEncryptType.base64, label: 'BASE64' },
               { value: FormEncryptType.md5, label: 'MD5' }
             ]}
-            fieldProps={{ allowClear: true }}
+            rules={[
+              {
+                required: true,
+                message: t(
+                  'pages.app.config.detail.protocol_config.form.password_encrypt_type.rule.0.message'
+                )
+              }
+            ]}
             extra={t(
               'pages.app.config.detail.protocol_config.form.password_encrypt_type.extra'
             )}

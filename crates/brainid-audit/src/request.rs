@@ -1,4 +1,6 @@
-use std::net::IpAddr;
+use std::sync::OnceLock;
+
+use brainid_support::security::web::ClientIpResolver;
 
 use crate::entity::{GeoLocation, GeoLocationProvider, UserAgent};
 use crate::event::authentication::Authentication;
@@ -11,6 +13,24 @@ pub fn parse_user_agent(header: Option<&str>) -> UserAgent {
     crate::user_agent::parse(header)
 }
 
+pub fn configured_client_ip_resolver() -> &'static ClientIpResolver {
+    static RESOLVER: OnceLock<ClientIpResolver> = OnceLock::new();
+    RESOLVER.get_or_init(|| {
+        let (resolver, invalid) = ClientIpResolver::from_configured();
+        if !invalid.is_empty() {
+            tracing::error!(
+                invalid = ?invalid,
+                "{}",
+                brainid_support::i18n::Messages::get(
+                    "log.support.http.invalid_trusted_proxy_cidr",
+                    &[format!("{invalid:?}")]
+                )
+            );
+        }
+        resolver
+    })
+}
+
 pub fn resolve_client_ip(forwarded_for: &[&str], remote_address: Option<&str>) -> String {
     let Some(remote) = remote_address
         .map(str::trim)
@@ -18,77 +38,19 @@ pub fn resolve_client_ip(forwarded_for: &[&str], remote_address: Option<&str>) -
     else {
         return String::new();
     };
-    if !is_trusted_proxy(remote) {
-        return remote.to_string();
-    }
-    let mut candidates: Vec<&str> = Vec::new();
-    for header in forwarded_for {
-        for part in header.split(',') {
-            let candidate = part.trim();
-            if !candidate.is_empty() {
-                candidates.push(candidate);
-            }
-        }
-    }
-    for candidate in candidates.into_iter().rev() {
-        if candidate.parse::<IpAddr>().is_err() || is_trusted_proxy(candidate) {
-            continue;
-        }
-        return candidate.to_string();
-    }
-    remote.to_string()
+    resolve_client_ip_with(configured_client_ip_resolver(), forwarded_for, remote)
+}
+
+pub fn resolve_client_ip_with(
+    resolver: &ClientIpResolver,
+    forwarded_for: &[&str],
+    remote_address: &str,
+) -> String {
+    resolver.resolve(remote_address, forwarded_for)
 }
 
 pub fn is_trusted_proxy(address: &str) -> bool {
-    let Ok(parsed) = address.parse::<IpAddr>() else {
-        return false;
-    };
-    if parsed.is_loopback() {
-        return true;
-    }
-    trusted_proxy_cidrs()
-        .iter()
-        .any(|cidr| ip_in_cidr(parsed, cidr))
-}
-
-fn trusted_proxy_cidrs() -> Vec<String> {
-    let configured = brainid_support::config::var("brainid.server.trusted-proxy-cidrs")
-        .or_else(|_| brainid_support::config::var("BRAINID_SERVER_TRUSTEDPROXYCIDRS"))
-        .unwrap_or_default();
-    configured
-        .split(',')
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-        .collect()
-}
-
-fn ip_in_cidr(address: IpAddr, cidr: &str) -> bool {
-    let Some((network, prefix)) = cidr.split_once('/') else {
-        return address == cidr.parse::<IpAddr>().unwrap_or(address);
-    };
-    let Ok(prefix) = prefix.trim().parse::<u32>() else {
-        return false;
-    };
-    match (address, network.trim().parse::<IpAddr>()) {
-        (IpAddr::V4(address), Ok(IpAddr::V4(network))) if prefix <= 32 => {
-            let mask = if prefix == 0 {
-                0
-            } else {
-                u32::MAX << (32 - prefix)
-            };
-            (u32::from(address) & mask) == (u32::from(network) & mask)
-        }
-        (IpAddr::V6(address), Ok(IpAddr::V6(network))) if prefix <= 128 => {
-            let mask = if prefix == 0 {
-                0
-            } else {
-                u128::MAX << (128 - prefix)
-            };
-            (u128::from(address) & mask) == (u128::from(network) & mask)
-        }
-        _ => false,
-    }
+    configured_client_ip_resolver().is_trusted_str(address)
 }
 
 pub fn geo_location_for_ip(ip: &str) -> Option<GeoLocation> {
@@ -191,6 +153,37 @@ mod tests {
         assert_eq!(resolve_client_ip(&["203.0.113.10"], None), "");
         assert_eq!(resolve_client_ip(&["203.0.113.10"], Some("   ")), "");
         assert!(geo_location_for_ip("").is_none());
+    }
+
+    #[test]
+    fn configured_style_trusted_proxy_cidr_resolves_real_client_ip() {
+        let (resolver, invalid) = ClientIpResolver::from_proxy_entries(["10.0.0.0/8"]);
+        assert!(invalid.is_empty());
+        assert_eq!(
+            resolve_client_ip_with(&resolver, &["203.0.113.10, 10.0.0.5"], "10.0.0.5"),
+            "203.0.113.10"
+        );
+    }
+
+    #[test]
+    fn untrusted_peer_cannot_spoof_forwarded_for_and_malformed_cidr_never_grants_trust() {
+        let (resolver, invalid) =
+            ClientIpResolver::from_proxy_entries(["not-a-cidr", "192.168.0.0/16"]);
+        assert_eq!(invalid, vec!["not-a-cidr".to_string()]);
+        assert_eq!(
+            resolve_client_ip_with(&resolver, &["203.0.113.10"], "198.51.100.20"),
+            "198.51.100.20"
+        );
+        let (malformed_only, invalid) = ClientIpResolver::from_proxy_entries(["not-a-cidr"]);
+        assert_eq!(invalid, vec!["not-a-cidr".to_string()]);
+        assert_eq!(
+            resolve_client_ip_with(&malformed_only, &["203.0.113.10"], "203.0.113.10"),
+            "203.0.113.10"
+        );
+        assert_eq!(
+            resolve_client_ip_with(&malformed_only, &["192.168.0.5"], "192.168.0.5"),
+            "192.168.0.5"
+        );
     }
 
     #[test]

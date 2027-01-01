@@ -35,6 +35,11 @@ import { deleteIdentitySource } from '../identity-source-list/service';
 import useStyles from './style';
 import { useAdministratorPermission } from '@/components/administrator-permission';
 import { getPageQuery } from '@/utils';
+import {
+  IDENTITY_SOURCE_SECRET_FIELDS,
+  clearLoadedSecrets,
+  omitUnchangedSecrets
+} from '@/utils/secret';
 
 function buildDetailSearch(type: string, id: string): string {
   const params = new URLSearchParams({ type, id });
@@ -127,7 +132,10 @@ export const IdentitySourceDetail = (): ReactElement => {
         };
         const organization = strategyConfig.organization ?? {};
         baseFormRef.current?.setFieldsValue({
-          basicConfig: { ...(result.basicConfig ?? {}) }
+          basicConfig: clearLoadedSecrets(
+            { ...(result.basicConfig ?? {}) } as Record<string, unknown>,
+            IDENTITY_SOURCE_SECRET_FIELDS
+          )
         });
         strategyFormRef.current?.setFieldsValue({
           strategyConfig: {
@@ -341,7 +349,10 @@ export const IdentitySourceDetail = (): ReactElement => {
                     };
                     const { success } = await saveIdentitySourceConfig({
                       id,
-                      basicConfig: config.basicConfig ?? {},
+                      basicConfig: omitUnchangedSecrets(
+                        (config.basicConfig ?? {}) as Record<string, unknown>,
+                        IDENTITY_SOURCE_SECRET_FIELDS
+                      ) as IdentitySourceConfigGetResult['basicConfig'],
                       strategyConfig: {
                         organization: { targetId },
                         user: strategyConfig.user ?? {}

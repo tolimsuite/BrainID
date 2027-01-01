@@ -1203,6 +1203,9 @@ pub fn router(state: AppState) -> Router {
             &api_path("/account/forget_password"),
             put(crate::password_reset_gateway::forget_password),
         )
+        .layer(middleware::from_fn(
+            brainid_mgt::rate_limit::resolve_client_ip_middleware,
+        ))
         .with_state(state.clone());
 
     let mgt_public = Router::new()

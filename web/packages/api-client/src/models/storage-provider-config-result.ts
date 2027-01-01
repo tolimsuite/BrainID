@@ -20,6 +20,7 @@ import type { Config } from './config';
  * Storage configuration response
  */
 export interface StorageProviderConfigResult {
+    'hasSecret'?: boolean;
     'config'?: Config;
     'enabled'?: boolean;
     'provider'?: StorageProviderConfigResultProviderEnum;

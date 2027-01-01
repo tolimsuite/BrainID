@@ -20,6 +20,7 @@ export interface GeoIpProviderResult {
     /**
      * Configuration
      */
+    'hasSecret'?: boolean;
     'config'?: object;
     /**
      * Enabled
