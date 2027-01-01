@@ -76,7 +76,18 @@ pub fn route_access(method: &Method, suffix: &str) -> RouteAccess {
         }
         return RouteAccess::AppOnly;
     }
-    if suffix.starts_with("/user/profile/") || suffix == "/session/current_user" {
+    if suffix.starts_with("/user/profile/")
+        || matches!(
+            suffix,
+            "/session/current_user"
+                | "/session/list"
+                | "/session/remove"
+                | "/session/device/remove"
+                | "/app/access_request/create"
+                | "/app/access_request/my_list"
+        )
+        || suffix.starts_with("/app/access_request/cancel/")
+    {
         return RouteAccess::UserOnly;
     }
     if suffix.starts_with("/account/") {
@@ -102,6 +113,19 @@ pub fn required_scope(method: &Method, suffix: &str, user_principal: bool) -> Op
     }
     if suffix.starts_with("/user/profile/") {
         return Some(OpenApiScope::AccountWrite);
+    }
+    if user_principal && suffix == "/session/list" {
+        return Some(OpenApiScope::AccountRead);
+    }
+    if user_principal && matches!(suffix, "/session/remove" | "/session/device/remove") {
+        return Some(OpenApiScope::AccountWrite);
+    }
+    if user_principal && suffix.starts_with("/app/access_request/") {
+        return Some(if suffix == "/app/access_request/my_list" {
+            OpenApiScope::AccountRead
+        } else {
+            OpenApiScope::AccountWrite
+        });
     }
     if suffix == "/session/current_user" {
         return Some(OpenApiScope::AccountRead);
@@ -579,6 +603,62 @@ mod tests {
         assert_eq!(
             route_access(&Method::GET, "/user/list"),
             RouteAccess::AppOnly
+        );
+        for (method, path) in [
+            (Method::GET, "/session/list"),
+            (Method::DELETE, "/session/remove"),
+            (Method::DELETE, "/session/device/remove"),
+            (Method::GET, "/account/login_records"),
+            (Method::POST, "/app/access_request/create"),
+            (Method::DELETE, "/app/access_request/cancel/req-1"),
+            (Method::GET, "/app/access_request/my_list"),
+        ] {
+            assert_eq!(
+                route_access(&method, path),
+                RouteAccess::UserOnly,
+                "{method} {path}"
+            );
+        }
+        for (method, path) in [
+            (Method::GET, "/app/access_request/list"),
+            (Method::PUT, "/app/access_request/approve"),
+            (Method::PUT, "/app/access_request/reject"),
+            (Method::DELETE, "/session/remove_all"),
+            (Method::DELETE, "/session/remove_by_device"),
+        ] {
+            assert_eq!(
+                route_access(&method, path),
+                RouteAccess::AppOnly,
+                "{method} {path}"
+            );
+        }
+    }
+
+    #[test]
+    fn maps_uc_session_and_access_request_self_service_to_account_scopes() {
+        assert_eq!(
+            required_scope(&Method::GET, "/session/list", true),
+            Some(OpenApiScope::AccountRead)
+        );
+        assert_eq!(
+            required_scope(&Method::DELETE, "/session/remove", true),
+            Some(OpenApiScope::AccountWrite)
+        );
+        assert_eq!(
+            required_scope(&Method::DELETE, "/session/device/remove", true),
+            Some(OpenApiScope::AccountWrite)
+        );
+        assert_eq!(
+            required_scope(&Method::GET, "/app/access_request/my_list", true),
+            Some(OpenApiScope::AccountRead)
+        );
+        assert_eq!(
+            required_scope(&Method::POST, "/app/access_request/create", true),
+            Some(OpenApiScope::AccountWrite)
+        );
+        assert_eq!(
+            required_scope(&Method::DELETE, "/app/access_request/cancel/req-1", true),
+            Some(OpenApiScope::AccountWrite)
         );
     }
 

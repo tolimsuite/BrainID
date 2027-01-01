@@ -1052,7 +1052,35 @@ pub async fn process_deliveries(
     Ok(processed)
 }
 
-pub async fn run_worker(pool: PgPool, http: reqwest::Client) {
+fn is_same_webhook_origin(origin: &Url, target: &Url) -> bool {
+    origin.scheme() == target.scheme()
+        && origin.host_str() == target.host_str()
+        && origin.port_or_known_default() == target.port_or_known_default()
+}
+
+fn build_webhook_http_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 {
+                return attempt.stop();
+            }
+            if validate_webhook_url(attempt.url().as_str()).is_err() {
+                return attempt.stop();
+            }
+            if let Some(origin) = attempt.previous().first()
+                && !is_same_webhook_origin(origin, attempt.url())
+            {
+                return attempt.stop();
+            }
+            attempt.follow()
+        }))
+        .build()
+        .expect("webhook http client")
+}
+
+pub async fn run_worker(pool: PgPool) {
+    let http = build_webhook_http_client();
     let mut interval = tokio::time::interval(std::time::Duration::from_secs(2));
     loop {
         interval.tick().await;
@@ -1752,8 +1780,8 @@ pub async fn export_resource(
     })))
 }
 
-pub fn spawn_worker(pool: PgPool, http: reqwest::Client) {
-    tokio::spawn(run_worker(pool, http));
+pub fn spawn_worker(pool: PgPool) {
+    tokio::spawn(run_worker(pool));
 }
 
 #[cfg(test)]
@@ -1815,5 +1843,227 @@ mod tests {
         let second = signature(1700000000, "{\"type\":\"user.created\"}", "secret").unwrap();
         assert_eq!(first, second);
         assert!(first.starts_with("sha256="));
+    }
+
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    type CapturedRequests = Arc<std::sync::Mutex<Vec<(String, String, String)>>>;
+
+    async fn spawn_stub_server<F>(
+        handler: F,
+    ) -> (
+        std::net::SocketAddr,
+        Arc<AtomicUsize>,
+        CapturedRequests,
+        tokio::task::JoinHandle<()>,
+    )
+    where
+        F: Fn(&str) -> String + Send + Sync + 'static,
+    {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind stub listener");
+        let addr = listener.local_addr().expect("stub addr");
+        let count = Arc::new(AtomicUsize::new(0));
+        let requests: CapturedRequests = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let server_count = count.clone();
+        let server_requests = requests.clone();
+        let handler = Arc::new(handler);
+
+        let task = tokio::spawn(async move {
+            loop {
+                let Ok((stream, _)) = listener.accept().await else {
+                    break;
+                };
+                let count = server_count.clone();
+                let requests = server_requests.clone();
+                let handler = handler.clone();
+                tokio::spawn(async move {
+                    handle_stub_connection(stream, &count, &requests, &*handler).await;
+                });
+            }
+        });
+
+        (addr, count, requests, task)
+    }
+
+    async fn handle_stub_connection(
+        mut stream: tokio::net::TcpStream,
+        count: &AtomicUsize,
+        requests: &CapturedRequests,
+        handler: &(dyn Fn(&str) -> String + Send + Sync),
+    ) {
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 1024];
+        let header_end = loop {
+            if let Some(pos) = buf.windows(4).position(|window| window == b"\r\n\r\n") {
+                break pos + 4;
+            }
+            let read = stream.read(&mut chunk).await.unwrap_or(0);
+            if read == 0 {
+                break buf.len();
+            }
+            buf.extend_from_slice(&chunk[..read]);
+        };
+        let headers = String::from_utf8_lossy(&buf[..header_end]).to_string();
+        let path = headers
+            .lines()
+            .next()
+            .and_then(|line| line.split_whitespace().nth(1))
+            .unwrap_or_default()
+            .to_string();
+        let signature = headers
+            .lines()
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                name.eq_ignore_ascii_case("x-brainid-signature")
+                    .then(|| value.trim().to_string())
+            })
+            .unwrap_or_default();
+        let content_length = headers
+            .lines()
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                if name.eq_ignore_ascii_case("content-length") {
+                    value.trim().parse::<usize>().ok()
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(0);
+        while buf.len() < header_end + content_length {
+            let read = stream.read(&mut chunk).await.unwrap_or(0);
+            if read == 0 {
+                break;
+            }
+            buf.extend_from_slice(&chunk[..read]);
+        }
+        let body_end = (header_end + content_length).min(buf.len());
+        let body = String::from_utf8_lossy(&buf[header_end..body_end]).to_string();
+
+        count.fetch_add(1, Ordering::SeqCst);
+        requests
+            .lock()
+            .unwrap()
+            .push((path.clone(), signature, body));
+
+        let response = handler(&path);
+        let _ = stream.write_all(response.as_bytes()).await;
+        let _ = stream.shutdown().await;
+    }
+
+    fn redirect_response(location: &str) -> String {
+        format!(
+            "HTTP/1.1 307 Temporary Redirect\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        )
+    }
+
+    const OK_RESPONSE: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok";
+
+    #[tokio::test]
+    async fn webhook_client_blocks_cross_port_redirect_without_leaking_payload_or_signature() {
+        let (sink_addr, sink_count, sink_requests, sink_task) =
+            spawn_stub_server(|_| OK_RESPONSE.to_string()).await;
+        let location = format!("http://127.0.0.1:{}/sink", sink_addr.port());
+        let expected_location = location.clone();
+        let (start_addr, start_count, start_requests, start_task) =
+            spawn_stub_server(move |_| redirect_response(&location)).await;
+
+        let client = build_webhook_http_client();
+        let response = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            client
+                .post(format!("http://127.0.0.1:{}/start", start_addr.port()))
+                .header("X-BrainID-Signature", "sha256=top-secret-signature")
+                .body("sensitive-payload")
+                .send(),
+        )
+        .await
+        .expect("redirect response without hanging")
+        .expect("http response");
+
+        let status = response.status();
+        let location_header = response
+            .headers()
+            .get(header::LOCATION)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string);
+
+        start_task.abort();
+        sink_task.abort();
+
+        assert_eq!(status, reqwest::StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(location_header.as_deref(), Some(expected_location.as_str()));
+        assert_eq!(start_count.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            start_requests.lock().unwrap()[0].2,
+            "sensitive-payload".to_string()
+        );
+        assert_eq!(
+            sink_count.load(Ordering::SeqCst),
+            0,
+            "cross-port redirect target must never receive the request"
+        );
+        assert!(sink_requests.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn webhook_client_blocks_redirect_to_non_local_http_url() {
+        let (start_addr, start_count, _start_requests, start_task) =
+            spawn_stub_server(|_| redirect_response("http://169.254.169.254/latest/meta-data"))
+                .await;
+
+        let client = build_webhook_http_client();
+        let response = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            client
+                .post(format!("http://127.0.0.1:{}/start", start_addr.port()))
+                .header("X-BrainID-Signature", "sha256=top-secret-signature")
+                .body("sensitive-payload")
+                .send(),
+        )
+        .await
+        .expect("non-local redirect must stop immediately")
+        .expect("http response");
+
+        start_task.abort();
+
+        assert_eq!(response.status(), reqwest::StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(start_count.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn webhook_client_follows_same_origin_redirect_preserving_body_and_signature() {
+        let (addr, count, requests, task) = spawn_stub_server(|path| {
+            if path == "/a" {
+                redirect_response("/b")
+            } else {
+                OK_RESPONSE.to_string()
+            }
+        })
+        .await;
+
+        let client = build_webhook_http_client();
+        let response = client
+            .post(format!("http://127.0.0.1:{}/a", addr.port()))
+            .header("X-BrainID-Signature", "sha256=expected-signature")
+            .body("webhook-payload")
+            .send()
+            .await
+            .expect("same-origin redirect should complete");
+
+        let status = response.status();
+        task.abort();
+
+        assert_eq!(status, reqwest::StatusCode::OK);
+        assert_eq!(count.load(Ordering::SeqCst), 2);
+        let captured = requests.lock().unwrap();
+        assert_eq!(captured.len(), 2);
+        assert_eq!(captured[0].0, "/a");
+        assert_eq!(captured[1].0, "/b");
+        assert_eq!(captured[1].1, "sha256=expected-signature");
+        assert_eq!(captured[1].2, "webhook-payload");
     }
 }

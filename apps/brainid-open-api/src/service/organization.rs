@@ -25,6 +25,7 @@ use crate::status::OpenApiStatus;
 #[async_trait]
 pub trait OrganizationStore: Send + Sync {
     async fn find_by_id(&self, id: &str) -> Result<Option<OrganizationEntity>, sqlx::Error>;
+    async fn code_exists(&self, code: &str) -> Result<bool, sqlx::Error>;
     async fn insert(&self, entity: &OrganizationEntity) -> Result<(), sqlx::Error>;
     async fn update(&self, entity: &OrganizationEntity) -> Result<(), sqlx::Error>;
     async fn update_leaf(&self, id: &str, leaf: bool) -> Result<(), sqlx::Error>;
@@ -112,7 +113,25 @@ impl OrganizationService<'_> {
         } else {
             format!("{parent_path}/{id}")
         });
-        self.store.insert(&entity).await?;
+        let normalized_code = param
+            .code
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| Uuid::new_v4().simple().to_string());
+        entity.code = Some(normalized_code.clone());
+        if self.store.code_exists(&normalized_code).await? {
+            return Err(OpenApiStatus::InvalidParameter.into());
+        }
+        if let Err(error) = self.store.insert(&entity).await {
+            if let sqlx::Error::Database(db_error) = &error
+                && db_error.is_unique_violation()
+            {
+                return Err(OpenApiStatus::InvalidParameter.into());
+            }
+            return Err(error.into());
+        }
         if parent.leaf == Some(true) {
             self.store.update_leaf(&parent_key, false).await?;
         }
@@ -397,6 +416,20 @@ mod tests {
                 .iter()
                 .find(|organization| organization.base.id.as_deref() == Some(id))
                 .cloned())
+        }
+
+        async fn code_exists(&self, code: &str) -> Result<bool, sqlx::Error> {
+            Ok(self
+                .organizations
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|organization| {
+                    organization
+                        .code
+                        .as_deref()
+                        .is_some_and(|existing| existing.eq_ignore_ascii_case(code))
+                }))
         }
 
         async fn insert(&self, entity: &OrganizationEntity) -> Result<(), sqlx::Error> {
@@ -976,5 +1009,97 @@ mod tests {
             get_new_display_path("id", "Name", "/different/length", "/OnlyTwo"),
             "/Name"
         );
+    }
+
+    #[tokio::test]
+    async fn create_generates_non_empty_code_when_code_missing_or_blank() {
+        let store = FakeStore::default();
+        store
+            .organizations
+            .lock()
+            .unwrap()
+            .push(organization("org-1", "Root", true));
+        let access = read_write(&["organization:write"], &["org-1"]);
+        let service = OrganizationService {
+            store: &store,
+            access: &access,
+        };
+
+        service
+            .create_org(&create_param("org-1", "NoCode"))
+            .await
+            .unwrap();
+        let mut blank_code = create_param("org-1", "BlankCode");
+        blank_code.code = Some("   ".to_string());
+        service.create_org(&blank_code).await.unwrap();
+
+        let inserted = store.inserted.lock().unwrap();
+        assert_eq!(inserted.len(), 2);
+        for entity in inserted.iter() {
+            let code = entity.code.as_deref().expect("code persisted");
+            assert_eq!(code.len(), 32);
+            assert!(code.chars().all(|c| c.is_ascii_hexdigit()));
+        }
+        assert_ne!(inserted[0].code, inserted[1].code);
+    }
+
+    #[tokio::test]
+    async fn create_rejects_duplicate_code_before_insert() {
+        let store = FakeStore::default();
+        {
+            let mut organizations = store.organizations.lock().unwrap();
+            organizations.push(organization("org-1", "Root", true));
+            organizations.push(OrganizationEntity {
+                code: Some("existing-code".to_string()),
+                ..organization("other-1", "Existing", true)
+            });
+        }
+        let access = read_write(&["organization:write"], &["org-1"]);
+        let service = OrganizationService {
+            store: &store,
+            access: &access,
+        };
+
+        let mut duplicate = create_param("org-1", "Duplicate");
+        duplicate.code = Some(" existing-code ".to_string());
+        let error = service.create_org(&duplicate).await.unwrap_err();
+        assert!(matches!(
+            &error,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::InvalidParameter
+        ));
+        if let ServiceError::OpenApi(exception) = &error {
+            assert_eq!(exception.code(), "10001");
+        }
+
+        duplicate.code = Some("EXISTING-CODE".to_string());
+        let case_error = service.create_org(&duplicate).await.unwrap_err();
+        assert!(matches!(
+            case_error,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::InvalidParameter
+        ));
+        assert!(store.inserted.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn create_accepts_new_explicit_code_and_trims_it() {
+        let store = FakeStore::default();
+        store
+            .organizations
+            .lock()
+            .unwrap()
+            .push(organization("org-1", "Root", true));
+        let access = read_write(&["organization:write"], &["org-1"]);
+        let service = OrganizationService {
+            store: &store,
+            access: &access,
+        };
+
+        let mut param = create_param("org-1", "WithCode");
+        param.code = Some(" brand-new-code ".to_string());
+        service.create_org(&param).await.unwrap();
+
+        let inserted = store.inserted.lock().unwrap();
+        assert_eq!(inserted.len(), 1);
+        assert_eq!(inserted[0].code.as_deref(), Some("brand-new-code"));
     }
 }

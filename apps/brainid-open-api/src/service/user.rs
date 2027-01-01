@@ -114,12 +114,31 @@ impl DynamicGroupRefresher for PgDynamicGroupRefresher<'_> {
     }
 }
 
+#[async_trait]
+pub trait UserSessionTerminator: Send + Sync {
+    async fn terminate_user_sessions(&self, username: &str) -> ServiceResult<()>;
+}
+
+pub struct MgtUserSessionTerminator<'a> {
+    pub state: &'a brainid_mgt::state::AppState,
+}
+
+#[async_trait]
+impl UserSessionTerminator for MgtUserSessionTerminator<'_> {
+    async fn terminate_user_sessions(&self, username: &str) -> ServiceResult<()> {
+        brainid_mgt::session_termination::terminate_auth_and_mgt_sessions(self.state, username)
+            .await
+            .map_err(|error| ServiceError::Internal(error.0.description().to_string()))
+    }
+}
+
 pub struct UserService<'a> {
     pub store: &'a dyn UserStore,
     pub access: &'a dyn AccessContext,
     pub password_encoder: &'a dyn PasswordEncoder,
     pub password_policy: &'a dyn PasswordPolicy,
     pub dynamic_groups: &'a dyn DynamicGroupRefresher,
+    pub session_terminator: &'a dyn UserSessionTerminator,
 }
 
 fn custom_fields_validation_error() -> ServiceError {
@@ -159,6 +178,11 @@ impl UserService<'_> {
         self.ensure_user_is_not_administrator(&user)?;
         self.ensure_user_is_allowed(&user).await?;
         self.store.update_status(id, status).await?;
+        if status == UserStatus::Disabled {
+            self.session_terminator
+                .terminate_user_sessions(user.username.as_deref().unwrap_or_default())
+                .await?;
+        }
         self.refresh_dynamic_groups().await;
         Ok(())
     }
@@ -218,7 +242,11 @@ impl UserService<'_> {
             user.expand = Some(serialize_custom_fields(&custom_fields));
         }
         self.password_policy
-            .validate(&user, param.password.as_deref().unwrap_or_default())
+            .validate_new_user(
+                param.organization_id.as_deref(),
+                &user,
+                param.password.as_deref().unwrap_or_default(),
+            )
             .await?;
         let user_id = Uuid::new_v4().to_string();
         user.base.id = Some(user_id.clone());
@@ -264,6 +292,7 @@ impl UserService<'_> {
             .ok_or(OpenApiStatus::UserNotExist)?;
         self.ensure_user_is_not_administrator(&user)?;
         self.ensure_user_is_allowed(&user).await?;
+        let was_disabled = user.status == Some(UserStatus::Disabled);
         if let Some(phone) = param
             .phone
             .as_deref()
@@ -342,6 +371,11 @@ impl UserService<'_> {
         self.store
             .update_user_with_detail(&user, &detail, insert_detail)
             .await?;
+        if !was_disabled && user.status == Some(UserStatus::Disabled) {
+            self.session_terminator
+                .terminate_user_sessions(user.username.as_deref().unwrap_or_default())
+                .await?;
+        }
         self.refresh_dynamic_groups().await;
         Ok(())
     }
@@ -354,6 +388,9 @@ impl UserService<'_> {
         self.ensure_user_is_not_administrator(&user)?;
         self.ensure_user_is_allowed(&user).await?;
         self.store.soft_delete_user_with_relations(id).await?;
+        self.session_terminator
+            .terminate_user_sessions(user.username.as_deref().unwrap_or_default())
+            .await?;
         self.refresh_dynamic_groups().await;
         Ok(())
     }
@@ -563,6 +600,67 @@ mod tests {
     #[async_trait]
     impl DynamicGroupRefresher for NoopDynamicGroupRefresher {
         async fn refresh_all(&self) -> Result<(), DynamicGroupError> {
+            Ok(())
+        }
+    }
+
+    struct NoopSessionTerminator;
+
+    #[async_trait]
+    impl UserSessionTerminator for NoopSessionTerminator {
+        async fn terminate_user_sessions(&self, _username: &str) -> ServiceResult<()> {
+            Ok(())
+        }
+    }
+
+    #[derive(Default)]
+    struct RecordingSessionTerminator {
+        usernames: Mutex<Vec<String>>,
+        fail: bool,
+    }
+
+    #[async_trait]
+    impl UserSessionTerminator for RecordingSessionTerminator {
+        async fn terminate_user_sessions(&self, username: &str) -> ServiceResult<()> {
+            self.usernames.lock().unwrap().push(username.to_string());
+            if self.fail {
+                return Err(ServiceError::Internal(
+                    "session termination failed".to_string(),
+                ));
+            }
+            Ok(())
+        }
+    }
+
+    type NewUserValidationCall = (Option<String>, Option<String>, String);
+
+    #[derive(Default)]
+    struct RecordingPolicy {
+        validate_calls: Mutex<Vec<Option<String>>>,
+        new_user_calls: Mutex<Vec<NewUserValidationCall>>,
+    }
+
+    #[async_trait]
+    impl PasswordPolicy for RecordingPolicy {
+        async fn validate(&self, user: &UserEntity, _password: &str) -> ServiceResult<()> {
+            self.validate_calls
+                .lock()
+                .unwrap()
+                .push(user.base.id.clone());
+            Ok(())
+        }
+
+        async fn validate_new_user(
+            &self,
+            organization_id: Option<&str>,
+            user: &UserEntity,
+            password: &str,
+        ) -> ServiceResult<()> {
+            self.new_user_calls.lock().unwrap().push((
+                organization_id.map(str::to_string),
+                user.base.id.clone(),
+                password.to_string(),
+            ));
             Ok(())
         }
     }
@@ -964,8 +1062,26 @@ mod tests {
         store: &'a FakeStore,
         access: &'a StaticAccessContext,
         encoder: &'a FixedEncoder,
-        policy: &'a AllowPolicy,
+        policy: &'a dyn PasswordPolicy,
         dynamic_groups: &'a dyn DynamicGroupRefresher,
+    ) -> UserService<'a> {
+        service_full(
+            store,
+            access,
+            encoder,
+            policy,
+            dynamic_groups,
+            &NoopSessionTerminator,
+        )
+    }
+
+    fn service_full<'a>(
+        store: &'a FakeStore,
+        access: &'a StaticAccessContext,
+        encoder: &'a FixedEncoder,
+        policy: &'a dyn PasswordPolicy,
+        dynamic_groups: &'a dyn DynamicGroupRefresher,
+        session_terminator: &'a dyn UserSessionTerminator,
     ) -> UserService<'a> {
         UserService {
             store,
@@ -973,6 +1089,7 @@ mod tests {
             password_encoder: encoder,
             password_policy: policy,
             dynamic_groups,
+            session_terminator,
         }
     }
 
@@ -1221,6 +1338,7 @@ mod tests {
             password_encoder: &encoder,
             password_policy: &policy,
             dynamic_groups: &NoopDynamicGroupRefresher,
+            session_terminator: &NoopSessionTerminator,
         };
         let error = service
             .create_user(&create_param("org-1", Some("alice@example.com")))
@@ -1728,5 +1846,348 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(refresher.calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn change_user_status_disabled_terminates_user_sessions() {
+        let store = FakeStore::default();
+        store
+            .state
+            .lock()
+            .unwrap()
+            .users
+            .push(user("user-1", UserType::user()));
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let terminator = RecordingSessionTerminator::default();
+        let service = service_full(
+            &store,
+            &access,
+            &encoder,
+            &policy,
+            &NoopDynamicGroupRefresher,
+            &terminator,
+        );
+
+        service
+            .change_user_status("user-1", UserStatus::Disabled)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            terminator.usernames.lock().unwrap().as_slice(),
+            &["alice".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn change_user_status_enabled_does_not_terminate_user_sessions() {
+        let store = FakeStore::default();
+        {
+            let mut existing = user("user-1", UserType::user());
+            existing.status = Some(UserStatus::Disabled);
+            store.state.lock().unwrap().users.push(existing);
+        }
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let terminator = RecordingSessionTerminator::default();
+        let service = service_full(
+            &store,
+            &access,
+            &encoder,
+            &policy,
+            &NoopDynamicGroupRefresher,
+            &terminator,
+        );
+
+        service
+            .change_user_status("user-1", UserStatus::Enabled)
+            .await
+            .unwrap();
+
+        assert!(terminator.usernames.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn update_user_disabling_enabled_user_terminates_user_sessions() {
+        let store = FakeStore::default();
+        {
+            let mut existing = user("user-1", UserType::user());
+            existing.status = Some(UserStatus::Enabled);
+            store.state.lock().unwrap().users.push(existing);
+        }
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let terminator = RecordingSessionTerminator::default();
+        let service = service_full(
+            &store,
+            &access,
+            &encoder,
+            &policy,
+            &NoopDynamicGroupRefresher,
+            &terminator,
+        );
+
+        let disable = UserUpdateParam {
+            id: Some("user-1".to_string()),
+            status: Some(UserStatus::Disabled),
+            ..UserUpdateParam::default()
+        };
+        service.update_user(&disable).await.unwrap();
+        assert_eq!(
+            terminator.usernames.lock().unwrap().as_slice(),
+            &["alice".to_string()]
+        );
+
+        // Already disabled: keeping Disabled must not terminate again.
+        service.update_user(&disable).await.unwrap();
+        assert_eq!(terminator.usernames.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn update_user_non_disabling_update_does_not_terminate_user_sessions() {
+        let store = FakeStore::default();
+        {
+            let mut existing = user("user-1", UserType::user());
+            existing.status = Some(UserStatus::Enabled);
+            store.state.lock().unwrap().users.push(existing);
+        }
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let terminator = RecordingSessionTerminator::default();
+        let service = service_full(
+            &store,
+            &access,
+            &encoder,
+            &policy,
+            &NoopDynamicGroupRefresher,
+            &terminator,
+        );
+
+        let update = UserUpdateParam {
+            id: Some("user-1".to_string()),
+            full_name: Some("Updated Name".to_string()),
+            ..UserUpdateParam::default()
+        };
+        service.update_user(&update).await.unwrap();
+
+        assert!(terminator.usernames.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn delete_user_terminates_user_sessions() {
+        let store = FakeStore::default();
+        {
+            let mut existing = user("user-1", UserType::user());
+            existing.username = Some("deleted.user".to_string());
+            store.state.lock().unwrap().users.push(existing);
+        }
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let terminator = RecordingSessionTerminator::default();
+        let service = service_full(
+            &store,
+            &access,
+            &encoder,
+            &policy,
+            &NoopDynamicGroupRefresher,
+            &terminator,
+        );
+
+        service.delete_user("user-1").await.unwrap();
+
+        assert_eq!(
+            terminator.usernames.lock().unwrap().as_slice(),
+            &["deleted.user".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn out_of_scope_and_admin_targets_never_trigger_session_termination() {
+        let store = FakeStore::default();
+        {
+            let mut state = store.state.lock().unwrap();
+            state.users.push(user("user-1", UserType::user()));
+            state.users.push(user("admin-1", UserType::admin()));
+        }
+        let access = read_access().with_user_organizations("user-1", &["other-org"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let terminator = RecordingSessionTerminator::default();
+        let service = service_full(
+            &store,
+            &access,
+            &encoder,
+            &policy,
+            &NoopDynamicGroupRefresher,
+            &terminator,
+        );
+
+        let status_out_of_scope = service
+            .change_user_status("user-1", UserStatus::Disabled)
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            status_out_of_scope,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::UserNotAllowed
+        ));
+        let delete_out_of_scope = service.delete_user("user-1").await.unwrap_err();
+        assert!(matches!(
+            delete_out_of_scope,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::UserNotAllowed
+        ));
+        let update_out_of_scope = service
+            .update_user(&UserUpdateParam {
+                id: Some("user-1".to_string()),
+                status: Some(UserStatus::Disabled),
+                ..UserUpdateParam::default()
+            })
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            update_out_of_scope,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::UserNotAllowed
+        ));
+
+        // Admins stay hidden even when organization scope is widened.
+        let admin_access = StaticAccessContext::authenticated(app(&["user:read", "user:write"]));
+        let admin_service = service_full(
+            &store,
+            &admin_access,
+            &encoder,
+            &policy,
+            &NoopDynamicGroupRefresher,
+            &terminator,
+        );
+        let admin_status = admin_service
+            .change_user_status("admin-1", UserStatus::Disabled)
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            admin_status,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::UserNotExist
+        ));
+        let admin_delete = admin_service.delete_user("admin-1").await.unwrap_err();
+        assert!(matches!(
+            admin_delete,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::UserNotExist
+        ));
+        let admin_update = admin_service
+            .update_user(&UserUpdateParam {
+                id: Some("admin-1".to_string()),
+                status: Some(UserStatus::Disabled),
+                ..UserUpdateParam::default()
+            })
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            admin_update,
+            ServiceError::OpenApi(exception) if exception.status() == OpenApiStatus::UserNotExist
+        ));
+
+        assert!(terminator.usernames.lock().unwrap().is_empty());
+        assert!(
+            store.state.lock().unwrap().status_updates.is_empty(),
+            "status must not change when scope check rejects"
+        );
+    }
+
+    #[tokio::test]
+    async fn failed_soft_delete_does_not_trigger_session_termination() {
+        let store = FakeStore::default();
+        {
+            let mut state = store.state.lock().unwrap();
+            state.users.push(user("user-1", UserType::user()));
+            state.fail_atomic_write = true;
+        }
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let terminator = RecordingSessionTerminator::default();
+        let service = service_full(
+            &store,
+            &access,
+            &encoder,
+            &policy,
+            &NoopDynamicGroupRefresher,
+            &terminator,
+        );
+
+        let error = service.delete_user("user-1").await.unwrap_err();
+        assert!(matches!(error, ServiceError::Internal(_)));
+        assert!(terminator.usernames.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn session_termination_failure_propagates_after_status_update() {
+        let store = FakeStore::default();
+        store
+            .state
+            .lock()
+            .unwrap()
+            .users
+            .push(user("user-1", UserType::user()));
+        let access = read_access().with_user_organizations("user-1", &["org-1"]);
+        let encoder = FixedEncoder;
+        let policy = AllowPolicy;
+        let terminator = RecordingSessionTerminator {
+            fail: true,
+            ..RecordingSessionTerminator::default()
+        };
+        let service = service_full(
+            &store,
+            &access,
+            &encoder,
+            &policy,
+            &NoopDynamicGroupRefresher,
+            &terminator,
+        );
+
+        let error = service
+            .change_user_status("user-1", UserStatus::Disabled)
+            .await
+            .unwrap_err();
+        assert!(matches!(error, ServiceError::Internal(_)));
+        assert_eq!(
+            terminator.usernames.lock().unwrap().as_slice(),
+            &["alice".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn create_user_validates_password_with_target_organization_membership() {
+        let store = FakeStore::default();
+        store
+            .state
+            .lock()
+            .unwrap()
+            .organizations
+            .push("org-1".to_string());
+        let access = read_access();
+        let encoder = FixedEncoder;
+        let policy = RecordingPolicy::default();
+        let service = service_with_refresher(
+            &store,
+            &access,
+            &encoder,
+            &policy,
+            &NoopDynamicGroupRefresher,
+        );
+
+        service
+            .create_user(&create_param("org-1", Some("alice@example.com")))
+            .await
+            .unwrap();
+
+        assert!(policy.validate_calls.lock().unwrap().is_empty());
+        assert_eq!(
+            policy.new_user_calls.lock().unwrap().as_slice(),
+            &[(Some("org-1".to_string()), None, "Abcd1234!".to_string())]
+        );
     }
 }
