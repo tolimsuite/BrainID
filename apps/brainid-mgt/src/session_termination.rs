@@ -88,6 +88,7 @@ pub async fn terminate_auth_and_mgt_sessions(state: &AppState, username: &str) -
         username,
         notifier.as_deref(),
         &already_notified,
+        &HashSet::new(),
     )
     .await?;
     revoke_mgt_token_sessions(&state.redis, username).await?;
@@ -105,6 +106,7 @@ pub(crate) async fn revoke_auth_token_sessions(
     username: &str,
     notifier: Option<&dyn SessionRevokedNotifier>,
     already_notified: &HashSet<String>,
+    excluded_session_ids: &HashSet<String>,
 ) -> ApiResult<Vec<String>> {
     if username.trim().is_empty() {
         return Ok(Vec::new());
@@ -123,7 +125,11 @@ pub(crate) async fn revoke_auth_token_sessions(
         .active_session_ids(&login_id)
         .await
         .map_err(|error| BrainIdException::new(error.to_string()))?;
+    let mut revoked = Vec::new();
     for session_id in &session_ids {
+        if excluded_session_ids.contains(session_id) {
+            continue;
+        }
         tokens
             .delete_session(session_id)
             .await
@@ -131,8 +137,9 @@ pub(crate) async fn revoke_auth_token_sessions(
         if !already_notified.contains(session_id) {
             notify_session_revoked(notifier, session_id);
         }
+        revoked.push(session_id.clone());
     }
-    Ok(session_ids)
+    Ok(revoked)
 }
 
 async fn terminate_auth_and_mgt_sessions_with_store<S: SessionNamespaceStore + ?Sized>(
@@ -275,12 +282,74 @@ async fn related_bd_token_sessions(
     Ok(related)
 }
 
+pub(crate) fn current_session_protection_ids(
+    current_session_id: Option<&str>,
+    provider_sid: Option<&str>,
+    candidate_session_ids: impl IntoIterator<Item = String>,
+) -> HashSet<String> {
+    let mut protected = HashSet::new();
+    if let Some(current) = current_session_id.filter(|value| !value.trim().is_empty()) {
+        protected.insert(current.to_string());
+    }
+    for session_id in candidate_session_ids {
+        if provider_sid.is_some_and(|sid| {
+            !sid.trim().is_empty() && (session_id == sid || hash_session_id(&session_id) == sid)
+        }) {
+            protected.insert(session_id);
+        }
+    }
+    protected
+}
+
+pub(crate) async fn current_session_protection(
+    state: &AppState,
+    store: &SessionStore,
+    current_session_id: Option<&str>,
+) -> ApiResult<HashSet<String>> {
+    let Some(current) = current_session_id else {
+        return Ok(HashSet::new());
+    };
+    let provider_sid = state
+        .oidc_client
+        .store
+        .get_registry_entry(current)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|entry| entry.provider_session_id);
+    let candidates = match store
+        .active_session(current)
+        .await
+        .map_err(session_operation_error)?
+    {
+        Some(target) => store
+            .list_active_sessions(&SessionFilter {
+                user_id: Some(target.user_id),
+                ..SessionFilter::default()
+            })
+            .await
+            .map_err(session_operation_error)?
+            .into_iter()
+            .map(|session| session.session_id)
+            .collect(),
+        None => Vec::new(),
+    };
+    Ok(current_session_protection_ids(
+        Some(current),
+        provider_sid.as_deref(),
+        candidates,
+    ))
+}
+
 pub(crate) async fn terminate_bd_token_session(
     state: &AppState,
     store: &SessionStore,
     session_id: &str,
-    current_session_id: Option<&str>,
+    protected: &HashSet<String>,
 ) -> ApiResult<Vec<String>> {
+    if protected.contains(session_id) {
+        return Ok(Vec::new());
+    }
     let Some(target) = store
         .active_session(session_id)
         .await
@@ -293,7 +362,7 @@ pub(crate) async fn terminate_bd_token_session(
         .map_err(session_operation_error)?;
     let mut revoked = Vec::new();
     for id in related {
-        if current_session_id == Some(id.as_str()) {
+        if protected.contains(id.as_str()) {
             continue;
         }
         if store
@@ -314,7 +383,7 @@ pub(crate) async fn terminate_bd_token_device_sessions(
     store: &SessionStore,
     user_id: &str,
     device_id: &str,
-    current_session_id: Option<&str>,
+    protected: &HashSet<String>,
 ) -> ApiResult<Vec<String>> {
     let sessions = store
         .list_active_sessions(&SessionFilter {
@@ -324,31 +393,20 @@ pub(crate) async fn terminate_bd_token_device_sessions(
         })
         .await
         .map_err(session_operation_error)?;
-    if current_session_id
-        .is_some_and(|current| sessions.iter().any(|session| session.session_id == current))
-    {
-        let mut revoked = Vec::new();
-        for session in sessions {
-            if current_session_id == Some(session.session_id.as_str()) {
-                continue;
-            }
-            if store
-                .terminate_session(&session.session_id)
-                .await
-                .map_err(session_operation_error)?
-                .is_some()
-            {
-                revoked.push(session.session_id);
-            }
+    let mut revoked = Vec::new();
+    for session in sessions {
+        if protected.contains(session.session_id.as_str()) {
+            continue;
         }
-        revoked.sort();
-        revoked.dedup();
-        return Ok(revoked);
+        if store
+            .terminate_session(&session.session_id)
+            .await
+            .map_err(session_operation_error)?
+            .is_some()
+        {
+            revoked.push(session.session_id);
+        }
     }
-    let mut revoked = store
-        .terminate_device_sessions(user_id, device_id)
-        .await
-        .map_err(session_operation_error)?;
     revoked.sort();
     revoked.dedup();
     Ok(revoked)
@@ -357,7 +415,7 @@ pub(crate) async fn terminate_bd_token_device_sessions(
 pub(crate) async fn terminate_bd_token_sessions_for_user(
     store: &SessionStore,
     user_id: &str,
-    current_session_id: Option<&str>,
+    protected: &HashSet<String>,
 ) -> ApiResult<Vec<String>> {
     let sessions = store
         .list_active_sessions(&SessionFilter {
@@ -368,7 +426,7 @@ pub(crate) async fn terminate_bd_token_sessions_for_user(
         .map_err(session_operation_error)?;
     let mut revoked = Vec::new();
     for session in sessions {
-        if current_session_id == Some(session.session_id.as_str()) {
+        if protected.contains(session.session_id.as_str()) {
             continue;
         }
         if store
@@ -455,6 +513,34 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn current_session_protection_covers_paired_auth_sso_session_not_other_devices() {
+        let current_mgt = "mgt-client-session";
+        let current_auth = "auth-sso-session";
+        let other_device_auth = "other-device-auth";
+        let provider_sid = hash_session_id(current_auth);
+        let protected = current_session_protection_ids(
+            Some(current_mgt),
+            Some(&provider_sid),
+            [
+                current_mgt.to_string(),
+                current_auth.to_string(),
+                other_device_auth.to_string(),
+            ],
+        );
+        assert!(protected.contains(current_mgt));
+        assert!(protected.contains(current_auth));
+        assert!(!protected.contains(other_device_auth));
+
+        let raw_sid = current_session_protection_ids(
+            Some(current_mgt),
+            Some(current_auth),
+            [current_auth.to_string(), other_device_auth.to_string()],
+        );
+        assert!(raw_sid.contains(current_auth));
+        assert!(!raw_sid.contains(other_device_auth));
+    }
 
     #[derive(Default)]
     struct MemoryStore {

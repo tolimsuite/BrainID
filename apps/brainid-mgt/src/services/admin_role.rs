@@ -103,6 +103,10 @@ fn super_admin_action_forbidden() -> BrainIdException {
     )
 }
 
+fn super_admin_assignment_forbidden() -> BrainIdException {
+    BrainIdException::with_status(Messages::get0("error.mgt.authorization.forbidden"), 403)
+}
+
 fn total_pages(total: i64, page_size: i32) -> i32 {
     if page_size <= 0 {
         0
@@ -281,11 +285,43 @@ pub async fn validate_role_ids_exist(pool: &PgPool, role_ids: &[String]) -> Admi
     Ok(())
 }
 
+async fn ensure_super_admin_assignment_allowed(
+    pool: &PgPool,
+    role_ids: &[String],
+    caller_is_super_admin: bool,
+) -> AdminRoleOutcome<()> {
+    if caller_is_super_admin {
+        return Ok(());
+    }
+    if role_ids.iter().any(|id| id == SUPER_ADMIN_ROLE_ID) {
+        return Err(super_admin_assignment_forbidden().into());
+    }
+    let includes_builtin_super_admin: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM brainid_admin_roles WHERE id_ = ANY($1) AND is_builtin = TRUE AND code_ = $2 AND (is_deleted IS NULL OR is_deleted = FALSE))",
+    )
+    .bind(role_ids)
+    .bind(SUPER_ADMIN_ROLE_CODE)
+    .fetch_one(pool)
+    .await?;
+    if includes_builtin_super_admin {
+        return Err(super_admin_assignment_forbidden().into());
+    }
+    Ok(())
+}
+
 pub async fn resolve_initial_admin_role_ids(
     pool: &PgPool,
     role_ids: Option<&[String]>,
+    caller_is_super_admin: bool,
 ) -> AdminRoleOutcome<Vec<String>> {
+    if !caller_is_super_admin && role_ids.is_none() {
+        return Err(constraint_violation(&[Messages::get0(
+            "validation.mgt.administrator.role_ids.required",
+        )])
+        .into());
+    }
     let role_ids = resolve_initial_role_ids(role_ids)?;
+    ensure_super_admin_assignment_allowed(pool, &role_ids, caller_is_super_admin).await?;
     validate_role_ids_exist(pool, &role_ids).await?;
     Ok(role_ids)
 }
@@ -332,8 +368,10 @@ pub fn validate_assign_roles_param(
 pub async fn assign_admin_roles(
     pool: &PgPool,
     param: &AdministratorAssignRolesParam,
+    caller_is_super_admin: bool,
 ) -> AdminRoleOutcome<()> {
     let (user_id, role_ids) = validate_assign_roles_param(param)?;
+    ensure_super_admin_assignment_allowed(pool, &role_ids, caller_is_super_admin).await?;
     let user_id = user_id.as_str();
     let is_admin: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM brainid_user WHERE id_ = $1 AND user_type = 'admin' AND (is_deleted IS NULL OR is_deleted = FALSE))",
@@ -872,5 +910,52 @@ mod tests {
         assert!(catalog.iter().flat_map(|group| &group.permissions).all(
             |permission| permission.name != permission.code && !permission.name.is_empty()
         ));
+    }
+
+    #[test]
+    fn super_admin_assignment_forbidden_uses_403_without_changing_action_error() {
+        let error = super_admin_assignment_forbidden();
+        assert_eq!(error.http_status(), 403);
+        assert_eq!(
+            error.description(),
+            &Messages::get0("error.mgt.authorization.forbidden")
+        );
+        assert_eq!(super_admin_action_forbidden().http_status(), 400);
+    }
+
+    #[tokio::test]
+    async fn non_super_admin_initial_roles_reject_default_and_explicit_super_admin() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
+            .unwrap();
+
+        let omitted = resolve_initial_admin_role_ids(&pool, None, false)
+            .await
+            .unwrap_err();
+        let AdminRoleError::Domain(omitted) = omitted else {
+            panic!("expected domain error for omitted roleIds");
+        };
+        assert_eq!(
+            omitted.error_code(),
+            brainid_support::exception::CONSTRAINT_VIOLATION_EXCEPTION
+        );
+        assert_eq!(
+            omitted.description(),
+            &Messages::get0("validation.mgt.administrator.role_ids.required")
+        );
+
+        let explicit_ids = vec![format!(" {SUPER_ADMIN_ROLE_ID} ")];
+        let explicit = resolve_initial_admin_role_ids(&pool, Some(&explicit_ids), false)
+            .await
+            .unwrap_err();
+        let AdminRoleError::Domain(explicit) = explicit else {
+            panic!("expected domain error for explicit super admin roleId");
+        };
+        assert_eq!(explicit.http_status(), 403);
+
+        assert_eq!(
+            resolve_initial_role_ids(None).unwrap(),
+            vec![SUPER_ADMIN_ROLE_ID.to_string()]
+        );
     }
 }

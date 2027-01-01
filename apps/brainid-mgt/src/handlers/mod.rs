@@ -108,6 +108,6 @@ pub fn router_without_app_list() -> Router<AppState> {
         .merge(audit::router())
         .merge(analysis::router())
         .merge(profile::router())
-        .merge(session::router())
+        .merge(session::open_api_router())
         .merge(identity_source::router())
 }

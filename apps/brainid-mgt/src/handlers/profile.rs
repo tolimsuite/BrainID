@@ -7,7 +7,7 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use brainid_communal::enums::UserStatus;
 use brainid_communal::enums::{MailType, MessageNoticeChannel, SmsType};
-use brainid_core::web::API_PREFIX;
+use brainid_core::web::{self, API_PREFIX};
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::util::email::is_email_validate;
@@ -40,6 +40,26 @@ fn session_id(headers: &HeaderMap) -> Option<String> {
         .and_then(|value| value.to_str().ok())?;
     let encoded = brainid_core::web::cookie_value(cookie, brainid_core::web::SESSION_COOKIE_NAME)?;
     brainid_core::web::parse_session_cookie(&encoded)
+}
+
+fn resolve_or_create_session(headers: &HeaderMap) -> (String, bool) {
+    match session_id(headers) {
+        Some(session_id) => (session_id, false),
+        None => (uuid::Uuid::new_v4().to_string(), true),
+    }
+}
+
+fn with_created_session_cookie(
+    mut response: Response,
+    session_id: &str,
+    created: bool,
+) -> Response {
+    if created {
+        response
+            .extensions_mut()
+            .insert(web::SessionCookie(session_id.to_string()));
+    }
+    response
 }
 
 async fn current_user(
@@ -452,41 +472,71 @@ async fn find_admin(
     }
 }
 
+async fn send_forget_password_otp_ignoring_throttle(
+    state: &AppState,
+    recipient: &str,
+    otp_type: &str,
+    channel: MessageNoticeChannel,
+) -> ApiResult<()> {
+    match crate::otp::send_otp_via_redis(
+        &state.pool,
+        state.rabbitmq.as_ref(),
+        recipient,
+        otp_type,
+        channel,
+    )
+    .await
+    {
+        Ok(()) => Ok(()),
+        Err(error)
+            if error.error_code() == "otp_send_too_frequently"
+                || error.description() == Messages::get0("error.core.otp.send_too_frequently") =>
+        {
+            tracing::debug!("{}", Messages::get0("error.core.otp.send_too_frequently"));
+            Ok(())
+        }
+        Err(error) => Err(ApiError(error)),
+    }
+}
+
 async fn forget_password_code(
     State(state): State<AppState>,
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Response> {
-    let recipient = query.get("recipient").cloned().unwrap_or_default();
+    let recipient = query
+        .get("recipient")
+        .map(String::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_string();
     if is_email_validate(&recipient) {
         if find_admin_by_email(&state, &recipient).await?.is_some() {
-            crate::otp::send_otp_via_redis(
-                &state.pool,
-                state.rabbitmq.as_ref(),
+            send_forget_password_otp_ignoring_throttle(
+                &state,
                 &recipient,
                 MailType::ForgetPassword.code_str(),
                 MessageNoticeChannel::Mail,
             )
-            .await
-            .map_err(ApiError)?;
-            return Ok(ok_response(true));
+            .await?;
         }
-    } else if is_phone_validate(&recipient)
-        && find_admin_by_phone(&state, &recipient).await?.is_some()
-    {
-        crate::otp::send_otp_via_redis(
-            &state.pool,
-            state.rabbitmq.as_ref(),
-            &recipient,
-            SmsType::ForgetPassword.code_str(),
-            MessageNoticeChannel::Sms,
-        )
-        .await
-        .map_err(ApiError)?;
         return Ok(ok_response(true));
     }
-    Err(ApiError(BrainIdException::new(Messages::get0(
-        "error.mgt.user.valid_phone_or_email_required",
-    ))))
+    if is_phone_validate(&recipient) {
+        if find_admin_by_phone(&state, &recipient).await?.is_some() {
+            send_forget_password_otp_ignoring_throttle(
+                &state,
+                &recipient,
+                SmsType::ForgetPassword.code_str(),
+                MessageNoticeChannel::Sms,
+            )
+            .await?;
+        }
+        return Ok(ok_response(true));
+    }
+    Err(ApiError(BrainIdException::with_status(
+        Messages::get0("error.mgt.user.valid_phone_or_email_required"),
+        400,
+    )))
 }
 
 async fn prepare_forget_password(
@@ -551,11 +601,7 @@ async fn prepare_forget_password(
             "error.status.ex000102",
         ))));
     };
-    let Some(session) = session_id(&headers) else {
-        return Err(ApiError(BrainIdException::new(Messages::get0(
-            "error.mgt.user.not_found",
-        ))));
-    };
+    let (session, created) = resolve_or_create_session(&headers);
     let token = uuid::Uuid::new_v4().to_string();
     let mut redis = state.redis.clone();
     let _: () = redis::cmd("SET")
@@ -582,7 +628,11 @@ async fn prepare_forget_password(
                 "error.mgt.common.operation_failed",
             )))
         })?;
-    Ok(ok_response(true))
+    Ok(with_created_session_cookie(
+        ok_response(true),
+        &session,
+        created,
+    ))
 }
 
 async fn forget_password(
@@ -701,6 +751,10 @@ pub fn router() -> Router<AppState> {
             &format!("{API_PREFIX}/user/profile/change_email"),
             put(change_email),
         )
+}
+
+pub fn public_router() -> Router<AppState> {
+    Router::new()
         .route(
             &format!("{API_PREFIX}/user/profile/forget_password_code"),
             get(forget_password_code),
@@ -718,6 +772,50 @@ pub fn router() -> Router<AppState> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::http::HeaderValue;
+
+    #[test]
+    fn password_reset_session_reuses_cookie_or_creates_session() {
+        let empty = HeaderMap::new();
+        let (created_id, created) = resolve_or_create_session(&empty);
+        assert!(created);
+        assert!(uuid::Uuid::parse_str(&created_id).is_ok());
+
+        let session_id = uuid::Uuid::new_v4().to_string();
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_str(&format!(
+                "{}={}",
+                web::SESSION_COOKIE_NAME,
+                web::session_cookie_value(&session_id)
+            ))
+            .unwrap(),
+        );
+        assert_eq!(resolve_or_create_session(&headers), (session_id, false));
+    }
+
+    #[tokio::test]
+    async fn profile_and_password_reset_routers_build_without_overlaps() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
+            .unwrap();
+        let redis = redis::Client::open("redis://127.0.0.1:1")
+            .unwrap()
+            .get_connection_manager_lazy(redis::aio::ConnectionManagerConfig::new())
+            .unwrap();
+        let state = AppState {
+            pool: pool.clone(),
+            redis: redis.clone(),
+            rabbitmq: None,
+            audit: brainid_audit::runtime::AuditRuntime::from_env(pool.clone()),
+            identity_sources: std::sync::Arc::new(std::sync::OnceLock::new()),
+            oidc_client: crate::oidc_client::OidcClientState::production(pool, redis),
+        };
+        let _: Router<()> = router().with_state(state.clone());
+        let _: Router<()> = public_router().with_state(state.clone());
+        let _: Router<()> = router().merge(public_router()).with_state(state);
+    }
 
     #[test]
     fn required_collects_localized_messages() {

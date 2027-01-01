@@ -320,6 +320,7 @@ async fn main() {
             get(brainid_mgt::public_secret::public_secret),
         )
         .merge(protected)
+        .merge(brainid_mgt::handlers::profile::public_router())
         .merge(brainid_mgt::handlers::system_config::public_router())
         .merge(brainid_mgt::handlers::identity_source::public_router())
         .fallback(api_fallback)
