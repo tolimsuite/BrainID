@@ -16,7 +16,7 @@ Modify existing project code with the smallest necessary change, preserving the 
 - Complete the task with the smallest necessary change, modifying only code directly related to the task.
 - By default, keep the existing architecture, interaction logic, state flow, module responsibilities, naming style and implementation patterns.
 - Do not perform unrelated refactoring, formatting, optimization or cleanup; do not delete unrelated legacy code that existed before the change.
-- Consider the blast radius before editing; after completing the change, run verification per the Build and Verification section of `AGENTS.md`. Full verification runs `bash scripts/verify-all.sh`; Web changes also require running `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test` and `bun run build:api-client` in `web/`. Skip only when the user explicitly waives verification.
+- Consider the blast radius before editing; after completing the change, run verification per the Verification and Task Completion sections of `.agents/rules/testing.md`. Full verification runs `bash scripts/verify-all.sh`; Web changes also require running `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test` and `bun run build:api-client` in `web/`. Skip only when the user explicitly waives verification.
 - Favor simplicity; avoid over-engineering and bloated abstractions.
 - When generating replies, use natural, fluent language matching the user's language, without stiff translationese.
 - Comments follow `.agents/rules/comment.md`: do not write comments by default; when a "why" explanation is truly needed, write a single-line English comment that does not restate the code, and do not force comments onto new methods.
@@ -37,4 +37,4 @@ Explicit user request > Project Hard Rules > Coding Principles.
 - Before changing the architecture, interaction logic, state flow, module responsibilities, core implementation style or shared foundation code, explain the blast radius and wait for confirmation; when the current user request explicitly asks for it, execute directly without asking again.
 - When the project supports dark mode, do not hardcode fixed UI colors; prefer existing color resources.
 - Leave comments empty by default and write single-line English comments only to explain "why".
-- After completing the change, run verification per `AGENTS.md`, skipping only when the user explicitly waives it; reply in natural, fluent language matching the user's language.
+- After completing the change, run verification per `.agents/rules/testing.md`, skipping only when the user explicitly waives it; reply in natural, fluent language matching the user's language.

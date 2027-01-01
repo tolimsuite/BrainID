@@ -9,7 +9,7 @@ metadata:
 
 devflow packages the installed software development lifecycle method into a single loadable entry point. It covers every stage from requirements clarification to delivery documentation, guides aligning requirements first, and then advances stage by stage within the task scope.
 
-**Repository rules:** Facts and conventions in this repository are governed by the root `AGENTS.md` and `.agents/rules/`; this skill only provides method. Use the stages needed for the task scope; do not force the full flow or create new documents. Do not write generated outputs into the repository unless the user asks. See `AGENTS.md` for verification commands; do not commit or push unless the user explicitly asks.
+**Repository rules:** Facts and conventions in this repository are governed by the root `AGENTS.md` and `.agents/rules/`; this skill only provides method. Use the stages needed for the task scope; do not force the full flow or create new documents. Do not write generated outputs into the repository unless the user asks. See `.agents/rules/testing.md` and `.agents/rules/release.md` for verification commands (indexed by `AGENTS.md`); do not commit or push unless the user explicitly asks.
 
 ## Loading and execution
 

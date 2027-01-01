@@ -43,25 +43,37 @@ The review has two independent axes. A change can follow every standard but impl
 
    - `.agents/rules/codegraph.md`
    - `.agents/rules/code-style.md`
+   - `.agents/rules/first-principles.md`
+   - `.agents/rules/architecture-decoupling.md`
    - `.agents/rules/dependencies.md`
    - `.agents/rules/defensive-programming.md`
    - `.agents/rules/security.md`
+   - `.agents/rules/versioning.md`
+   - `.agents/rules/independent-review.md`
    - `.agents/rules/authentication-session.md`
+   - `.agents/rules/authentication-center.md`
    - `.agents/rules/encryption.md`
    - `.agents/rules/web.md`
+   - `.agents/rules/web-workspace.md`
    - `.agents/rules/api-routing.md`
+   - `.agents/rules/api-documentation.md`
    - `.agents/rules/database.md`
+   - `.agents/rules/deployment.md`
    - `.agents/rules/error-handling.md`
    - `.agents/rules/frontend-ui.md`
+   - `.agents/rules/frontend-visual-review.md`
+   - `.agents/rules/internationalization.md`
    - `.agents/rules/testing.md`
+   - `.agents/rules/real-flow-testing.md`
    - `.agents/rules/comment.md`
    - `.agents/rules/logging.md`
+   - `.agents/rules/platform-sdks.md`
    - `.agents/rules/changelog.md`
    - `.agents/rules/commit.md`
    - `.agents/rules/pull-request.md`
    - `.agents/rules/release.md`
 
-   Read only the rules that apply to the changed files. Also read any other checked-in documentation that applies, such as README or contribution docs.
+   Read only the rules that apply to the changed files. Also read any other checked-in documentation that applies, such as README or contribution docs. When the change includes frontend UI, real behavior flows, a behavior or design fix, or a vulnerability or security review, also verify the evidence required by `.agents/rules/frontend-visual-review.md`, `.agents/rules/real-flow-testing.md`, `.agents/rules/first-principles.md` and `.agents/rules/independent-review.md`; missing required review evidence is a finding.
 
    **Find the spec source**
 

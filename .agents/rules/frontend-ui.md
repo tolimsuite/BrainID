@@ -179,3 +179,6 @@ These rules apply to every frontend application and shared UI package in the rep
   `@brainid/site-motion`.
 - Confirm new UI uses shared tokens, preserves keyboard and ARIA behavior, and honors reduced
   motion.
+- Run the rendered-page visual review required by `.agents/rules/frontend-visual-review.md`:
+  screenshot every affected route, state, viewport and locale, and obtain five fresh independent
+  subagent approvals of the same version before completion.

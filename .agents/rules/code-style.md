@@ -32,6 +32,9 @@ These rules apply to all source code in the repository, whatever the language or
 - Prefer immutability. Build types that make illegal states unrepresentable.
 - Keep functions small and focused on one level of abstraction.
 - Prefer explicit code over clever code.
+- Before patching a symptom, apply the first-principles analysis in
+  `.agents/rules/first-principles.md`: restate the problem and contract, design the ideal
+  solution, find the earliest divergence and fix there.
 - Do not return `null` for a collection or array; return an empty value. Use an optional or result
   type only when absence is a real outcome.
 - Use the language's date and time library; store and transmit timestamps in UTC with an explicit
