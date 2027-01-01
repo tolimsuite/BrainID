@@ -1,9 +1,44 @@
 name: brainid
 
+# Image reference: defaults to the current release version tag and is overridable with
+# BRAINID_IMAGE (for example ccr.ccs.tencentyun.com/tolim/brainid@sha256:<digest>).
+# Never deploy mutable :latest; see README.md and .agents/rules/release.md.
+x-image: &brainid-image ${BRAINID_IMAGE:-ccr.ccs.tencentyun.com/tolim/brainid:${BRAINID_VERSION:-0.1.14-ga}}
+
+# Container hardening shared by the generic and 1Panel stacks:
+# - read-only root filesystem; every writable path is a tmpfs or a named volume;
+# - no Linux capabilities except the minimum supervisord needs to drop privileges
+#   (SETUID/SETGID), hand tmpfs state to nginx (CHOWN), signal child processes (KILL) and
+#   traverse brainid-owned directories while still root (DAC_OVERRIDE);
+# - no privilege escalation, no core dumps (session secrets must not reach disk).
+x-hardening: &brainid-hardening
+  read_only: true
+  cap_drop:
+    - ALL
+  cap_add:
+    - CHOWN
+    - DAC_OVERRIDE
+    - KILL
+    - SETGID
+    - SETUID
+  security_opt:
+    - no-new-privileges:true
+  ulimits:
+    core:
+      soft: 0
+      hard: 0
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+    - /app/run:size=1m,mode=0755
+    - /etc/nginx/conf.d:size=1m,mode=0755
+    - /var/lib/nginx:size=64m,mode=0755
+    - /var/log/nginx:size=16m,mode=0755
+
 services:
   brainid:
     container_name: brainid
-    image: ccr.ccs.tencentyun.com/tolim/brainid:${BRAINID_VERSION:-latest}
+    image: *brainid-image
+    <<: *brainid-hardening
     restart: unless-stopped
     init: true
     stop_grace_period: 60s
@@ -22,10 +57,12 @@ services:
       - BRAINID_REDIS_PORT=${BRAINID_REDIS_PORT:-6379}
       - BRAINID_REDIS_DATABASE=${BRAINID_REDIS_DATABASE:-9}
       - BRAINID_REDIS_PASSWORD=${BRAINID_REDIS_PASSWORD:-}
+      - BRAINID_REDIS_TLS=${BRAINID_REDIS_TLS:-false}
       - BRAINID_RABBITMQ_HOST=${BRAINID_RABBITMQ_HOST:-host.docker.internal}
       - BRAINID_RABBITMQ_PORT=${BRAINID_RABBITMQ_PORT:-5672}
       - BRAINID_RABBITMQ_USERNAME=${BRAINID_RABBITMQ_USERNAME:-brainid}
       - BRAINID_RABBITMQ_PASSWORD=${BRAINID_RABBITMQ_PASSWORD:?BRAINID_RABBITMQ_PASSWORD is required}
+      - BRAINID_RABBITMQ_TLS=${BRAINID_RABBITMQ_TLS:-false}
       - BRAINID_ELASTICSEARCH_URIS=${BRAINID_ELASTICSEARCH_URIS:-http://host.docker.internal:9200}
       - BRAINID_ELASTICSEARCH_USERNAME=${BRAINID_ELASTICSEARCH_USERNAME:-}
       - BRAINID_ELASTICSEARCH_PASSWORD=${BRAINID_ELASTICSEARCH_PASSWORD:-}

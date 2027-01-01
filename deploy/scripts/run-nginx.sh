@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+ulimit -c 0 2>/dev/null || true
+umask 022
+
+# Nginx master runs as root and drops workers to www-data. The runtime root filesystem is
+# read-only, so the writable nginx state directories are tmpfs mounts prepared here.
+install -d -o www-data -g www-data -m 0755 /var/lib/nginx /var/log/nginx
+install -d -o root -g root -m 0755 /etc/nginx/conf.d /app/run
+
 /usr/local/bin/wait-for-port.sh 1898 180
 /usr/local/bin/wait-for-port.sh 1989 180
 /usr/local/bin/wait-for-port.sh 1988 180

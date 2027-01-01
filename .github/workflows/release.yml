@@ -9,44 +9,104 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# Least privilege by default: the release job alone receives repository write access and
+# the Feishu notification job only needs read access. CI never logs in to or publishes to a
+# container registry.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Publish GitHub release and notify Feishu
+  verify-ci:
+    name: Require green CI for the release commit
     if: github.repository == 'tolimsuite/BrainID'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 30
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
-      - name: Detect the release version
-        id: version
+          persist-credentials: false
+      - name: Wait for the CI workflow on this commit
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git fetch --tags --force
+          sha="$GITHUB_SHA"
+          deadline=$((SECONDS + 1500))
+          while :; do
+            runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+              --commit "$sha" --limit 20 --json status,conclusion,event)"
+            state="$(printf '%s' "$runs" | jq -r '
+              map(select(.event == "push")) as $push |
+              (if ($push | length) > 0 then $push else . end) as $runs |
+              if ($runs | map(select(.status == "completed" and .conclusion == "success")) | length) > 0 then "success"
+              elif ($runs | map(select(.status != "completed")) | length) > 0 then "pending"
+              elif ($runs | length) > 0 then "failure"
+              else "missing" end')"
+            case "$state" in
+              success)
+                echo "CI is green for $sha."
+                break
+                ;;
+              failure)
+                echo "::error::CI failed for commit $sha; refusing to release."
+                exit 1
+                ;;
+              pending | missing)
+                if (( SECONDS >= deadline )); then
+                  echo "::error::No successful CI run found for commit $sha within 25 minutes (state: $state)."
+                  exit 1
+                fi
+                echo "Waiting for CI on $sha (state: $state)..."
+                sleep 20
+                ;;
+            esac
+          done
 
+  release:
+    name: Publish the GitHub release
+    needs: verify-ci
+    if: github.repository == 'tolimsuite/BrainID'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect the release version
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_TYPE: ${{ github.ref_type }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
           version="$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' VERSIONS | head -n 1)"
           if [ -z "$version" ]; then
             echo "::error::No version found in VERSIONS"
             exit 1
           fi
 
-          ref_type="${{ github.ref_type }}"
-          event="${{ github.event_name }}"
-
-          if [ "$ref_type" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match the project version ${version}."
+          if [ "$REF_TYPE" = "tag" ] && [ "${REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag ${REF_NAME} does not match the project version ${version}."
             exit 1
           fi
 
@@ -56,11 +116,10 @@ jobs:
             release=false
           fi
 
-          if [ "$release" = "true" ] && [ "$event" != "workflow_dispatch" ] && [ "$ref_type" != "tag" ]; then
+          if [ "$release" = "true" ] && [ "$EVENT_NAME" != "workflow_dispatch" ] && [ "$REF_TYPE" != "tag" ]; then
             previous=""
-            base_sha="${{ github.event.before }}"
-            if [ -n "$base_sha" ] && [ "$base_sha" != "0000000000000000000000000000000000000000" ]; then
-              previous="$(git show "${base_sha}:VERSIONS" 2>/dev/null \
+            if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              previous="$(git show "${BEFORE_SHA}:VERSIONS" 2>/dev/null \
                 | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
                 | head -n 1 || true)"
             elif git rev-parse -q --verify HEAD^ >/dev/null 2>&1; then
@@ -73,7 +132,7 @@ jobs:
             fi
             echo "version=$version previous=${previous:-none} release=$release"
           else
-            echo "version=$version ref=$ref_type release=$release"
+            echo "version=$version ref=$REF_TYPE release=$release"
           fi
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -83,26 +142,55 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           set -euo pipefail
-          version="${{ steps.version.outputs.version }}"
+          version="$VERSION"
           previous_tag="$(git tag --list 'v*' --sort=creatordate | awk -v current="v$version" '
             $0 == current { print previous; found=1; exit }
             { previous = $0 }
             END { if (!found) print previous }
           ')"
           notes="$(python3 .github/scripts/render_release_notes.py "$version" "$previous_tag")"
-          gh release create "v$version" \
-            --title "v$version" \
-            --notes "$notes"
-      - name: Notify Feishu
-        if: steps.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+          if [ "$REF_TYPE" = "tag" ]; then
+            # A release for an existing tag must verify the tag instead of creating one.
+            gh release create "v$version" \
+              --verify-tag \
+              --title "v$version" \
+              --notes "$notes"
+          else
+            # Version bumps on main and manual dispatches pin the new tag to this commit.
+            gh release create "v$version" \
+              --target "$GITHUB_SHA" \
+              --title "v$version" \
+              --notes "$notes"
+          fi
+
+  notify:
+    name: Notify Feishu
+    needs: release
+    if: >-
+      github.repository == 'tolimsuite/BrainID' &&
+      needs.release.outputs.version != '' &&
+      (needs.release.outputs.release == 'true' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Send the Feishu release card
         shell: bash
         env:
           FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          VERSION: ${{ needs.release.outputs.version }}
         run: |
           set -euo pipefail
-          version="${{ steps.version.outputs.version }}"
+          version="$VERSION"
           payload="$(python3 .github/scripts/render_release_card.py "$version")"
           curl -sS --fail-with-body --retry 3 --retry-delay 2 \
             -H 'Content-Type: application/json' \

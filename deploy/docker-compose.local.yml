@@ -2,7 +2,7 @@ name: brainid-middleware
 services:
   postgres:
     container_name: brainid-middleware-postgres
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: unless-stopped
     environment:
       POSTGRES_DB: brainid
@@ -14,13 +14,13 @@ services:
       - brainid-local-pg:/var/lib/postgresql/data
   redis:
     container_name: brainid-middleware-redis
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
   rabbitmq:
     container_name: brainid-middleware-rabbitmq
-    image: rabbitmq:3.13-management-alpine
+    image: rabbitmq:3.13-management-alpine@sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: brainid
@@ -30,7 +30,7 @@ services:
       - "127.0.0.1:15672:15672"
   elasticsearch:
     container_name: brainid-middleware-elasticsearch
-    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6@sha256:79b4f1de4c15e6eca824723086a51e5934406d614d410cc11be77748cafac537
     restart: unless-stopped
     environment:
       discovery.type: single-node

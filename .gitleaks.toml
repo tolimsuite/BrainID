@@ -1,5 +1,23 @@
 title = "BrainID gitleaks configuration"
 
+# Start from the upstream default ruleset (generic API keys, private keys, cloud tokens,
+# etc.) and add a docker-compose/dotenv style rule for literal environment secrets. Without
+# [extend] useDefault the scanner silently runs with no rules at all.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "env-secret-literal"
+description = "Literal secret assigned to an environment-style variable (PASSWORD/SECRET/TOKEN)"
+# Matches compose list items ("- KEY=value"), YAML env mappings ("KEY: value") and dotenv
+# assignments ("KEY=value") only. Placeholders such as ${VAR:?required} are ignored because
+# the value must start with an unquoted alphanumeric/URL-safe character. The keys are
+# uppercase environment variable names so TS/Rust lowercase fields do not match.
+regex = '''(?m)^[ \t]*(?:-[ \t]*)?["']?[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN)[A-Z0-9_]*["']?(?:=|:[ \t]+)["']?([A-Za-z0-9_./+=-]{8,})["']?[ \t]*(?:#.*)?$'''
+secretGroup = 1
+entropy = 2.5
+keywords = ["password", "secret", "token"]
+
 [[allowlists]]
 description = "public GeoJSON metadata"
 paths = [
@@ -10,6 +28,18 @@ paths = [
 description = "test-only RSA keys and signed fixture tokens for SDK protocol tests, never used in production"
 paths = [
   '''platform/contract-fixtures/.*''',
-  '''platform/oapi-sdk-java/src/test/resources/.*''',
-  '''platform/oapi-sdk-python/tests/.*'''
+  '''platform/oapi-sdk-java/src/test/resources/wrong-key\.pem''',
+  '''platform/oapi-sdk-java/src/test/resources/wrong-cert\.pem''',
+  '''platform/oapi-sdk-python/tests/test_12_saml\.py'''
+]
+
+[[allowlists]]
+description = "intentional throwaway service credentials and e2e fixtures defined in the CI workflow"
+condition = "AND"
+paths = [
+  '''\.github/workflows/ci\.yml'''
+]
+regexTarget = "secret"
+regexes = [
+  '''^(brainid-e2e|e2e-uc-secret|e2e-mgt-secret|brainid\.cn|Brainid@2026)$'''
 ]
