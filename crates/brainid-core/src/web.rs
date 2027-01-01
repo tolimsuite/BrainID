@@ -16,7 +16,7 @@ pub const LOCALE_COOKIE_NAME: &str = "Locale-x122avmn";
 pub use bd_token_cookie_envelope::SESSION_COOKIE_NAME;
 pub const API_PREFIX: &str = "/apis/brainid.tolim.cn/v1";
 
-pub const CSP: &str = "default-src 'self' data:; frame-src 'self' login.dingtalk.com passport.feishu.cn data:; frame-ancestors 'self' data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com  https://joeschmoe.io https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com data:; worker-src 'self' https://storage.googleapis.com blob:;";
+pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com https://joeschmoe.io blob: data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:;";
 pub const PERMISSIONS_POLICY: &str = "camera=(), fullscreen=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), sync-xhr=()";
 pub const VARY_API: &str = "Origin, Access-Control-Request-Method, Access-Control-Request-Headers";
 pub const VARY_OPENID: &str =
@@ -193,6 +193,53 @@ pub struct SessionCookie(pub String);
 #[derive(Clone, Debug)]
 pub struct ContentSecurityPolicy(pub String);
 
+// Marks a response whose inline script carries this CSP nonce.
+#[derive(Clone, Debug)]
+pub struct ContentSecurityPolicyNonce(pub String);
+
+fn is_valid_nonce(nonce: &str) -> bool {
+    !nonce.is_empty()
+        && nonce.len() <= 128
+        && nonce.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'+' | b'/' | b'=')
+        })
+}
+
+// Adds the nonce source to script-src directives; returns None for invalid input.
+pub fn content_security_policy_with_nonce(policy: &str, nonce: &str) -> Option<String> {
+    if !is_valid_nonce(nonce) {
+        return None;
+    }
+    let nonce_source = format!("'nonce-{nonce}'");
+    let mut directives: Vec<String> = Vec::new();
+    let mut script_src_found = false;
+    for raw in policy.split(';') {
+        let directive = raw.trim();
+        if directive.is_empty() {
+            continue;
+        }
+        let mut parts = directive.split_whitespace();
+        let Some(name) = parts.next() else {
+            continue;
+        };
+        if name.eq_ignore_ascii_case("script-src") || name.eq_ignore_ascii_case("script-src-elem") {
+            script_src_found = true;
+            let mut rebuilt = vec![name.to_string(), nonce_source.clone()];
+            rebuilt.extend(parts.map(str::to_string));
+            directives.push(rebuilt.join(" "));
+        } else {
+            directives.push(directive.to_string());
+        }
+    }
+    if directives.is_empty() {
+        return None;
+    }
+    if !script_src_found {
+        directives.insert(0, format!("script-src {nonce_source}"));
+    }
+    Some(format!("{};", directives.join("; ")))
+}
+
 fn is_actuator(path: &str) -> bool {
     path.starts_with("/actuator")
 }
@@ -320,10 +367,12 @@ pub async fn context_middleware(request: Request, next: Next) -> Response {
     let has_visit_id = cookie_value(&cookie_header, VISIT_ID_COOKIE_NAME).is_some();
     let has_csrf =
         cookie_value(&cookie_header, CSRF_COOKIE_NAME).is_some_and(|value| !value.is_empty());
-    let csrf = csrf_cookie_value();
-    let visit = visit_id_cookie_value();
 
     let response = trace::scope(trace_id.clone(), with_locale(locale, next.run(request))).await;
+    let nonce = response
+        .extensions()
+        .get::<ContentSecurityPolicyNonce>()
+        .map(|nonce| nonce.0.clone());
     let (parts, body) = response.into_parts();
     let body_size = response_body_size(&parts.headers, &body);
     let mut response = Response::from_parts(parts, body);
@@ -342,21 +391,31 @@ pub async fn context_middleware(request: Request, next: Next) -> Response {
     if openapi_profile {
         add_openapi_headers(headers, &path, unauthorized);
     } else {
+        let effective_policy = match nonce.as_deref() {
+            Some(nonce) => {
+                let base = content_security_policy.as_deref().unwrap_or(CSP);
+                Some(
+                    content_security_policy_with_nonce(base, nonce)
+                        .unwrap_or_else(|| base.to_string()),
+                )
+            }
+            None => content_security_policy,
+        };
         add_security_headers(
             headers,
             &path,
             unauthorized,
             body_size,
             csrf_rejection.map(|value| value.vary),
-            content_security_policy.as_deref(),
+            effective_policy.as_deref(),
         );
     }
     if !is_actuator(&path) && !openapi_profile && !has_csrf && !response_sets_csrf_cookie(headers) {
-        append_cookie(headers, csrf);
+        append_cookie(headers, csrf_cookie_value());
     }
     let should_visit = should_issue_visit_id(&path);
     if csrf_rejection.is_none() && !unauthorized && should_visit && !has_visit_id {
-        append_cookie(headers, visit);
+        append_cookie(headers, visit_id_cookie_value());
     }
     if let Some(SessionCookie(session_id)) = session_cookie {
         append_cookie(headers, session_cookie_header(&cookie_header, &session_id));
@@ -666,6 +725,190 @@ mod tests {
         assert_eq!(
             response.headers().get("content-security-policy").unwrap(),
             "default-src 'none'"
+        );
+    }
+
+    #[test]
+    fn default_policy_blocks_object_base_form_and_third_party_scripts() {
+        assert!(CSP.contains("script-src 'self';"));
+        assert!(CSP.contains("style-src 'self' 'unsafe-inline';"));
+        assert!(CSP.contains("object-src 'none';"));
+        assert!(CSP.contains("base-uri 'self';"));
+        assert!(CSP.contains("form-action 'self';"));
+        assert!(!CSP.contains("unsafe-eval"));
+        assert!(!CSP.contains("storage.googleapis.com"));
+        assert!(!CSP.contains("feishucdn.com"));
+        assert!(!CSP.contains("fonts.googleapis.com"));
+        assert!(!CSP.contains("cdn.jsdelivr.net"));
+        assert_eq!(
+            CSP,
+            crate::setting::security_setting_constants::SECURITY_DEFENSE_POLICY_DEFAULT_CONTENT
+        );
+    }
+
+    #[test]
+    fn csp_nonce_helper_adds_nonce_to_existing_and_missing_script_src() {
+        assert_eq!(
+            content_security_policy_with_nonce(
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'",
+                "abc_123-XYZ"
+            )
+            .as_deref(),
+            Some(
+                "default-src 'self'; script-src 'nonce-abc_123-XYZ' 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';"
+            )
+        );
+        assert_eq!(
+            content_security_policy_with_nonce("default-src 'self'; style-src 'self';", "abc123")
+                .as_deref(),
+            Some("script-src 'nonce-abc123'; default-src 'self'; style-src 'self';")
+        );
+        assert_eq!(
+            content_security_policy_with_nonce("default-src 'self'", "abc123").as_deref(),
+            Some("script-src 'nonce-abc123'; default-src 'self';")
+        );
+    }
+
+    #[test]
+    fn csp_nonce_helper_rejects_malformed_nonces_and_empty_policies() {
+        for nonce in ["", "has space", "quote'", "semi;colon", "<tag>"] {
+            assert_eq!(
+                content_security_policy_with_nonce("script-src 'self'", nonce),
+                None,
+                "nonce should be rejected: {nonce}"
+            );
+        }
+        assert_eq!(content_security_policy_with_nonce(" ; ", "abc123"), None);
+    }
+
+    #[tokio::test]
+    async fn context_middleware_applies_response_nonce_to_the_effective_policy() {
+        use axum::Router;
+        use axum::routing::get;
+        use tower::ServiceExt;
+
+        async fn inject(mut request: Request, next: Next) -> Response {
+            request.extensions_mut().insert(ContentSecurityPolicy(
+                "default-src 'self'; script-src 'self' 'unsafe-inline'".to_string(),
+            ));
+            next.run(request).await
+        }
+
+        async fn nonce_page() -> Response {
+            let mut response = Response::new(Body::from("<script nonce=\"abc123\"></script>"));
+            response
+                .extensions_mut()
+                .insert(ContentSecurityPolicyNonce("abc123".to_string()));
+            response
+        }
+
+        async fn bad_nonce_page() -> Response {
+            let mut response = Response::new(Body::from("ok"));
+            response
+                .extensions_mut()
+                .insert(ContentSecurityPolicyNonce("bad nonce".to_string()));
+            response
+        }
+
+        let app = Router::new()
+            .route("/popup", get(nonce_page))
+            .route("/bad-nonce", get(bad_nonce_page))
+            .layer(axum::middleware::from_fn(context_middleware))
+            .layer(axum::middleware::from_fn(inject));
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/popup")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            response.headers().get("content-security-policy").unwrap(),
+            "default-src 'self'; script-src 'nonce-abc123' 'self' 'unsafe-inline';"
+        );
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri("/bad-nonce")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            response.headers().get("content-security-policy").unwrap(),
+            "default-src 'self'; script-src 'self' 'unsafe-inline'"
+        );
+    }
+
+    #[tokio::test]
+    async fn context_middleware_skips_cookie_formatting_when_cookies_already_exist() {
+        use axum::Router;
+        use axum::routing::get;
+        use tower::ServiceExt;
+
+        let app = Router::new()
+            .route(
+                "/apis/brainid.tolim.cn/v1/account/profile",
+                get(|| async { "ok" }),
+            )
+            .layer(axum::middleware::from_fn(context_middleware));
+
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/apis/brainid.tolim.cn/v1/account/profile")
+                    .header(
+                        header::COOKIE,
+                        format!("{CSRF_COOKIE_NAME}=existing; {VISIT_ID_COOKIE_NAME}=existing"),
+                    )
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let set_cookies = response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .collect::<Vec<_>>();
+        assert!(
+            !set_cookies
+                .iter()
+                .any(|value| value.starts_with(CSRF_COOKIE_NAME)
+                    || value.starts_with(VISIT_ID_COOKIE_NAME))
+        );
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri("/apis/brainid.tolim.cn/v1/account/profile")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let set_cookies = response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .collect::<Vec<_>>();
+        assert!(
+            set_cookies
+                .iter()
+                .any(|value| value.starts_with(CSRF_COOKIE_NAME))
+        );
+        assert!(
+            set_cookies
+                .iter()
+                .any(|value| value.starts_with(VISIT_ID_COOKIE_NAME))
         );
     }
 }

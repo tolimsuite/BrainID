@@ -18,14 +18,11 @@ pub const SECURITY_DEFENSE_POLICY_AUTO_UNLOCK_TIME: &str =
     "security.defense_strategy.auto_unlock_time";
 
 pub const SECURITY_DEFENSE_POLICY_DEFAULT_CONTENT: &str = concat!(
-    "default-src 'self' data:; frame-src 'self' login.dingtalk.com",
-    " passport.feishu.cn data:; frame-ancestors 'self' data:;",
-    " script-src 'self' 'unsafe-inline' 'unsafe-eval' https://storage.googleapis.com",
-    " sf3-cn.feishucdn.com;style-src 'self' https://fonts.googleapis.com",
-    " https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' https://img.alicdn.com",
-    " https://static-legacy.dingtalk.com  https://joeschmoe.io",
-    " https://api.multiavatar.com blob: data:; font-src 'self' https://fonts.gstatic.com",
-    " data:; worker-src 'self' https://storage.googleapis.com blob:; "
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';",
+    " img-src 'self' https://img.alicdn.com https://static-legacy.dingtalk.com",
+    " https://joeschmoe.io blob: data:; font-src 'self' data:; connect-src 'self';",
+    " frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self';",
+    " form-action 'self'; worker-src 'self' blob:;"
 );
 
 pub const SECURITY_BASIC_DEFAULT_SETTINGS: &[(&str, &str)] = &[
@@ -100,13 +97,27 @@ mod tests {
     }
 
     #[test]
-    fn default_content_security_policy_matches_the_legacy_bundle() {
-        assert!(SECURITY_DEFENSE_POLICY_DEFAULT_CONTENT.starts_with("default-src 'self' data:;"));
-        assert!(
-            SECURITY_DEFENSE_POLICY_DEFAULT_CONTENT
-                .contains("img-src 'self' https://img.alicdn.com")
-        );
-        assert!(SECURITY_DEFENSE_POLICY_DEFAULT_CONTENT.ends_with("blob:; "));
+    fn default_content_security_policy_is_hardened_and_shared_with_web_fallback() {
+        let policy = SECURITY_DEFENSE_POLICY_DEFAULT_CONTENT;
+        assert_eq!(policy, crate::web::CSP);
+        assert!(policy.starts_with("default-src 'self';"));
+        assert!(policy.contains("script-src 'self';"));
+        assert!(!policy.contains("unsafe-eval"));
+        let script_src = policy
+            .split(';')
+            .find(|directive| directive.trim().starts_with("script-src"))
+            .unwrap();
+        assert_eq!(script_src.trim(), "script-src 'self'");
+        assert!(policy.contains("style-src 'self' 'unsafe-inline';"));
+        assert!(policy.contains("object-src 'none';"));
+        assert!(policy.contains("base-uri 'self';"));
+        assert!(policy.contains("form-action 'self';"));
+        assert!(policy.contains("img-src 'self' https://img.alicdn.com"));
+        assert!(!policy.contains("storage.googleapis.com"));
+        assert!(!policy.contains("feishucdn.com"));
+        assert!(!policy.contains("fonts.googleapis.com"));
+        assert!(!policy.contains("cdn.jsdelivr.net"));
+        assert!(policy.ends_with(';'));
     }
 
     #[test]

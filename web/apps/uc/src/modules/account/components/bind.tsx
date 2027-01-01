@@ -1,6 +1,7 @@
 import type { BoundIdpListResult } from '@brainid/api-client';
 import { Reveal } from '@brainid/site-motion';
 import { ICON_LIST } from '@brainid/site-ui';
+import { isTrustedPopupMessage, resolvePopupOrigin } from '@brainid/site-utils';
 import { useTranslation } from '@brainid/site-i18n/react';
 import { Avatar, Button, List, Modal, Skeleton, message } from 'antd';
 import { createStyles } from 'antd-style';
@@ -85,8 +86,9 @@ export const BindingView = (): ReactElement => {
     if (redirect_uri) {
       path = `${path}?redirect_uri=${encodeURIComponent(redirect_uri)}`;
     }
+    const expectedOrigin = resolvePopupOrigin(path);
     openPopup(path, (event, popup) => {
-      if (event.source !== popup || typeof event.data !== 'string') {
+      if (!isTrustedPopupMessage(event, popup, expectedOrigin) || typeof event.data !== 'string') {
         return;
       }
       let payload: { success?: boolean; message?: string };

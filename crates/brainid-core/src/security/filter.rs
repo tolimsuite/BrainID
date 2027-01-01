@@ -74,7 +74,18 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(header.contains("img-src 'self'"));
-        assert!(header.contains("script-src 'self' 'unsafe-inline'"));
+        let script_src = header
+            .split(';')
+            .find(|directive| directive.trim().starts_with("script-src"))
+            .unwrap();
+        assert_eq!(script_src.trim(), "script-src 'self'");
+        assert!(!header.contains("unsafe-eval"));
+        assert!(header.contains("style-src 'self' 'unsafe-inline';"));
+        assert!(header.contains("object-src 'none'"));
+        assert!(header.contains("base-uri 'self'"));
+        assert!(header.contains("form-action 'self'"));
+        assert!(!header.contains("storage.googleapis.com"));
+        assert!(!header.contains("feishucdn.com"));
     }
 
     #[test]

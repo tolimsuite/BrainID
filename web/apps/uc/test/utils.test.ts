@@ -45,6 +45,27 @@ describe('openPopup', () => {
     expect(addEventListener).toHaveBeenCalledWith('message', expect.any(Function), false);
     expect(result).toBe(popup);
   });
+
+  it('only forwards messages from the popup at the expected origin', () => {
+    const popup = {} as Window;
+    vi.spyOn(window, 'open').mockReturnValue(popup);
+    const addEventListener = vi.spyOn(window, 'addEventListener');
+    const handler = vi.fn();
+
+    openPopup('https://auth.example.com/apis/brainid.tolim.cn/v1/authn/feishu/feishu', handler);
+
+    const listener = addEventListener.mock.calls.find(
+      (call) => call[0] === 'message'
+    )?.[1] as (event: MessageEvent) => void;
+    expect(listener).toBeTypeOf('function');
+
+    listener({ origin: 'https://evil.example', source: popup } as MessageEvent);
+    listener({ origin: 'https://auth.example.com', source: {} } as MessageEvent);
+    expect(handler).not.toHaveBeenCalled();
+
+    listener({ origin: 'https://auth.example.com', source: popup } as MessageEvent);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('validators', () => {

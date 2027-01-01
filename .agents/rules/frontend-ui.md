@@ -129,6 +129,48 @@ These rules apply to every frontend application and shared UI package in the rep
   through each app's Umi `chainWebpack`. It must obfuscate application-owned chunks; do not remove or
   bypass it in committed configuration or Docker builds. Leave `BRAINID_OBFUSCATION=false` to
   temporary local debugging only.
+- Each app splits its application-owned shell (`web/apps/<app>/src`, excluding generated `.umi`
+  files, and `web/packages/*`) out of the vendor-heavy Umi entry into the initial
+  `brainid-app-shell` chunk via `optimization.splitChunks` in `config/config.ts`. The plugin
+  traverses concatenated module inner modules and obfuscates a chunk only when it contains
+  application-owned code whose size is not dwarfed by vendor bytes; vendor-only chunks and the
+  vendor part of the Umi entry stay minified for runtime performance.
+- Obfuscation is friction, not a security boundary. Browser anti-debug options (`debugProtection`,
+  `selfDefending`, `deadCodeInjection`, `disableConsoleOutput`) stay off: they rely on eval or
+  `Function`, break debugging and assistive technology, and are bypassable by patching. Keep the
+  deterministic obfuscation seed so release builds remain reproducible. Security relies on server
+  controls (HttpOnly envelope cookie, CSRF, session revocation), CSP and Origin validation.
+- All apps set `devtool: false`; the obfuscator plugin fails the build if any `.map` asset is
+  emitted, and nginx never serves source maps.
+- Keep `javascript-obfuscator` pinned to an exact version in `web/package.json`; `bunfig.toml`
+  declares the same npm mirror registry that the sha512-pinned `bun.lock` records, and the root
+  `trustedDependencies` list stays empty so dependency lifecycle scripts do not run. Switching
+  registry requires regenerating `bun.lock` and re-running web verification.
+- The SPA Content-Security-Policy in `deploy/nginx/http.conf.template` and
+  `deploy/nginx/tls.conf.template` must stay identical to `CSP` in
+  `crates/brainid-core/src/web.rs` and `SECURITY_DEFENSE_POLICY_DEFAULT_CONTENT` in
+  `crates/brainid-core/src/setting/security_setting_constants.rs`: `script-src 'self'` (production
+  HTML has no inline scripts), no `'unsafe-eval'`, and `style-src 'unsafe-inline'` only for Ant
+  Design CSS-in-JS. The admin-configurable defense policy in MGT overrides only HTML rendered by
+  the Rust services; static SPA files served by nginx use the built-in policy.
+- Backend-rendered HTML that needs an inline script (the popup completion page) must carry a
+  per-response CSPRNG nonce in both the `ContentSecurityPolicyNonce` response extension and the
+  script attribute; never add `'unsafe-inline'` or a timestamp "nonce".
+- Popup messages must validate `event.origin` against the origin serving the popup URL and
+  `event.source` against the popup window, and post with an explicit http(s) `targetOrigin`, never
+  `'*'`. Keep the opener only for popups whose protocol returns a result through `postMessage`;
+  other links use `noopener`. Do not set `Cross-Origin-Opener-Policy: same-origin` on the
+  Authentication Center or User Center: UC identity binding relies on a cross-origin popup keeping
+  its opener and returning its result through an origin-validated `postMessage`.
+- The nginx TLS template enforces TLS 1.2/1.3, a modern ECDHE/DHE cipher list,
+  `ssl_prefer_server_ciphers on`, `ssl_session_tickets off`, a shared session cache and
+  `server_tokens off`. HSTS deliberately keeps `max-age=31536000` without `includeSubDomains` or
+  `preload` because sibling services on the shared parent domain may still serve plain HTTP; OCSP
+  stapling stays disabled until a deployment resolver is configured.
+- Login password AES-GCM encryption with the per-request `/public_secret` key is defense-in-depth
+  so plaintext passwords stay out of access and proxy logs; it is not a boundary against a
+  compromised client or a missing TLS link. Server TLS, CSRF, rate limits and Argon2 verification
+  remain the security controls.
 
 ## Review
 
