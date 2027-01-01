@@ -24,6 +24,7 @@ export const AccessStrategy = ({ userId }: AccessStrategyProps): ReactElement =>
   const { styles } = useStyle();
   const { hasPermission } = useAdministratorPermission();
   const canManage = hasPermission('app:manage');
+  const canViewApps = hasPermission('app:view');
 
   return (
     <div className={styles.main}>
@@ -46,6 +47,9 @@ export const AccessStrategy = ({ userId }: AccessStrategyProps): ReactElement =>
         }}
         headerTitle={t('pages.account.user_detail.access_strategy')}
         request={async (params) => {
+          if (!canViewApps) {
+            return { data: [], success: true, total: 0 };
+          }
           const result = await getAppAccessPolicyList({
             current: params.current,
             pageSize: params.pageSize,

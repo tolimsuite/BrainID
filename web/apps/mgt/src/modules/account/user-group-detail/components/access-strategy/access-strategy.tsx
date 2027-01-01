@@ -24,6 +24,7 @@ export const AccessStrategy = ({ userGroupId }: AccessStrategyProps): ReactEleme
   const { message, modal } = App.useApp();
   const { hasPermission } = useAdministratorPermission();
   const canManage = hasPermission('app:manage');
+  const canViewApps = hasPermission('app:view');
 
   return (
     <div className={styles.main}>
@@ -43,6 +44,9 @@ export const AccessStrategy = ({ userGroupId }: AccessStrategyProps): ReactEleme
         }}
         headerTitle={t('pages.account.user_group_detail.access_strategy')}
         request={async (params) => {
+          if (!canViewApps) {
+            return { data: [], success: true, total: 0 };
+          }
           const result = await getAppAccessPolicyList({
             current: params.current,
             pageSize: params.pageSize,

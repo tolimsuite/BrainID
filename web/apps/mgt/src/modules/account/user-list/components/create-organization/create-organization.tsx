@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { createStyles } from 'antd-style';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
 import {
   CustomFieldFormItems,
   normalizeCustomFieldsForSubmit,
@@ -36,8 +37,9 @@ export const CreateOrganization = ({
   const t = useTranslation();
   const [submitLoading, setSubmitLoading] = useState(false);
   const [form] = Form.useForm<OrganizationFormValues>();
+  const { hasPermission } = useAdministratorPermission();
   const { definitions: customFieldDefinitions, loading: customFieldsLoading } =
-    useCustomFieldDefinitions('ORGANIZATION');
+    useCustomFieldDefinitions('ORGANIZATION', true, hasPermission('account:custom_field:view'));
   const { styles } = useStyle();
 
   useEffect(() => {

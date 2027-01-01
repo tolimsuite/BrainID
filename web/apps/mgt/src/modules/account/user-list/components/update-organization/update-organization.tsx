@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { createStyles } from 'antd-style';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import { getOrganization } from '../../requests';
 import {
   CustomFieldFormItems,
@@ -38,8 +40,9 @@ export const UpdateOrganization = ({
   const [getOrganizationLoading, setGetOrganizationLoading] = useState(false);
   const [loadedOrganization, setLoadedOrganization] = useState<OrganizationResult>();
   const [form] = Form.useForm<OrganizationFormValues>();
+  const { hasPermission } = useAdministratorPermission();
   const { definitions: customFieldDefinitions, loading: customFieldsLoading } =
-    useCustomFieldDefinitions('ORGANIZATION');
+    useCustomFieldDefinitions('ORGANIZATION', true, hasPermission('account:custom_field:view'));
   const { styles } = useStyle();
 
   useEffect(() => {

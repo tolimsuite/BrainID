@@ -17,7 +17,7 @@ export function useApiErrorFeedback(): void {
       (response) => response,
       (error: AxiosError<ApiErrorBody>) => {
         const status = error.response?.status;
-        if (status !== 401 && status !== 403) {
+        if (status !== 401) {
           const content = error.response?.data?.message?.trim() || t('app.operation_failed');
           void message.error({ content, key: 'mgt-api-request-error' });
         }

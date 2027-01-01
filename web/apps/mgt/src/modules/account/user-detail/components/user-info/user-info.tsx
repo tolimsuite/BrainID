@@ -52,7 +52,12 @@ export const UserInfo = ({ userId }: UserInfoProps): ReactElement => {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<UserResult>();
   const actionRef = useRef<ActionType>(undefined);
-  const { definitions: customFieldDefinitions } = useCustomFieldDefinitions('USER');
+  const canViewCustomFields = hasPermission('account:custom_field:view');
+  const { definitions: customFieldDefinitions } = useCustomFieldDefinitions(
+    'USER',
+    true,
+    canViewCustomFields
+  );
 
   useEffect(() => {
     let active = true;
