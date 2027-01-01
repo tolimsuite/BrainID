@@ -60,9 +60,10 @@ use brainid_support::security::savedredirect::SavedRedirect;
 use brainid_support::security::userdetails::UserType;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
+use sqlx::PgPool;
 
 use crate::audit::{AppSsoAudit, publish_app_sso_success};
-use crate::oidc::{InternalJwkSource, LogoutTokenDispatch};
+use crate::oidc::{InternalJwkSource, LogoutTokenDispatch, SigningMaterial};
 use crate::oidc_device::DeviceAuthorizationStore;
 use crate::password::Argon2PasswordEncoder;
 use crate::ports::{PasswordEncoder, SessionRevocation};
@@ -413,7 +414,7 @@ fn verify_client_secret(
     client: &RegisteredClient,
     method: &str,
     presented: &str,
-    noop: bool,
+    _noop: bool,
 ) -> Result<(), OAuth2Error> {
     if !client.has_authentication_method(method) {
         return Err(invalid_client());
@@ -428,15 +429,85 @@ fn verify_client_secret(
         .as_deref()
         .filter(|value| has_text(value))
         .ok_or_else(invalid_client)?;
-    let matches = if noop {
-        brainid_support::crypto::constant_time_equals(presented.as_bytes(), stored.as_bytes())
-    } else {
+    if let Some((hash, _)) = brainid_support::crypto::parse_client_secret_envelope(stored) {
+        if Argon2PasswordEncoder.matches(presented, hash) {
+            return Ok(());
+        }
+        return Err(invalid_client());
+    }
+    let encoded_hash = stored.starts_with("$argon2")
+        || stored.starts_with("{argon2}")
+        || stored.starts_with("{bcrypt}")
+        || stored.starts_with("{pbkdf2}");
+    let matches = if encoded_hash {
+        // Argon2id (or legacy password-hash encodings) are verified through the password encoder
+        // for every client scope; the legacy plaintext path is never used for hashed secrets.
         Argon2PasswordEncoder.matches(presented, stored)
+    } else {
+        // Legacy plaintext rows: compare fixed-length SHA-256 digests in constant time so a
+        // mismatched secret length cannot be distinguished by an early return.
+        let presented_digest = brainid_support::crypto::sha256(presented.as_bytes());
+        let stored_digest = brainid_support::crypto::sha256(stored.as_bytes());
+        brainid_support::crypto::constant_time_equals(&presented_digest, &stored_digest)
     };
     if !matches {
         return Err(invalid_client());
     }
     Ok(())
+}
+
+fn resolve_client_secret_plaintext(pool: Option<&PgPool>, stored: &str) -> Option<String> {
+    let Some((_, encrypted)) = brainid_support::crypto::parse_client_secret_envelope(stored) else {
+        return Some(stored.to_string());
+    };
+    let pool = pool?.clone();
+    let encrypted = encrypted.to_string();
+    let handle = tokio::runtime::Handle::try_current().ok()?;
+    handle.block_on(async move {
+        let key = crate::infra::effective_aes_key(&pool).await.ok()??;
+        brainid_support::crypto::decrypt_at_rest(&encrypted, Some(&key)).ok()
+    })
+}
+
+/// Best-effort upgrade of a legacy plaintext client secret after successful authentication.
+fn upgrade_legacy_client_secret(
+    pool: Option<&PgPool>,
+    client: &RegisteredClient,
+    presented: &str,
+    stored: &str,
+) {
+    if stored.trim().is_empty() || brainid_support::crypto::is_client_secret_envelope(stored) {
+        return;
+    }
+    let Some(pool) = pool.cloned() else {
+        return;
+    };
+    let Ok(handle) = tokio::runtime::Handle::try_current() else {
+        return;
+    };
+    let Ok(hash) = Argon2PasswordEncoder.encode(presented) else {
+        return;
+    };
+    let client_row_id = client.id.clone();
+    let presented = presented.to_string();
+    let stored = stored.to_string();
+    handle.block_on(async move {
+        let Ok(Some(key)) = crate::infra::effective_aes_key(&pool).await else {
+            return;
+        };
+        let Ok(encrypted) = brainid_support::crypto::encrypt_at_rest(&presented, Some(&key)) else {
+            return;
+        };
+        let envelope = brainid_support::crypto::encode_client_secret_envelope(&hash, &encrypted);
+        let _ = sqlx::query(
+            "UPDATE brainid_app SET client_secret = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1 AND client_secret = $3",
+        )
+        .bind(&client_row_id)
+        .bind(&envelope)
+        .bind(&stored)
+        .execute(&pool)
+        .await;
+    });
 }
 
 #[cfg(test)]
@@ -446,7 +517,7 @@ pub(crate) fn authenticate_client(
     params: &RequestParameters,
     app_scoped: bool,
 ) -> Result<ClientPrincipal, OAuth2Error> {
-    authenticate_client_with(clients, authorization, params, app_scoped, &[], None)
+    authenticate_client_with(clients, authorization, params, app_scoped, &[], None, None)
 }
 
 const JWT_CLIENT_ASSERTION_TYPE: &str = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
@@ -493,6 +564,7 @@ pub(crate) fn authenticate_client_for_state(
         state.app_scoped,
         &client_assertion_audiences(state),
         state.redis.as_ref(),
+        state.pool.as_ref(),
     )
 }
 
@@ -535,6 +607,7 @@ fn authenticate_jwt_client_assertion(
     params: &RequestParameters,
     audiences: &[String],
     redis: Option<&redis::aio::ConnectionManager>,
+    pool: Option<&PgPool>,
 ) -> Result<ClientPrincipal, OAuth2Error> {
     if params.len(parameter_names::CLIENT_ASSERTION_TYPE) != 1
         || params.len(parameter_names::CLIENT_ASSERTION) != 1
@@ -563,11 +636,12 @@ fn authenticate_jwt_client_assertion(
     let Some(hash) = HmacHash::from_jws_algorithm(algorithm) else {
         return Err(invalid_client());
     };
-    let secret = client
+    let stored_secret = client
         .client_secret
         .as_deref()
         .filter(|value| has_text(value))
         .ok_or_else(invalid_client)?;
+    let secret = resolve_client_secret_plaintext(pool, stored_secret).ok_or_else(invalid_client)?;
     if let Some(expires_at) = client.client_secret_expires_at
         && Utc::now() > expires_at
     {
@@ -652,6 +726,7 @@ fn authenticate_jwt_client_assertion(
         return Err(invalid_client());
     }
     enforce_client_assertion_replay(redis, client_id, jti, exp, now)?;
+    upgrade_legacy_client_secret(pool, &client, &secret, stored_secret);
     Ok(ClientPrincipal::authenticated(
         client,
         client_authentication_methods::CLIENT_SECRET_JWT,
@@ -725,6 +800,7 @@ fn authenticate_client_with(
     app_scoped: bool,
     audiences: &[String],
     redis: Option<&redis::aio::ConnectionManager>,
+    pool: Option<&PgPool>,
 ) -> Result<ClientPrincipal, OAuth2Error> {
     if params
         .get_first(parameter_names::CLIENT_ASSERTION_TYPE)
@@ -740,7 +816,7 @@ fn authenticate_client_with(
             .get_first(parameter_names::CLIENT_ASSERTION_TYPE)
             .is_some_and(|value| value == JWT_CLIENT_ASSERTION_TYPE)
         {
-            return authenticate_jwt_client_assertion(clients, params, audiences, redis);
+            return authenticate_jwt_client_assertion(clients, params, audiences, redis, pool);
         }
     }
     if let Some(header_value) = authorization.filter(|value| has_text(value)) {
@@ -768,6 +844,9 @@ fn authenticate_client_with(
             &client_secret,
             app_scoped,
         )?;
+        if let Some(stored) = client.client_secret.as_deref() {
+            upgrade_legacy_client_secret(pool, &client, &client_secret, stored);
+        }
         return Ok(ClientPrincipal::authenticated(
             client,
             client_authentication_methods::CLIENT_SECRET_BASIC,
@@ -791,6 +870,9 @@ fn authenticate_client_with(
             client_secret,
             app_scoped,
         )?;
+        if let Some(stored) = client.client_secret.as_deref() {
+            upgrade_legacy_client_secret(pool, &client, client_secret, stored);
+        }
         return Ok(ClientPrincipal::authenticated(
             client,
             client_authentication_methods::CLIENT_SECRET_POST,
@@ -2286,12 +2368,12 @@ async fn authorize_implicit(
             }
         }
     }
-    let jwk = match state.jwk_source.signing_key().await {
-        Ok(jwk) => jwk,
+    let material = match state.jwk_source.signing_material().await {
+        Ok(material) => material,
         Err(_) => return internal_error_response(),
     };
     let generator: Arc<dyn TokenGenerator> = Arc::new(
-        JwtTokenGenerator::new(jwk, state.issuer.clone())
+        JwtTokenGenerator::new_with_material(material, state.issuer.clone())
             .with_id_token_time_to_live(state.id_token_time_to_live),
     );
     let provider = ImplicitRequestAuthenticationProvider::new(
@@ -2716,7 +2798,7 @@ pub(crate) fn token_success(authentication: &AccessTokenAuthentication) -> Respo
 fn token_core(
     state: &OidcState,
     params: &RequestParameters,
-    jwk: &brainid_application_oidc::RsaJwk,
+    material: &Arc<SigningMaterial>,
     client: ClientPrincipal,
     password_authentication: Option<Result<PrincipalAuthentication, PasswordAuthenticationError>>,
 ) -> Response {
@@ -2726,7 +2808,7 @@ fn token_core(
             Err(error) => return oauth_error(&error),
         };
     let generator: Arc<dyn TokenGenerator> = Arc::new(
-        JwtTokenGenerator::new(jwk.clone(), state.issuer.clone())
+        JwtTokenGenerator::new_with_material(material.clone(), state.issuer.clone())
             .with_id_token_time_to_live(state.id_token_time_to_live),
     );
     match grant_type.as_str() {
@@ -2896,6 +2978,16 @@ async fn grant_user_id_for_token(
     .map_err(|_| internal_error_response())
 }
 
+/// Refresh tokens must not extend access for accounts that are no longer enabled (disabled,
+/// locked, expired or deleted). `PgOidcUserLookup` enforces the AUTH login status predicate.
+pub(crate) async fn enforce_enabled_user(state: &OidcState, user_id: &str) -> Result<(), Response> {
+    match state.users.find_user_principal(user_id).await {
+        Ok(Some(_)) => Ok(()),
+        Ok(None) => Err(oauth_error(&OAuth2Error::new(error_codes::INVALID_GRANT))),
+        Err(_) => Err(internal_error_response()),
+    }
+}
+
 pub(crate) async fn enforce_grant_app_access(
     state: &OidcState,
     user_id: &str,
@@ -2929,8 +3021,8 @@ pub async fn token(State(state): State<OidcState>, headers: HeaderMap, body: Byt
         Ok(Err(error)) => return client_auth_failure(&error),
         Err(_) => return internal_error_response(),
     };
-    let jwk = match state.jwk_source.signing_key().await {
-        Ok(jwk) => jwk,
+    let material = match state.jwk_source.signing_material().await {
+        Ok(material) => material,
         Err(_) => return internal_error_response(),
     };
     let grant_type = params.get_first(parameter_names::GRANT_TYPE);
@@ -2975,9 +3067,13 @@ pub async fn token(State(state): State<OidcState>, headers: HeaderMap, body: Byt
             if let Some(refresh_token) = params.get_first(parameter_names::REFRESH_TOKEN)
                 && let Ok(Some(user_id)) =
                     grant_user_id_for_token(&state, refresh_token, TokenType::RefreshToken).await
-                && let Err(response) = enforce_grant_app_access(&state, &user_id).await
             {
-                return response;
+                if let Err(response) = enforce_enabled_user(&state, &user_id).await {
+                    return response;
+                }
+                if let Err(response) = enforce_grant_app_access(&state, &user_id).await {
+                    return response;
+                }
             }
         }
         Some(grant_types::AUTHORIZATION_CODE) => {
@@ -2996,7 +3092,7 @@ pub async fn token(State(state): State<OidcState>, headers: HeaderMap, body: Byt
         token_core(
             &state_for_token,
             &params,
-            &jwk,
+            &material,
             client,
             password_authentication,
         )
@@ -3395,13 +3491,120 @@ mod tests {
         let store = Arc::new(MemoryStringStore {
             value: Mutex::new(Some(stored)),
         });
-        Arc::new(InternalJwkSource::new(store, "brainid"))
+        Arc::new(
+            InternalJwkSource::new(store, "brainid")
+                .with_master_key(brainid_support::crypto::generate_aes_key()),
+        )
     }
 
     fn secret_hash() -> String {
         static HASH: OnceLock<String> = OnceLock::new();
         HASH.get_or_init(|| Argon2PasswordEncoder.encode("secret").unwrap())
             .clone()
+    }
+
+    #[test]
+    fn verify_client_secret_prefers_argon2_hashes_and_compares_legacy_secrets_in_constant_time() {
+        let hashed = RegisteredClient::builder()
+            .id("hashed")
+            .client_id("hashed")
+            .client_secret(secret_hash())
+            .client_authentication_method(client_authentication_methods::CLIENT_SECRET_BASIC)
+            .authorization_grant_type(grant_types::AUTHORIZATION_CODE)
+            .redirect_uri("https://app.example.com/callback")
+            .build();
+        assert!(
+            verify_client_secret(
+                &hashed,
+                client_authentication_methods::CLIENT_SECRET_BASIC,
+                "secret",
+                true,
+            )
+            .is_ok()
+        );
+        assert!(
+            verify_client_secret(
+                &hashed,
+                client_authentication_methods::CLIENT_SECRET_BASIC,
+                "wrong",
+                true,
+            )
+            .is_err()
+        );
+        let envelope = brainid_support::crypto::encode_client_secret_envelope(
+            &Argon2PasswordEncoder.encode("secret").unwrap(),
+            "v1:unused-encrypted-copy",
+        );
+        let wrapped = RegisteredClient::builder()
+            .id("wrapped")
+            .client_id("wrapped")
+            .client_secret(envelope)
+            .client_authentication_method(client_authentication_methods::CLIENT_SECRET_BASIC)
+            .authorization_grant_type(grant_types::AUTHORIZATION_CODE)
+            .redirect_uri("https://app.example.com/callback")
+            .build();
+        assert!(
+            verify_client_secret(
+                &wrapped,
+                client_authentication_methods::CLIENT_SECRET_BASIC,
+                "secret",
+                true,
+            )
+            .is_ok()
+        );
+        assert!(
+            verify_client_secret(
+                &wrapped,
+                client_authentication_methods::CLIENT_SECRET_BASIC,
+                "secret-extra",
+                true,
+            )
+            .is_err()
+        );
+        let legacy = RegisteredClient::builder()
+            .id("legacy")
+            .client_id("legacy")
+            .client_secret("plain-secret")
+            .client_authentication_method(client_authentication_methods::CLIENT_SECRET_POST)
+            .authorization_grant_type(grant_types::AUTHORIZATION_CODE)
+            .redirect_uri("https://app.example.com/callback")
+            .build();
+        for presented in [
+            "plain-secret",
+            "plain-secret",
+            "plain-secret-extra",
+            "short",
+        ] {
+            let expected_ok = presented == "plain-secret";
+            assert_eq!(
+                verify_client_secret(
+                    &legacy,
+                    client_authentication_methods::CLIENT_SECRET_POST,
+                    presented,
+                    true,
+                )
+                .is_ok(),
+                expected_ok,
+                "{presented}"
+            );
+        }
+        let noop = RegisteredClient::builder()
+            .id("noop")
+            .client_id("noop")
+            .client_secret("{noop}plain")
+            .client_authentication_method(client_authentication_methods::CLIENT_SECRET_POST)
+            .authorization_grant_type(grant_types::AUTHORIZATION_CODE)
+            .redirect_uri("https://app.example.com/callback")
+            .build();
+        assert!(
+            verify_client_secret(
+                &noop,
+                client_authentication_methods::CLIENT_SECRET_POST,
+                "plain",
+                true,
+            )
+            .is_err()
+        );
     }
 
     fn test_user() -> UserPrincipal {
@@ -3645,6 +3848,7 @@ mod tests {
         consents: Arc<InMemoryAuthorizationConsentService>,
         consent_service: Arc<brainid_protocol_hosting::consent::MemoryConsentService>,
         sessions: Arc<TestSessions>,
+        users: Arc<TestUsers>,
         dispatched: Arc<RecordingDispatcher>,
         app: Router,
         state: OidcState,
@@ -3722,6 +3926,7 @@ mod tests {
         let users = Arc::new(TestUsers {
             users: Mutex::new(HashMap::from([("user-1".to_string(), test_user())])),
         });
+        let lookup_users = users.clone();
         let registry = Arc::new(TestRegistry {
             sessions: Mutex::new(registry_sessions),
         });
@@ -3748,7 +3953,7 @@ mod tests {
             exchange_lock: Arc::new(MemoryExchangeLock::default()),
             session_registry: registry,
             sessions: sessions.clone(),
-            users,
+            users: lookup_users,
             back_channel_logout: Some(dispatched.clone()),
             session_revoked: None,
             authorization_endpoint: "https://auth.example.com/oauth2/authorize".into(),
@@ -3776,6 +3981,7 @@ mod tests {
             consents,
             consent_service,
             sessions,
+            users,
             dispatched,
             app,
             state,
@@ -4256,6 +4462,23 @@ mod tests {
                 ("grant_type", "refresh_token"),
                 ("refresh_token", new_refresh),
             ]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(response).await["error"], "invalid_grant");
+    }
+
+    #[tokio::test]
+    async fn refresh_grant_rejects_accounts_that_are_no_longer_enabled() {
+        let fixture = fixture(true).await;
+        let tokens = obtain_tokens(&fixture, "openid profile").await;
+        let refresh = tokens["refresh_token"].as_str().unwrap().to_string();
+        fixture.users.users.lock().unwrap().clear();
+        let response = post_form(
+            &fixture.app,
+            "/oauth2/token",
+            Some(&basic("uc", "secret")),
+            form(&[("grant_type", "refresh_token"), ("refresh_token", &refresh)]),
         )
         .await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
@@ -5401,7 +5624,7 @@ mod tests {
     }
 
     #[test]
-    fn app_scoped_client_auth_uses_noop_secret_equality_matching_legacy() {
+    fn client_auth_verifies_hashed_and_legacy_plaintext_secrets_consistently() {
         let client = RegisteredClient::builder()
             .id("app-id")
             .client_id("app-client")
@@ -5414,32 +5637,57 @@ mod tests {
             Arc::new(InMemoryRegisteredClientRepository::with_clients(vec![
                 client,
             ]));
-        let authenticated = authenticate_client(
-            &repo,
-            Some(&basic("app-client", "plain-secret")),
-            &RequestParameters::new(),
-            true,
-        )
-        .unwrap();
-        assert_eq!(authenticated.registered_client.client_id, "app-client");
-        assert!(
-            authenticate_client(
-                &repo,
-                Some(&basic("app-client", "wrong")),
-                &RequestParameters::new(),
-                true,
-            )
-            .is_err()
-        );
-        assert!(
-            authenticate_client(
+        for app_scoped in [true, false] {
+            let authenticated = authenticate_client(
                 &repo,
                 Some(&basic("app-client", "plain-secret")),
                 &RequestParameters::new(),
-                false,
+                app_scoped,
             )
-            .is_err()
-        );
+            .unwrap();
+            assert_eq!(authenticated.registered_client.client_id, "app-client");
+            assert!(
+                authenticate_client(
+                    &repo,
+                    Some(&basic("app-client", "wrong")),
+                    &RequestParameters::new(),
+                    app_scoped,
+                )
+                .is_err()
+            );
+            assert!(
+                authenticate_client(
+                    &repo,
+                    Some(&basic("app-client", "plain-secret-extended")),
+                    &RequestParameters::new(),
+                    app_scoped,
+                )
+                .is_err()
+            );
+        }
+        let hashed = RegisteredClient::builder()
+            .id("hashed-id")
+            .client_id("hashed-client")
+            .client_secret(secret_hash())
+            .client_authentication_method(client_authentication_methods::CLIENT_SECRET_BASIC)
+            .authorization_grant_type(grant_types::AUTHORIZATION_CODE)
+            .redirect_uri("https://app.example.com/callback")
+            .build();
+        let hashed_repo: Arc<dyn RegisteredClientRepository> =
+            Arc::new(InMemoryRegisteredClientRepository::with_clients(vec![
+                hashed,
+            ]));
+        for app_scoped in [true, false] {
+            assert!(
+                authenticate_client(
+                    &hashed_repo,
+                    Some(&basic("hashed-client", "secret")),
+                    &RequestParameters::new(),
+                    app_scoped,
+                )
+                .is_ok()
+            );
+        }
     }
 
     fn jwt_client(algorithm: &str, method: &str) -> RegisteredClient {

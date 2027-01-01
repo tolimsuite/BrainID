@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use brainid_application_saml::SamlProtocolConfig;
@@ -99,5 +102,93 @@ impl SamlSigningCredentials {
             return Err(SamlAuthenticationException::invalid_config());
         }
         SigningCredentials::from_pem(certificate, private_key)
+    }
+
+    /// Returns cached signing credentials shared across requests for the same certificate and key
+    /// PEM pair, avoiding repeated PEM parsing and RSA CRT precomputation.
+    pub fn create_cached(
+        config: &SamlProtocolConfig,
+    ) -> Result<Arc<SigningCredentials>, SamlAuthenticationException> {
+        let certificate = config
+            .signing_certificate
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(SamlAuthenticationException::invalid_config)?;
+        let private_key = config
+            .signing_private_key
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(SamlAuthenticationException::invalid_config)?;
+        cached_signing_credentials(certificate, private_key)
+    }
+}
+
+static CREDENTIAL_CACHE: OnceLock<Mutex<HashMap<String, Arc<SigningCredentials>>>> =
+    OnceLock::new();
+const MAX_CACHED_CREDENTIALS: usize = 64;
+
+fn credential_cache() -> &'static Mutex<HashMap<String, Arc<SigningCredentials>>> {
+    CREDENTIAL_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn credential_cache_key(certificate: &str, private_key: &str) -> String {
+    let mut material = String::with_capacity(certificate.len() + private_key.len() + 1);
+    material.push_str(certificate);
+    material.push('\u{0}');
+    material.push_str(private_key);
+    crypto::sha256_hex(material.as_bytes())
+}
+
+/// Parses and caches signing credentials for the given PEM pair. Callers share the returned `Arc`
+/// so RSA key parsing and CRT precomputation happen once per certificate version.
+pub fn cached_signing_credentials(
+    certificate: &str,
+    private_key: &str,
+) -> Result<Arc<SigningCredentials>, SamlAuthenticationException> {
+    if certificate.trim().is_empty() || private_key.trim().is_empty() {
+        return Err(SamlAuthenticationException::invalid_config());
+    }
+    let key = credential_cache_key(certificate, private_key);
+    {
+        let cache = credential_cache()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(cached) = cache.get(&key) {
+            return Ok(cached.clone());
+        }
+    }
+    let credentials = Arc::new(SigningCredentials::from_pem(certificate, private_key)?);
+    let mut cache = credential_cache()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if cache.len() >= MAX_CACHED_CREDENTIALS && !cache.contains_key(&key) {
+        cache.clear();
+    }
+    cache.insert(key, credentials.clone());
+    Ok(credentials)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn caches_signing_credentials_for_the_same_pem_pair_and_rejects_blank_inputs() {
+        let identity = crate::test_support::idp();
+        let first =
+            cached_signing_credentials(&identity.certificate_pem, &identity.private_key_pem)
+                .unwrap();
+        let second =
+            cached_signing_credentials(&identity.certificate_pem, &identity.private_key_pem)
+                .unwrap();
+        assert!(Arc::ptr_eq(&first, &second));
+        assert!(cached_signing_credentials("", &identity.private_key_pem).is_err());
+        let config = SamlProtocolConfig {
+            signing_certificate: Some(identity.certificate_pem.clone()),
+            signing_private_key: Some(identity.private_key_pem.clone()),
+            ..SamlProtocolConfig::default()
+        };
+        let cached = SamlSigningCredentials::create_cached(&config).unwrap();
+        assert!(Arc::ptr_eq(&first, &cached));
     }
 }

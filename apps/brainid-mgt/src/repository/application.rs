@@ -147,6 +147,91 @@ impl SqlxApplicationRepository {
         &self.pool
     }
 
+    async fn encrypt_cert_private_key(
+        &self,
+        value: Option<String>,
+    ) -> Result<Option<String>, BrainIdException> {
+        let Some(value) = value else {
+            return Ok(None);
+        };
+        if value.trim().is_empty() || brainid_support::crypto::is_versioned_aes_gcm(&value) {
+            return Ok(Some(value));
+        }
+        let db_key = crate::handlers::db::aes_secret(&self.pool)
+            .await
+            .map_err(|error| BrainIdException::new(error.to_string()))?;
+        brainid_support::crypto::encrypt_private_key_at_rest(&value, db_key.as_deref())
+            .map(Some)
+            .map_err(|_| {
+                BrainIdException::new(Messages::get0("error.mgt.app.private_key_decrypt_failed"))
+            })
+    }
+
+    async fn decrypt_cert_private_key(
+        &self,
+        value: Option<String>,
+    ) -> Result<Option<String>, BrainIdException> {
+        let Some(value) = value else {
+            return Ok(None);
+        };
+        if value.trim().is_empty() {
+            return Ok(Some(value));
+        }
+        let db_key = crate::handlers::db::aes_secret(&self.pool)
+            .await
+            .map_err(|error| BrainIdException::new(error.to_string()))?;
+        brainid_support::crypto::decrypt_private_key_at_rest(&value, db_key.as_deref())
+            .map(Some)
+            .map_err(|_| {
+                BrainIdException::new(Messages::get0("error.mgt.app.private_key_decrypt_failed"))
+            })
+    }
+
+    async fn protect_client_secret(
+        &self,
+        value: Option<String>,
+    ) -> Result<Option<String>, BrainIdException> {
+        let Some(value) = value else {
+            return Ok(None);
+        };
+        if value.trim().is_empty() || brainid_support::crypto::is_client_secret_envelope(&value) {
+            return Ok(Some(value));
+        }
+        let hash = crate::password::Argon2PasswordEncoder.encode(&value)?;
+        let db_key = crate::handlers::db::aes_secret(&self.pool)
+            .await
+            .map_err(|error| BrainIdException::new(error.to_string()))?;
+        let encrypted = brainid_support::crypto::encrypt_at_rest(&value, db_key.as_deref())
+            .map_err(|_| {
+                BrainIdException::new(Messages::get0("error.mgt.common.operation_failed"))
+            })?;
+        Ok(Some(
+            brainid_support::crypto::encode_client_secret_envelope(&hash, &encrypted),
+        ))
+    }
+
+    async fn reveal_client_secret(
+        &self,
+        value: Option<String>,
+    ) -> Result<Option<String>, BrainIdException> {
+        let Some(value) = value else {
+            return Ok(None);
+        };
+        if value.trim().is_empty() || !brainid_support::crypto::is_client_secret_envelope(&value) {
+            return Ok(Some(value));
+        }
+        let decrypt_error =
+            || BrainIdException::new(Messages::get0("error.mgt.app.client_secret_decrypt_failed"));
+        let (_, encrypted) = brainid_support::crypto::parse_client_secret_envelope(&value)
+            .ok_or_else(decrypt_error)?;
+        let db_key = crate::handlers::db::aes_secret(&self.pool)
+            .await
+            .map_err(|error| BrainIdException::new(error.to_string()))?;
+        brainid_support::crypto::decrypt_at_rest(encrypted, db_key.as_deref())
+            .map(Some)
+            .map_err(|_| decrypt_error())
+    }
+
     async fn load_app(&self, app_id: &str) -> Result<Option<AppEntity>, BrainIdException> {
         let sql = format!(
             "SELECT {APP_COLUMNS} FROM brainid_app WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1"
@@ -156,10 +241,20 @@ impl SqlxApplicationRepository {
             .fetch_optional(&self.pool)
             .await
             .map_err(db_error)?;
-        row.as_ref()
+        let entity = row
+            .as_ref()
             .map(app_entity_from_row)
             .transpose()
-            .map_err(db_error)
+            .map_err(db_error)?;
+        match entity {
+            Some(mut entity) => {
+                entity.client_secret = self
+                    .reveal_client_secret(entity.client_secret.take())
+                    .await?;
+                Ok(Some(entity))
+            }
+            None => Ok(None),
+        }
     }
 
     async fn save_app_row(&self, mut entity: AppEntity) -> Result<AppEntity, BrainIdException> {
@@ -169,6 +264,9 @@ impl SqlxApplicationRepository {
             .clone()
             .unwrap_or_else(|| Uuid::new_v4().to_string());
         entity.base.id = Some(id.clone());
+        entity.client_secret = self
+            .protect_client_secret(entity.client_secret.take())
+            .await?;
         let exists: Option<i32> = sqlx::query_scalar("SELECT 1 FROM brainid_app WHERE id_ = $1")
             .bind(&id)
             .fetch_optional(&self.pool)
@@ -709,10 +807,20 @@ impl AppRepository for SqlxApplicationRepository {
             .fetch_optional(&self.pool)
             .await
             .map_err(db_error)?;
-        row.as_ref()
+        let entity = row
+            .as_ref()
             .map(app_entity_from_row)
             .transpose()
-            .map_err(db_error)
+            .map_err(db_error)?;
+        match entity {
+            Some(mut entity) => {
+                entity.client_secret = self
+                    .reveal_client_secret(entity.client_secret.take())
+                    .await?;
+                Ok(Some(entity))
+            }
+            None => Ok(None),
+        }
     }
 
     async fn delete_by_id(&self, app_id: &str) -> Result<(), BrainIdException> {
@@ -801,6 +909,9 @@ impl AppCertRepository for SqlxApplicationRepository {
             .clone()
             .unwrap_or_else(|| Uuid::new_v4().to_string());
         entity.base.id = Some(id.clone());
+        let private_key = self
+            .encrypt_cert_private_key(entity.private_key.take())
+            .await?;
         let exists: Option<i32> =
             sqlx::query_scalar("SELECT 1 FROM brainid_app_cert WHERE id_ = $1")
                 .bind(&id)
@@ -821,7 +932,7 @@ impl AppCertRepository for SqlxApplicationRepository {
                 .bind(entity.validity)
                 .bind(entity.sign_algo.as_deref())
                 .bind(entity.key_long)
-                .bind(entity.private_key.as_deref())
+                .bind(private_key.as_deref())
                 .bind(entity.public_key.as_deref())
                 .bind(entity.cert.as_deref())
                 .bind(using_type.as_deref())
@@ -842,7 +953,7 @@ impl AppCertRepository for SqlxApplicationRepository {
                 .bind(entity.validity)
                 .bind(entity.sign_algo.as_deref())
                 .bind(entity.key_long)
-                .bind(entity.private_key.as_deref())
+                .bind(private_key.as_deref())
                 .bind(entity.public_key.as_deref())
                 .bind(entity.cert.as_deref())
                 .bind(using_type.as_deref())
@@ -866,10 +977,20 @@ impl AppCertRepository for SqlxApplicationRepository {
             .fetch_optional(&self.pool)
             .await
             .map_err(db_error)?;
-        row.as_ref()
+        let entity = row
+            .as_ref()
             .map(Self::cert_entity_from_row)
             .transpose()
-            .map_err(db_error)
+            .map_err(db_error)?;
+        match entity {
+            Some(mut entity) => {
+                entity.private_key = self
+                    .decrypt_cert_private_key(entity.private_key.take())
+                    .await?;
+                Ok(Some(entity))
+            }
+            None => Ok(None),
+        }
     }
 
     async fn delete_by_app_id(&self, app_id: &str) -> Result<(), BrainIdException> {

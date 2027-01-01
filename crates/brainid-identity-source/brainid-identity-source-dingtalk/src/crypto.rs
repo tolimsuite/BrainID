@@ -150,6 +150,11 @@ impl DingTalkEventCryptoUtils {
         crypto_facade::sha1_hex(values.concat().as_bytes())
     }
 
+    // Vendor protocol exception (audited as crypto-8): DingTalk's callback encryption
+    // specification defines AES-256-CBC with the IV taken from the first 16 bytes of the decoded
+    // AES key, a 32-byte PKCS#7-style padding block, and a SHA-1 message signature. These
+    // constraints cannot be changed without breaking interoperability; they are isolated in this
+    // module and the AES/HMAC/SHA primitives are routed through the shared crypto facade.
     fn encrypt(&self, random: &str, plaintext: &str) -> Result<String, DingTalkEncryptException> {
         let plaintext_bytes = plaintext.as_bytes();
         let length_bytes = i32::try_from(plaintext_bytes.len())
@@ -216,14 +221,16 @@ fn get_padding_bytes(count: usize) -> Vec<u8> {
     vec![amount_to_pad as u8; amount_to_pad]
 }
 
+/// Strips the DingTalk 32-byte PKCS#7-style padding, validating that every padding byte matches
+/// the pad length instead of accepting arbitrary trailing bytes.
 fn remove_padding_bytes(decrypted: &[u8]) -> Option<&[u8]> {
     let last = *decrypted.last()?;
-    let pad = if (1..=BLOCK_SIZE as u8).contains(&last) {
-        usize::from(last)
-    } else {
-        0
-    };
-    if pad > decrypted.len() {
+    let pad = usize::from(last);
+    if !(1..=BLOCK_SIZE).contains(&pad) || pad > decrypted.len() {
+        return None;
+    }
+    let padding = &decrypted[decrypted.len() - pad..];
+    if !padding.iter().all(|byte| usize::from(*byte) == pad) {
         return None;
     }
     Some(&decrypted[..decrypted.len() - pad])
@@ -367,7 +374,10 @@ mod tests {
         data.extend_from_slice(&padding);
         assert_eq!(remove_padding_bytes(&data).unwrap(), b"value");
         assert!(remove_padding_bytes(&[]).is_none());
-        assert_eq!(remove_padding_bytes(&[1, 2, 99]).unwrap(), &[1, 2, 99]);
+        assert!(remove_padding_bytes(&[1, 2, 99]).is_none());
+        // Inconsistent padding bytes and zero padding are rejected.
+        assert!(remove_padding_bytes(&[9, 9, 9, 3]).is_none());
+        assert!(remove_padding_bytes(&[0]).is_none());
     }
 
     #[test]

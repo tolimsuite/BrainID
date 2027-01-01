@@ -319,6 +319,11 @@ async fn app_get(
         result.logout_notification_url = row.try_get("logout_notification_url")?;
     }
     redact_client_secret_for_caller(&mut result, &identity);
+    if !identity.is_open_api()
+        && let Some(stored) = result.client_secret.take()
+    {
+        result.client_secret = reveal_client_secret(&state.pool, &stored).await?;
+    }
     Ok(ok_response(result))
 }
 
@@ -330,6 +335,25 @@ fn redact_client_secret_for_caller(
         // Open-API callers must never receive application client secrets.
         result.client_secret = None;
     }
+}
+
+/// Reveals an encrypted client-secret envelope for authenticated Admin Console callers. Legacy
+/// plaintext values are returned unchanged; Open-API callers never reach this path.
+async fn reveal_client_secret(pool: &sqlx::PgPool, stored: &str) -> ApiResult<Option<String>> {
+    if stored.trim().is_empty() || !brainid_support::crypto::is_client_secret_envelope(stored) {
+        return Ok(Some(stored.to_string()));
+    }
+    let decrypt_error = || {
+        ApiError(BrainIdException::new(Messages::get0(
+            "error.mgt.app.client_secret_decrypt_failed",
+        )))
+    };
+    let (_, encrypted) =
+        brainid_support::crypto::parse_client_secret_envelope(stored).ok_or_else(decrypt_error)?;
+    let db_key = crate::handlers::db::aes_secret(pool).await?;
+    brainid_support::crypto::decrypt_at_rest(encrypted, db_key.as_deref())
+        .map(Some)
+        .map_err(|_| decrypt_error())
 }
 
 async fn app_update(

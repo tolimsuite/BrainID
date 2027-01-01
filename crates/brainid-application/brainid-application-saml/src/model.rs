@@ -2,7 +2,7 @@ use brainid_communal::enums::app::{SamlNameIdFormat, SamlNameIdValueType};
 use chrono::Duration;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SamlProtocolConfig {
     pub app_id: String,
@@ -26,6 +26,28 @@ pub struct SamlProtocolConfig {
     pub signing_private_key: Option<String>,
     pub signing_certificate: Option<String>,
     pub configured: Option<bool>,
+}
+
+impl std::fmt::Debug for SamlProtocolConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SamlProtocolConfig")
+            .field("app_id", &self.app_id)
+            .field("app_code", &self.app_code)
+            .field("client_id", &self.client_id)
+            .field(
+                "client_secret",
+                &(!self.client_secret.is_empty()).then_some("[redacted]"),
+            )
+            .field("sp_entity_id", &self.sp_entity_id)
+            .field("acs_url", &self.acs_url)
+            .field(
+                "signing_private_key",
+                &self.signing_private_key.as_ref().map(|_| "[redacted]"),
+            )
+            .field("configured", &self.configured)
+            .finish_non_exhaustive()
+    }
 }
 
 #[cfg(test)]

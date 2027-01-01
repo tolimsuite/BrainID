@@ -71,14 +71,24 @@ fn parse_failed() -> BrainIdException {
     BrainIdException::new(Messages::get0("error.mgt.identity_source.parse_failed"))
 }
 
+fn decrypt_failed() -> BrainIdException {
+    BrainIdException::new(Messages::get0(
+        "error.mgt.identity_source.secret_decrypt_failed",
+    ))
+}
+
+fn operation_failed() -> BrainIdException {
+    BrainIdException::new(Messages::get0("error.mgt.common.operation_failed"))
+}
+
+/// Decrypts the configured secret fields in place. Versioned ciphertexts fail closed when the
+/// master key is missing or authentication fails; unprefixed legacy plaintext values remain
+/// readable so existing identity sources keep working until they are re-encrypted on save.
 pub fn decrypt_json(
     provider: Option<IdentitySourceProvider>,
     value: &mut Value,
     aes_secret: Option<&str>,
 ) -> Result<(), BrainIdException> {
-    let Some(secret) = aes_secret.filter(|secret| !secret.trim().is_empty()) else {
-        return Ok(());
-    };
     let Some(object) = value.as_object_mut() else {
         return Ok(());
     };
@@ -89,9 +99,9 @@ pub fn decrypt_json(
         if cipher.trim().is_empty() {
             continue;
         }
-        if let Ok(Some(plain)) = brainid_support::util::aes::decrypt(cipher, secret) {
-            *cipher = plain;
-        }
+        let plain = brainid_support::crypto::decrypt_stored_secret(cipher, aes_secret)
+            .map_err(|_| decrypt_failed())?;
+        *cipher = plain;
     }
     Ok(())
 }
@@ -102,9 +112,7 @@ pub fn encrypt_json(
     aes_secret: Option<&str>,
 ) -> Result<(), BrainIdException> {
     let Some(secret) = aes_secret.filter(|secret| !secret.trim().is_empty()) else {
-        return Err(BrainIdException::new(Messages::get0(
-            "error.mgt.common.operation_failed",
-        )));
+        return Err(operation_failed());
     };
     let Some(object) = value.as_object_mut() else {
         return Ok(());
@@ -117,13 +125,77 @@ pub fn encrypt_json(
             continue;
         }
         let encrypted = brainid_support::util::aes::encrypt(plain, secret)
-            .map_err(|_| {
-                BrainIdException::new(Messages::get0("error.mgt.common.operation_failed"))
-            })?
+            .map_err(|_| operation_failed())?
             .unwrap_or_default();
         object.insert((*field).to_string(), Value::String(encrypted));
     }
     Ok(())
+}
+
+/// Decrypts an identity provider OAuth configuration JSON document returned by MGT. The
+/// `appSecret` field uses the same fail-closed versioned format with legacy plaintext tolerance.
+pub fn decrypt_idp_config_json(
+    raw: &str,
+    aes_secret: Option<&str>,
+) -> Result<Value, BrainIdException> {
+    let mut value: Value = serde_json::from_str(raw).map_err(|_| parse_failed())?;
+    let Some(object) = value.as_object_mut() else {
+        return Ok(value);
+    };
+    if let Some(Value::String(secret_value)) = object.get("appSecret").cloned()
+        && !secret_value.trim().is_empty()
+    {
+        let plain = brainid_support::crypto::decrypt_stored_secret(&secret_value, aes_secret)
+            .map_err(|_| decrypt_failed())?;
+        object.insert("appSecret".to_string(), Value::String(plain));
+    }
+    Ok(value)
+}
+
+/// Encrypts the `appSecret` field of an identity provider configuration before persistence.
+/// A secret preserved from the previously stored document is kept verbatim; new or legacy
+/// plaintext values are encrypted with the effective master key.
+pub fn encrypt_idp_config_json(
+    raw: &str,
+    existing_raw: Option<&str>,
+    aes_secret: Option<&str>,
+) -> Result<String, BrainIdException> {
+    let mut value: Value = serde_json::from_str(raw).map_err(|_| parse_failed())?;
+    let existing_secret = existing_raw
+        .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+        .and_then(|value| {
+            value
+                .get("appSecret")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        });
+    if let Some(object) = value.as_object_mut()
+        && let Some(Value::String(incoming)) = object.get("appSecret").cloned()
+        && !incoming.trim().is_empty()
+        && !(existing_secret.as_deref() == Some(incoming.as_str())
+            && brainid_support::crypto::has_aes_gcm_version_prefix(&incoming))
+    {
+        let key = aes_secret
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(operation_failed)?;
+        let plain = if brainid_support::crypto::has_aes_gcm_version_prefix(&incoming) {
+            brainid_support::crypto::aes_gcm_decrypt(&incoming, key)
+                .map_err(|_| decrypt_failed())?
+        } else {
+            match brainid_support::crypto::aes_gcm_decrypt(&incoming, key) {
+                Ok(plain) => plain,
+                Err(_) => incoming,
+            }
+        };
+        let encrypted = brainid_support::util::aes::encrypt(&plain, key)
+            .map_err(|_| operation_failed())?
+            .unwrap_or_default();
+        object.insert("appSecret".to_string(), Value::String(encrypted));
+    }
+    serde_json::to_string(&value).map_err(|_| {
+        BrainIdException::new(Messages::get0("error.mgt.identity_source.serialize_failed"))
+    })
 }
 
 pub fn parse_stored_json(
@@ -231,5 +303,67 @@ mod tests {
         .unwrap();
         decrypt_json(provider, &mut restored_new, Some(&secret)).unwrap();
         assert_eq!(restored_new["appSecret"], "new-secret");
+    }
+
+    #[test]
+    fn versioned_identity_source_secrets_fail_closed_when_the_key_is_wrong_or_missing() {
+        let secret = brainid_support::util::aes::generate_key();
+        let provider = Some(IdentitySourceProvider::Dingtalk);
+        let plaintext = serde_json::json!({"appKey":"key","appSecret":"app-secret"});
+        let mut stored = plaintext.clone();
+        encrypt_json(provider, &mut stored, Some(&secret)).unwrap();
+        assert!(stored["appSecret"].as_str().unwrap().starts_with("v1:"));
+        let mut wrong_key = stored.clone();
+        assert!(decrypt_json(provider, &mut wrong_key, Some("invalid-key")).is_err());
+        let mut missing_key = stored.clone();
+        assert!(decrypt_json(provider, &mut missing_key, None).is_err());
+        // Legacy plaintext remains readable and is upgraded on save.
+        let mut legacy = serde_json::json!({"appKey":"key","appSecret":"app-secret"});
+        decrypt_json(provider, &mut legacy, None).unwrap();
+        assert_eq!(legacy["appSecret"], "app-secret");
+    }
+
+    #[test]
+    fn idp_config_app_secret_round_trips_and_fails_closed() {
+        let secret = brainid_support::util::aes::generate_key();
+        let raw = serde_json::json!({"appKey":"key","appSecret":"idp-secret","corpId":"corp"})
+            .to_string();
+        let encrypted = encrypt_idp_config_json(&raw, None, Some(&secret)).unwrap();
+        let parsed: Value = serde_json::from_str(&encrypted).unwrap();
+        assert!(parsed["appSecret"].as_str().unwrap().starts_with("v1:"));
+        let decrypted = decrypt_idp_config_json(&encrypted, Some(&secret)).unwrap();
+        assert_eq!(decrypted["appSecret"], "idp-secret");
+        // Legacy plaintext is tolerated and encrypted on save.
+        let legacy = encrypt_idp_config_json(&raw, None, Some(&secret)).unwrap();
+        let legacy_value: Value = serde_json::from_str(&legacy).unwrap();
+        assert!(
+            legacy_value["appSecret"]
+                .as_str()
+                .unwrap()
+                .starts_with("v1:")
+        );
+        let plaintext = decrypt_idp_config_json(&raw, Some(&secret)).unwrap();
+        assert_eq!(plaintext["appSecret"], "idp-secret");
+        // Preserving an existing ciphertext does not double-encrypt it.
+        let mut incoming: Value = serde_json::from_str(&encrypted).unwrap();
+        incoming["corpId"] = Value::String("corp-2".to_string());
+        let preserved =
+            encrypt_idp_config_json(&incoming.to_string(), Some(&encrypted), Some(&secret))
+                .unwrap();
+        let preserved_value: Value = serde_json::from_str(&preserved).unwrap();
+        assert_eq!(preserved_value["appSecret"], parsed["appSecret"]);
+        assert_eq!(
+            decrypt_idp_config_json(&preserved, Some(&secret)).unwrap()["appSecret"],
+            "idp-secret"
+        );
+        // Wrong key and invalid version fail closed.
+        assert!(
+            decrypt_idp_config_json(
+                &encrypted,
+                Some(&brainid_support::util::aes::generate_key())
+            )
+            .is_err()
+        );
+        assert!(decrypt_idp_config_json(&encrypted, None).is_err());
     }
 }

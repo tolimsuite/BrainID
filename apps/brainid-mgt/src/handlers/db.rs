@@ -168,9 +168,19 @@ pub async fn delete_setting_tx(
     Ok(())
 }
 
+/// Returns the effective master AES key: the external `BRAINID_SECURITY_AESMASTERKEY` (or secret
+/// file) wins when configured; otherwise the legacy `security.aes_secret` database row is used.
+/// An invalid external key fails closed instead of silently falling back to the database row.
 pub async fn aes_secret(pool: &PgPool) -> Result<Option<String>, sqlx::Error> {
     let setting = load_setting(pool, "security.aes_secret").await?;
-    Ok(setting.and_then(|entity| entity.value))
+    let db_key = setting.and_then(|entity| entity.value);
+    match brainid_support::crypto::external_master_key() {
+        Ok(Some(key)) => Ok(Some(key)),
+        Ok(None) => Ok(db_key.filter(|value| !value.trim().is_empty())),
+        Err(_) => Err(sqlx::Error::Protocol(
+            "BRAINID_SECURITY_AESMASTERKEY is invalid".to_string(),
+        )),
+    }
 }
 
 pub async fn encrypt_secret(pool: &PgPool, plain: &str) -> ApiResult<Option<String>> {

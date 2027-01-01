@@ -614,7 +614,8 @@ mod tests {
             "loginUrl": "https://login.example.com",
             "usernameField": "username",
             "passwordField": "password",
-            "passwordEncryptType": "md5",
+            "passwordEncryptType": "aes",
+            "passwordEncryptKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=",
             "submitType": "post"
         })
         .as_object()

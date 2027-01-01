@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
 use axum::Router;
@@ -7,10 +8,13 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, Method, Uri};
 use axum::response::Response;
 use axum::routing::{get, post};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use brainid_application_core::exception::{
     app_cert_not_exist_exception, app_not_config_exception, app_not_enable_exception,
     app_not_exist_exception,
 };
+use brainid_application_oidc::RsaPublicJwk;
 use brainid_communal::constant::protocol_constants::oidc_endpoint_constants;
 use brainid_protocol_hosting::consent::ConsentService;
 use brainid_protocol_oidc::authorization::OAuth2Authorization;
@@ -28,11 +32,13 @@ use brainid_protocol_oidc::token::TokenType;
 use brainid_protocol_oidc::token_generation::ExchangeLock;
 use brainid_support::exception::BrainIdException;
 use chrono::Duration;
-use rsa::traits::PrivateKeyParts;
+use rsa::RsaPublicKey;
+use rsa::traits::PublicKeyParts;
 use sqlx::postgres::PgRow;
 use sqlx::{PgPool, Row};
 
-use crate::oidc::{InternalJwkSource, RedisStringStore, public_jwk_json};
+use crate::infra::effective_aes_key;
+use crate::oidc::{InternalJwkSource, SigningMaterial, public_jwk_set_json};
 use crate::oidc_http::{self, OidcPasswordAuthenticator, OidcSessions, OidcState, OidcUserLookup};
 
 pub type AppOidcState = Arc<AppOidcShared>;
@@ -68,6 +74,25 @@ pub trait AppOidcConfigStore: Send + Sync {
         app_code: &str,
     ) -> Result<Option<OidcClientConfig>, BrainIdException>;
 
+    /// Returns the cached private signing material for the application's active OIDC certificate.
+    /// Implementations backed by `brainid_app_cert` decrypt and parse the certificate once per
+    /// certificate version.
+    async fn signing_material(
+        &self,
+        _app_code: &str,
+    ) -> Result<Option<Arc<SigningMaterial>>, BrainIdException> {
+        Ok(None)
+    }
+
+    /// Returns the public-only JWKS view for the application's certificate without touching the
+    /// private key material.
+    async fn public_jwks(
+        &self,
+        _app_code: &str,
+    ) -> Result<Option<Vec<RsaPublicJwk>>, BrainIdException> {
+        Ok(None)
+    }
+
     async fn is_enabled(&self, app_code: &str) -> Result<bool, BrainIdException>;
 }
 
@@ -102,8 +127,20 @@ impl AppAccessChecker for PgAppAccessChecker {
     }
 }
 
+struct CachedAppSigning {
+    fingerprint: String,
+    material: Arc<SigningMaterial>,
+}
+
+struct CachedAppPublicJwks {
+    fingerprint: String,
+    keys: Vec<RsaPublicJwk>,
+}
+
 pub struct PgAppOidcConfigStore {
     pool: PgPool,
+    signing_cache: Arc<RwLock<HashMap<String, CachedAppSigning>>>,
+    public_jwks_cache: Arc<RwLock<HashMap<String, CachedAppPublicJwks>>>,
 }
 
 pub struct PgRegisteredClientRepository {
@@ -143,7 +180,11 @@ impl RegisteredClientRepository for PgRegisteredClientRepository {
 
 impl PgAppOidcConfigStore {
     pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            signing_cache: Arc::new(RwLock::new(HashMap::new())),
+            public_jwks_cache: Arc::new(RwLock::new(HashMap::new())),
+        }
     }
 }
 
@@ -195,30 +236,17 @@ fn oidc_config_from_row(row: &PgRow) -> Result<OidcClientConfig, sqlx::Error> {
     })
 }
 
-fn jwk_from_cert_row(row: &PgRow) -> Result<brainid_application_oidc::RsaJwk, BrainIdException> {
-    let private_key = row
-        .try_get::<Option<String>, _>("private_key")
-        .map_err(db_error)?
-        .unwrap_or_default();
-    let public_key = row
-        .try_get::<Option<String>, _>("public_key")
-        .map_err(db_error)?
-        .unwrap_or_default();
-    let kid = row
-        .try_get::<Option<String>, _>("id_")
-        .map_err(db_error)?
-        .unwrap_or_default();
-    let mut private_key = brainid_support::util::cert::read_private_key(&private_key, "")
-        .map_err(|error| BrainIdException::new(error.description().to_string()))?;
-    if private_key.dp().is_none() {
-        private_key
-            .precompute()
-            .map_err(|error| BrainIdException::new(error.to_string()))?;
+fn cert_fingerprint(parts: &[&str]) -> String {
+    brainid_support::crypto::sha256_hex(parts.join("\u{0}"))
+}
+
+fn public_jwk_from_public_key(kid: &str, public_key: &RsaPublicKey) -> RsaPublicJwk {
+    RsaPublicJwk {
+        kty: "RSA".to_string(),
+        kid: kid.to_string(),
+        n: URL_SAFE_NO_PAD.encode(public_key.n().to_bytes_be()),
+        e: URL_SAFE_NO_PAD.encode(public_key.e().to_bytes_be()),
     }
-    let public_key = brainid_support::util::cert::read_public_key(&public_key, "")
-        .map_err(|error| BrainIdException::new(error.description().to_string()))?;
-    brainid_application_oidc::RsaJwk::from_rsa_keys(&kid, &private_key, &public_key)
-        .ok_or_else(|| BrainIdException::new("missing RSA private key components"))
 }
 
 #[async_trait]
@@ -240,22 +268,132 @@ impl AppOidcConfigStore for PgAppOidcConfigStore {
         if !logout_notification_url.is_some_and(|value| !value.trim().is_empty()) {
             return Err(app_not_config_exception());
         }
-        let mut config = oidc_config_from_row(&row).map_err(db_error)?;
-        let Some(app_id) = row
-            .try_get::<Option<String>, _>("app_id")
-            .map_err(db_error)?
-        else {
-            return Ok(None);
-        };
-        let cert = sqlx::query("SELECT id_, private_key, public_key FROM brainid_app_cert WHERE app_id = $1 AND using_type = 'oidc_jwk' AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY create_time DESC NULLS LAST LIMIT 1")
-            .bind(&app_id)
+        let config = oidc_config_from_row(&row).map_err(db_error)?;
+        Ok(Some(config))
+    }
+
+    async fn signing_material(
+        &self,
+        app_code: &str,
+    ) -> Result<Option<Arc<SigningMaterial>>, BrainIdException> {
+        let row = sqlx::query("SELECT c.id_, c.private_key, c.public_key FROM brainid_app_cert c INNER JOIN brainid_app a ON a.id_ = c.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE a.code_ = $1 AND c.using_type = 'oidc_jwk' AND (c.is_deleted IS NULL OR c.is_deleted = FALSE) ORDER BY c.create_time DESC NULLS LAST LIMIT 1")
+            .bind(app_code)
             .fetch_optional(&self.pool)
             .await
             .map_err(db_error)?;
-        if let Some(cert) = cert {
-            config.jwks = vec![jwk_from_cert_row(&cert)?];
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let cert_id = row
+            .try_get::<Option<String>, _>("id_")
+            .map_err(db_error)?
+            .unwrap_or_default();
+        let stored_private = row
+            .try_get::<Option<String>, _>("private_key")
+            .map_err(db_error)?
+            .unwrap_or_default();
+        let stored_public = row
+            .try_get::<Option<String>, _>("public_key")
+            .map_err(db_error)?
+            .unwrap_or_default();
+        let fingerprint = cert_fingerprint(&[&cert_id, &stored_private, &stored_public]);
+        if let Ok(cache) = self.signing_cache.read()
+            && let Some(cached) = cache.get(app_code)
+            && cached.fingerprint == fingerprint
+        {
+            return Ok(Some(cached.material.clone()));
         }
-        Ok(Some(config))
+        let key = effective_aes_key(&self.pool).await?;
+        let decrypt_error = || {
+            BrainIdException::new(brainid_support::i18n::Messages::get0(
+                "error.auth.oidc.private_key_decrypt_failed",
+            ))
+        };
+        let plaintext_pem =
+            brainid_support::crypto::decrypt_private_key_at_rest(&stored_private, key.as_deref())
+                .map_err(|_| decrypt_error())?;
+        if brainid_support::crypto::private_key_needs_upgrade(&stored_private)
+            && let Some(master_key) = key.as_deref()
+            && let Ok(encrypted) =
+                brainid_support::crypto::encrypt_at_rest(&stored_private, Some(master_key))
+        {
+            let updated = sqlx::query(
+                "UPDATE brainid_app_cert SET private_key = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1 AND private_key = $3",
+            )
+            .bind(&cert_id)
+            .bind(&encrypted)
+            .bind(&stored_private)
+            .execute(&self.pool)
+            .await;
+            if let Err(error) = updated {
+                tracing::warn!(
+                    %error,
+                    "{}",
+                    brainid_support::i18n::Messages::get0("log.auth.app_cert.migration_failed")
+                );
+            }
+        }
+        let private_key = brainid_support::util::cert::read_private_key(&plaintext_pem, "")
+            .map_err(|error| BrainIdException::new(error.description().to_string()))?;
+        let public_key = brainid_support::util::cert::read_public_key(&stored_public, "")
+            .map_err(|error| BrainIdException::new(error.description().to_string()))?;
+        let material = Arc::new(SigningMaterial::from_rsa_keys(
+            &cert_id,
+            &private_key,
+            &public_key,
+        )?);
+        if let Ok(mut cache) = self.signing_cache.write() {
+            cache.insert(
+                app_code.to_string(),
+                CachedAppSigning {
+                    fingerprint,
+                    material: material.clone(),
+                },
+            );
+        }
+        Ok(Some(material))
+    }
+
+    async fn public_jwks(
+        &self,
+        app_code: &str,
+    ) -> Result<Option<Vec<RsaPublicJwk>>, BrainIdException> {
+        let row = sqlx::query("SELECT c.id_, c.public_key FROM brainid_app_cert c INNER JOIN brainid_app a ON a.id_ = c.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE a.code_ = $1 AND c.using_type = 'oidc_jwk' AND (c.is_deleted IS NULL OR c.is_deleted = FALSE) ORDER BY c.create_time DESC NULLS LAST LIMIT 1")
+            .bind(app_code)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(db_error)?;
+        let Some(row) = row else {
+            return Ok(None);
+        };
+        let cert_id = row
+            .try_get::<Option<String>, _>("id_")
+            .map_err(db_error)?
+            .unwrap_or_default();
+        let public_pem = row
+            .try_get::<Option<String>, _>("public_key")
+            .map_err(db_error)?
+            .unwrap_or_default();
+        let fingerprint = cert_fingerprint(&[&cert_id, &public_pem]);
+        if let Ok(cache) = self.public_jwks_cache.read()
+            && let Some(cached) = cache.get(app_code)
+            && cached.fingerprint == fingerprint
+        {
+            return Ok(Some(cached.keys.clone()));
+        }
+        let public_key = brainid_support::util::cert::read_public_key(&public_pem, "")
+            .map_err(|error| BrainIdException::new(error.description().to_string()))?;
+        let keys = vec![public_jwk_from_public_key(&cert_id, &public_key)];
+        if let Ok(mut cache) = self.public_jwks_cache.write() {
+            cache.insert(
+                app_code.to_string(),
+                CachedAppPublicJwks {
+                    fingerprint,
+                    keys: keys.clone(),
+                },
+            );
+        }
+        Ok(Some(keys))
     }
 
     async fn is_enabled(&self, app_code: &str) -> Result<bool, BrainIdException> {
@@ -269,21 +407,6 @@ impl AppOidcConfigStore for PgAppOidcConfigStore {
         };
         let enabled: Option<bool> = row.try_get("is_enabled").map_err(db_error)?;
         Ok(enabled.unwrap_or(false))
-    }
-}
-
-struct FixedJwkStore {
-    value: String,
-}
-
-#[async_trait]
-impl RedisStringStore for FixedJwkStore {
-    async fn get(&self, _key: &str) -> Result<Option<String>, BrainIdException> {
-        Ok(Some(self.value.clone()))
-    }
-
-    async fn set(&self, _key: &str, _value: &str) -> Result<(), BrainIdException> {
-        Ok(())
     }
 }
 
@@ -352,18 +475,24 @@ impl AuthorizationService for AppScopedAuthorizationService {
     }
 }
 
-pub fn build_oidc_state(shared: &AppOidcShared, config: &OidcClientConfig) -> Option<OidcState> {
-    let jwk = config.jwks.first()?.clone();
+pub fn build_oidc_state(
+    shared: &AppOidcShared,
+    config: &OidcClientConfig,
+    material: Option<Arc<SigningMaterial>>,
+) -> Option<OidcState> {
     let settings = AuthorizationServerSettings::for_application(
         &shared.public_base_url,
         &config.app_code,
         config,
     );
-    let serialized = serde_json::to_string(&jwk).ok()?;
-    let jwk_source = Arc::new(InternalJwkSource::new(
-        Arc::new(FixedJwkStore { value: serialized }),
-        "",
-    ));
+    let material = match material {
+        Some(material) => material,
+        None => {
+            let jwk = config.jwks.first()?;
+            Arc::new(SigningMaterial::from_jwk(jwk).ok()?)
+        }
+    };
+    let jwk_source = Arc::new(InternalJwkSource::from_signing_material(material));
     let scope = Arc::new(ConfigScope {
         config: config.clone(),
     });
@@ -472,7 +601,13 @@ async fn load_config(shared: &AppOidcShared, app_code: &str) -> Result<OidcClien
 
 async fn resolve_state(shared: &AppOidcShared, app_code: &str) -> Result<OidcState, Response> {
     let config = load_config(shared, app_code).await?;
-    build_oidc_state(shared, &config).ok_or_else(|| exception(&app_cert_not_exist_exception()))
+    let material = shared
+        .configs
+        .signing_material(app_code)
+        .await
+        .map_err(|error| exception(&error))?;
+    build_oidc_state(shared, &config, material)
+        .ok_or_else(|| exception(&app_cert_not_exist_exception()))
 }
 
 pub async fn discovery(
@@ -494,10 +629,18 @@ pub async fn jwks(State(shared): State<AppOidcState>, Path(app_code): Path<Strin
         Ok(config) => config,
         Err(response) => return response,
     };
-    let Some(jwk) = config.jwks.first() else {
-        return exception(&app_cert_not_exist_exception());
+    let keys = match shared.configs.public_jwks(&app_code).await {
+        Ok(Some(keys)) => keys,
+        Ok(None) => match config.jwks.first() {
+            Some(jwk) => vec![jwk.public()],
+            None => return exception(&app_cert_not_exist_exception()),
+        },
+        Err(error) => return exception(&error),
     };
-    brainid_core::web::json_response(&public_jwk_json(jwk))
+    if keys.is_empty() {
+        return exception(&app_cert_not_exist_exception());
+    }
+    brainid_core::web::json_response(&public_jwk_set_json(&keys))
 }
 
 pub async fn authorize(

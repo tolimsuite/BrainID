@@ -22,12 +22,24 @@ use sha2::{Digest, Sha256, Sha384, Sha512};
 use subtle::ConstantTimeEq;
 use x509_parser::certificate::X509Certificate;
 use x509_parser::parse_x509_certificate;
+use zeroize::Zeroizing;
 
+use crate::config;
 use crate::i18n::Messages;
 
 const GCM_IV_BYTES: usize = 12;
 const CBC_IV_BYTES: usize = 16;
 const SHA256_WITH_RSA_OID: [u8; 9] = [0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B];
+
+/// Version prefix for AES-256-GCM ciphertext written by the shared facade. The version identifies
+/// the ciphertext format and the active master key generation; unprefixed base64 payloads are read
+/// as the legacy format and upgraded to the versioned format on the next write or re-encryption.
+pub const AES_GCM_VERSION_PREFIX: &str = "v1:";
+/// Environment variable (or secret file) that supplies the external master AES key (base64 of 32
+/// raw bytes). When present it takes precedence over the legacy `security.aes_secret` DB row.
+pub const MASTER_KEY_ENV: &str = "BRAINID_SECURITY_AESMASTERKEY";
+/// Legacy `brainid_setting` row name that held the master AES key before external key support.
+pub const LEGACY_AES_SECRET_SETTING: &str = "security.aes_secret";
 
 type Aes256CbcEnc = cbc::Encryptor<Aes256>;
 type Aes256CbcDec = cbc::Decryptor<Aes256>;
@@ -46,6 +58,15 @@ pub enum CryptoError {
     Encryption(String),
     #[error("{0}")]
     Decryption(String),
+    #[error(
+        "{}",
+        Messages::get0("error.support.crypto.ciphertext_version_unsupported")
+    )]
+    UnsupportedVersion,
+    #[error("{}", Messages::get0("error.support.crypto.master_key_invalid"))]
+    MasterKeyInvalid,
+    #[error("{}", Messages::get0("error.support.crypto.master_key_missing"))]
+    MasterKeyMissing,
     #[error("{0}")]
     Signing(String),
     #[error("{0}")]
@@ -149,22 +170,129 @@ pub fn generate_aes_key() -> String {
     STANDARD.encode(random_bytes(32))
 }
 
-fn aes256_key(base64_key: &str) -> Result<[u8; 32], CryptoError> {
-    let decoded = STANDARD
-        .decode(base64_key)
-        .map_err(|error| CryptoError::Base64(error.to_string()))?;
+fn version_prefix(payload: &str) -> Option<&str> {
+    let (prefix, _) = payload.split_once(':')?;
+    if prefix.len() > 1
+        && prefix.starts_with('v')
+        && prefix[1..].bytes().all(|byte| byte.is_ascii_digit())
+    {
+        Some(prefix)
+    } else {
+        None
+    }
+}
+
+fn strip_gcm_version(payload: &str) -> Result<&str, CryptoError> {
+    match version_prefix(payload) {
+        Some(prefix) if prefix == AES_GCM_VERSION_PREFIX.trim_end_matches(':') => {
+            Ok(&payload[prefix.len() + 1..])
+        }
+        Some(_) => Err(CryptoError::UnsupportedVersion),
+        None => Ok(payload),
+    }
+}
+
+fn aes256_key(base64_key: &str) -> Result<Zeroizing<[u8; 32]>, CryptoError> {
+    let decoded = Zeroizing::new(
+        STANDARD
+            .decode(base64_key.trim())
+            .map_err(|error| CryptoError::Base64(error.to_string()))?,
+    );
     if decoded.len() != 32 {
         return Err(CryptoError::KeyLength(decoded.len()));
     }
-    let mut key = [0u8; 32];
+    let mut key = Zeroizing::new([0u8; 32]);
     key.copy_from_slice(&decoded);
     Ok(key)
 }
 
+/// Validates a base64-encoded 256-bit master key without retaining it.
+pub fn validate_master_key(base64_key: &str) -> Result<(), CryptoError> {
+    aes256_key(base64_key)
+        .map(|_| ())
+        .map_err(|_| CryptoError::MasterKeyInvalid)
+}
+
+/// Reads the external master AES key from `BRAINID_SECURITY_AESMASTERKEY` (or its `_FILE`
+/// variant). An unset/empty variable yields `Ok(None)`; a configured but malformed key yields an
+/// error so callers never silently fall back to the legacy database row.
+pub fn external_master_key() -> Result<Option<String>, CryptoError> {
+    match config::lookup(MASTER_KEY_ENV) {
+        Ok(Some(value)) if !value.trim().is_empty() => {
+            let value = value.trim().to_string();
+            validate_master_key(&value)?;
+            Ok(Some(value))
+        }
+        Ok(_) => Ok(None),
+        Err(_) => Err(CryptoError::MasterKeyInvalid),
+    }
+}
+
+/// Resolves the effective AES key from already-loaded external and legacy database values.
+/// The external key always wins when present; the legacy row is only consulted when it is absent.
+pub fn resolve_aes_key_from(
+    external: Option<&str>,
+    db_key: Option<&str>,
+) -> Result<String, CryptoError> {
+    if let Some(external) = external.map(str::trim).filter(|value| !value.is_empty()) {
+        validate_master_key(external)?;
+        return Ok(external.to_string());
+    }
+    if let Some(db_key) = db_key.map(str::trim).filter(|value| !value.is_empty()) {
+        aes256_key(db_key)?;
+        return Ok(db_key.to_string());
+    }
+    Err(CryptoError::MasterKeyMissing)
+}
+
+/// Resolves the effective AES key with the external master key taking precedence over the legacy
+/// `security.aes_secret` database value.
+pub fn resolve_aes_key(db_key: Option<&str>) -> Result<String, CryptoError> {
+    let external = external_master_key()?;
+    resolve_aes_key_from(external.as_deref(), db_key)
+}
+
+/// Version prefix for the self-describing application client-secret envelope. The envelope packs
+/// an Argon2id verification hash and an AES-256-GCM encrypted copy (needed for `client_secret_jwt`
+/// HMAC assertions) into the single legacy `client_secret` column.
+pub const CLIENT_SECRET_ENVELOPE_PREFIX: &str = "bcs1|";
+
+pub fn encode_client_secret_envelope(hash: &str, encrypted_secret: &str) -> String {
+    format!("{CLIENT_SECRET_ENVELOPE_PREFIX}{hash}|{encrypted_secret}")
+}
+
+pub fn parse_client_secret_envelope(stored: &str) -> Option<(&str, &str)> {
+    let body = stored.strip_prefix(CLIENT_SECRET_ENVELOPE_PREFIX)?;
+    let (hash, encrypted) = body.split_once('|')?;
+    if hash.trim().is_empty() || encrypted.trim().is_empty() {
+        return None;
+    }
+    Some((hash, encrypted))
+}
+
+pub fn is_client_secret_envelope(stored: &str) -> bool {
+    stored.starts_with(CLIENT_SECRET_ENVELOPE_PREFIX)
+}
+
+/// Whether the payload uses the current versioned AES-GCM envelope.
+pub fn is_versioned_aes_gcm(payload: &str) -> bool {
+    version_prefix(payload) == Some(AES_GCM_VERSION_PREFIX.trim_end_matches(':'))
+}
+
+/// Whether the payload carries any recognized ciphertext version prefix (current or unknown).
+pub fn has_aes_gcm_version_prefix(payload: &str) -> bool {
+    version_prefix(payload).is_some()
+}
+
+/// Whether a stored ciphertext predates the versioned envelope and should be re-encrypted.
+pub fn needs_aes_gcm_upgrade(payload: &str) -> bool {
+    !payload.trim().is_empty() && !is_versioned_aes_gcm(payload)
+}
+
 pub fn aes_gcm_encrypt(plaintext: &str, base64_key: &str) -> Result<String, CryptoError> {
     let key = aes256_key(base64_key)?;
-    let cipher =
-        Aes256Gcm::new_from_slice(&key).map_err(|error| CryptoError::Key(error.to_string()))?;
+    let cipher = Aes256Gcm::new_from_slice(key.as_ref())
+        .map_err(|error| CryptoError::Key(error.to_string()))?;
     let iv = random_bytes(GCM_IV_BYTES);
     let ciphertext = cipher
         .encrypt(Nonce::from_slice(&iv), plaintext.as_bytes())
@@ -172,24 +300,110 @@ pub fn aes_gcm_encrypt(plaintext: &str, base64_key: &str) -> Result<String, Cryp
     let mut payload = Vec::with_capacity(iv.len() + ciphertext.len());
     payload.extend_from_slice(&iv);
     payload.extend_from_slice(&ciphertext);
-    Ok(STANDARD.encode(payload))
+    let encoded = STANDARD.encode(payload);
+    Ok(format!("{AES_GCM_VERSION_PREFIX}{encoded}"))
 }
 
 pub fn aes_gcm_decrypt(payload: &str, base64_key: &str) -> Result<String, CryptoError> {
-    let decoded = STANDARD
-        .decode(payload)
-        .map_err(|error| CryptoError::Base64(error.to_string()))?;
+    let encoded = strip_gcm_version(payload)?;
+    let decoded = Zeroizing::new(
+        STANDARD
+            .decode(encoded)
+            .map_err(|error| CryptoError::Base64(error.to_string()))?,
+    );
     if decoded.len() <= GCM_IV_BYTES {
         return Err(CryptoError::CiphertextTooShort);
     }
     let key = aes256_key(base64_key)?;
-    let cipher =
-        Aes256Gcm::new_from_slice(&key).map_err(|error| CryptoError::Key(error.to_string()))?;
+    let cipher = Aes256Gcm::new_from_slice(key.as_ref())
+        .map_err(|error| CryptoError::Key(error.to_string()))?;
     let (iv, ciphertext) = decoded.split_at(GCM_IV_BYTES);
-    let plaintext = cipher
-        .decrypt(Nonce::from_slice(iv), ciphertext)
-        .map_err(|error| CryptoError::Decryption(error.to_string()))?;
+    let plaintext = Zeroizing::new(
+        cipher
+            .decrypt(Nonce::from_slice(iv), ciphertext)
+            .map_err(|error| CryptoError::Decryption(error.to_string()))?,
+    );
     Ok(String::from_utf8_lossy(&plaintext).into_owned())
+}
+
+/// Encrypts using the effective master key (external key first, legacy database key fallback).
+pub fn encrypt_at_rest(plaintext: &str, db_key: Option<&str>) -> Result<String, CryptoError> {
+    let key = Zeroizing::new(resolve_aes_key(db_key)?);
+    aes_gcm_encrypt(plaintext, &key)
+}
+
+/// Decrypts a versioned or legacy payload using the effective master key.
+pub fn decrypt_at_rest(payload: &str, db_key: Option<&str>) -> Result<String, CryptoError> {
+    let key = Zeroizing::new(resolve_aes_key(db_key)?);
+    aes_gcm_decrypt(payload, &key)
+}
+
+/// Decrypts a single stored secret value. Versioned payloads are fail-closed: they require the
+/// effective master key and must authenticate successfully. Unprefixed payloads are tried as
+/// legacy ciphertext when a key is available, and otherwise tolerated as legacy plaintext.
+pub fn decrypt_stored_secret(value: &str, db_key: Option<&str>) -> Result<String, CryptoError> {
+    if value.trim().is_empty() {
+        return Ok(String::new());
+    }
+    if has_aes_gcm_version_prefix(value) {
+        let key = Zeroizing::new(resolve_aes_key(db_key)?);
+        return aes_gcm_decrypt(value, &key);
+    }
+    match resolve_aes_key(db_key) {
+        Ok(key) => {
+            let key = Zeroizing::new(key);
+            match aes_gcm_decrypt(value, &key) {
+                Ok(plain) => Ok(plain),
+                Err(CryptoError::UnsupportedVersion) => Err(CryptoError::UnsupportedVersion),
+                Err(_) => Ok(value.to_string()),
+            }
+        }
+        Err(_) => Ok(value.to_string()),
+    }
+}
+
+/// Re-encrypts a legacy unprefixed AES-GCM payload into the versioned format. Returns `Ok(None)`
+/// when the payload is already versioned or blank.
+pub fn reencrypt_at_rest(
+    payload: &str,
+    db_key: Option<&str>,
+) -> Result<Option<String>, CryptoError> {
+    if !needs_aes_gcm_upgrade(payload) {
+        return Ok(None);
+    }
+    let key = Zeroizing::new(resolve_aes_key(db_key)?);
+    let plaintext = Zeroizing::new(aes_gcm_decrypt(payload, &key)?);
+    aes_gcm_encrypt(&plaintext, &key).map(Some)
+}
+
+/// Encrypts a certificate private key PEM for storage. Already-versioned values are returned
+/// unchanged so repeated saves never double-encrypt.
+pub fn encrypt_private_key_at_rest(pem: &str, db_key: Option<&str>) -> Result<String, CryptoError> {
+    if is_versioned_aes_gcm(pem) {
+        return Ok(pem.to_string());
+    }
+    encrypt_at_rest(pem, db_key)
+}
+
+/// Decrypts a certificate private key PEM stored with the versioned envelope, falling back to the
+/// legacy plaintext PEM format (any non-version payload) for existing deployments.
+pub fn decrypt_private_key_at_rest(
+    stored: &str,
+    db_key: Option<&str>,
+) -> Result<String, CryptoError> {
+    if stored.trim().is_empty() {
+        return Ok(String::new());
+    }
+    if version_prefix(stored).is_some() {
+        let key = Zeroizing::new(resolve_aes_key(db_key)?);
+        return aes_gcm_decrypt(stored, &key);
+    }
+    Ok(stored.to_string())
+}
+
+/// Legacy plaintext certificate private keys should be re-encrypted by the loader when possible.
+pub fn private_key_needs_upgrade(stored: &str) -> bool {
+    !stored.trim().is_empty() && version_prefix(stored).is_none()
 }
 
 pub fn aes_cbc_encrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Vec<u8>, CryptoError> {
@@ -236,6 +450,13 @@ pub fn aes256_cbc_pkcs7_decrypt(
         .map_err(|error| CryptoError::Decryption(error.to_string()))
 }
 
+pub fn hmac_sha1(key: &[u8], value: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    let mut mac = <Hmac<Sha1> as Mac>::new_from_slice(key)
+        .map_err(|error| CryptoError::Key(error.to_string()))?;
+    mac.update(value);
+    Ok(mac.finalize().into_bytes().to_vec())
+}
+
 pub fn sha1(value: &[u8]) -> [u8; 20] {
     Sha1::digest(value).into()
 }
@@ -244,21 +465,25 @@ pub fn sha1_hex(value: &[u8]) -> String {
     encode_hex(&sha1(value))
 }
 
+/// Decrypts a legacy Feishu/Lark AES-256-CBC payload with strict PKCS#7 padding validation.
+/// The key is `SHA-256(secret)` and the payload is base64(16-byte IV || ciphertext).
 pub fn aes_cbc_decrypt_payload(payload: &str, secret: &str) -> Result<String, CryptoError> {
-    let decoded = STANDARD
-        .decode(payload)
-        .map_err(|error| CryptoError::Base64(error.to_string()))?;
+    let decoded = Zeroizing::new(
+        STANDARD
+            .decode(payload)
+            .map_err(|error| CryptoError::Base64(error.to_string()))?,
+    );
     if decoded.len() < CBC_IV_BYTES {
         return Err(CryptoError::CiphertextTooShort);
     }
     let (iv, ciphertext) = decoded.split_at(CBC_IV_BYTES);
-    let key = sha256(secret.as_bytes());
-    let mut plaintext = aes_cbc_decrypt(&key, iv, ciphertext)?;
-    let mut end = plaintext.len();
-    while end > 0 && plaintext[end - 1] <= 0x10 {
-        end -= 1;
+    if ciphertext.is_empty() || ciphertext.len() % 16 != 0 {
+        return Err(CryptoError::Decryption(
+            "invalid AES-CBC ciphertext length".to_string(),
+        ));
     }
-    plaintext.truncate(end);
+    let key = Zeroizing::new(sha256(secret.as_bytes()));
+    let plaintext = Zeroizing::new(aes256_cbc_pkcs7_decrypt(&key[..], iv, ciphertext)?);
     Ok(String::from_utf8_lossy(&plaintext).into_owned())
 }
 
@@ -688,8 +913,133 @@ mod tests {
     fn encrypts_and_decrypts_aes_gcm() {
         let key = generate_aes_key();
         let payload = aes_gcm_encrypt("hello", &key).unwrap();
+        assert!(payload.starts_with(AES_GCM_VERSION_PREFIX));
         assert_ne!(payload, "hello");
         assert_eq!(aes_gcm_decrypt(&payload, &key).unwrap(), "hello");
+    }
+
+    fn legacy_aes_gcm_encrypt(plaintext: &str, base64_key: &str) -> String {
+        let key = aes256_key(base64_key).unwrap();
+        let cipher = Aes256Gcm::new_from_slice(key.as_ref()).unwrap();
+        let iv = random_bytes(GCM_IV_BYTES);
+        let ciphertext = cipher
+            .encrypt(Nonce::from_slice(&iv), plaintext.as_bytes())
+            .unwrap();
+        let mut payload = iv;
+        payload.extend_from_slice(&ciphertext);
+        STANDARD.encode(payload)
+    }
+
+    #[test]
+    fn decrypts_legacy_unversioned_aes_gcm_payloads() {
+        let key = generate_aes_key();
+        let legacy = legacy_aes_gcm_encrypt("legacy-secret", &key);
+        assert!(!legacy.starts_with(AES_GCM_VERSION_PREFIX));
+        assert!(needs_aes_gcm_upgrade(&legacy));
+        assert_eq!(aes_gcm_decrypt(&legacy, &key).unwrap(), "legacy-secret");
+        let upgraded = reencrypt_at_rest(&legacy, Some(&key)).unwrap().unwrap();
+        assert!(upgraded.starts_with(AES_GCM_VERSION_PREFIX));
+        assert_eq!(aes_gcm_decrypt(&upgraded, &key).unwrap(), "legacy-secret");
+        assert!(reencrypt_at_rest(&upgraded, Some(&key)).unwrap().is_none());
+    }
+
+    #[test]
+    fn rejects_unknown_ciphertext_versions_and_wrong_keys() {
+        let key = generate_aes_key();
+        let payload = aes_gcm_encrypt("hello", &key).unwrap();
+        let body = payload.strip_prefix(AES_GCM_VERSION_PREFIX).unwrap();
+        assert!(matches!(
+            aes_gcm_decrypt(&format!("v9:{body}"), &key),
+            Err(CryptoError::UnsupportedVersion)
+        ));
+        assert!(matches!(
+            aes_gcm_decrypt(&payload, &generate_aes_key()),
+            Err(CryptoError::Decryption(_))
+        ));
+    }
+
+    #[test]
+    fn external_master_key_takes_precedence_and_never_falls_back_when_invalid() {
+        let external = generate_aes_key();
+        let database = generate_aes_key();
+        assert_eq!(
+            resolve_aes_key_from(Some(&external), Some(&database)).unwrap(),
+            external
+        );
+        assert_eq!(
+            resolve_aes_key_from(None, Some(&database)).unwrap(),
+            database
+        );
+        assert_eq!(
+            resolve_aes_key_from(Some("  "), Some(&database)).unwrap(),
+            database
+        );
+        assert!(matches!(
+            resolve_aes_key_from(None, None),
+            Err(CryptoError::MasterKeyMissing)
+        ));
+        assert!(matches!(
+            resolve_aes_key_from(Some("not-a-valid-key"), Some(&database)),
+            Err(CryptoError::MasterKeyInvalid)
+        ));
+        assert!(matches!(
+            validate_master_key(&STANDARD.encode([0u8; 16])),
+            Err(CryptoError::MasterKeyInvalid)
+        ));
+        validate_master_key(&external).unwrap();
+    }
+
+    #[test]
+    fn client_secret_envelope_round_trips_hash_and_encrypted_copy() {
+        let key = generate_aes_key();
+        let hash = "{argon2}$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$hash";
+        let encrypted = aes_gcm_encrypt("client-secret", &key).unwrap();
+        let envelope = encode_client_secret_envelope(hash, &encrypted);
+        assert!(is_client_secret_envelope(&envelope));
+        let (parsed_hash, parsed_encrypted) = parse_client_secret_envelope(&envelope).unwrap();
+        assert_eq!(parsed_hash, hash);
+        assert_eq!(
+            aes_gcm_decrypt(parsed_encrypted, &key).unwrap(),
+            "client-secret"
+        );
+        assert!(parse_client_secret_envelope("plain-secret").is_none());
+        assert!(parse_client_secret_envelope("bcs1||x").is_none());
+    }
+
+    #[test]
+    fn encrypts_and_decrypts_at_rest_with_versioned_envelope() {
+        let key = generate_aes_key();
+        let ciphertext = encrypt_at_rest("secret", Some(&key)).unwrap();
+        assert!(ciphertext.starts_with(AES_GCM_VERSION_PREFIX));
+        assert_eq!(decrypt_at_rest(&ciphertext, Some(&key)).unwrap(), "secret");
+        assert!(matches!(
+            decrypt_at_rest(&ciphertext, Some(&generate_aes_key())),
+            Err(CryptoError::Decryption(_))
+        ));
+    }
+
+    #[test]
+    fn encrypts_and_decrypts_private_key_material_with_legacy_fallback() {
+        let key = generate_aes_key();
+        let pem = "-----BEGIN PRIVATE KEY-----\nlegacy\n-----END PRIVATE KEY-----";
+        assert!(private_key_needs_upgrade(pem));
+        assert_eq!(decrypt_private_key_at_rest(pem, Some(&key)).unwrap(), pem);
+        let encrypted = encrypt_private_key_at_rest(pem, Some(&key)).unwrap();
+        assert!(encrypted.starts_with(AES_GCM_VERSION_PREFIX));
+        assert_ne!(encrypted, pem);
+        assert!(!private_key_needs_upgrade(&encrypted));
+        assert_eq!(
+            decrypt_private_key_at_rest(&encrypted, Some(&key)).unwrap(),
+            pem
+        );
+        assert_eq!(
+            encrypt_private_key_at_rest(&encrypted, Some(&key)).unwrap(),
+            encrypted
+        );
+        assert!(matches!(
+            decrypt_private_key_at_rest(&encrypted, Some(&generate_aes_key())),
+            Err(CryptoError::Decryption(_))
+        ));
     }
 
     #[test]
@@ -727,6 +1077,41 @@ mod tests {
             aes_cbc_decrypt_payload(&base64(&payload), secret).unwrap(),
             "hello"
         );
+    }
+
+    #[test]
+    fn rejects_aes_cbc_payloads_with_invalid_pkcs7_padding() {
+        let secret = "feishu-secret";
+        let iv = random_bytes(16);
+        let key = sha256(secret.as_bytes());
+        // Valid ciphertext without PKCS#7 padding: decrypts to garbage padding bytes.
+        let unpadded = b"hello".to_vec();
+        let cipher = Aes256CbcEnc::new_from_slices(&key, &iv).unwrap();
+        let mut block_data = [0u8; 16];
+        block_data[..unpadded.len()].copy_from_slice(&unpadded);
+        let encrypted = cipher.encrypt_padded_vec::<NoPadding>(&block_data);
+        let mut payload = iv.clone();
+        payload.extend_from_slice(&encrypted);
+        assert!(matches!(
+            aes_cbc_decrypt_payload(&base64(&payload), secret),
+            Err(CryptoError::Decryption(_))
+        ));
+        // Encrypting with another key produces invalid padding or a wrong plaintext.
+        let other_key = sha256(b"other-secret");
+        let mut padded = b"hello".to_vec();
+        padded.resize(16, 11);
+        let wrong_encrypted = Aes256CbcEnc::new_from_slices(&other_key, &iv)
+            .unwrap()
+            .encrypt_padded_vec::<NoPadding>(&padded);
+        let mut wrong_payload = iv;
+        wrong_payload.extend_from_slice(&wrong_encrypted);
+        assert!(matches!(
+            aes_cbc_decrypt_payload(&base64(&wrong_payload), secret),
+            Err(CryptoError::Decryption(_))
+        ));
+        // Truncated ciphertext is rejected.
+        let short_payload = base64(&[0u8; 20]);
+        assert!(aes_cbc_decrypt_payload(&short_payload, secret).is_err());
     }
 
     #[test]

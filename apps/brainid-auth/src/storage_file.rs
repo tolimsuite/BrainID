@@ -95,8 +95,20 @@ async fn resolve_storage(state: &StorageHttpState) -> Result<Arc<dyn Storage>, B
     .fetch_optional(&state.pool)
     .await
     .map_err(|_| BrainIdException::new(Messages::get0("error.status.ex900009")))?;
+    let storage_value = value.flatten();
+    let aes_secret = if storage_value
+        .as_deref()
+        .is_some_and(|value| !value.trim().is_empty())
+    {
+        Some(
+            brainid_support::crypto::resolve_aes_key(aes_secret.as_deref())
+                .map_err(|error| BrainIdException::new(error.to_string()))?,
+        )
+    } else {
+        None
+    };
     Ok(storage_from_setting_value(
-        value.flatten().as_deref(),
+        storage_value.as_deref(),
         aes_secret.as_deref(),
     ))
 }

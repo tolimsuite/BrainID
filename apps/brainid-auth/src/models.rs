@@ -5,11 +5,63 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::validation_exception;
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct PrepareForgetPasswordRequest {
     pub recipient: String,
     pub code: String,
+}
+
+impl std::fmt::Debug for PrepareForgetPasswordRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PrepareForgetPasswordRequest")
+            .field("recipient", &self.recipient)
+            .field("code", &(!self.code.is_empty()).then_some("[redacted]"))
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for ForgetPasswordRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ForgetPasswordRequest")
+            .field(
+                "new_password",
+                &(!self.new_password.is_empty()).then_some("[redacted]"),
+            )
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for ResetPasswordRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ResetPasswordRequest")
+            .field(
+                "new_password",
+                &(!self.new_password.is_empty()).then_some("[redacted]"),
+            )
+            .field(
+                "old_password",
+                &(!self.old_password.is_empty()).then_some("[redacted]"),
+            )
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for MfaTotpSetupResult {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MfaTotpSetupResult")
+            .field("bound", &self.bound)
+            .field("secret", &self.secret.as_ref().map(|_| "[redacted]"))
+            .field(
+                "otpauth_uri",
+                &self.otpauth_uri.as_ref().map(|_| "[redacted]"),
+            )
+            .finish()
+    }
 }
 
 impl PrepareForgetPasswordRequest {
@@ -26,7 +78,7 @@ impl PrepareForgetPasswordRequest {
     }
 }
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ForgetPasswordRequest {
     pub new_password: String,
@@ -41,7 +93,7 @@ impl ForgetPasswordRequest {
     }
 }
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ResetPasswordRequest {
     pub new_password: String,
@@ -102,7 +154,7 @@ pub struct MfaChallengeResult {
     pub bind_redirect: bool,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct MfaTotpSetupResult {
     pub bound: bool,
@@ -122,6 +174,33 @@ pub struct LoginStatusResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn secret_bearing_request_models_redact_debug_output() {
+        let prepare = PrepareForgetPasswordRequest {
+            recipient: "user@example.com".to_string(),
+            code: "123456".to_string(),
+        };
+        assert!(!format!("{prepare:?}").contains("123456"));
+        let forget = ForgetPasswordRequest {
+            new_password: "new-secret-password".to_string(),
+        };
+        assert!(!format!("{forget:?}").contains("new-secret-password"));
+        let reset = ResetPasswordRequest {
+            new_password: "brand-new-secret".to_string(),
+            old_password: "old-secret-password".to_string(),
+        };
+        let debug = format!("{reset:?}");
+        assert!(!debug.contains("brand-new-secret"));
+        assert!(!debug.contains("old-secret-password"));
+        let totp = MfaTotpSetupResult {
+            bound: true,
+            secret: Some("TCSECRET".to_string()),
+            otpauth_uri: Some("otpauth://totp/BrainID:alice?secret=TCSECRET".to_string()),
+        };
+        let debug = format!("{totp:?}");
+        assert!(!debug.contains("TCSECRET"));
+    }
 
     #[test]
     fn request_models_use_camel_case_and_validate_required_fields() {

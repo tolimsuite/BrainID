@@ -105,8 +105,9 @@ impl PasswordEncoder for Argon2PasswordEncoder {
         let Ok(parsed) = PasswordHash::new(stripped) else {
             return false;
         };
+        let password_bytes = zeroize::Zeroizing::new(raw_password.as_bytes().to_vec());
         Self::argon2()
-            .verify_password(raw_password.as_bytes(), &parsed)
+            .verify_password(password_bytes.as_ref(), &parsed)
             .is_ok()
     }
 
@@ -114,8 +115,9 @@ impl PasswordEncoder for Argon2PasswordEncoder {
         let salt_bytes = crypto::random_bytes(ARGON2_SALT_LENGTH);
         let salt = SaltString::encode_b64(&salt_bytes)
             .map_err(|_| Self::error("error.uc.userdetail.operation_failed"))?;
+        let password_bytes = zeroize::Zeroizing::new(raw_password.as_bytes().to_vec());
         let hash = Self::argon2()
-            .hash_password(raw_password.as_bytes(), &salt)
+            .hash_password(password_bytes.as_ref(), &salt)
             .map_err(|_| Self::error("error.uc.userdetail.operation_failed"))?;
         Ok(format!("{{argon2}}{hash}"))
     }

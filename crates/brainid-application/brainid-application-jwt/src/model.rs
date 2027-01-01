@@ -1,7 +1,7 @@
 use brainid_communal::enums::app::{JwtBindingType, JwtIdTokenSubjectType};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct JwtProtocolConfig {
     pub app_id: String,
@@ -19,6 +19,26 @@ pub struct JwtProtocolConfig {
     pub id_token_subject_type: Option<JwtIdTokenSubjectType>,
     pub post_logout_redirect_uri: Option<String>,
     pub configured: Option<bool>,
+}
+
+impl std::fmt::Debug for JwtProtocolConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("JwtProtocolConfig")
+            .field("app_id", &self.app_id)
+            .field("app_code", &self.app_code)
+            .field("client_id", &self.client_id)
+            .field(
+                "client_secret",
+                &(!self.client_secret.is_empty()).then_some("[redacted]"),
+            )
+            .field(
+                "jwt_private_key",
+                &self.jwt_private_key.as_ref().map(|_| "[redacted]"),
+            )
+            .field("configured", &self.configured)
+            .finish_non_exhaustive()
+    }
 }
 
 #[cfg(test)]

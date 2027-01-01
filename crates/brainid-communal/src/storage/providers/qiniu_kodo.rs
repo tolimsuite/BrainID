@@ -1,10 +1,9 @@
 use async_trait::async_trait;
 use base64::Engine as _;
+use brainid_support::crypto;
 use brainid_support::i18n::Messages;
 use chrono::Utc;
-use hmac::{Hmac, Mac};
 use serde::Deserialize;
-use sha1::Sha1;
 use uuid::Uuid;
 
 use crate::storage::config::StorageConfig;
@@ -55,10 +54,15 @@ impl QiNiuKodoStorage {
         StorageProviderException::new(Messages::get0("error.communal.storage.qiniu.upload_failed"))
     }
 
+    // Vendor protocol exception (audited as crypto-8): the Qiniu upload token specification
+    // requires HMAC-SHA1 over the URL-safe base64 policy; the scheme is isolated here and routed
+    // through the approved crypto facade.
     fn hmac_sha1(key: &[u8], data: &[u8]) -> Vec<u8> {
-        let mut mac = Hmac::<Sha1>::new_from_slice(key).expect("HMAC accepts keys of any length");
-        mac.update(data);
-        mac.finalize().into_bytes().to_vec()
+        // HMAC accepts keys of any length; an error is impossible and yields an invalid token.
+        let Ok(digest) = crypto::hmac_sha1(key, data) else {
+            return Vec::new();
+        };
+        digest
     }
 
     fn upload_token(access_key: &str, secret_key: &str, bucket: &str, deadline: i64) -> String {

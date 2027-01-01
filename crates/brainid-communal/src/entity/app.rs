@@ -48,7 +48,7 @@ pub struct AppCasConfigEntity {
     pub pgt_time_to_live: Option<Duration>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppCertEntity {
     #[serde(flatten)]
@@ -69,12 +69,28 @@ pub struct AppCertEntity {
     pub using_type: Option<AppCertUsingType>,
 }
 
+impl std::fmt::Debug for AppCertEntity {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AppCertEntity")
+            .field("id", &self.base.id)
+            .field("app_id", &self.app_id)
+            .field("using_type", &self.using_type)
+            .field(
+                "private_key",
+                &self.private_key.as_ref().map(|_| "[redacted]"),
+            )
+            .field("cert", &self.cert.as_ref().map(|_| "[present]"))
+            .finish_non_exhaustive()
+    }
+}
+
 impl AppCertEntity {
     pub const APP_ID_FIELD_NAME: &'static str = "appId";
     pub const USING_TYPE_FIELD_NAME: &'static str = "usingType";
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppEntity {
     #[serde(flatten)]
@@ -95,6 +111,25 @@ pub struct AppEntity {
     pub open_api_scopes: Vec<String>,
     pub open_api_organization_ids: Vec<String>,
     pub groups: Vec<AppGroupAssociationEntity>,
+}
+
+impl std::fmt::Debug for AppEntity {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AppEntity")
+            .field("id", &self.base.id)
+            .field("name", &self.name)
+            .field("code", &self.code)
+            .field("client_id", &self.client_id)
+            .field(
+                "client_secret",
+                &self.client_secret.as_ref().map(|_| "[redacted]"),
+            )
+            .field("protocol", &self.protocol)
+            .field("template", &self.template)
+            .field("enabled", &self.enabled)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

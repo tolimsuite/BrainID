@@ -55,13 +55,9 @@ impl SyncStorage for SettingStorage {
         .fetch_optional(&self.pool)
         .await
         .map_err(|error| BrainIdException::new(error.to_string()))?;
-        let aes_secret: Option<String> = sqlx::query_scalar(
-            "SELECT value_ FROM brainid_setting WHERE name_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY update_time DESC NULLS LAST LIMIT 1",
-        )
-        .bind(brainid_communal::constant::setting_constants::AES_SECRET)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|error| BrainIdException::new(error.to_string()))?;
+        let aes_secret = crate::handlers::db::aes_secret(&self.pool)
+            .await
+            .map_err(|error| BrainIdException::new(error.to_string()))?;
         let storage = brainid_communal::storage::storage_from_setting_value(
             value.flatten().as_deref(),
             aes_secret.as_deref(),

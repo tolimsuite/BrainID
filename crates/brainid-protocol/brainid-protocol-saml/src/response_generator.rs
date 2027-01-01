@@ -12,7 +12,7 @@ use crate::constant::{
     ENCRYPTED_ELEMENT_TYPE, NO_AUTHN_CONTEXT, RSA_OAEP_URI, SAML_ASSERTION_NS, SAML_PROTOCOL_NS,
     STATUS_NO_PASSIVE, STATUS_SUCCESS, XENC_NS,
 };
-use crate::credentials::{decode_private_key, load_certificate_der};
+use crate::credentials::{cached_signing_credentials, load_certificate_der};
 use crate::error::SamlAuthenticationException;
 use crate::message::{SamlAuthnRequest, SamlResponse, format_instant};
 use crate::urls::SamlEndpointUrls;
@@ -123,9 +123,7 @@ impl SamlResponseGenerator {
             .signing_private_key
             .as_deref()
             .ok_or_else(SamlAuthenticationException::invalid_config)?;
-        let certificate_der = load_certificate_der(signing_certificate)
-            .map_err(|_| SamlAuthenticationException::invalid_config())?;
-        let private_key = decode_private_key(signing_private_key)
+        let credentials = cached_signing_credentials(signing_certificate, signing_private_key)
             .map_err(|_| SamlAuthenticationException::invalid_config())?;
         let response_id = format!("_{}", Uuid::new_v4());
         let response_xml = build_status_response(
@@ -139,8 +137,13 @@ impl SamlResponseGenerator {
             &response_id,
             STATUS_NO_PASSIVE,
         );
-        let final_xml = sign_enveloped(&response_xml, &response_id, &certificate_der, &private_key)
-            .map_err(|_| SamlAuthenticationException::response_generation_failed())?;
+        let final_xml = sign_enveloped(
+            &response_xml,
+            &response_id,
+            credentials.certificate_der(),
+            credentials.private_key(),
+        )
+        .map_err(|_| SamlAuthenticationException::response_generation_failed())?;
         Ok(SamlResponse {
             saml_response_base64: STANDARD.encode(final_xml.as_bytes()),
             acs_url: options.acs_url.clone(),
@@ -188,9 +191,7 @@ impl SamlResponseGenerator {
             .signing_private_key
             .as_deref()
             .ok_or_else(SamlAuthenticationException::invalid_config)?;
-        let certificate_der = load_certificate_der(signing_certificate)
-            .map_err(|_| SamlAuthenticationException::invalid_config())?;
-        let private_key = decode_private_key(signing_private_key)
+        let credentials = cached_signing_credentials(signing_certificate, signing_private_key)
             .map_err(|_| SamlAuthenticationException::invalid_config())?;
         let name_id_value = user
             .name_id_value(options.name_id_value_type)
@@ -224,8 +225,8 @@ impl SamlResponseGenerator {
             let signed = sign_enveloped(
                 &assertion_xml,
                 &assertion_id,
-                &certificate_der,
-                &private_key,
+                credentials.certificate_der(),
+                credentials.private_key(),
             )
             .map_err(|_| SamlAuthenticationException::response_generation_failed())?;
             if options.encrypt_assertion {
@@ -251,8 +252,13 @@ impl SamlResponseGenerator {
         let final_xml = if options.sign_assertion {
             response_xml
         } else {
-            sign_enveloped(&response_xml, &response_id, &certificate_der, &private_key)
-                .map_err(|_| SamlAuthenticationException::response_generation_failed())?
+            sign_enveloped(
+                &response_xml,
+                &response_id,
+                credentials.certificate_der(),
+                credentials.private_key(),
+            )
+            .map_err(|_| SamlAuthenticationException::response_generation_failed())?
         };
         Ok(SamlResponse {
             saml_response_base64: STANDARD.encode(final_xml.as_bytes()),

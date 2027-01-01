@@ -65,6 +65,20 @@ fn storage_error(error: impl std::fmt::Display) -> BrainIdException {
     BrainIdException::new(error.to_string())
 }
 
+/// Resolves the effective master AES key: the external `BRAINID_SECURITY_AESMASTERKEY` (or secret
+/// file) wins when configured; otherwise the legacy `security.aes_secret` database row is used.
+/// An invalid external key fails closed instead of silently falling back to the database row.
+pub async fn effective_aes_key(pool: &PgPool) -> Result<Option<String>, BrainIdException> {
+    let db_key = load_setting(pool, SETTING_AES_SECRET)
+        .await?
+        .filter(|value| !value.trim().is_empty());
+    match brainid_support::crypto::external_master_key() {
+        Ok(Some(key)) => Ok(Some(key)),
+        Ok(None) => Ok(db_key),
+        Err(_) => Err(storage_error("master encryption key is invalid")),
+    }
+}
+
 fn core_error(error: CoreError) -> BrainIdException {
     error.into_brain_id_exception()
 }
@@ -825,6 +839,18 @@ impl RedisStringStore for RedisKvStore {
             .await
             .map_err(storage_error)
     }
+
+    async fn set_if_absent(&self, key: &str, value: &str) -> Result<bool, BrainIdException> {
+        let mut redis = self.redis.clone();
+        let stored: Option<String> = redis::cmd("SET")
+            .arg(key)
+            .arg(value)
+            .arg("NX")
+            .query_async(&mut redis)
+            .await
+            .map_err(storage_error)?;
+        Ok(stored.is_some())
+    }
 }
 
 #[derive(Clone)]
@@ -1106,9 +1132,8 @@ impl PgAesCipher {
     }
 
     async fn secret(&self) -> Result<String, BrainIdException> {
-        load_setting(&self.pool, SETTING_AES_SECRET)
+        effective_aes_key(&self.pool)
             .await?
-            .filter(|value| !value.trim().is_empty())
             .ok_or_else(|| storage_error("security.aes_secret is not configured"))
     }
 }
@@ -2055,7 +2080,12 @@ impl crate::identity::IdentityProviderStore for PgIdentityProviderStore {
         .fetch_optional(&self.pool)
         .await
         .map_err(storage_error)?;
-        row.as_ref().map(row_to_provider).transpose()
+        let Some(entity) = row.as_ref().map(row_to_provider).transpose()? else {
+            return Ok(None);
+        };
+        decrypt_provider_entity_config(&self.pool, entity)
+            .await
+            .map(Some)
     }
 
     async fn find_idp_bind(
@@ -2265,8 +2295,37 @@ impl crate::idp_login::IdentityProviderConfigSource for PgIdentityProviderConfig
         .fetch_optional(&self.pool)
         .await
         .map_err(storage_error)?;
-        row.as_ref().map(row_to_provider).transpose()
+        let Some(entity) = row.as_ref().map(row_to_provider).transpose()? else {
+            return Ok(None);
+        };
+        decrypt_provider_entity_config(&self.pool, entity)
+            .await
+            .map(Some)
     }
+}
+
+async fn decrypt_provider_entity_config(
+    pool: &PgPool,
+    mut entity: IdentityProviderEntity,
+) -> Result<IdentityProviderEntity, BrainIdException> {
+    let Some(raw) = entity.config.as_deref() else {
+        return Ok(entity);
+    };
+    let key = effective_aes_key(pool).await?;
+    let parse_error = || storage_error(Messages::get0("error.uc.idp.config_parse_failed"));
+    let mut value: serde_json::Value = serde_json::from_str(raw).map_err(|_| parse_error())?;
+    let Some(object) = value.as_object_mut() else {
+        return Ok(entity);
+    };
+    if let Some(serde_json::Value::String(secret)) = object.get("appSecret").cloned()
+        && !secret.trim().is_empty()
+    {
+        let plain = brainid_support::crypto::decrypt_stored_secret(&secret, key.as_deref())
+            .map_err(|_| parse_error())?;
+        object.insert("appSecret".to_string(), serde_json::Value::String(plain));
+    }
+    entity.config = Some(serde_json::to_string(&value).map_err(|_| parse_error())?);
+    Ok(entity)
 }
 
 #[derive(Clone)]

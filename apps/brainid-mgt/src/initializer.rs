@@ -6,9 +6,10 @@ use brainid_communal::enums::account::OrganizationType;
 use brainid_communal::enums::app::{AppDefaultGroup, AppGroupType};
 use brainid_core::system_config::load_system_config;
 use brainid_support::constant::{DEFAULT_ADMIN_USERNAME, ROOT_NODE, SYSTEM_DEFAULT_USER_NAME};
-use brainid_support::crypto::generate_aes_key;
+use brainid_support::crypto::{self, external_master_key, generate_aes_key};
 use brainid_support::enums::BaseEnum;
 use brainid_support::i18n::Messages;
+use serde_json::Value;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -23,8 +24,27 @@ const AES_SECRET_SETTING: &str = "security.aes_secret";
 const GEOIP_SETTING: &str = "geoip.config";
 const INITIALIZER_LOCK_KEY: i64 = 0x0042_5241_494e_4944;
 
+/// JSON field names that hold credentials in the settings, identity source, identity provider and
+/// webhook documents handled by the online re-encryption maintenance task.
+const SECRET_JSON_FIELDS: &[&str] = &[
+    "secret",
+    "accessKeySecret",
+    "secretKey",
+    "secretAccessKey",
+    "access_key_secret",
+    "secret_key",
+    "secret_access_key",
+    "appSecret",
+    "app_secret",
+    "aesKey",
+    "token",
+    "encryptKey",
+    "verificationToken",
+];
+
 pub async fn initialize(pool: &PgPool) -> Result<(), String> {
     ensure_aes_secret(pool).await?;
+    reencrypt_legacy_secrets(pool).await?;
     ensure_root_organization(pool).await?;
     sync_root_organization_name(pool).await?;
     ensure_geoip_provider(pool).await?;
@@ -34,6 +54,15 @@ pub async fn initialize(pool: &PgPool) -> Result<(), String> {
 }
 
 async fn ensure_aes_secret(pool: &PgPool) -> Result<(), String> {
+    // Validate a configured external master key at startup; a malformed key must fail fast instead
+    // of silently falling back to the legacy database row.
+    match external_master_key() {
+        Ok(Some(_)) => {}
+        Ok(None) => {}
+        Err(_) => {
+            return Err("invalid BRAINID_SECURITY_AESMASTERKEY configuration".to_string());
+        }
+    }
     let mut tx = pool
         .begin()
         .await
@@ -62,6 +91,301 @@ async fn ensure_aes_secret(pool: &PgPool) -> Result<(), String> {
     tx.commit()
         .await
         .map_err(|error| format!("initialize {AES_SECRET_SETTING}: {error}"))
+}
+
+fn upgrade_secret_string(
+    value: &str,
+    db_key: Option<&str>,
+    encrypt_plaintext: bool,
+) -> Result<Option<String>, crypto::CryptoError> {
+    if value.trim().is_empty() || crypto::is_versioned_aes_gcm(value) {
+        return Ok(None);
+    }
+    if crypto::has_aes_gcm_version_prefix(value) {
+        return Err(crypto::CryptoError::UnsupportedVersion);
+    }
+    match crypto::reencrypt_at_rest(value, db_key) {
+        Ok(upgraded) => Ok(upgraded),
+        // Master key configuration problems surface immediately.
+        Err(
+            error @ (crypto::CryptoError::UnsupportedVersion
+            | crypto::CryptoError::MasterKeyInvalid
+            | crypto::CryptoError::MasterKeyMissing
+            | crypto::CryptoError::KeyLength(_)),
+        ) => Err(error),
+        // Any other decrypt/parse failure on an unprefixed value means it is legacy plaintext.
+        Err(_) if encrypt_plaintext => crypto::encrypt_at_rest(value, db_key).map(Some),
+        Err(_) => Ok(None),
+    }
+}
+
+fn upgrade_json_secret_fields(
+    value: &mut Value,
+    db_key: Option<&str>,
+    encrypt_plaintext: bool,
+) -> Result<bool, String> {
+    fn walk(
+        value: &mut Value,
+        db_key: Option<&str>,
+        encrypt_plaintext: bool,
+        changed: &mut bool,
+    ) -> Result<(), String> {
+        match value {
+            Value::Object(map) => {
+                for field in SECRET_JSON_FIELDS {
+                    if let Some(Value::String(secret)) = map.get_mut(*field) {
+                        match upgrade_secret_string(secret, db_key, encrypt_plaintext) {
+                            Ok(Some(upgraded)) => {
+                                *secret = upgraded;
+                                *changed = true;
+                            }
+                            Ok(None) => {}
+                            Err(crypto::CryptoError::UnsupportedVersion) => {
+                                return Err("unsupported ciphertext version".to_string());
+                            }
+                            Err(_) if !encrypt_plaintext => {}
+                            Err(error) => return Err(error.to_string()),
+                        }
+                    }
+                }
+                for child in map.values_mut() {
+                    walk(child, db_key, encrypt_plaintext, changed)?;
+                }
+            }
+            Value::Array(items) => {
+                for item in items {
+                    walk(item, db_key, encrypt_plaintext, changed)?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+    let mut changed = false;
+    walk(value, db_key, encrypt_plaintext, &mut changed)?;
+    Ok(changed)
+}
+
+/// Online maintenance task run at startup: re-encrypts legacy unprefixed ciphertexts (and legacy
+/// plaintext identity source / identity provider secrets) into the versioned envelope and encrypts
+/// legacy plaintext certificate private keys. Failures on individual malformed JSON documents are
+/// skipped without logging secret material.
+async fn reencrypt_legacy_secrets(pool: &PgPool) -> Result<(), String> {
+    let db_key: Option<String> = sqlx::query_scalar(
+        "SELECT value_ FROM brainid_setting WHERE name_ = $1 AND COALESCE(is_deleted, FALSE) = FALSE ORDER BY update_time DESC NULLS LAST LIMIT 1",
+    )
+    .bind(AES_SECRET_SETTING)
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| format!("load {AES_SECRET_SETTING}: {error}"))?;
+    let db_key = db_key.as_deref().filter(|value| !value.trim().is_empty());
+    if crypto::resolve_aes_key(db_key).is_err() {
+        return Ok(());
+    }
+    reencrypt_json_setting_rows(pool, db_key).await?;
+    reencrypt_identity_source_rows(pool, db_key).await?;
+    reencrypt_identity_provider_rows(pool, db_key).await?;
+    reencrypt_app_account_rows(pool, db_key).await?;
+    reencrypt_webhook_secret_rows(pool, db_key).await?;
+    reencrypt_app_cert_rows(pool, db_key).await?;
+    upgrade_client_secret_rows(pool, db_key).await?;
+    Ok(())
+}
+
+/// Upgrades legacy plaintext application client secrets to the Argon2id hash + AES-GCM encrypted
+/// copy envelope so existing deployments stop storing client secrets in plaintext.
+async fn upgrade_client_secret_rows(pool: &PgPool, db_key: Option<&str>) -> Result<(), String> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id_, client_secret FROM brainid_app WHERE client_secret IS NOT NULL AND client_secret <> '' AND client_secret NOT LIKE 'bcs1|%'",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|error| format!("scan application client secrets: {error}"))?;
+    for (id, plain) in rows {
+        if brainid_support::crypto::is_client_secret_envelope(&plain) {
+            continue;
+        }
+        let Ok(hash) = crate::password::Argon2PasswordEncoder.encode(&plain) else {
+            continue;
+        };
+        let Ok(encrypted) = crypto::encrypt_at_rest(&plain, db_key) else {
+            continue;
+        };
+        let envelope = crypto::encode_client_secret_envelope(&hash, &encrypted);
+        let updated = sqlx::query(
+            "UPDATE brainid_app SET client_secret = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1 AND client_secret = $3",
+        )
+        .bind(&id)
+        .bind(&envelope)
+        .bind(&plain)
+        .execute(pool)
+        .await;
+        if let Err(error) = updated {
+            tracing::warn!(
+                %error,
+                "{}",
+                Messages::get0("log.mgt.initializer.client_secret_migration_failed")
+            );
+        }
+    }
+    Ok(())
+}
+
+async fn reencrypt_json_setting_rows(pool: &PgPool, db_key: Option<&str>) -> Result<(), String> {
+    let names = vec![
+        crate::services::setting::MESSAGE_PROVIDER_EMAIL.to_string(),
+        crate::services::setting::MESSAGE_SMS_PROVIDER.to_string(),
+        brainid_core::setting::storage_provider_setting_constants::STORAGE_PROVIDER_KEY.to_string(),
+    ];
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id_, value_ FROM brainid_setting WHERE name_ = ANY($1) AND value_ IS NOT NULL AND value_ <> '' AND COALESCE(is_deleted, FALSE) = FALSE",
+    )
+    .bind(&names)
+    .fetch_all(pool)
+    .await
+    .map_err(|error| format!("scan provider settings: {error}"))?;
+    for (id, raw) in rows {
+        let Ok(mut value) = serde_json::from_str::<Value>(&raw) else {
+            continue;
+        };
+        let Ok(true) = upgrade_json_secret_fields(&mut value, db_key, true) else {
+            continue;
+        };
+        let Ok(updated) = serde_json::to_string(&value) else {
+            continue;
+        };
+        sqlx::query("UPDATE brainid_setting SET value_ = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+            .bind(&id)
+            .bind(&updated)
+            .execute(pool)
+            .await
+            .map_err(|error| format!("update provider setting: {error}"))?;
+    }
+    Ok(())
+}
+
+async fn reencrypt_identity_source_rows(pool: &PgPool, db_key: Option<&str>) -> Result<(), String> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id_, basic_config FROM brainid_identity_source WHERE basic_config IS NOT NULL AND basic_config <> ''",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|error| format!("scan identity sources: {error}"))?;
+    for (id, raw) in rows {
+        let Ok(mut value) = serde_json::from_str::<Value>(&raw) else {
+            continue;
+        };
+        let Ok(true) = upgrade_json_secret_fields(&mut value, db_key, true) else {
+            continue;
+        };
+        let Ok(updated) = serde_json::to_string(&value) else {
+            continue;
+        };
+        sqlx::query("UPDATE brainid_identity_source SET basic_config = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+            .bind(&id)
+            .bind(&updated)
+            .execute(pool)
+            .await
+            .map_err(|error| format!("update identity source: {error}"))?;
+    }
+    Ok(())
+}
+
+async fn reencrypt_identity_provider_rows(
+    pool: &PgPool,
+    db_key: Option<&str>,
+) -> Result<(), String> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id_, config_::text FROM brainid_identity_provider WHERE config_ IS NOT NULL",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|error| format!("scan identity providers: {error}"))?;
+    for (id, raw) in rows {
+        let Ok(mut value) = serde_json::from_str::<Value>(&raw) else {
+            continue;
+        };
+        let Ok(true) = upgrade_json_secret_fields(&mut value, db_key, true) else {
+            continue;
+        };
+        let Ok(updated) = serde_json::to_string(&value) else {
+            continue;
+        };
+        sqlx::query("UPDATE brainid_identity_provider SET config_ = $2::json, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+            .bind(&id)
+            .bind(&updated)
+            .execute(pool)
+            .await
+            .map_err(|error| format!("update identity provider: {error}"))?;
+    }
+    Ok(())
+}
+
+async fn reencrypt_app_account_rows(pool: &PgPool, db_key: Option<&str>) -> Result<(), String> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id_, password_ FROM brainid_app_account WHERE password_ IS NOT NULL AND password_ <> '' AND COALESCE(is_deleted, FALSE) = FALSE",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|error| format!("scan app accounts: {error}"))?;
+    for (id, raw) in rows {
+        let Ok(Some(updated)) = upgrade_secret_string(&raw, db_key, true) else {
+            continue;
+        };
+        sqlx::query("UPDATE brainid_app_account SET password_ = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+            .bind(&id)
+            .bind(&updated)
+            .execute(pool)
+            .await
+            .map_err(|error| format!("update app account: {error}"))?;
+    }
+    Ok(())
+}
+
+async fn reencrypt_webhook_secret_rows(pool: &PgPool, db_key: Option<&str>) -> Result<(), String> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id_, secret_ FROM brainid_open_api_webhook_subscription WHERE secret_ IS NOT NULL AND secret_ <> '' AND COALESCE(is_deleted, FALSE) = FALSE",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|error| format!("scan webhook subscriptions: {error}"))?;
+    for (id, raw) in rows {
+        let Ok(Some(updated)) = upgrade_secret_string(&raw, db_key, true) else {
+            continue;
+        };
+        sqlx::query("UPDATE brainid_open_api_webhook_subscription SET secret_ = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+            .bind(&id)
+            .bind(&updated)
+            .execute(pool)
+            .await
+            .map_err(|error| format!("update webhook subscription: {error}"))?;
+    }
+    Ok(())
+}
+
+async fn reencrypt_app_cert_rows(pool: &PgPool, db_key: Option<&str>) -> Result<(), String> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id_, private_key FROM brainid_app_cert WHERE private_key IS NOT NULL AND private_key <> '' AND COALESCE(is_deleted, FALSE) = FALSE",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|error| format!("scan application certificates: {error}"))?;
+    for (id, raw) in rows {
+        if !crypto::private_key_needs_upgrade(&raw) {
+            continue;
+        }
+        let Ok(updated) = crypto::encrypt_at_rest(&raw, db_key) else {
+            continue;
+        };
+        sqlx::query("UPDATE brainid_app_cert SET private_key = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1 AND private_key = $3")
+            .bind(&id)
+            .bind(&updated)
+            .bind(&raw)
+            .execute(pool)
+            .await
+            .map_err(|error| format!("update application certificate: {error}"))?;
+    }
+    Ok(())
 }
 
 async fn ensure_root_organization(pool: &PgPool) -> Result<(), String> {
@@ -455,5 +779,46 @@ mod tests {
     fn only_the_instance_that_inserted_the_initial_administrator_writes_the_password() {
         assert!(admin_insert_won(1));
         assert!(!admin_insert_won(0));
+    }
+
+    #[test]
+    fn reencrypts_legacy_and_plaintext_json_secrets_and_skips_versioned_values() {
+        let key = crypto::generate_aes_key();
+        let versioned = crypto::aes_gcm_encrypt("legacy-secret", &key).unwrap();
+        let legacy_cipher = versioned
+            .strip_prefix(crypto::AES_GCM_VERSION_PREFIX)
+            .unwrap()
+            .to_string();
+        let mut document = serde_json::json!({
+            "secret": legacy_cipher,
+            "config": {"secretKey": "plain-secret", "bucket": "b"},
+        });
+        assert!(upgrade_json_secret_fields(&mut document, Some(&key), true).unwrap());
+        let upgraded = document["secret"].as_str().unwrap();
+        assert!(crypto::is_versioned_aes_gcm(upgraded));
+        assert_eq!(
+            crypto::aes_gcm_decrypt(upgraded, &key).unwrap(),
+            "legacy-secret"
+        );
+        let nested = document["config"]["secretKey"].as_str().unwrap();
+        assert!(crypto::is_versioned_aes_gcm(nested));
+        assert_eq!(
+            crypto::aes_gcm_decrypt(nested, &key).unwrap(),
+            "plain-secret"
+        );
+        assert_eq!(document["config"]["bucket"], "b");
+        // Already versioned documents are left untouched.
+        assert!(!upgrade_json_secret_fields(&mut document, Some(&key), true).unwrap());
+        // Non-encrypting mode tolerates legacy plaintext.
+        let mut plaintext = serde_json::json!({"secret": "plain"});
+        assert!(!upgrade_json_secret_fields(&mut plaintext, Some(&key), false).unwrap());
+        assert_eq!(plaintext["secret"], "plain");
+    }
+
+    #[test]
+    fn reencryption_rejects_unknown_ciphertext_versions() {
+        let key = crypto::generate_aes_key();
+        let mut document = serde_json::json!({"secret": "v9:abc"});
+        assert!(upgrade_json_secret_fields(&mut document, Some(&key), true).is_err());
     }
 }

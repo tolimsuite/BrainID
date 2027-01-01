@@ -85,7 +85,7 @@ pub async fn load_jwt_config(
     }
     let app_id: String = row.try_get("id_")?;
     let cert = sqlx::query(
-        "SELECT private_key, public_key FROM brainid_app_cert WHERE app_id = $1 AND using_type = 'jwt_encrypt' AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
+        "SELECT id_, private_key, public_key FROM brainid_app_cert WHERE app_id = $1 AND using_type = 'jwt_encrypt' AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
     )
     .bind(&app_id)
     .fetch_optional(pool)
@@ -93,6 +93,14 @@ pub async fn load_jwt_config(
     let Some(cert) = cert else {
         return Err(ApiError::from(app_cert_not_exist_exception()));
     };
+    let cert_id: Option<String> = cert.try_get("id_")?;
+    let stored_private_key: Option<String> = cert.try_get("private_key")?;
+    let jwt_private_key = crate::saml_hosting::decrypt_cert_private_key(
+        pool,
+        cert_id.as_deref().unwrap_or_default(),
+        stored_private_key.as_deref().unwrap_or_default(),
+    )
+    .await?;
     let target_link_url: Option<String> = row.try_get("target_link_url")?;
     let post_logout_redirect_uri: Option<String> = row.try_get("post_logout_redirect_uri")?;
     let post_logout_redirect_uri = post_logout_redirect_uri
@@ -124,7 +132,7 @@ pub async fn load_jwt_config(
             row.try_get::<Option<i64>, _>("id_token_time_to_live")?,
         ),
         jwt_public_key: cert.try_get("public_key")?,
-        jwt_private_key: cert.try_get("private_key")?,
+        jwt_private_key: Some(jwt_private_key),
         id_token_subject_type: subject_type.as_deref().and_then(parse_jwt_subject_type),
         post_logout_redirect_uri,
         configured: row.try_get("is_configured")?,

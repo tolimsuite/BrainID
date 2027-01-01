@@ -63,10 +63,12 @@ fn is_six_digits(code: &str) -> bool {
 
 fn generate_code(key: &[u8], step: i64) -> String {
     let counter = step.to_be_bytes();
-    let digest = crypto::hmac_sha256(key, &counter).unwrap_or_default();
-    if digest.len() < 20 {
-        return String::new();
-    }
+    // HMAC accepts any key length, so this branch is only defensive; never silently substitute a
+    // zeroed/empty digest for a failed computation.
+    let digest = match crypto::hmac_sha256(key, &counter) {
+        Ok(digest) if digest.len() >= 20 => digest,
+        _ => return String::new(),
+    };
     let offset = (digest[digest.len() - 1] & 0x0f) as usize;
     let binary = (((digest[offset] & 0x7f) as u32) << 24)
         | ((digest[offset + 1] as u32) << 16)

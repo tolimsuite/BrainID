@@ -169,11 +169,21 @@ impl AppAccountStore for PostgresAppAccountStore {
         )
         .fetch_optional(&self.pool)
         .await?;
-        value.map(|(value,)| value).ok_or_else(|| {
-            ApiError::Internal(Box::new(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                "security.aes_secret setting is missing",
-            )))
-        })
+        let db_value = value
+            .map(|(value,)| value)
+            .filter(|value| !value.trim().is_empty());
+        match brainid_support::crypto::external_master_key() {
+            Ok(Some(key)) => Ok(key),
+            Ok(None) => db_value.ok_or_else(|| {
+                ApiError::Internal(Box::new(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "security.aes_secret setting is missing",
+                )))
+            }),
+            Err(_) => Err(ApiError::Internal(Box::new(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "master encryption key is invalid",
+            )))),
+        }
     }
 }

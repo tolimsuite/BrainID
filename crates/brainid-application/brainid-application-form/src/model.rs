@@ -2,7 +2,7 @@ use brainid_communal::entity::app::OtherField;
 use brainid_communal::enums::app::{FormEncryptType, FormSubmitType};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct FormProtocolConfig {
     pub app_id: String,
@@ -21,6 +21,31 @@ pub struct FormProtocolConfig {
     pub submit_type: Option<FormSubmitType>,
     pub other_field: Vec<OtherField>,
     pub configured: Option<bool>,
+}
+
+impl std::fmt::Debug for FormProtocolConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FormProtocolConfig")
+            .field("app_id", &self.app_id)
+            .field("app_code", &self.app_code)
+            .field("client_id", &self.client_id)
+            .field(
+                "client_secret",
+                &(!self.client_secret.is_empty()).then_some("[redacted]"),
+            )
+            .field("login_url", &self.login_url)
+            .field(
+                "password_encrypt_key",
+                &self.password_encrypt_key.as_ref().map(|_| "[redacted]"),
+            )
+            .field(
+                "username_encrypt_key",
+                &self.username_encrypt_key.as_ref().map(|_| "[redacted]"),
+            )
+            .field("configured", &self.configured)
+            .finish_non_exhaustive()
+    }
 }
 
 impl FormProtocolConfig {

@@ -996,35 +996,15 @@ fn resolve_auth_public_base_url(server: &ServerProperties) -> String {
     configured.trim_end_matches('/').to_string()
 }
 
-async fn jwks(State(mut state): State<AppState>) -> Response {
-    let stored: Result<Option<String>, _> = redis::cmd("GET")
-        .arg("brainid:brainid:oidc:internal:jwk")
-        .query_async(&mut state.redis)
-        .await;
-    let value = match stored {
-        Ok(Some(value)) => value,
-        Ok(None) => {
-            return (StatusCode::INTERNAL_SERVER_ERROR, "oidc jwk missing").into_response();
-        }
+async fn jwks(State(state): State<AppState>) -> Response {
+    let keys = match state.oidc.jwk_source.public_jwks().await {
+        Ok(keys) => keys,
         Err(error) => {
-            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.jwks.redis_read_failed"));
+            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.jwks.parse_failed"));
             return (StatusCode::INTERNAL_SERVER_ERROR, "jwks unavailable").into_response();
         }
     };
-    let jwk: serde_json::Value = match serde_json::from_str(&value) {
-        Ok(jwk) => jwk,
-        Err(error) => {
-            tracing::error!(%error, "{}", brainid_support::i18n::Messages::get0("log.auth.jwks.parse_failed"));
-            return (StatusCode::INTERNAL_SERVER_ERROR, "invalid jwk").into_response();
-        }
-    };
-    let public = serde_json::json!({
-        "kty": jwk.get("kty"),
-        "e": jwk.get("e"),
-        "kid": jwk.get("kid"),
-        "n": jwk.get("n"),
-    });
-    let document = serde_json::json!({ "keys": [public] });
+    let document = serde_json::json!({ "keys": keys });
     let mut response = web::json_response(&document);
     response.headers_mut().insert(
         axum::http::header::CONTENT_TYPE,
@@ -2505,10 +2485,13 @@ async fn build_state() -> AppState {
         brainid_auth::oidc_bdtoken::wrap_consent_service(Arc::new(
             RedisAuthorizationConsentService::new(prefixed_store.clone()),
         ));
-    let jwk_source = Arc::new(InternalJwkSource::new(
-        Arc::new(RedisKvStore::new(redis.clone())),
-        DEFAULT_CACHE_PREFIX,
-    ));
+    let jwk_source = Arc::new(
+        InternalJwkSource::new(
+            Arc::new(RedisKvStore::new(redis.clone())),
+            DEFAULT_CACHE_PREFIX,
+        )
+        .with_pool(pool.clone()),
+    );
     let session_index = Arc::new(SessionAuthorizationIndex::new(
         Arc::new(RedisSessionIndex::new(redis.clone())),
         DEFAULT_CACHE_PREFIX,
@@ -3825,10 +3808,10 @@ mod mfa_regression_tests {
         let oidc = OidcState {
             auth_login_url: "https://auth.example.com/login".into(),
             issuer: "https://auth.example.com".into(),
-            jwk_source: Arc::new(InternalJwkSource::new(
-                Arc::new(RedisKvStore::new(redis.clone())),
-                CACHE_PREFIX,
-            )),
+            jwk_source: Arc::new(
+                InternalJwkSource::new(Arc::new(RedisKvStore::new(redis.clone())), CACHE_PREFIX)
+                    .with_pool(pool.clone()),
+            ),
             clients: Arc::new(InMemoryRegisteredClientRepository::new()),
             authorizations: Arc::new(InMemoryAuthorizationService::new()),
             consents: Arc::new(InMemoryAuthorizationConsentService::new()),

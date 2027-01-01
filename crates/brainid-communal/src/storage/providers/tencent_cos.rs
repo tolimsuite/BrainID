@@ -1,8 +1,7 @@
 use async_trait::async_trait;
+use brainid_support::crypto;
 use brainid_support::i18n::Messages;
 use chrono::{DateTime, Utc};
-use hmac::{Hmac, Mac};
-use sha1::{Digest as _, Sha1};
 use url::Url;
 
 use crate::storage::config::StorageConfig;
@@ -75,20 +74,14 @@ impl TencentCosStorage {
     }
 
     fn hmac_sha1_hex(key: &[u8], data: &[u8]) -> String {
-        let mut mac = Hmac::<Sha1>::new_from_slice(key).expect("HMAC accepts keys of any length");
-        mac.update(data);
-        mac.finalize()
-            .into_bytes()
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
+        match crypto::hmac_sha1(key, data) {
+            Ok(digest) => crypto::encode_hex(&digest),
+            Err(_) => String::new(),
+        }
     }
 
     fn sha1_hex(data: &[u8]) -> String {
-        Sha1::digest(data)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
+        crypto::sha1_hex(data)
     }
 
     fn key_time(now: DateTime<Utc>) -> String {
@@ -99,6 +92,10 @@ impl TencentCosStorage {
         )
     }
 
+    // Vendor protocol exception (audited as crypto-8): Tencent COS prescribes the
+    // `q-sign-algorithm=sha1` HMAC-SHA1 signing scheme; it is isolated here and routed through the
+    // approved crypto facade, and must not be replaced with another algorithm without a COS
+    // protocol revision.
     fn signature(secret_key: &str, key_time: &str, http_string: &str) -> String {
         let sign_key = Self::hmac_sha1_hex(secret_key.as_bytes(), key_time.as_bytes());
         let string_to_sign = format!(
@@ -215,7 +212,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use hmac::{Hmac, Mac};
-    use sha1::Sha1;
+    use sha1::{Digest as _, Sha1};
 
     use super::*;
     use crate::message::sms::test_server::spawn_http_server;
