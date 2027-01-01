@@ -1,7 +1,8 @@
 # Authentication and Session Rules
 
 These rules apply whenever code touches authentication, sessions, tokens, permissions, or SSO
-flows.
+flows. Authentication Center behavior, admin RBAC, password policies, positions and identity-data
+rules live in `.agents/rules/authentication-center.md`.
 
 ## Framework Ownership
 

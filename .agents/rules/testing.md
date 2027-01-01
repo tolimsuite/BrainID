@@ -46,14 +46,28 @@ These rules apply to all test changes.
   suite.
 - Rust/server changes: `bash scripts/verify-all.sh` (includes formatting, Clippy, workspace tests,
   deploy/config regression tests, and the auth HTTP contract smoke test, which needs local
-  PostgreSQL and Redis). Web changes: commands from `web/`, including `bun run version:check`,
-  `bun run build:api-client`, `bun run typecheck`, and `bun run test`. Platform SDK changes:
+  PostgreSQL and Redis). `cargo build --workspace` builds every crate and application; all four
+  services apply pending migrations at startup through `brainid_core::migrations`, and
+  `bash scripts/bootstrap-db.sh` is only an optional pre-provisioning path on a fresh PostgreSQL
+  instance. Web changes: commands from `web/`, including `bun run version:check`,
+  `bun run build:api-client`, `bun run typecheck`, and `bun run test`.
+  `cargo run --locked -p openapi-client-check` verifies the checked-in `@brainid/api-client`
+  covers every OpenAPI operation and base path. Platform SDK changes:
   `bash platform/verify.sh` (Python `unittest`, Java Gradle tests, Rust `cargo test
-  --all-features`); SDK suites are not part of `bash scripts/verify-all.sh`.
+  --all-features`); individual commands are `python3 -m unittest discover -s tests` in
+  `platform/oapi-sdk-python`, `./gradlew test` in `platform/oapi-sdk-java`, and
+  `cargo test --all-features` in `platform/oapi-sdk-rust`. SDK suites are not part of
+  `bash scripts/verify-all.sh` or CI.
 - Changes to `platform/SDK_CONTRACT.md` or `platform/contract-fixtures/` require conformance
   updates in all three SDK languages together; do not make one SDK pass by diverging from the
   shared contract.
 - Report any test that could not run and why. Never present an unexecuted test as passing.
+
+## Real-Flow Verification
+
+- Behavior changes additionally require the real main-flow verification in
+  `.agents/rules/real-flow-testing.md` (and the `tolim-real-flow-testing` skill); unit tests alone
+  never complete a behavior change.
 
 ## Task Completion
 

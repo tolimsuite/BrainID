@@ -466,10 +466,12 @@ class DocumentationTest(unittest.TestCase):
 
     def test_agents_and_release_rule_document_hardening(self):
         agents = read("AGENTS.md")
-        self.assertIn("nginx", agents)
-        self.assertIn("www-data", agents)
-        self.assertIn("read-only", agents)
-        self.assertIn("*_FILE", agents)
+        self.assertIn(".agents/rules/deployment.md", agents)
+        deployment = read(".agents/rules/deployment.md")
+        self.assertIn("nginx", deployment)
+        self.assertIn("www-data", deployment)
+        self.assertIn("read-only", deployment)
+        self.assertIn("*_FILE", deployment)
         self.assertIn("release-sign.sh", read(".agents/rules/release.md"))
 
 

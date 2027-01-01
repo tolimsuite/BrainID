@@ -8,7 +8,7 @@ metadata:
 
 Investigate before you fix. Always find the root cause of a problem before attempting a change, then prove the cause with a failing test and verify the fix against the repository's documented checks.
 
-**Repository rules:** This repository's `AGENTS.md` and `.agents/rules/` take precedence over this skill. Run the repository's documented verification commands from `AGENTS.md` (`bash scripts/verify-all.sh`, plus the web checks it lists for web changes). Temporary diagnostic logging must follow `.agents/rules/logging.md` and `.agents/rules/security.md`, and must be removed once the cause is found.
+**Repository rules:** This repository's `AGENTS.md` and `.agents/rules/` take precedence over this skill. Run the repository's documented verification commands from `.agents/rules/testing.md` (`bash scripts/verify-all.sh`, plus the web checks it lists for web changes). Temporary diagnostic logging must follow `.agents/rules/logging.md` and `.agents/rules/security.md`, and must be removed once the cause is found. Before editing code, write and show the first-principles analysis required by `.agents/rules/first-principles.md` (`tolim-first-principles`): problem, ideal contract, earliest divergence and decision — the root-cause investigation here supplies the divergence evidence.
 
 ## Overview
 
@@ -287,5 +287,5 @@ These techniques are part of systematic debugging and available in this director
 - Test one hypothesis and make one change at a time; do not bundle fixes or refactors.
 - Have a failing test case before implementing the fix.
 - If 3 or more fixes fail, stop and question the architecture with your human partner before attempting another fix.
-- Do not skip the repository's documented verification; follow `AGENTS.md` (`bash scripts/verify-all.sh`, plus the web checks it lists for web changes) and use the `tolim-verification-before-completion` skill before claiming success.
+- Do not skip the repository's documented verification; follow `.agents/rules/testing.md` (`bash scripts/verify-all.sh`, plus the web checks it lists for web changes) and use the `tolim-verification-before-completion` skill before claiming success.
 - Remove temporary diagnostic logging once the cause is found, following `.agents/rules/logging.md` and `.agents/rules/security.md`.

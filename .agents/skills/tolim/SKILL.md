@@ -15,7 +15,7 @@ Use the reference or workflow skill that matches the request.
 
 - `AGENTS.md` and `.agents/rules/` are the source of truth for every workflow. A skill never overrides them.
 - `openspec/` holds the shared specifications and changes. Use the `openspec` skill family for spec-driven work: explore, propose, apply, verify, sync, or archive a change.
-- `tolim-*` skills cover the engineering work around that: lifecycle planning, conservative code edits, debugging, design and architecture guidance, review, verification, and committing.
+- `tolim-*` skills cover the engineering work around that: lifecycle planning, first-principles design, layered decoupling, conservative code edits, debugging, real-flow testing, independent clean-room review, visual review, verification, version release asks, and committing.
 - Skills live in `.agents/skills/tolim-*/SKILL.md`; `.claude/skills/tolim` and `.claude/skills/tolim-*` link to them.
 
 **Project check:** Before choosing a workflow or answering a repository question, read `AGENTS.md` and the `.agents/rules/*.md` files that apply to the request. For work on an OpenSpec change, follow the `openspec` skill's project check before acting.
@@ -29,10 +29,16 @@ When the user asks for work, find the row that matches, then use that skill and 
 | explore requirements or run the full software development lifecycle | `tolim-devflow` |
 | write an implementation plan from a spec or requirements before touching code | `tolim-writing-plans` |
 | change existing code with minimal, conservative edits | `tolim-conservative-code-edits` |
+| re-analyze a problem from first principles before patching or redesigning | `tolim-first-principles` |
+| map layer owners and input/output contracts after a major change | `tolim-architecture-decoupling` |
+| exercise the real main flow end to end after a change | `tolim-real-flow-testing` |
+| review a frontend version visually with screenshots and five fresh review rounds | `tolim-frontend-visual-review` |
+| run a clean-room independent review of a finalized vulnerability check, security review, or security or other high-risk plan | `tolim-independent-review` |
 | investigate a bug, test failure, or unexpected behavior | `tolim-systematic-debugging` |
 | apply clean code, SOLID, or clean architecture guidance | `tolim-uncle-bob` |
 | review changes, run a pre-commit quality gate, or review since a fixed point | `tolim-review` |
 | verify work before claiming it is complete or passing | `tolim-verification-before-completion` |
+| ask whether to release after a change and compute the next hybrid version number | `tolim-version-release` |
 | commit changes the user explicitly asked to commit | `tolim-commit` |
 | improve UI/frontend design quality or audit a component | `tolim-frontend-design-pro` |
 | generate or modify architecture diagrams, flowcharts, or mind maps | `tolim-interactive-architecture-diagram` |

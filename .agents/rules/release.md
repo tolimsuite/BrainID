@@ -2,17 +2,25 @@
 
 ## Version and SDK packages
 
-- `VERSIONS` is the single source of truth for the application version. The official platform SDK
-  packages under `platform/` carry independent distribution versions in their own manifests
-  (`platform/oapi-sdk-python/pyproject.toml`, `platform/oapi-sdk-java/build.gradle`,
-  `platform/oapi-sdk-rust/Cargo.toml` and `Cargo.lock`); update them together with `VERSIONS`
-  when releasing, and run `bash platform/verify.sh` after the version update. `bun run
-  version:sync` does not modify SDK manifests.
+- `VERSIONS` is the single source of truth for the application version and follows the hybrid
+  format defined in `.agents/rules/versioning.md` (once the tooling migration described there
+  lands); the root `Cargo.toml`
+  `[workspace.package].version` mirrors it, and the Dockerfile, the CI workflows and the OpenAPI
+  document name derive from it. Do not hardcode the application version elsewhere; after changing
+  it, update the Cargo workspace version and run `bun run version:sync` from `web/`. The official
+  platform SDK packages under `platform/` carry independent distribution versions in their own
+  manifests (`platform/oapi-sdk-python/pyproject.toml`, `platform/oapi-sdk-java/build.gradle`,
+  `platform/oapi-sdk-rust/Cargo.toml` and `Cargo.lock`); keep those versions aligned with
+  `VERSIONS` when changing the application version, but `bun run version:sync` does not update
+  them.
 - Before tagging, move `[Unreleased]` changelog entries into the new `[<version>]` section in
   both changelog files; release notes are rendered from those versioned sections.
 
 ## Release workflow
 
+- Changing the version in `VERSIONS` on `main`, pushing a matching `v<version>` tag, or running
+  `.github/workflows/release.yml` manually triggers the release workflow; its release notes are
+  rendered from the versioned sections of `CHANGELOG.zh.md` and `CHANGELOG.md`.
 - `.github/workflows/release.yml` only creates the versioned GitHub release/tag from
   `VERSIONS` and sends the Feishu release notification. Keep the workflow limited to that.
 - Release jobs must follow least privilege: `verify-ci` waits for a successful `CI` run on the
@@ -110,3 +118,36 @@
 - Keep temporary local build-only changes out of the release commit. The committed Dockerfile must
   support cross-compiling both directions so the release can be built locally from this arm64
   workstation.
+
+## CI workflows
+
+- `.github/workflows/ci.yml` has `rust`, `vendor-bd-token`, `web`, `supply-chain`,
+  `dependency-review`, `security`, and `e2e` jobs. All third-party actions are pinned to full
+  commit SHAs and maintained by Dependabot.
+- `rust` runs `cargo fmt --all --check` with the pinned 1.101.0 toolchain,
+  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`,
+  `cargo run --locked -p openapi-client-check`, then `bash scripts/bootstrap-db.sh` against
+  PostgreSQL, then `BRAINID_HTTP_SMOKE=1 cargo test -p brainid-auth --test http_contract`.
+- `vendor-bd-token` runs `cargo clippy` and `cargo test` with
+  `--manifest-path vendor/bd-token/Cargo.toml --locked`; keep vendor as an independent workspace
+  (never add it to the root workspace).
+- `web` runs `bun audit --registry https://registry.npmjs.org --production --audit-level=high
+  --ignore=GHSA-x8j4-g9rr-8j87`, `bun run version:check`, `bun run build:api-client`,
+  `bun run typecheck`, and `bun run test`.
+- `supply-chain` runs `cargo audit` (via `rustsec/audit-check`) and
+  `cargo deny check advisories licenses sources` using `deny.toml`; accepted advisories and
+  severity policy are documented in `.github/security/README.md`.
+- `dependency-review` blocks new high/critical vulnerable dependencies on pull requests.
+- `e2e` bootstraps the database, builds the Rust image with `BRAINID_REVISION` and
+  `SOURCE_DATE_EPOCH`, scans it with Trivy (`HIGH`/`CRITICAL` fixed vulnerabilities block,
+  CycloneDX SBOM artifact), starts the hardened compose stack, and runs the Playwright smoke
+  suite.
+- `security` runs Semgrep (`p/default` plus `.github/security/semgrep-rules`, `WARNING` and
+  `ERROR` findings new versus the base commit; full JSON report artifact), Trivy filesystem
+  scans (`HIGH`/`CRITICAL` block, `MEDIUM` reported and tracked by policy, CycloneDX SBOM), and
+  gitleaks in full-history `git` mode with the commit-qualified `.gitleaksignore` baseline
+  (`.gitleaks.toml` must keep `[extend] useDefault = true` and the `env-secret-literal` rule;
+  never path-allowlist deployment files or real secret values). A gitleaks positive control on
+  commit `7372248d` with `--gitleaks-ignore-path=/dev/null` must still detect the leaked
+  `deploy/docker-compose-1panel.yml` credentials. Scanner images are pinned by tag and multi-arch
+  digest in `.github/security/docker-compose.yml` and updated by Dependabot.

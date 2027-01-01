@@ -1,7 +1,8 @@
 # Security Rules
 
 Security is a product concern. These rules apply to every change, with extra scrutiny on code
-that handles identity, sessions, tokens, secrets, or authorization decisions.
+that handles identity, sessions, tokens, secrets, or authorization decisions. Admin RBAC and
+Authentication Center security behavior are detailed in `.agents/rules/authentication-center.md`.
 
 ## Baseline
 
@@ -73,3 +74,8 @@ that handles identity, sessions, tokens, secrets, or authorization decisions.
 - For every change, ask what an attacker controls and what the worst-case consequence is.
 - Confirm new endpoints, jobs, and internal calls run under an explicit authorization decision.
 - Confirm no secret, token, or personal data reaches logs or error responses.
+- For vulnerability checks, security reviews and finalized security or other high-risk plans,
+  dispatch fresh independent subagents with cleared context and only the artifact, original
+  requirements/acceptance criteria, applicable code evidence and standards per
+  `.agents/rules/independent-review.md` (`tolim-independent-review`); self-review in the original
+  window does not count.
