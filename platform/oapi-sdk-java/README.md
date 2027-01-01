@@ -10,7 +10,7 @@
 - **无状态 JWT 防护**：Bearer 校验支持本地验签 + `sid`/`sub`/`jti` 吊销检查，可选强制 introspection
 - **可选 RabbitMQ 退出通知消费者**（`brainid.events` / `brainid.logout.notification`）
 - **Open API 客户端**：应用 token 获取/缓存/401 自动刷新/自省/吊销/轮换 + 通用鉴权请求
-- **框架适配**：JDK `HttpServer`、Jakarta Servlet 6、Spring Boot 3.5 自动配置
+- **框架适配**：JDK `HttpServer`、Jakarta Servlet 6、Spring Boot 4.2 自动配置
 
 坐标：group `cn.tolim.brainid`，artifact `oapi-sdk-java`，version `1.0.1+R2027.1`。根包名：`cn.tolim.brainid.oapi.sdk`。
 
@@ -89,9 +89,9 @@ gradle test
 | 依赖 | 作用域 | 说明 |
 | --- | --- | --- |
 | 无（纯 JDK） | 核心 | HTTP 使用 `java.net.http.HttpClient`，验签/XML DSig/C14N/加密使用 `java.security`/`javax.crypto`/`javax.xml`，JSON 为内置最小实现 |
-| `com.rabbitmq:amqp-client:5.21.0` | `implementation` | 仅 RabbitMQ 消费者使用 |
+| `com.rabbitmq:amqp-client:5.39.0` | `implementation` | 仅 RabbitMQ 消费者使用 |
 | `jakarta.servlet:jakarta.servlet-api:6.0.0` | `compileOnly` | `ServletFilter` 适配 |
-| `org.springframework.boot:spring-boot` / `spring-boot-autoconfigure:3.5.16` | `compileOnly` | Spring Boot 自动配置适配 |
+| `org.springframework.boot:spring-boot` / `spring-boot-autoconfigure:4.2.1` | `compileOnly` | Spring Boot 自动配置适配 |
 | `org.junit.jupiter:junit-jupiter:5.11.4` | `testImplementation` | 单元测试 |
 
 ## 配置项
@@ -358,7 +358,7 @@ ServletFilter filter = new ServletFilter(auth, List.of("/app", "/admin"));
 - 可选 `protectedPrefixes` 未认证访问返回 `401 {"error":"unauthorized"}`
 - 正确读取 POST 回调表单 body（form-urlencoded）与退出通知 body
 
-### Spring Boot 3.5 自动配置
+### Spring Boot 4.2 自动配置
 
 ```yaml
 brainid:
