@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+    <property name="brainid_table_prefix" value="brainid_"/>
+    <changeSet author="BrainID" id="1.13.1-soft-delete-partial-unique-indexes">
+        <sql>UPDATE ${brainid_table_prefix}user_idp_bind target SET is_deleted = TRUE, update_time = CURRENT_TIMESTAMP FROM (SELECT id_ FROM (SELECT id_, ROW_NUMBER() OVER (PARTITION BY user_id, third_party_user_id ORDER BY (is_deleted IS NULL), update_time DESC NULLS LAST, create_time DESC NULLS LAST, id_) AS position FROM ${brainid_table_prefix}user_idp_bind WHERE is_deleted IS NOT TRUE AND user_id IS NOT NULL AND third_party_user_id IS NOT NULL) ranked WHERE position > 1) duplicates WHERE target.id_ = duplicates.id_</sql>
+        <sql>UPDATE ${brainid_table_prefix}app_access_policy target SET is_deleted = TRUE, update_time = CURRENT_TIMESTAMP FROM (SELECT id_ FROM (SELECT id_, ROW_NUMBER() OVER (PARTITION BY app_id, subject_id ORDER BY (is_deleted IS NULL), update_time DESC NULLS LAST, create_time DESC NULLS LAST, id_) AS position FROM ${brainid_table_prefix}app_access_policy WHERE is_deleted IS NOT TRUE AND app_id IS NOT NULL AND subject_id IS NOT NULL) ranked WHERE position > 1) duplicates WHERE target.id_ = duplicates.id_</sql>
+        <sql>UPDATE ${brainid_table_prefix}organization target SET is_deleted = TRUE, update_time = CURRENT_TIMESTAMP FROM (SELECT id_ FROM (SELECT id_, ROW_NUMBER() OVER (PARTITION BY code_ ORDER BY (is_deleted IS NULL), update_time DESC NULLS LAST, create_time DESC NULLS LAST, id_) AS position FROM ${brainid_table_prefix}organization WHERE is_deleted IS NOT TRUE) ranked WHERE position > 1) duplicates WHERE target.id_ = duplicates.id_</sql>
+        <sql>UPDATE ${brainid_table_prefix}user_idp_bind SET is_deleted = FALSE WHERE is_deleted IS NULL</sql>
+        <sql>UPDATE ${brainid_table_prefix}app_access_policy SET is_deleted = FALSE WHERE is_deleted IS NULL</sql>
+        <sql>UPDATE ${brainid_table_prefix}organization SET is_deleted = FALSE WHERE is_deleted IS NULL</sql>
+        <sql>DROP INDEX IF EXISTS uk_user_idp_bind</sql>
+        <sql>CREATE UNIQUE INDEX uk_user_idp_bind ON ${brainid_table_prefix}user_idp_bind (user_id, third_party_user_id) WHERE is_deleted IS NOT TRUE</sql>
+        <sql>DROP INDEX IF EXISTS uk_app_access_policy</sql>
+        <sql>CREATE UNIQUE INDEX uk_app_access_policy ON ${brainid_table_prefix}app_access_policy (app_id, subject_id) WHERE is_deleted IS NOT TRUE</sql>
+        <sql>DROP INDEX IF EXISTS uk_organization_code</sql>
+        <sql>CREATE UNIQUE INDEX uk_organization_code ON ${brainid_table_prefix}organization (code_) WHERE is_deleted IS NOT TRUE</sql>
+    </changeSet>
+</databaseChangeLog>

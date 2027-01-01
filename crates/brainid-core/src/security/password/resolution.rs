@@ -428,6 +428,25 @@ pub async fn effective_password_policy_settings_for_users(
     Ok(result)
 }
 
+pub async fn effective_password_policy_settings_for_membership(
+    pool: &PgPool,
+    membership: &PasswordPolicyMembership,
+) -> Result<HashMap<String, String>, CoreError> {
+    let global = load_global_settings(pool).await?;
+    let policies = load_enabled_policies(pool).await?;
+    if policies.is_empty() {
+        return Ok(effective_settings_from_policy(&global, None));
+    }
+    let policy_ids: Vec<String> = policies
+        .iter()
+        .filter_map(|policy| policy.base.id.clone())
+        .collect();
+    let subjects = load_subjects(pool, &policy_ids).await?;
+    Ok(resolve_effective_settings(
+        &policies, &subjects, membership, &global,
+    ))
+}
+
 pub async fn effective_password_policy_settings(
     pool: &PgPool,
     user_id: &str,
