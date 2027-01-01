@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 
-use axum::body::{Body, to_bytes};
+use axum::body::Body;
 use axum::extract::{ConnectInfo, MatchedPath, Request, State};
 use axum::http::header;
 use axum::middleware::Next;
@@ -219,11 +219,14 @@ pub async fn audit_middleware(
         .get::<ConnectInfo<SocketAddr>>()
         .map(|connect| connect.0.ip().to_string());
     let (parts, body) = request.into_parts();
-    let body_bytes = match to_bytes(body, MAX_AUDIT_BODY_BYTES).await {
-        Ok(bytes) => bytes,
-        Err(_) => return next.run(Request::from_parts(parts, Body::empty())).await,
-    };
-    let body_json: Option<Value> = serde_json::from_slice(&body_bytes).ok();
+    let (request_body, body_json): (Body, Option<Value>) =
+        match brainid_core::request_guard::collect_body_limited(body, MAX_AUDIT_BODY_BYTES).await {
+            brainid_core::request_guard::BufferedBody::Within(bytes) => {
+                let json = serde_json::from_slice(&bytes).ok();
+                (Body::from(bytes), json)
+            }
+            brainid_core::request_guard::BufferedBody::Overflow(body) => (body, None),
+        };
     let path_params = extract_path_params(spec.path, parts.uri.path());
     let app = parts.extensions.get::<AuthenticatedApp>().cloned();
     let user_agent = parts
@@ -255,14 +258,22 @@ pub async fn audit_middleware(
     });
     let pre_targets =
         resolve_targets(&state.pool, &spec, &path_params, body_json.as_ref(), None).await;
-    let request = Request::from_parts(parts, Body::from(body_bytes));
+    let request = Request::from_parts(parts, request_body);
     let response = next.run(request).await;
     let (response_parts, response_body) = response.into_parts();
-    let response_bytes = match to_bytes(response_body, MAX_AUDIT_BODY_BYTES).await {
-        Ok(bytes) => bytes,
-        Err(_) => return Response::from_parts(response_parts, Body::empty()),
+    let (response_bytes, response_body, response_json): (
+        Option<axum::body::Bytes>,
+        Body,
+        Option<Value>,
+    ) = match brainid_core::request_guard::collect_body_limited(response_body, MAX_AUDIT_BODY_BYTES)
+        .await
+    {
+        brainid_core::request_guard::BufferedBody::Within(bytes) => {
+            let json = serde_json::from_slice(&bytes).ok();
+            (Some(bytes.clone()), Body::from(bytes), json)
+        }
+        brainid_core::request_guard::BufferedBody::Overflow(body) => (None, body, None),
     };
-    let response_json: Option<Value> = serde_json::from_slice(&response_bytes).ok();
     let code = response_json
         .as_ref()
         .and_then(|value| value.get("code"))
@@ -297,7 +308,9 @@ pub async fn audit_middleware(
     };
     let parameters = build_parameters(&spec, &path_params, body_json.as_ref());
     let result = if success {
-        String::from_utf8(response_bytes.to_vec()).ok()
+        response_bytes
+            .as_deref()
+            .and_then(|bytes| String::from_utf8(bytes.to_vec()).ok())
     } else {
         let message = response_json
             .as_ref()
@@ -323,7 +336,7 @@ pub async fn audit_middleware(
         actor.as_ref(),
         &context,
     );
-    Response::from_parts(response_parts, Body::from(response_bytes))
+    Response::from_parts(response_parts, response_body)
 }
 
 fn open_api_failure_content_suffix(spec: &AuditSpec, code: Option<&str>) -> Option<String> {

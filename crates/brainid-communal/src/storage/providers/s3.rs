@@ -67,6 +67,14 @@ impl Storage for S3Storage {
         file_name: &str,
         data: &[u8],
     ) -> Result<String, StorageProviderException> {
+        self.upload_owned(file_name, data.to_vec()).await
+    }
+
+    async fn upload_owned(
+        &self,
+        file_name: &str,
+        data: Vec<u8>,
+    ) -> Result<String, StorageProviderException> {
         let detail = self
             .base
             .config()
@@ -104,10 +112,11 @@ impl Storage for S3Storage {
                 .secret_access_key
                 .as_deref()
                 .expect("validated storage configuration has a secret access key"),
-            data,
+            &data,
             Utc::now(),
         );
-        let mut request = self.client.put(url).body(data.to_vec());
+        // `Body::from(Vec<u8>)` takes ownership of the buffer without copying.
+        let mut request = self.client.put(url).body(data);
         for (name, value) in headers {
             request = request.header(name, value);
         }

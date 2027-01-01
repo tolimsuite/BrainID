@@ -146,7 +146,7 @@ impl ExportResource {
     fn count_sql(self) -> &'static str {
         match self {
             Self::Users => {
-                "SELECT COUNT(*) FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND ($1::timestamp IS NULL OR update_time > $1)"
+                "SELECT COUNT(*) FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND COALESCE(user_type, '') <> 'admin' AND ($1::timestamp IS NULL OR update_time > $1)"
             }
             Self::Organizations => {
                 "SELECT COUNT(*) FROM brainid_organization WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND ($1::timestamp IS NULL OR update_time > $1)"
@@ -1716,7 +1716,14 @@ fn user_scim_resource(base: &str, row: ScimUserRow) -> Value {
 }
 
 const USER_SCIM_COLUMNS: &str = "id_, username_, external_id, full_name, nick_name, email_, phone_, status_, create_time, update_time";
-const GROUP_SCIM_COLUMNS: &str = "id_, name_, code_, group_type, is_enabled, (SELECT COUNT(*) FROM brainid_user_group_member m WHERE m.group_id = brainid_user_group.id_ AND (m.is_deleted IS NULL OR m.is_deleted = FALSE)) AS member_count, last_refresh_time, create_time, update_time";
+// Administrator accounts stay hidden from SCIM directory and export surfaces,
+// matching the `/account/user/list` behavior that excludes `user_type = 'admin'`.
+const ADMIN_USER_FILTER: &str = "COALESCE(user_type, '') <> 'admin'";
+const GROUP_SCIM_COLUMNS: &str = "id_, name_, code_, group_type, is_enabled, (SELECT COUNT(*) FROM brainid_user_group_member m JOIN brainid_user mu ON mu.id_ = m.user_id WHERE m.group_id = brainid_user_group.id_ AND (m.is_deleted IS NULL OR m.is_deleted = FALSE) AND COALESCE(mu.user_type, '') <> 'admin') AS member_count, last_refresh_time, create_time, update_time";
+const SCIM_USERS_COUNT_BASE: &str = "SELECT COUNT(*) FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND COALESCE(user_type, '') <> 'admin'";
+const EXPORT_USERS_SELECT: &str = "SELECT id_, username_, external_id, full_name, nick_name, email_, phone_, status_, create_time, update_time FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND COALESCE(user_type, '') <> 'admin' AND ($1::timestamp IS NULL OR update_time > $1) ORDER BY update_time NULLS LAST, id_ LIMIT $2 OFFSET $3";
+const SCIM_GROUP_MEMBERS_BY_IDS: &str = "SELECT m.group_id, m.user_id FROM brainid_user_group_member m JOIN brainid_user u ON u.id_ = m.user_id AND COALESCE(u.user_type, '') <> 'admin' WHERE m.group_id = ANY($1) AND (m.is_deleted IS NULL OR m.is_deleted = FALSE) ORDER BY m.user_id";
+const SCIM_GROUP_MEMBERS_BY_GROUP: &str = "SELECT m.group_id, m.user_id FROM brainid_user_group_member m JOIN brainid_user u ON u.id_ = m.user_id AND COALESCE(u.user_type, '') <> 'admin' WHERE m.group_id = $1 AND (m.is_deleted IS NULL OR m.is_deleted = FALSE) ORDER BY m.user_id";
 
 pub async fn scim_users(
     State(state): State<AppState>,
@@ -1749,9 +1756,7 @@ pub async fn scim_users(
         .and_then(|value| value.parse::<i64>().ok())
         .map(|value| value.clamp(0, 200))
         .unwrap_or(100);
-    let mut count_builder = QueryBuilder::<Postgres>::new(
-        "SELECT COUNT(*) FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE)",
-    );
+    let mut count_builder = QueryBuilder::<Postgres>::new(SCIM_USERS_COUNT_BASE);
     if let Err(response) = push_user_filter(&mut count_builder, &filter) {
         return response;
     }
@@ -1765,7 +1770,7 @@ pub async fn scim_users(
     };
     let offset = (start_index - 1).saturating_mul(count);
     let mut builder = QueryBuilder::<Postgres>::new(format!(
-        "SELECT {USER_SCIM_COLUMNS} FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE)"
+        "SELECT {USER_SCIM_COLUMNS} FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND {ADMIN_USER_FILTER}"
     ));
     if let Err(response) = push_user_filter(&mut builder, &filter) {
         return response;
@@ -1806,7 +1811,7 @@ pub async fn scim_user(
         Ok(_) => return forbidden("error.open_api.integration.scim_disabled"),
         Err(error) => return db_error(error),
     }
-    let row: Option<ScimUserRow> = match sqlx::query_as(&format!("SELECT {USER_SCIM_COLUMNS} FROM brainid_user WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1"))
+    let row: Option<ScimUserRow> = match sqlx::query_as(&format!("SELECT {USER_SCIM_COLUMNS} FROM brainid_user WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) AND {ADMIN_USER_FILTER} LIMIT 1"))
         .bind(&id)
         .fetch_optional(&state.pool)
         .await
@@ -1963,7 +1968,7 @@ pub async fn scim_groups(
     let members: Vec<(String, String)> = if ids.is_empty() {
         Vec::new()
     } else {
-        match sqlx::query_as("SELECT group_id, user_id FROM brainid_user_group_member WHERE group_id = ANY($1) AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY user_id")
+        match sqlx::query_as(SCIM_GROUP_MEMBERS_BY_IDS)
             .bind(&ids)
             .fetch_all(&state.pool)
             .await
@@ -2015,7 +2020,7 @@ pub async fn scim_group(
     let Some(row) = row else {
         return scim_error(404, "Resource not found");
     };
-    let members: Vec<(String, String)> = match sqlx::query_as("SELECT group_id, user_id FROM brainid_user_group_member WHERE group_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY user_id")
+    let members: Vec<(String, String)> = match sqlx::query_as(SCIM_GROUP_MEMBERS_BY_GROUP)
         .bind(&id)
         .fetch_all(&state.pool)
         .await
@@ -2119,14 +2124,12 @@ pub async fn export_resource(
     };
     let items: Vec<Value> = match export_kind {
         ExportResource::Users => {
-            let rows: Vec<ScimUserRow> = match sqlx::query_as(
-                "SELECT id_, username_, external_id, full_name, nick_name, email_, phone_, status_, create_time, update_time FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND ($1::timestamp IS NULL OR update_time > $1) ORDER BY update_time NULLS LAST, id_ LIMIT $2 OFFSET $3",
-            )
-            .bind(updated_since)
-            .bind(limit)
-            .bind(offset)
-            .fetch_all(&state.pool)
-            .await
+            let rows: Vec<ScimUserRow> = match sqlx::query_as(EXPORT_USERS_SELECT)
+                .bind(updated_since)
+                .bind(limit)
+                .bind(offset)
+                .fetch_all(&state.pool)
+                .await
             {
                 Ok(value) => value,
                 Err(error) => return db_error(error),
@@ -2658,6 +2661,40 @@ mod tests {
         assert!(pending_delivery_quota_reached(
             MAX_PENDING_DELIVERIES_PER_APP + 5
         ));
+    }
+
+    #[test]
+    fn scim_and_export_queries_hide_administrator_accounts() {
+        let admin_filter = "COALESCE(user_type, '') <> 'admin'";
+        assert!(SCIM_USERS_COUNT_BASE.contains(admin_filter));
+        assert!(EXPORT_USERS_SELECT.contains(admin_filter));
+        assert!(ExportResource::Users.count_sql().contains(admin_filter));
+        assert!(
+            !ExportResource::Organizations
+                .count_sql()
+                .contains(admin_filter)
+        );
+        assert!(
+            !ExportResource::UserGroups
+                .count_sql()
+                .contains(admin_filter)
+        );
+        for sql in [SCIM_GROUP_MEMBERS_BY_IDS, SCIM_GROUP_MEMBERS_BY_GROUP] {
+            assert!(
+                sql.contains("JOIN brainid_user u ON u.id_ = m.user_id"),
+                "{sql}"
+            );
+            assert!(
+                sql.contains("COALESCE(u.user_type, '') <> 'admin'"),
+                "{sql}"
+            );
+        }
+        assert!(GROUP_SCIM_COLUMNS.contains("JOIN brainid_user mu"));
+        assert!(GROUP_SCIM_COLUMNS.contains("COALESCE(mu.user_type, '') <> 'admin'"));
+        let scim_user_lookup = format!(
+            "SELECT {USER_SCIM_COLUMNS} FROM brainid_user WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) AND {ADMIN_USER_FILTER} LIMIT 1"
+        );
+        assert!(scim_user_lookup.contains(admin_filter));
     }
 
     #[test]

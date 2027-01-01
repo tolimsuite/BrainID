@@ -17,7 +17,10 @@ brainid-support = { workspace = true }
 lettre = { workspace = true }
 axum = { workspace = true }
 async-trait = { workspace = true }
+futures = { workspace = true }
 tokio = { workspace = true }
+tower = { workspace = true, features = ["limit"] }
+tower-http = { workspace = true, features = ["catch-panic", "limit", "timeout"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
@@ -33,7 +36,6 @@ thiserror = { workspace = true }
 roxmltree = { workspace = true }
 
 [dev-dependencies]
-futures = { workspace = true }
 tempfile = { workspace = true }
 tracing-subscriber = { workspace = true }
 tower = { workspace = true, features = ["util"] }

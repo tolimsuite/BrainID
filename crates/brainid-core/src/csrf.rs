@@ -11,7 +11,10 @@ use crate::web::{self, CSRF_COOKIE_NAME, VARY_API, VARY_OPENID};
 
 pub const CSRF_HEADER_NAME: &str = "brainid-csrf";
 pub const CSRF_PARAMETER_NAME: &str = "_csrf";
-const FORM_BODY_LIMIT: usize = 2 * 1024 * 1024;
+// Form-encoded bodies only need to cover login/consent forms and protocol
+// POSTs (capped at 256 KiB by the protocol hosting layer). Anything larger must
+// send the CSRF token in the header instead of forcing a multi-megabyte buffer.
+const FORM_BODY_LIMIT: usize = 256 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CsrfFailureMode {
@@ -434,6 +437,25 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         assert_eq!(&bytes[..], body.as_bytes());
+    }
+
+    #[tokio::test]
+    async fn oversized_form_bodies_are_rejected_without_buffering_them() {
+        let token = "token-1";
+        let encoded = xor(token, &[3u8; 7]);
+        let mut body = format!("_csrf={encoded}&padding=");
+        body.push_str(&"x".repeat(FORM_BODY_LIMIT));
+        let response = app()
+            .oneshot(
+                post_request(API_PATH)
+                    .header(header::COOKIE, "__Host-Csrf-Cookie-9gw1t3s3=token-1")
+                    .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 
     #[tokio::test]

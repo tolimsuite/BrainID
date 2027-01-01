@@ -936,16 +936,18 @@ impl SnapshotSettings {
         *self
             .values
             .write()
-            .expect("snapshot settings lock poisoned") = values;
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = values;
     }
 }
 
 impl SettingRepository for SnapshotSettings {
     fn find_by_name(&self, name: &str) -> Result<Option<String>, CoreError> {
+        // Snapshot values are a plain map; recover from a poisoned lock instead of
+        // panicking auth requests on a transient poison.
         Ok(self
             .values
             .read()
-            .expect("snapshot settings lock poisoned")
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .get(name)
             .cloned())
     }
@@ -2415,6 +2417,30 @@ impl crate::session_limit::ConcurrentSessionStore for RedisConcurrentSessions {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn snapshot_settings_recover_from_a_poisoned_lock() {
+        let settings = SnapshotSettings::default();
+        let values = settings.values.clone();
+        let _ = std::thread::spawn(move || {
+            let _guard = values
+                .write()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            panic!("poison snapshot settings lock");
+        })
+        .join();
+        assert!(settings.values.is_poisoned());
+        settings.replace(HashMap::from([(
+            "security.basic.session_valid_time".to_string(),
+            "900".to_string(),
+        )]));
+        assert_eq!(
+            SettingRepository::find_by_name(&settings, "security.basic.session_valid_time")
+                .unwrap()
+                .as_deref(),
+            Some("900")
+        );
+    }
 
     #[test]
     fn snapshot_settings_replace_updates_existing_handles() {

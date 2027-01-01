@@ -9,9 +9,10 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use brainid_communal::constant::setting_constants::AES_SECRET;
 use brainid_communal::storage::controller::{
-    MAX_UPLOAD_BODY_LIMIT, MAX_UPLOAD_FILE_SIZE, StorageFileController, upload_size_exceeded_body,
+    StorageFileController, upload_size_exceeded_body_for_megabytes, validate_upload_content_type,
 };
-use brainid_communal::storage::{Storage, StorageProviderException, storage_from_setting_value};
+use brainid_communal::storage::factory::cached_storage_from_setting_value;
+use brainid_communal::storage::{Storage, StorageProviderException};
 use brainid_core::setting::storage_provider_setting_constants::STORAGE_PROVIDER_KEY;
 use brainid_core::web;
 use brainid_support::constant::V1_API_PATH;
@@ -23,11 +24,18 @@ use crate::AppState;
 use crate::error::ApiError;
 use crate::session::authenticate;
 
+// Ordinary user-center accounts use a smaller upload ceiling than administrators.
+pub const MAX_USER_UPLOAD_FILE_SIZE: usize = 10 * 1024 * 1024;
+pub const MAX_USER_UPLOAD_FILE_SIZE_MEGABYTES: u64 = 10;
+pub const MAX_USER_UPLOAD_BODY_LIMIT: usize = MAX_USER_UPLOAD_FILE_SIZE + 1024 * 1024;
+const _: () = assert!(MAX_USER_UPLOAD_FILE_SIZE < 50 * 1024 * 1024);
+const _: () = assert!(MAX_USER_UPLOAD_BODY_LIMIT == MAX_USER_UPLOAD_FILE_SIZE + 1024 * 1024);
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route(&format!("{V1_API_PATH}/storage/upload"), post(upload))
         .route(&format!("{V1_API_PATH}/storage/get"), get(get_url))
-        .layer(DefaultBodyLimit::max(MAX_UPLOAD_BODY_LIMIT))
+        .layer(DefaultBodyLimit::max(MAX_USER_UPLOAD_BODY_LIMIT))
 }
 
 async fn resolve_storage(state: &AppState) -> Result<Arc<dyn Storage>, ApiError> {
@@ -55,7 +63,7 @@ async fn resolve_storage(state: &AppState) -> Result<Arc<dyn Storage>, ApiError>
     } else {
         None
     };
-    Ok(storage_from_setting_value(
+    Ok(cached_storage_from_setting_value(
         storage_value.as_deref(),
         aes_secret.as_deref(),
     ))
@@ -107,12 +115,18 @@ async fn handle_upload(storage: Arc<dyn Storage>, request: Request) -> Response 
         }
         let file_name = field.file_name().unwrap_or_default().to_string();
         let content_type = field.content_type().map(str::to_string);
+        // Reject disallowed media types before reading the file into memory.
+        if let Err(error) = validate_upload_content_type(content_type.as_deref()) {
+            return storage_error_response(error);
+        }
         let mut data = Vec::new();
         loop {
             match field.chunk().await {
                 Ok(Some(chunk)) => {
-                    if data.len().saturating_add(chunk.len()) > MAX_UPLOAD_FILE_SIZE {
-                        return web::json_response(&upload_size_exceeded_body());
+                    if data.len().saturating_add(chunk.len()) > MAX_USER_UPLOAD_FILE_SIZE {
+                        return web::json_response(&upload_size_exceeded_body_for_megabytes(
+                            MAX_USER_UPLOAD_FILE_SIZE_MEGABYTES,
+                        ));
                     }
                     data.extend_from_slice(&chunk);
                 }
@@ -128,7 +142,7 @@ async fn handle_upload(storage: Arc<dyn Storage>, request: Request) -> Response 
     };
     let controller = StorageFileController::new(storage);
     match controller
-        .upload_file(&file_name, content_type.as_deref(), &data)
+        .upload_file_owned(&file_name, content_type.as_deref(), data)
         .await
     {
         Ok(url) => web::json_response(&ApiRestResult::ok(url)),
@@ -158,7 +172,9 @@ fn invalid_parameters_response() -> Response {
 
 fn multipart_error_response(error: MultipartError) -> Response {
     if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
-        web::json_response(&upload_size_exceeded_body())
+        web::json_response(&upload_size_exceeded_body_for_megabytes(
+            MAX_USER_UPLOAD_FILE_SIZE_MEGABYTES,
+        ))
     } else {
         invalid_parameters_response()
     }
@@ -279,6 +295,14 @@ mod tests {
             .unwrap();
         let response = handle_upload(storage, request).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn ordinary_user_upload_limit_is_lower_than_the_admin_ceiling() {
+        let body = upload_size_exceeded_body_for_megabytes(MAX_USER_UPLOAD_FILE_SIZE_MEGABYTES);
+        let value = serde_json::to_value(&body).unwrap();
+        assert_eq!(value["status"], "EX900001");
+        assert!(value["message"].as_str().unwrap().contains("10"));
     }
 
     #[tokio::test]

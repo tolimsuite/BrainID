@@ -1,3 +1,4 @@
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use url::Url;
@@ -5,13 +6,19 @@ use url::Url;
 pub(crate) const STORAGE_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub(crate) const STORAGE_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+static HTTP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+
 pub(crate) fn http_client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .connect_timeout(STORAGE_CONNECT_TIMEOUT)
-        .read_timeout(STORAGE_REQUEST_TIMEOUT)
-        .timeout(STORAGE_REQUEST_TIMEOUT)
-        .build()
-        .expect("storage HTTP client configuration is valid")
+    HTTP_CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .connect_timeout(STORAGE_CONNECT_TIMEOUT)
+                .read_timeout(STORAGE_REQUEST_TIMEOUT)
+                .timeout(STORAGE_REQUEST_TIMEOUT)
+                .build()
+                .expect("storage HTTP client configuration is valid")
+        })
+        .clone()
 }
 
 pub(crate) fn percent_encode(value: &str) -> String {

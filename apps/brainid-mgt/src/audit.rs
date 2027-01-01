@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 
-use axum::body::{Body, to_bytes};
+use axum::body::Body;
 use axum::extract::{ConnectInfo, MatchedPath, Request, State};
 use axum::http::header;
 use axum::middleware::Next;
@@ -1099,11 +1099,14 @@ pub async fn audit_middleware(
         .get::<ConnectInfo<SocketAddr>>()
         .map(|connect| connect.0.ip().to_string());
     let (parts, body) = request.into_parts();
-    let body_bytes = match to_bytes(body, MAX_AUDIT_BODY_BYTES).await {
-        Ok(bytes) => bytes,
-        Err(_) => return next.run(Request::from_parts(parts, Body::empty())).await,
-    };
-    let body_json: Option<Value> = serde_json::from_slice(&body_bytes).ok();
+    let (request_body, body_json): (Body, Option<Value>) =
+        match brainid_core::request_guard::collect_body_limited(body, MAX_AUDIT_BODY_BYTES).await {
+            brainid_core::request_guard::BufferedBody::Within(bytes) => {
+                let json = serde_json::from_slice(&bytes).ok();
+                (Body::from(bytes), json)
+            }
+            brainid_core::request_guard::BufferedBody::Overflow(body) => (body, None),
+        };
     let path_params = extract_path_params(spec.path, parts.uri.path());
     let query = parse_query(parts.uri.query());
     if let Some(event_type) =
@@ -1125,6 +1128,7 @@ pub async fn audit_middleware(
         .collect();
     let forwarded_refs: Vec<&str> = forwarded.iter().map(String::as_str).collect();
     let ip = resolve_client_ip(&forwarded_refs, remote_address.as_deref());
+    let geo_location = geo_location_for_ip(&ip);
     let context = AuditPublishContext {
         request_id: trace::current(),
         session_id: identity
@@ -1138,12 +1142,12 @@ pub async fn audit_middleware(
                 Some(AuthenticationDetails {
                     authentication_provider_type: identity.auth_type.clone(),
                     user_agent: None,
-                    geo_location: geo_location_for_ip(&ip),
+                    geo_location: geo_location.clone(),
                 }),
             )
         }),
         user_agent: Some(parse_user_agent(user_agent)),
-        geo_location: geo_location_for_ip(&ip),
+        geo_location,
     };
     let current_session_id = identity
         .as_ref()
@@ -1159,15 +1163,23 @@ pub async fn audit_middleware(
     )
     .await;
 
-    let request = Request::from_parts(parts, Body::from(body_bytes));
+    let request = Request::from_parts(parts, request_body);
     let response = next.run(request).await;
     let (response_parts, response_body) = response.into_parts();
     let exception = response_parts.extensions.get::<BrainIdException>().cloned();
-    let response_bytes = match to_bytes(response_body, MAX_AUDIT_BODY_BYTES).await {
-        Ok(bytes) => bytes,
-        Err(_) => return Response::from_parts(response_parts, Body::empty()),
+    let (response_bytes, response_body, response_json): (
+        Option<axum::body::Bytes>,
+        Body,
+        Option<Value>,
+    ) = match brainid_core::request_guard::collect_body_limited(response_body, MAX_AUDIT_BODY_BYTES)
+        .await
+    {
+        brainid_core::request_guard::BufferedBody::Within(bytes) => {
+            let json = serde_json::from_slice(&bytes).ok();
+            (Some(bytes.clone()), Body::from(bytes), json)
+        }
+        brainid_core::request_guard::BufferedBody::Overflow(body) => (None, body, None),
     };
-    let response_json: Option<Value> = serde_json::from_slice(&response_bytes).ok();
     let response_success = response_json
         .as_ref()
         .and_then(|value| value.get("success"))
@@ -1213,7 +1225,9 @@ pub async fn audit_middleware(
         None => Some(spec.event_type.name().to_string()),
     };
     let result = if success {
-        String::from_utf8(response_bytes.to_vec()).ok()
+        response_bytes
+            .as_deref()
+            .and_then(|bytes| String::from_utf8(bytes.to_vec()).ok())
     } else {
         match exception.as_ref() {
             Some(error) if error.error_code() == CONSTRAINT_VIOLATION_EXCEPTION => {
@@ -1225,7 +1239,9 @@ pub async fn audit_middleware(
                 error.http_status(),
                 error.additional_information(),
             )),
-            None => String::from_utf8(response_bytes.to_vec()).ok(),
+            None => response_bytes
+                .as_deref()
+                .and_then(|bytes| String::from_utf8(bytes.to_vec()).ok()),
         }
     };
     if let Some(before) = system_config_before.as_ref()
@@ -1240,7 +1256,7 @@ pub async fn audit_middleware(
             result.as_deref(),
             &context,
         );
-        return Response::from_parts(response_parts, Body::from(response_bytes));
+        return Response::from_parts(response_parts, response_body);
     }
     let parameters = build_parameters(&spec, &path_params, &query, body_json.as_ref());
     state.audit.publish_parameters(
@@ -1257,7 +1273,7 @@ pub async fn audit_middleware(
         None,
         &context,
     );
-    Response::from_parts(response_parts, Body::from(response_bytes))
+    Response::from_parts(response_parts, response_body)
 }
 
 fn system_config_parameters(

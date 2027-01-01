@@ -35,7 +35,8 @@ impl AuditDataSanitizer {
         if text.trim().is_empty() {
             return text.to_string();
         }
-        if let Ok(decoded) = serde_json::from_str::<Value>(text)
+        if may_be_json_container(text)
+            && let Ok(decoded) = serde_json::from_str::<Value>(text)
             && !decoded.is_null()
             && !decoded.is_string()
         {
@@ -43,6 +44,13 @@ impl AuditDataSanitizer {
         }
         sanitize_plain_text(text)
     }
+}
+
+/// Only JSON objects/arrays can contain sensitive keys; everything else skips the
+/// JSON parse attempt and goes straight to the plain-text patterns.
+fn may_be_json_container(text: &str) -> bool {
+    let trimmed = text.trim_start();
+    trimmed.starts_with('{') || trimmed.starts_with('[')
 }
 
 fn sanitize_value(key: Option<&str>, value: &Value) -> Value {
@@ -74,6 +82,15 @@ fn sanitize_value(key: Option<&str>, value: &Value) -> Value {
 }
 
 fn sanitize_plain_text(text: &str) -> String {
+    // Every built-in pattern requires one of the sensitive key parts; skipping
+    // the three regex passes when none is present avoids work on plain values.
+    let lowercased = text.to_ascii_lowercase();
+    if !SENSITIVE_KEY_PARTS
+        .iter()
+        .any(|part| lowercased.contains(part))
+    {
+        return text.to_string();
+    }
     let json_sanitized = json_field_pattern()
         .replace_all(text, |captures: &Captures| {
             format!("{}\"{REDACTED}\"", &captures[1])
@@ -188,6 +205,22 @@ mod tests {
         assert!(!sanitized.contains("secret-token"));
         assert!(sanitized.contains(REDACTED));
         assert!(sanitized.contains("account=alice"));
+    }
+
+    #[test]
+    fn sanitizes_nested_json_strings_without_misclassifying_plain_values() {
+        let nested =
+            "{\"payload\":\"{\\\"token\\\":\\\"secret-token\\\",\\\"name\\\":\\\"Alice\\\"}\"}";
+        let sanitized = AuditDataSanitizer::sanitize_text(nested);
+        assert!(!sanitized.contains("secret-token"));
+        assert!(sanitized.contains("Alice"));
+        assert_eq!(
+            AuditDataSanitizer::sanitize_text("\"quoted password=secret\""),
+            "\"quoted password=\"[REDACTED]\""
+        );
+        assert_eq!(AuditDataSanitizer::sanitize_text("42"), "42");
+        assert_eq!(AuditDataSanitizer::sanitize_text("true"), "true");
+        assert_eq!(AuditDataSanitizer::sanitize_text("{not json"), "{not json");
     }
 
     #[test]

@@ -17,6 +17,18 @@ pub trait Storage: Send + Sync {
         data: &[u8],
     ) -> Result<String, StorageProviderException>;
 
+    /// Owned upload entry point used by upload handlers so providers that can
+    /// stream/attach the buffer directly (for example `reqwest::Body::from(Vec)`)
+    /// avoid a second `to_vec()` copy. Providers without an override keep the
+    /// borrowed fallback and copy once.
+    async fn upload_owned(
+        &self,
+        file_name: &str,
+        data: Vec<u8>,
+    ) -> Result<String, StorageProviderException> {
+        self.upload(file_name, &data).await
+    }
+
     async fn download(&self, path: &str) -> Result<String, StorageProviderException>;
 }
 
