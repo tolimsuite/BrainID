@@ -2,6 +2,34 @@
 
 BrainID 的重要变更记录在此。
 
+## [Unreleased]
+
+### 问题修复
+
+- 修复 OIDC `password` 与 `refresh_token` 授权（以及授权码兑换）未校验应用访问策略的问题：无应用访问权限的用户无法再通过 `password` 授权获取令牌，撤销应用访问策略后既有 refresh token 不再继续换发新令牌；`password` 授权同时拒绝仍需修改密码（`needChangePassword`）的账号。
+- 修复 Open-API 开放平台路由与 OpenAPI 契约不一致：补齐 `GET /account/login_records`、`POST /app/access_request/create`、`DELETE /app/access_request/cancel/{id}`、`GET /app/access_request/my_list`、`DELETE /session/device/remove` 五个此前返回 404 的用户自助接口，并将 `GET /session/list`、`DELETE /session/remove` 恢复为用户自助会话查询与下线（使用用户 OIDC JWT 与 `account:read` / `account:write` scope），不再误接到 MGT 会话管理接口。
+- 修复 MGT 管理后台权限与错误处理：非忽略接口返回 HTTP 403 不再强制整页跳转 `/403`（改为提示权限错误，页面路由权限仍由 `RouteGuard` 拦截）；自定义字段定义、应用配置组织树与详情页授权列表等跨权限域请求增加权限守卫并按需懒加载，避免仅拥有本域查看或管理权限的管理员被踢出当前页面。
+- 修复 MGT 在线会话监控对当前设备执行下线、按设备下线或全部下线时会连带撤销当前浏览器的认证中心 SSO 会话并触发后端登出回调，从而把当前管理员自身会话一并注销的问题：三类操作现在同时跳过当前 MGT 会话及其关联的认证中心 SSO 会话。
+- 修复用户中心登录记录中一次管理后台登录同时显示两条记录、已通过认证中心 SSO 直接进入用户中心的登录不显示的问题：查询仅对时间窗口内成对出现的回调重复事件去重，并新增 `1.13.0` 迁移建立 `brainid_audit (actor_id, event_time)` 索引支撑查询与去重。
+- 修复 OIDC 应用 SSO 审计事件（`brainid:event:app:sso`）直接信任 `X-Forwarded-For` 首个地址导致 IP 与归属地可被伪造的问题：统一通过可信代理解析规则结合 `X-Real-IP` 计算真实客户端 IP。
+- 修复 `/user/profile/forget_password_code`、`/user/profile/prepare_forget_password`、`/user/profile/forget_password` 在 MGT 未登录场景被登录守卫拦截、在 Open-API 下缺少会话 Cookie 而恒失败的问题：MGT 提供公共重置入口，Open-API 按契约使用用户 JWT 与 `account:write` scope 调用并可按需创建会话 Cookie；验证码发送统一返回成功结果并对未知接收方不发送，消除管理员邮箱/手机号枚举与 500 误报。
+- 修复官方 SDK 的 JWKS 验签一致性问题：Java 在缓存中存在同 `kid` 但签名不匹配时强制刷新 JWKS 重试一次（与 Python/Rust 对齐）；Python、Java、Rust 统一在请求 JWKS 前拒绝空字符串、`null` 或非字符串类型的 `kid`，同步更新 `SDK_CONTRACT.md` 与三端测试。
+- 修复认证中心 MFA 发送验证码与验证接口只从 URL Query 读取 `method`、`code` 而登录前端通过表单 body 提交，导致短信、邮箱与 TOTP 二次验证全部返回 400 无法完成登录的问题：两个接口现在同时支持表单 body 与 query 参数。
+- 修复登录后跳转参数 `redirect` 可被路径归一化（如 `/..//evil.com`）绕过生成 `//evil.com` 协议相对地址、登录后被重定向到站外的问题：对规范化后的路径再次校验，杜绝开放重定向。
+- 修复强制修改密码（`need_change_password`）仅在 OIDC 授权码/隐式与 `password` 授权生效的问题：SAML、CAS、JWT、Form 协议与 OIDC 设备授权流在签发凭据前同样检查改密标记并引导至改密流程，改密后可恢复原授权请求；登出流程不受拦截。
+- 修复 OIDC 设备授权流未校验应用访问策略的问题：设备码验证批准与 `device_code` 兑换令牌时均检查应用访问权限，无权限用户不能批准设备授权，已批准后被撤销应用权限的用户也无法再兑换令牌。
+- 修复 Open-API 禁用用户、修改状态为禁用或删除用户时不终止会话的问题：上述操作现在按 MGT 相同语义吊销会话；认证中心复用 SSO 会话加载用户主体时同步过滤已禁用、锁定或已过期的账号；MGT 硬删用户与 Open-API 软删用户均同步清理第三方身份绑定，避免原钉钉/飞书身份因残留绑定无法重新登录或绑定新账号。
+- 修复管理员 RBAC 越权提权：非超级管理员通过角色分配或创建管理员（含省略 `roleIds` 默认分配超管）授予内置超级管理员角色会被拒绝；只有超级管理员才能授予或默认分配 `super_admin` 角色。
+- 修复软删除与遗留非部分唯一索引冲突导致二次操作报 500 的问题：新增 `1.13.1` 迁移将用户第三方绑定、应用访问策略、组织编码的唯一索引改为仅作用于未删除记录的 `WHERE is_deleted IS NOT TRUE` 部分唯一索引，使第三方账号解绑后重绑再解绑、应用访问策略移除后重加再移除、组织软删后同编码重建再软删均可正常执行。
+- 修复 Open-API 创建组织在未传 `code`（契约中非必填）时写入 `NOT NULL` 列失败的问题：未提供编码时自动生成合法编码，显式提供重复编码时返回参数错误而非内部服务器错误。
+- 修复密码策略两处绕过：MGT 与 Open-API 创建用户时将初始密码写入密码历史表（MGT 重置密码同时拒绝与当前密码相同），初始密码不再能被立即重置复用或一次改密后复用；MGT 与 Open-API 创建用户时按目标组织的成员范围匹配 `CUSTOM` 密码策略，组织级初始密码强度要求在建号时即生效。
+- 修复出站登出通知与 Webhook 自动跟随重定向导致的安全与投递一致性问题：登出通知不再跟随 302/307 重定向，避免 302 丢失 `logout+jwt` 后仍因目标返回 200 被标记投递成功、以及 307 将签名 JWT 转发给非预期地址；Webhook 投递仅跟随符合安全 URL 规则的同源重定向，阻止跨源转发签名头与事件正文以及绕过非本地 HTTP 限制的盲 SSRF。
+- 修复用户合并（`user_merge`）遗漏源用户 MFA 凭据与动态用户组例外的问题：目标用户已有的同方法 MFA 凭据与已配置的组例外优先保留，源用户独有的 MFA 凭据与组例外迁移至目标用户，避免合并后二次验证凭据残留于已删除用户或因缺少排除例外而获得额外应用权限。
+- 修复管理后台静态用户组批量添加成员未去重、未校验用户存在的问题：重复或已是成员的 ID 幂等跳过，含不存在用户时整批返回参数错误且不产生界面不可见、阻塞删组的残留成员；同时修复用户详情「登录审计」时间列排序参数未生效的问题。
+- 完善 OIDC 授权参数与 MFA 策略一致性：支持 `prompt=login`、`prompt=select_account`、`prompt=consent` 与 `max_age`（强制重认证在登录恢复后不死循环），隐式流未登录携带 `prompt=none` 时按规范回跳客户端 `error=login_required`；MFA 验证通过时重新评估当前认证策略，防止挑战有效期内新增拒绝策略被绕过；延长 SAML 重放缓存保留时间以覆盖请求 `IssueInstant` 允许的最大时间窗口，消除尾部重放窗口。
+- 修复管理后台会话监控勾选「批量删除」仅撤销每行主 `sessionId` 而非合并行全部会话的问题：批量下线现在撤销所选行的全部 `sessionIds`；修复强制改密流程丢失登录前 `redirect` 导致授权确认页等原始目标无法恢复的问题（改密页仅携带经过安全校验的站内 `redirect`）。
+- 修复官方 SDK 多处跨语言行为与契约不一致：Rust SDK 在 SAML 断言 `SubjectConfirmationData` 存在 `InResponseTo` 时也强制匹配并消费 pending 请求，本地退出同时吊销 `sid` 与 `subject`；Java SDK 拒绝表单用户名字段或 subject 字段与密码字段同名、CAS 响应 `cas:user` 为空但 `attributes.userId` 非空时按契约取 `userId` 建会话；Python SDK 对缺少 `ID` 的 SAML 响应使用内容哈希做重放防护；Rust SDK 的 `with_clock` 同步作用于默认内存 Store，JWKS 拉取串行化以避免并发重复请求与旧响应覆盖新缓存，axum 适配器回调请求体上限与 Java 对齐至 8 MiB（核心解码后 2 MiB 限制不变）。
+
 ## [0.1.14-ga] - 2026-12-31
 
 ### 新增功能
