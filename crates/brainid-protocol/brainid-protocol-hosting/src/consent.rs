@@ -586,7 +586,64 @@ pub struct ConsentGateRequest<'a> {
     pub redirect_uri: Option<String>,
     pub state: Option<String>,
     pub prompt_none: bool,
+    pub force_consent: bool,
     pub auth_public_base_url: &'a str,
+}
+
+fn strip_consent_from_prompt(value: &str) -> Option<String> {
+    let tokens: Vec<&str> = value
+        .split_whitespace()
+        .filter(|token| *token != "consent")
+        .collect();
+    if tokens.is_empty() {
+        None
+    } else {
+        Some(tokens.join(" "))
+    }
+}
+
+fn resume_without_consent_prompt(mut resume: ResumeRequest) -> ResumeRequest {
+    if let Some(query) = resume.query.as_deref() {
+        let pairs: Vec<(String, String)> = url::form_urlencoded::parse(query.as_bytes())
+            .map(|(key, value)| (key.into_owned(), value.into_owned()))
+            .collect();
+        if pairs
+            .iter()
+            .any(|(key, value)| key == "prompt" && value.split_whitespace().any(|t| t == "consent"))
+        {
+            let mut serializer = url::form_urlencoded::Serializer::new(String::new());
+            for (key, value) in &pairs {
+                if key == "prompt" {
+                    if let Some(stripped) = strip_consent_from_prompt(value) {
+                        serializer.append_pair(key, &stripped);
+                    }
+                } else {
+                    serializer.append_pair(key, value);
+                }
+            }
+            let rebuilt = serializer.finish();
+            resume.query = (!rebuilt.is_empty()).then_some(rebuilt);
+        }
+    }
+    if resume.fields.iter().any(|field| {
+        field.name == "prompt" && field.value.split_whitespace().any(|t| t == "consent")
+    }) {
+        let mut fields = Vec::new();
+        for field in resume.fields {
+            if field.name == "prompt" {
+                if let Some(stripped) = strip_consent_from_prompt(&field.value) {
+                    fields.push(FormField {
+                        name: field.name,
+                        value: stripped,
+                    });
+                }
+            } else {
+                fields.push(field);
+            }
+        }
+        resume.fields = fields;
+    }
+    resume
 }
 
 pub async fn enforce_consent_gate(
@@ -600,29 +657,36 @@ pub async fn enforce_consent_gate(
             400,
         ));
     };
-    if !app.require_auth_consent {
-        return Ok(ConsentGateOutcome::Proceed);
-    }
-    if service
-        .has_consent(
-            request.app_id,
-            request.user_id,
-            request.protocol,
-            request.scopes,
-        )
-        .await?
-    {
-        return Ok(ConsentGateOutcome::Proceed);
+    if !request.force_consent {
+        if !app.require_auth_consent {
+            return Ok(ConsentGateOutcome::Proceed);
+        }
+        if service
+            .has_consent(
+                request.app_id,
+                request.user_id,
+                request.protocol,
+                request.scopes,
+            )
+            .await?
+        {
+            return Ok(ConsentGateOutcome::Proceed);
+        }
     }
     if request.prompt_none {
         return Ok(ConsentGateOutcome::ConsentRequired);
     }
+    let resume = if request.force_consent {
+        resume_without_consent_prompt(request.resume)
+    } else {
+        request.resume
+    };
     let pending = PendingConsent::from_resume(
         request.app_id,
         request.app_code,
         request.protocol,
         request.scopes,
-        request.resume,
+        resume,
         request.redirect_uri,
         request.state,
     )?;
@@ -691,6 +755,7 @@ mod tests {
             redirect_uri: None,
             state: None,
             prompt_none: false,
+            force_consent: false,
             auth_public_base_url: "https://auth.example.com",
         }
     }
@@ -784,6 +849,92 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(outcome, ConsentGateOutcome::Proceed);
+    }
+
+    #[tokio::test]
+    async fn force_consent_reprompts_despite_existing_consent_and_strips_consent_from_resume() {
+        let scopes = vec!["openid".to_string(), "profile".to_string()];
+        for resume in [
+            resume_get(
+                "/connect/app-one/authorize",
+                Some("client_id=uc&prompt=consent&state=abc"),
+            ),
+            resume_post(
+                "/connect/app-one/authorize",
+                None,
+                "client_id=uc&prompt=consent&state=abc",
+            ),
+            resume_post(
+                "/connect/app-one/authorize",
+                None,
+                "client_id=uc&prompt=consent%20login&state=abc",
+            ),
+        ] {
+            let service = MemoryConsentService::new();
+            service.insert_app(app(true));
+            service
+                .record_consent("app-1", "user-1", &scopes)
+                .await
+                .unwrap();
+            let mut request = gate_request(ConsentProtocol::Oidc, &scopes, resume);
+            request.force_consent = true;
+            let outcome = enforce_consent_gate(&service, request).await.unwrap();
+            let ConsentGateOutcome::Redirect { token, .. } = outcome else {
+                panic!("force_consent must bypass existing consent");
+            };
+            let pending = service.find_pending(&token).await.unwrap().unwrap();
+            if let Some(query) = &pending.resume_query {
+                for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+                    if key == "prompt" {
+                        assert!(!value.split_whitespace().any(|token| token == "consent"));
+                    }
+                }
+            }
+            for field in &pending.resume_fields {
+                if field.name == "prompt" {
+                    assert!(
+                        !field
+                            .value
+                            .split_whitespace()
+                            .any(|token| token == "consent")
+                    );
+                }
+            }
+            service
+                .record_consent("app-1", "user-1", &scopes)
+                .await
+                .unwrap();
+            let resumed = gate_request(
+                ConsentProtocol::Oidc,
+                &scopes,
+                ResumeRequest {
+                    method: pending.resume_method,
+                    path: pending.resume_path,
+                    query: pending.resume_query,
+                    fields: pending.resume_fields,
+                },
+            );
+            let after_approval = enforce_consent_gate(&service, resumed).await.unwrap();
+            assert_eq!(after_approval, ConsentGateOutcome::Proceed);
+        }
+
+        let service = MemoryConsentService::new();
+        service.insert_app(app(false));
+        let mut request = gate_request(
+            ConsentProtocol::Oidc,
+            &scopes,
+            resume_post("/connect/app-one/authorize", None, "prompt=consent+login"),
+        );
+        request.force_consent = true;
+        let outcome = enforce_consent_gate(&service, request).await.unwrap();
+        let ConsentGateOutcome::Redirect { token, .. } = outcome else {
+            panic!("force_consent must apply even when app consent is optional");
+        };
+        let pending = service.find_pending(&token).await.unwrap().unwrap();
+        assert_eq!(
+            pending.resume_fields,
+            vec![FormField::new("prompt", "login")]
+        );
     }
 
     #[tokio::test]

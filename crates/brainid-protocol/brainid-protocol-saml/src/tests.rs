@@ -112,6 +112,90 @@ fn replay_cache_rejects_duplicate_and_tracks_apps_separately() {
     assert!(cache.mark_processed("app-1", "_req2"));
 }
 
+struct ClockReplayCache {
+    inner: InMemorySamlReplayCache,
+    now: std::sync::Mutex<chrono::DateTime<Utc>>,
+}
+
+impl SamlReplayCache for ClockReplayCache {
+    fn mark_processed(&self, app_id: &str, request_id: &str) -> bool {
+        let now = *self.now.lock().expect("clock lock");
+        self.inner.mark_processed_at(app_id, request_id, now)
+    }
+}
+
+#[test]
+fn replay_key_outlives_acceptance_window_of_max_future_skewed_request() {
+    use crate::constant::{MAX_FUTURE_SECONDS, MAX_PAST_SECONDS, REPLAY_TTL_SECONDS};
+
+    const { assert!(REPLAY_TTL_SECONDS >= MAX_PAST_SECONDS + MAX_FUTURE_SECONDS) };
+
+    let t0 = Utc::now();
+    let clock_cache = Arc::new(ClockReplayCache {
+        inner: InMemorySamlReplayCache::new(),
+        now: std::sync::Mutex::new(t0),
+    });
+    let validator = SamlRequestValidator::new(clock_cache.clone());
+    let request = SamlAuthnRequest {
+        id: Some("_future-skew-req".to_string()),
+        issuer: Some("https://sp.example.com".to_string()),
+        destination: Some("https://uc.example.com/sso".to_string()),
+        assertion_consumer_service_url: Some("https://sp.example.com/acs".to_string()),
+        relay_state: None,
+        issue_instant: Some(t0 + Duration::seconds(MAX_FUTURE_SECONDS)),
+        force_authn: false,
+        is_passive: false,
+    };
+
+    validator
+        .validate_at(
+            &request,
+            "app-id",
+            "https://sp.example.com",
+            "https://sp.example.com/acs",
+            "https://uc.example.com/sso",
+            t0,
+        )
+        .expect("initial request at t0 is valid");
+
+    let latest_accepted =
+        request.issue_instant.expect("issue instant") + Duration::seconds(MAX_PAST_SECONDS);
+    for now in [
+        t0 + Duration::seconds(MAX_PAST_SECONDS + 1),
+        latest_accepted,
+    ] {
+        *clock_cache.now.lock().expect("clock lock") = now;
+        validator
+            .validate_checks_at(
+                &request,
+                "app-id",
+                "https://sp.example.com",
+                "https://sp.example.com/acs",
+                "https://uc.example.com/sso",
+                now,
+            )
+            .expect("IssueInstant is still inside the accepted time window");
+        assert_code(
+            validator.validate_at(
+                &request,
+                "app-id",
+                "https://sp.example.com",
+                "https://sp.example.com/acs",
+                "https://uc.example.com/sso",
+                now,
+            ),
+            "REPLAYED_REQUEST",
+        );
+    }
+
+    let after_ttl = t0 + Duration::seconds(REPLAY_TTL_SECONDS + 1);
+    assert!(
+        clock_cache
+            .inner
+            .mark_processed_at("app-id", "_future-skew-req", after_ttl)
+    );
+}
+
 #[test]
 fn redirect_binding_signs_query_and_rejects_tampering() {
     let xml = authn_xml(

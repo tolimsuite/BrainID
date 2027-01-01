@@ -366,7 +366,7 @@ pub async fn device_verification(
         return StatusCode::NOT_FOUND.into_response();
     }
     if method == Method::POST && params.get_first(parameter_names::STATE).is_some() {
-        return submit_device_consent(&state, &headers, &params).await;
+        return submit_device_consent(&state, &headers, &params, &uri).await;
     }
     let state_value = params.get_first(parameter_names::STATE);
     let Some(raw_user_code) = params.get_first(parameter_names::USER_CODE) else {
@@ -408,9 +408,17 @@ pub async fn device_verification(
         Ok(value) => value,
         Err(()) => return oidc_http::internal_error_response(),
     };
-    let Some((_, principal)) = loaded else {
+    let Some((authentication, principal)) = loaded else {
         return invalid_request(parameter_names::USER_CODE);
     };
+    if authentication.need_change_password {
+        return oidc_http::redirect(&password_reset_redirect_for_uri(&uri));
+    }
+    if let Err(response) =
+        oidc_http::enforce_grant_app_access(&state, &principal.principal.id).await
+    {
+        return response;
+    }
     let Some(client) = (match state
         .clients
         .find_by_id(&authorization.registered_client_id)
@@ -446,10 +454,19 @@ pub async fn device_verification(
     oidc_http::html_response(html)
 }
 
+fn password_reset_redirect_for_uri(uri: &Uri) -> String {
+    let target = uri
+        .path_and_query()
+        .map(|value| value.as_str())
+        .unwrap_or_else(|| uri.path());
+    format!("/reset-password?redirect={}", urlencoding::encode(target))
+}
+
 async fn submit_device_consent(
     state: &OidcState,
     headers: &HeaderMap,
     params: &RequestParameters,
+    uri: &Uri,
 ) -> Response {
     let client_id = match oidc_http::required_param(
         params,
@@ -480,9 +497,16 @@ async fn submit_device_consent(
         Ok(value) => value,
         Err(()) => return oidc_http::internal_error_response(),
     };
-    let Some((_, principal)) = loaded else {
+    let Some((authentication, principal)) = loaded else {
         return invalid_request(parameter_names::STATE);
     };
+    if authentication.need_change_password {
+        return oidc_http::redirect(&password_reset_redirect_for_uri(uri));
+    }
+    if let Err(response) = oidc_http::enforce_grant_app_access(state, &principal.principal.id).await
+    {
+        return response;
+    }
     let Some(store) = state.device_authorizations.as_ref() else {
         return oidc_http::internal_error_response();
     };
@@ -776,6 +800,26 @@ pub fn device_code_token(
     }
 }
 
+fn enforce_device_grant_app_access(state: &OidcState, user_id: &str) -> Result<(), Response> {
+    if state.app_access.is_none() || state.app_config.is_none() {
+        return Ok(());
+    }
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        // device_code_token runs on a spawn_blocking thread where block_on and block_in_place panic.
+        return std::thread::scope(|scope| {
+            scope
+                .spawn(|| handle.block_on(oidc_http::enforce_grant_app_access(state, user_id)))
+                .join()
+                .unwrap_or_else(|_| Err(oidc_http::internal_error_response()))
+        });
+    }
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|_| oidc_http::internal_error_response())?
+        .block_on(oidc_http::enforce_grant_app_access(state, user_id))
+}
+
 fn device_code_token_locked(
     state: &OidcState,
     client_principal: &ClientPrincipal,
@@ -823,6 +867,13 @@ fn device_code_token_locked(
         let _ = store.save(device_code, &authorization);
         return device_error("authorization_pending");
     };
+    if let Err(response) = enforce_device_grant_app_access(state, &principal.principal.id) {
+        if response.status() != StatusCode::INTERNAL_SERVER_ERROR {
+            authorization.device_code_invalidated = true;
+        }
+        let _ = store.save(device_code, &authorization);
+        return response;
+    }
     let authorized_scopes = authorization.authorized_scopes.clone().unwrap_or_default();
     let Ok((access_token, access_claims)) = generated_access_token(
         &generator,
@@ -916,5 +967,672 @@ mod tests {
         );
         assert_eq!(normalize_user_code("BCDF-GHJ"), None);
         assert_eq!(normalize_user_code("BCDF-GHJK1"), None);
+    }
+
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use async_trait::async_trait;
+    use axum::Router;
+    use axum::body::Body;
+    use axum::http::{HeaderValue, Request as HttpRequest, header};
+    use axum::routing::{get, post};
+    use brainid_application_oidc::RsaJwk;
+    use brainid_core::web;
+    use brainid_protocol_oidc::client::{
+        ClientSettings, InMemoryRegisteredClientRepository, OidcClientConfig,
+        RegisteredClientRepository, TokenSettings,
+    };
+    use brainid_protocol_oidc::constants::client_authentication_methods;
+    use brainid_protocol_oidc::error::OidcError;
+    use brainid_protocol_oidc::principal::{SessionInformation, SessionRegistry, UserPrincipal};
+    use brainid_protocol_oidc::services::{
+        AuthorizationConsentService, AuthorizationService, InMemoryAuthorizationConsentService,
+        InMemoryAuthorizationService,
+    };
+    use brainid_protocol_oidc::token::TokenType;
+    use brainid_protocol_oidc::token_generation::ExchangeLock;
+    use brainid_support::security::savedredirect::SavedRedirect;
+    use chrono::Duration;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    use crate::oidc::{InternalJwkSource, RedisStringStore};
+    use crate::oidc_app::AppAccessChecker;
+    use crate::oidc_http::{OidcSessions, OidcUserLookup, SessionAuthentication};
+
+    #[derive(Default)]
+    struct MemoryStringStore {
+        value: std::sync::Mutex<Option<String>>,
+    }
+
+    #[async_trait]
+    impl RedisStringStore for MemoryStringStore {
+        async fn get(&self, _key: &str) -> Result<Option<String>, BrainIdException> {
+            Ok(self.value.lock().unwrap().clone())
+        }
+
+        async fn set(&self, _key: &str, value: &str) -> Result<(), BrainIdException> {
+            *self.value.lock().unwrap() = Some(value.to_string());
+            Ok(())
+        }
+    }
+
+    fn shared_jwk() -> RsaJwk {
+        static JWK: OnceLock<RsaJwk> = OnceLock::new();
+        JWK.get_or_init(|| {
+            let (private, public) = brainid_support::crypto::generate_rsa_key_pair(2048).unwrap();
+            RsaJwk::from_rsa_keys("device-test-kid", &private, &public).unwrap()
+        })
+        .clone()
+    }
+
+    async fn test_jwk_source() -> Arc<InternalJwkSource> {
+        let stored = serde_json::to_string(&shared_jwk()).unwrap();
+        Arc::new(InternalJwkSource::new(
+            Arc::new(MemoryStringStore {
+                value: std::sync::Mutex::new(Some(stored)),
+            }),
+            "brainid",
+        ))
+    }
+
+    fn device_client() -> RegisteredClient {
+        RegisteredClient::builder()
+            .id("internal-device")
+            .client_id("device-client")
+            .client_name("Device client")
+            .client_secret("secret")
+            .client_authentication_method(client_authentication_methods::CLIENT_SECRET_BASIC)
+            .authorization_grant_type(DEVICE_CODE_GRANT_TYPE)
+            .authorization_grant_type(grant_types::REFRESH_TOKEN)
+            .scope(scopes::PROFILE)
+            .client_settings(ClientSettings {
+                require_authorization_consent: false,
+                require_proof_key: false,
+                token_endpoint_authentication_signing_algorithm: None,
+                back_channel_logout_uri: None,
+            })
+            .token_settings(TokenSettings {
+                access_token_time_to_live: Duration::minutes(10),
+                refresh_token_time_to_live: Duration::hours(8),
+                device_code_time_to_live: Duration::minutes(5),
+                reuse_refresh_tokens: false,
+                ..TokenSettings::default()
+            })
+            .build()
+    }
+
+    fn app_config() -> OidcClientConfig {
+        OidcClientConfig {
+            app_id: "app-1".into(),
+            app_name: "App One".into(),
+            client_id: "device-client".into(),
+            client_secret: "secret".into(),
+            app_code: "app-one".into(),
+            app_template: "oidc".into(),
+            client_auth_methods: vec!["client_secret_basic".into()],
+            auth_grant_types: vec![DEVICE_CODE_GRANT_TYPE.into()],
+            response_types: vec![],
+            redirect_uris: vec![],
+            post_logout_redirect_uris: vec![],
+            grant_scopes: vec![scopes::PROFILE.into()],
+            require_auth_consent: Some(false),
+            require_proof_key: Some(false),
+            token_endpoint_auth_signing_algorithm: None,
+            authorization_code_time_to_live: Some(Duration::minutes(5)),
+            device_code_time_to_live: Some(Duration::minutes(5)),
+            refresh_token_time_to_live: Some(Duration::hours(1)),
+            id_token_time_to_live: Some(Duration::minutes(15)),
+            access_token_time_to_live: Some(Duration::minutes(10)),
+            id_token_signature_algorithm: Some("RS256".into()),
+            access_token_format: Some("self-contained".into()),
+            reuse_refresh_token: Some(false),
+            jwks: vec![shared_jwk()],
+            configured: Some(true),
+        }
+    }
+
+    struct TestAppAccess {
+        allowed: AtomicBool,
+        checked: std::sync::Mutex<Vec<(String, String)>>,
+    }
+
+    #[async_trait]
+    impl AppAccessChecker for TestAppAccess {
+        async fn can_access(
+            &self,
+            app_code: &str,
+            user_id: &str,
+        ) -> Result<bool, BrainIdException> {
+            self.checked
+                .lock()
+                .unwrap()
+                .push((app_code.to_string(), user_id.to_string()));
+            Ok(self.allowed.load(Ordering::SeqCst))
+        }
+    }
+
+    struct TestSessions {
+        sessions: std::sync::Mutex<HashMap<String, SessionAuthentication>>,
+    }
+
+    impl TestSessions {
+        fn set_need_change_password(&self, session_id: &str, value: bool) {
+            self.sessions
+                .lock()
+                .unwrap()
+                .get_mut(session_id)
+                .unwrap()
+                .need_change_password = value;
+        }
+    }
+
+    #[async_trait]
+    impl OidcSessions for TestSessions {
+        async fn authentication(
+            &self,
+            session_id: &str,
+        ) -> Result<Option<SessionAuthentication>, BrainIdException> {
+            Ok(self.sessions.lock().unwrap().get(session_id).cloned())
+        }
+
+        async fn save_saved_request(
+            &self,
+            _session_id: &str,
+            _saved: &SavedRedirect,
+        ) -> Result<(), BrainIdException> {
+            Ok(())
+        }
+
+        async fn remove_saved_request(&self, _session_id: &str) -> Result<(), BrainIdException> {
+            Ok(())
+        }
+
+        async fn remove_session(&self, session_id: &str) -> Result<(), BrainIdException> {
+            self.sessions.lock().unwrap().remove(session_id);
+            Ok(())
+        }
+
+        async fn touch_last_access(&self, _session_id: &str) -> Result<(), BrainIdException> {
+            Ok(())
+        }
+    }
+
+    struct TestUsers;
+
+    #[async_trait]
+    impl OidcUserLookup for TestUsers {
+        async fn find_user_principal(
+            &self,
+            user_id: &str,
+        ) -> Result<Option<UserPrincipal>, BrainIdException> {
+            Ok((user_id == "user-1").then(|| UserPrincipal {
+                id: "user-1".into(),
+                username: "alice".into(),
+                email: None,
+                email_verified: None,
+                phone: None,
+                phone_verified: None,
+                nick_name: None,
+                avatar: None,
+                update_time: None,
+                user_type: Some("user".into()),
+            }))
+        }
+    }
+
+    struct TestRegistry;
+
+    impl SessionRegistry for TestRegistry {
+        fn get_all_sessions(
+            &self,
+            _principal: &str,
+            _include_expired: bool,
+        ) -> Result<Vec<SessionInformation>, OidcError> {
+            Ok(Vec::new())
+        }
+    }
+
+    #[derive(Default)]
+    struct MemoryExchangeLock {
+        held: std::sync::Mutex<HashMap<String, String>>,
+    }
+
+    impl ExchangeLock for MemoryExchangeLock {
+        fn try_lock(&self, key: &str, _ttl: Duration) -> Result<Option<String>, OidcError> {
+            let mut held = self.held.lock().unwrap();
+            if held.contains_key(key) {
+                return Ok(None);
+            }
+            let token = uuid::Uuid::new_v4().to_string();
+            held.insert(key.to_string(), token.clone());
+            Ok(Some(token))
+        }
+
+        fn unlock(&self, key: &str, lease_token: &str) -> Result<(), OidcError> {
+            let mut held = self.held.lock().unwrap();
+            if held.get(key).map(String::as_str) == Some(lease_token) {
+                held.remove(key);
+            }
+            Ok(())
+        }
+    }
+
+    struct RecordingAuthorizations {
+        inner: InMemoryAuthorizationService,
+        saved: std::sync::Mutex<Vec<OAuth2Authorization>>,
+    }
+
+    impl AuthorizationService for RecordingAuthorizations {
+        fn save(&self, authorization: &OAuth2Authorization) -> Result<(), OidcError> {
+            self.saved.lock().unwrap().push(authorization.clone());
+            self.inner.save(authorization)
+        }
+
+        fn remove(&self, authorization: &OAuth2Authorization) -> Result<(), OidcError> {
+            self.inner.remove(authorization)
+        }
+
+        fn find_by_id(&self, id: &str) -> Result<Option<OAuth2Authorization>, OidcError> {
+            self.inner.find_by_id(id)
+        }
+
+        fn find_by_token(
+            &self,
+            token: &str,
+            token_type: Option<TokenType>,
+        ) -> Result<Option<OAuth2Authorization>, OidcError> {
+            self.inner.find_by_token(token, token_type)
+        }
+    }
+
+    struct DeviceFixture {
+        app: Router,
+        store: Arc<MemoryDeviceAuthorizationStore>,
+        app_access: Arc<TestAppAccess>,
+        sessions: Arc<TestSessions>,
+        consents: Arc<InMemoryAuthorizationConsentService>,
+        authorizations: Arc<RecordingAuthorizations>,
+    }
+
+    async fn fixture(need_change_password: bool, allowed: bool) -> DeviceFixture {
+        let store = Arc::new(MemoryDeviceAuthorizationStore::default());
+        let app_access = Arc::new(TestAppAccess {
+            allowed: AtomicBool::new(allowed),
+            checked: std::sync::Mutex::new(Vec::new()),
+        });
+        let sessions = Arc::new(TestSessions {
+            sessions: std::sync::Mutex::new(HashMap::from([(
+                "session-1".to_string(),
+                SessionAuthentication {
+                    user_id: "user-1".into(),
+                    username: "alice".into(),
+                    need_change_password,
+                    authenticated_at: Some(Utc::now()),
+                    applications: Vec::new(),
+                    authorities: Vec::new(),
+                    provider_type: Some("username_password".into()),
+                },
+            )])),
+        });
+        let consents = Arc::new(InMemoryAuthorizationConsentService::new());
+        let authorizations = Arc::new(RecordingAuthorizations {
+            inner: InMemoryAuthorizationService::new(),
+            saved: std::sync::Mutex::new(Vec::new()),
+        });
+        let clients: Arc<dyn RegisteredClientRepository> =
+            Arc::new(InMemoryRegisteredClientRepository::with_clients([
+                device_client(),
+            ]));
+        let state = OidcState {
+            issuer: "https://auth.example.com/connect/app-one".into(),
+            auth_login_url: "https://auth.example.com/login".into(),
+            jwk_source: test_jwk_source().await,
+            clients,
+            authorizations: authorizations.clone(),
+            consents: consents.clone(),
+            exchange_lock: Arc::new(MemoryExchangeLock::default()),
+            session_registry: Arc::new(TestRegistry),
+            sessions: sessions.clone(),
+            users: Arc::new(TestUsers),
+            back_channel_logout: None,
+            session_revoked: None,
+            authorization_endpoint: "https://auth.example.com/connect/app-one/authorize".into(),
+            password_authenticator: None,
+            app_access: Some(app_access.clone()),
+            device_authorizations: Some(store.clone()),
+            device_verification_uri: "https://auth.example.com/connect/app-one/device_verification"
+                .into(),
+            app_scoped: true,
+            id_token_time_to_live: None,
+            app_config: Some(app_config()),
+            pool: None,
+            redis: None,
+            auth_public_base_url: "https://auth.example.com".into(),
+            unified_consent: None,
+            audit: None,
+        };
+        let app = Router::new()
+            .route("/oauth2/device_authorization", post(device_authorization))
+            .route(
+                "/oauth2/device_verification",
+                get(device_verification).post(device_verification),
+            )
+            .route("/oauth2/token", post(oidc_http::token))
+            .with_state(state);
+        DeviceFixture {
+            app,
+            store,
+            app_access,
+            sessions,
+            consents,
+            authorizations,
+        }
+    }
+
+    fn basic() -> String {
+        let encoded = base64::engine::general_purpose::STANDARD.encode("device-client:secret");
+        format!("Basic {encoded}")
+    }
+
+    fn cookies(session_id: &str) -> String {
+        format!(
+            "{}={}; {}={}",
+            web::SESSION_COOKIE_NAME,
+            web::session_cookie_value(session_id),
+            web::CSRF_COOKIE_NAME,
+            "csrf-value"
+        )
+    }
+
+    fn form(pairs: &[(&str, &str)]) -> String {
+        url::form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(pairs.iter().copied())
+            .finish()
+    }
+
+    async fn body_json(response: Response) -> Value {
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null)
+    }
+
+    async fn body_text(response: Response) -> String {
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        String::from_utf8(bytes.to_vec()).unwrap()
+    }
+
+    fn html_input_value(html: &str, name: &str) -> String {
+        let marker = format!("name=\"{name}\" value=\"");
+        let start = html.find(&marker).unwrap() + marker.len();
+        let end = html[start..].find('"').unwrap();
+        html[start..start + end].to_string()
+    }
+
+    async fn start_device(fixture: &DeviceFixture) -> (String, String) {
+        let response = fixture
+            .app
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("POST")
+                    .uri("/oauth2/device_authorization")
+                    .header(header::AUTHORIZATION, basic())
+                    .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .body(Body::from("scope=profile"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = body_json(response).await;
+        (
+            body["device_code"].as_str().unwrap().to_string(),
+            body["user_code"].as_str().unwrap().to_string(),
+        )
+    }
+
+    async fn open_consent_page(fixture: &DeviceFixture, user_code: &str) -> (StatusCode, String) {
+        let response = fixture
+            .app
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("GET")
+                    .uri(format!(
+                        "/oauth2/device_verification?user_code={}",
+                        urlencoding::encode(user_code)
+                    ))
+                    .header(header::COOKIE, cookies("session-1"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        (status, body_text(response).await)
+    }
+
+    async fn approve_device(
+        fixture: &DeviceFixture,
+        user_code: &str,
+        consent_state: &str,
+    ) -> Response {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_str(&cookies("session-1")).unwrap(),
+        );
+        let csrf = oidc_http::csrf_form_token(&headers).unwrap();
+        fixture
+            .app
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("POST")
+                    .uri("/oauth2/device_verification")
+                    .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .header(header::COOKIE, cookies("session-1"))
+                    .body(Body::from(form(&[
+                        ("_csrf", &csrf),
+                        ("client_id", "device-client"),
+                        ("state", consent_state),
+                        ("user_code", user_code),
+                        ("scope", "profile"),
+                    ])))
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    async fn exchange_device(fixture: &DeviceFixture, device_code: &str) -> Response {
+        fixture
+            .app
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("POST")
+                    .uri("/oauth2/token")
+                    .header(header::AUTHORIZATION, basic())
+                    .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                    .body(Body::from(form(&[
+                        ("grant_type", DEVICE_CODE_GRANT_TYPE),
+                        ("device_code", device_code),
+                    ])))
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn device_verification_rejects_user_without_app_access() {
+        let fixture = fixture(false, false).await;
+        let (device_code, user_code) = start_device(&fixture).await;
+        let (status, _body) = open_consent_page(&fixture, &user_code).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let state = fixture.store.find(&device_code).unwrap().unwrap();
+        assert!(state.principal.is_none());
+        assert!(state.consent_state.is_none());
+        assert!(state.authorized_scopes.is_none());
+    }
+
+    #[tokio::test]
+    async fn device_consent_submit_rejects_when_access_revoked_after_consent_page() {
+        let fixture = fixture(false, true).await;
+        let (device_code, user_code) = start_device(&fixture).await;
+        let (status, html) = open_consent_page(&fixture, &user_code).await;
+        assert_eq!(status, StatusCode::OK);
+        let consent_state = html_input_value(&html, "state");
+
+        fixture.app_access.allowed.store(false, Ordering::SeqCst);
+        let response = approve_device(&fixture, &user_code, &consent_state).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(response).await["error"], "invalid_grant");
+
+        let state = fixture.store.find(&device_code).unwrap().unwrap();
+        assert!(!state.user_code_invalidated);
+        assert!(!state.denied);
+        assert!(state.authorized_scopes.is_none());
+        assert!(
+            fixture
+                .consents
+                .find_by_id("internal-device", "alice")
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn device_code_exchange_enforces_app_access_at_exchange_time() {
+        let fixture = fixture(false, true).await;
+        let (allowed_code, allowed_user_code) = start_device(&fixture).await;
+        let (status, html) = open_consent_page(&fixture, &allowed_user_code).await;
+        assert_eq!(status, StatusCode::OK);
+        let consent_state = html_input_value(&html, "state");
+        let response = approve_device(&fixture, &allowed_user_code, &consent_state).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(
+            response.headers().get(header::LOCATION).unwrap(),
+            DEVICE_CONSENT_SUCCESS_REDIRECT
+        );
+
+        let response = exchange_device(&fixture, &allowed_code).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(body_json(response).await["access_token"].is_string());
+        assert_eq!(fixture.authorizations.saved.lock().unwrap().len(), 1);
+
+        let (revoked_code, revoked_user_code) = start_device(&fixture).await;
+        let (status, html) = open_consent_page(&fixture, &revoked_user_code).await;
+        assert_eq!(status, StatusCode::OK);
+        let consent_state = html_input_value(&html, "state");
+        let response = approve_device(&fixture, &revoked_user_code, &consent_state).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let approved = fixture.store.find(&revoked_code).unwrap().unwrap();
+        assert!(approved.user_code_invalidated);
+        assert!(approved.authorized_scopes.is_some());
+
+        fixture.app_access.allowed.store(false, Ordering::SeqCst);
+        let response = exchange_device(&fixture, &revoked_code).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = body_json(response).await;
+        assert_eq!(body["error"], "invalid_grant");
+        assert!(body["access_token"].is_null());
+        assert_eq!(fixture.authorizations.saved.lock().unwrap().len(), 1);
+        assert!(
+            fixture
+                .app_access
+                .checked
+                .lock()
+                .unwrap()
+                .contains(&("app-one".to_string(), "user-1".to_string()))
+        );
+
+        let response = exchange_device(&fixture, &revoked_code).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert!(body_json(response).await["access_token"].is_null());
+        assert_eq!(fixture.authorizations.saved.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn need_change_password_session_is_redirected_before_device_approval() {
+        let fixture = fixture(true, true).await;
+        let (device_code, user_code) = start_device(&fixture).await;
+        let (status, _body) = open_consent_page(&fixture, &user_code).await;
+        assert_eq!(status, StatusCode::FOUND);
+
+        let response = fixture
+            .app
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("GET")
+                    .uri(format!(
+                        "/oauth2/device_verification?user_code={}",
+                        urlencoding::encode(&user_code)
+                    ))
+                    .header(header::COOKIE, cookies("session-1"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        let target = url::Url::parse(&format!("http://localhost{location}"))
+            .unwrap()
+            .query_pairs()
+            .into_owned()
+            .find(|(key, _)| key == "redirect")
+            .map(|(_, value)| value)
+            .expect("redirect query on reset password url");
+        assert!(location.starts_with("/reset-password?redirect="));
+        assert_eq!(
+            target,
+            format!(
+                "/oauth2/device_verification?user_code={}",
+                urlencoding::encode(&user_code)
+            )
+        );
+        let state = fixture.store.find(&device_code).unwrap().unwrap();
+        assert!(state.principal.is_none());
+        assert!(state.consent_state.is_none());
+
+        fixture
+            .sessions
+            .set_need_change_password("session-1", false);
+        let (status, html) = open_consent_page(&fixture, &user_code).await;
+        assert_eq!(status, StatusCode::OK);
+        let consent_state = html_input_value(&html, "state");
+
+        fixture.sessions.set_need_change_password("session-1", true);
+        let response = approve_device(&fixture, &user_code, &consent_state).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(location.starts_with("/reset-password?redirect="));
+        assert!(location.contains("redirect=%2F"));
+
+        let state = fixture.store.find(&device_code).unwrap().unwrap();
+        assert!(!state.user_code_invalidated);
+        assert!(state.authorized_scopes.is_none());
+        assert!(
+            fixture
+                .consents
+                .find_by_id("internal-device", "alice")
+                .unwrap()
+                .is_none()
+        );
     }
 }

@@ -154,6 +154,7 @@ pub struct OidcState {
 
     pub authorization_endpoint: String,
     pub password_authenticator: Option<Arc<dyn OidcPasswordAuthenticator>>,
+    pub app_access: Option<Arc<dyn crate::oidc_app::AppAccessChecker>>,
 
     pub device_authorizations: Option<Arc<dyn DeviceAuthorizationStore>>,
 
@@ -185,6 +186,10 @@ struct AuthorizeRequest {
     authorization_uri: String,
     additional_parameters: BTreeMap<String, Value>,
     prompt_none: bool,
+    prompt_consent: bool,
+    prompt_login: bool,
+    prompt_select_account: bool,
+    max_age: Option<i64>,
 }
 
 #[derive(Debug)]
@@ -775,6 +780,35 @@ fn redirect_uri_matches(client: &RegisteredClient, requested: &str) -> bool {
     })
 }
 
+fn parse_max_age(params: &RequestParameters) -> Result<Option<i64>, OAuth2Error> {
+    let invalid = || {
+        OAuth2Error::parameter(
+            error_codes::INVALID_REQUEST,
+            "max_age",
+            Some(AUTHORIZATION_REQUEST_ERROR_URI),
+        )
+    };
+    if params.len("max_age") == 0 {
+        return Ok(None);
+    }
+    if params.len("max_age") != 1 {
+        return Err(invalid());
+    }
+    let value = params.get_first("max_age").ok_or_else(invalid)?;
+    if value.is_empty()
+        || value.starts_with('-')
+        || !value.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return Err(invalid());
+    }
+    value
+        .parse::<i64>()
+        .ok()
+        .filter(|seconds| *seconds >= 0)
+        .map(Some)
+        .ok_or_else(invalid)
+}
+
 fn validate_authorize_request(
     state: &OidcState,
     params: &RequestParameters,
@@ -945,6 +979,11 @@ fn validate_authorize_request(
         )));
     }
     validate_pkce_authorization_request(&client, &additional_parameters).map_err(fail)?;
+    let max_age = parse_max_age(params).map_err(|error| AuthorizeFailure {
+        error,
+        redirect_uri: None,
+        state: None,
+    })?;
     let prompt_values: BTreeSet<&str> = prompt
         .as_deref()
         .unwrap_or_default()
@@ -980,6 +1019,10 @@ fn validate_authorize_request(
         authorization_uri: authorization_uri.to_string(),
         additional_parameters,
         prompt_none: prompt_values.contains("none"),
+        prompt_consent: prompt_values.contains("consent"),
+        prompt_login: prompt_values.contains("login"),
+        prompt_select_account: prompt_values.contains("select_account"),
+        max_age,
     })
 }
 
@@ -1056,6 +1099,7 @@ async fn enforce_unified_consent(
     redirect_uri: Option<&str>,
     oidc_state: Option<&str>,
     prompt_none: bool,
+    force_consent: bool,
 ) -> Result<ConsentGateOutcome, Response> {
     let Some(service) = state.unified_consent.as_deref() else {
         return Ok(ConsentGateOutcome::Proceed);
@@ -1077,6 +1121,7 @@ async fn enforce_unified_consent(
             redirect_uri: redirect_uri.map(str::to_string),
             state: oidc_state.map(str::to_string),
             prompt_none,
+            force_consent,
             auth_public_base_url: &state.auth_public_base_url,
         },
     )
@@ -1109,7 +1154,9 @@ fn issue_authorization(
             .consents
             .find_by_id(&request.client.id, principal.name())
             .map_err(|_| FlowError::Internal)?;
-        if consent_required(&request.client, &request.scopes, current_consent.as_ref()) {
+        if request.prompt_consent
+            || consent_required(&request.client, &request.scopes, current_consent.as_ref())
+        {
             if request.prompt_none {
                 return Err(FlowError::Authorize(AuthorizeFailure {
                     error: OAuth2Error::parameter(
@@ -1138,11 +1185,16 @@ fn issue_authorization(
                 .authorizations
                 .save(&authorization)
                 .map_err(|_| FlowError::Internal)?;
+            let previously = if request.prompt_consent {
+                None
+            } else {
+                current_consent.as_ref().map(|consent| &consent.scopes)
+            };
             let html = render_consent_page(
                 &request.client.client_id,
                 principal.name(),
                 &request.scopes,
-                current_consent.as_ref().map(|consent| &consent.scopes),
+                previously,
                 &consent_state,
                 &endpoint_path(&state.authorization_endpoint),
             );
@@ -1301,6 +1353,136 @@ fn ensure_session(existing: Option<String>) -> (String, bool) {
     }
 }
 
+const OIDC_REAUTH_MARKER_ATTRIBUTE: &str = "brainid.oidc.reauth_requested_at";
+
+async fn reauth_marker_get(state: &OidcState, session_id: &str) -> Result<Option<String>, ()> {
+    let Some(redis) = state.redis.as_ref() else {
+        return Err(());
+    };
+    let store = crate::infra::RedisSessionStore::new(redis.clone());
+    let value =
+        crate::ports::SessionAttributes::get(&store, session_id, OIDC_REAUTH_MARKER_ATTRIBUTE)
+            .await
+            .map_err(|_| ())?;
+    match value {
+        None => Ok(None),
+        Some(value) => value.as_str().map(str::to_string).map(Some).ok_or(()),
+    }
+}
+
+async fn reauth_marker_set(state: &OidcState, session_id: &str, value: &str) -> Result<(), ()> {
+    let Some(redis) = state.redis.as_ref() else {
+        return Err(());
+    };
+    let store = crate::infra::RedisSessionStore::new(redis.clone());
+    crate::ports::SessionAttributes::set(
+        &store,
+        session_id,
+        OIDC_REAUTH_MARKER_ATTRIBUTE,
+        Value::String(value.to_string()),
+    )
+    .await
+    .map_err(|_| ())
+}
+
+async fn reauth_marker_remove(state: &OidcState, session_id: &str) -> Result<(), ()> {
+    let Some(redis) = state.redis.as_ref() else {
+        return Err(());
+    };
+    let store = crate::infra::RedisSessionStore::new(redis.clone());
+    crate::ports::SessionAttributes::remove(&store, session_id, OIDC_REAUTH_MARKER_ATTRIBUTE)
+        .await
+        .map_err(|_| ())
+}
+
+enum ForcedReauthOutcome {
+    LoginRedirect(Response),
+    LoginRequiredError,
+}
+
+struct ReauthConditions {
+    requires_login_prompt: bool,
+    max_age: Option<i64>,
+    prompt_none: bool,
+    authenticated_at: Option<DateTime<Utc>>,
+}
+
+async fn enforce_forced_reauthentication(
+    state: &OidcState,
+    existing_session: Option<String>,
+    conditions: &ReauthConditions,
+    saved: &SavedRedirect,
+    now: DateTime<Utc>,
+) -> Result<Option<ForcedReauthOutcome>, ()> {
+    if !conditions.requires_login_prompt && conditions.max_age.is_none() {
+        return Ok(None);
+    }
+    let (session_id, _) = ensure_session(existing_session);
+    if let Some(marker) = reauth_marker_get(state, &session_id).await? {
+        let prior = if marker.is_empty() {
+            None
+        } else {
+            Some(
+                DateTime::parse_from_rfc3339(&marker)
+                    .map_err(|_| ())?
+                    .with_timezone(&Utc),
+            )
+        };
+        let reauthenticated = match (conditions.authenticated_at, prior) {
+            (Some(current), Some(previous)) => current > previous,
+            (Some(_), None) => true,
+            (None, _) => false,
+        };
+        if reauthenticated {
+            reauth_marker_remove(state, &session_id).await?;
+            return Ok(None);
+        }
+    } else {
+        let stale_max_age = match conditions.max_age {
+            Some(max_age) => match conditions.authenticated_at {
+                Some(authenticated_at) => chrono::Duration::try_seconds(max_age)
+                    .map(|limit| now - authenticated_at > limit)
+                    .unwrap_or(false),
+                None => true,
+            },
+            None => false,
+        };
+        if !(conditions.requires_login_prompt || stale_max_age) {
+            return Ok(None);
+        }
+    }
+    if conditions.prompt_none {
+        return Ok(Some(ForcedReauthOutcome::LoginRequiredError));
+    }
+    let marker_value = conditions
+        .authenticated_at
+        .map(|at| at.to_rfc3339())
+        .unwrap_or_default();
+    state
+        .sessions
+        .remove_session(&session_id)
+        .await
+        .map_err(|_| ())?;
+    if state
+        .sessions
+        .save_saved_request(&session_id, saved)
+        .await
+        .is_err()
+    {
+        return Err(());
+    }
+    reauth_marker_set(state, &session_id, &marker_value).await?;
+    let mut response = redirect(&state.auth_login_url);
+    response
+        .extensions_mut()
+        .insert(web::SessionCookie(session_id));
+    let clear_remember_me = crate::remember_me::clear_remember_me_cookie_header(
+        web::options().cookie_domain.as_deref(),
+    );
+    web::append_cookie(response.headers_mut(), clear_remember_me);
+    Ok(Some(ForcedReauthOutcome::LoginRedirect(response)))
+}
+
 pub(crate) async fn load_principal(
     state: &OidcState,
     session_id: Option<&str>,
@@ -1388,6 +1570,10 @@ fn zero_param_authorize_request(state: &OidcState) -> Result<AuthorizeRequest, A
         authorization_uri: state.authorization_endpoint.clone(),
         additional_parameters: BTreeMap::new(),
         prompt_none: false,
+        prompt_consent: false,
+        prompt_login: false,
+        prompt_select_account: false,
+        max_age: None,
     })
 }
 
@@ -1606,6 +1792,40 @@ pub async fn authorize(
             }
             return response;
         }
+        if validated.prompt_login || validated.prompt_select_account || validated.max_age.is_some()
+        {
+            let saved = saved_request(&state, &method, &params);
+            let conditions = ReauthConditions {
+                requires_login_prompt: validated.prompt_login || validated.prompt_select_account,
+                max_age: validated.max_age,
+                prompt_none: validated.prompt_none,
+                authenticated_at: authentication.authenticated_at,
+            };
+            match enforce_forced_reauthentication(
+                &state,
+                existing_session.clone(),
+                &conditions,
+                &saved,
+                Utc::now(),
+            )
+            .await
+            {
+                Ok(None) => {}
+                Ok(Some(ForcedReauthOutcome::LoginRedirect(response))) => return response,
+                Ok(Some(ForcedReauthOutcome::LoginRequiredError)) => {
+                    return authorize_failure_response(AuthorizeFailure {
+                        error: OAuth2Error::parameter(
+                            error_codes::LOGIN_REQUIRED,
+                            "prompt",
+                            Some(AUTHORIZATION_REQUEST_ERROR_URI),
+                        ),
+                        redirect_uri: Some(validated.redirect_uri.clone()),
+                        state: validated.state.clone(),
+                    });
+                }
+                Err(()) => return internal_error_response(),
+            }
+        }
         if unified_consent_active(&state) {
             let (app_id, app_code) = oidc_consent_app_ids(&state, &validated.client);
             match enforce_unified_consent(
@@ -1621,6 +1841,7 @@ pub async fn authorize(
                 Some(&validated.redirect_uri),
                 validated.state.as_deref(),
                 validated.prompt_none,
+                validated.prompt_consent,
             )
             .await
             {
@@ -1770,6 +1991,28 @@ async fn authorize_implicit(
         }
         Err(error) => return implicit_converter_failure(&error),
     };
+    let implicit_max_age = match parse_max_age(&params) {
+        Ok(value) => value,
+        Err(error) => {
+            return authorize_failure_response(AuthorizeFailure {
+                error,
+                redirect_uri: None,
+                state: None,
+            });
+        }
+    };
+    let prompt_set: BTreeSet<String> = implicit_request
+        .additional_parameters
+        .get("prompt")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .split_whitespace()
+        .map(str::to_string)
+        .collect();
+    let prompt_none = prompt_set.contains("none");
+    let prompt_consent = prompt_set.contains("consent");
+    let prompt_login = prompt_set.contains("login");
+    let prompt_select_account = prompt_set.contains("select_account");
     if let Some((authentication, _)) = loaded.as_ref()
         && authentication.need_change_password
     {
@@ -1791,6 +2034,42 @@ async fn authorize_implicit(
         }
         return response;
     }
+    if loaded.is_some() && (prompt_login || prompt_select_account || implicit_max_age.is_some()) {
+        let authentication_time = loaded
+            .as_ref()
+            .and_then(|(authentication, _)| authentication.authenticated_at);
+        let saved = saved_request(&state, &method, &params);
+        let conditions = ReauthConditions {
+            requires_login_prompt: prompt_login || prompt_select_account,
+            max_age: implicit_max_age,
+            prompt_none,
+            authenticated_at: authentication_time,
+        };
+        match enforce_forced_reauthentication(
+            &state,
+            existing_session.clone(),
+            &conditions,
+            &saved,
+            Utc::now(),
+        )
+        .await
+        {
+            Ok(None) => {}
+            Ok(Some(ForcedReauthOutcome::LoginRedirect(response))) => return response,
+            Ok(Some(ForcedReauthOutcome::LoginRequiredError)) => {
+                return authorize_failure_response(AuthorizeFailure {
+                    error: OAuth2Error::parameter(
+                        error_codes::LOGIN_REQUIRED,
+                        "prompt",
+                        Some(AUTHORIZATION_REQUEST_ERROR_URI),
+                    ),
+                    redirect_uri: implicit_request.redirect_uri.clone(),
+                    state: implicit_request.state.clone(),
+                });
+            }
+            Err(()) => return internal_error_response(),
+        }
+    }
     if let Ok(Some(registered_client)) =
         state.clients.find_by_client_id(&implicit_request.client_id)
         && implicit_request.principal.authenticated
@@ -1799,11 +2078,6 @@ async fn authorize_implicit(
         {
             return implicit_converter_failure(&error);
         }
-        let prompt_none = implicit_request
-            .additional_parameters
-            .get("prompt")
-            .and_then(Value::as_str)
-            .is_some_and(|prompt| prompt.split_whitespace().any(|value| value == "none"));
         if unified_consent_active(&state) {
             let (app_id, app_code) = oidc_consent_app_ids(&state, &registered_client);
             match enforce_unified_consent(
@@ -1819,6 +2093,7 @@ async fn authorize_implicit(
                 implicit_request.redirect_uri.as_deref(),
                 implicit_request.state.as_deref(),
                 prompt_none,
+                prompt_consent,
             )
             .await
             {
@@ -1845,11 +2120,13 @@ async fn authorize_implicit(
                 Ok(value) => value,
                 Err(_) => return internal_error_response(),
             };
-            if consent_required(
-                &registered_client,
-                &implicit_request.scopes,
-                current_consent.as_ref(),
-            ) {
+            if prompt_consent
+                || consent_required(
+                    &registered_client,
+                    &implicit_request.scopes,
+                    current_consent.as_ref(),
+                )
+            {
                 if prompt_none {
                     return authorize_failure_response(AuthorizeFailure {
                         error: OAuth2Error::parameter(
@@ -1893,11 +2170,16 @@ async fn authorize_implicit(
                 if state.authorizations.save(&authorization).is_err() {
                     return internal_error_response();
                 }
+                let previously = if prompt_consent {
+                    None
+                } else {
+                    current_consent.as_ref().map(|consent| &consent.scopes)
+                };
                 let html = render_consent_page(
                     &registered_client.client_id,
                     implicit_request.principal.name(),
                     &implicit_request.scopes,
-                    current_consent.as_ref().map(|consent| &consent.scopes),
+                    previously,
                     &consent_state,
                     &endpoint_path(&state.authorization_endpoint),
                 );
@@ -1954,7 +2236,18 @@ async fn authorize_implicit(
                 Err(error) => oauth_error(&error),
             }
         }
-        Ok(Ok(ImplicitAuthenticationResult::AuthorizationRequired(_))) => {
+        Ok(Ok(ImplicitAuthenticationResult::AuthorizationRequired(token))) => {
+            if prompt_none {
+                return authorize_failure_response(AuthorizeFailure {
+                    error: OAuth2Error::parameter(
+                        error_codes::LOGIN_REQUIRED,
+                        "prompt",
+                        Some(AUTHORIZATION_REQUEST_ERROR_URI),
+                    ),
+                    redirect_uri: token.redirect_uri.clone(),
+                    state: token.state.clone(),
+                });
+            }
             let saved = saved_request(&state, &method, &params);
             let (session_id, created) = ensure_session(existing_session);
             if state
@@ -2282,6 +2575,22 @@ fn implicit_consent_redirect(
         ));
     }
     for (name, value) in &request.additional_parameters {
+        if name == "prompt" {
+            let stripped = value
+                .as_str()
+                .map(|prompt| {
+                    prompt
+                        .split_whitespace()
+                        .filter(|token| *token != "consent")
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .unwrap_or_default();
+            if !stripped.is_empty() {
+                pairs.push((name.clone(), stripped));
+            }
+            continue;
+        }
         match value {
             Value::String(value) => pairs.push((name.clone(), value.clone())),
             Value::Array(values) => {
@@ -2461,6 +2770,47 @@ impl PasswordAuthenticator for PreauthenticatedPasswordAuthenticator {
     }
 }
 
+fn authorization_user_id(authorization: &OAuth2Authorization) -> String {
+    let principal_id = authorization
+        .principal_authentication()
+        .ok()
+        .flatten()
+        .map(|principal| principal.principal.id)
+        .filter(|id| !id.trim().is_empty());
+    principal_id.unwrap_or_else(|| authorization.principal_name.clone())
+}
+
+async fn grant_user_id_for_token(
+    state: &OidcState,
+    token: &str,
+    token_type: TokenType,
+) -> Result<Option<String>, Response> {
+    let authorizations = state.authorizations.clone();
+    let token = token.to_string();
+    tokio::task::spawn_blocking(move || {
+        authorizations
+            .find_by_token(&token, Some(token_type))
+            .map(|found| found.as_ref().map(authorization_user_id))
+    })
+    .await
+    .map_err(|_| internal_error_response())?
+    .map_err(|_| internal_error_response())
+}
+
+pub(crate) async fn enforce_grant_app_access(
+    state: &OidcState,
+    user_id: &str,
+) -> Result<(), Response> {
+    let (Some(checker), Some(config)) = (&state.app_access, &state.app_config) else {
+        return Ok(());
+    };
+    match checker.can_access(&config.app_code, user_id).await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(oauth_error(&OAuth2Error::new(error_codes::INVALID_GRANT))),
+        Err(_) => Err(internal_error_response()),
+    }
+}
+
 pub async fn token(State(state): State<OidcState>, headers: HeaderMap, body: Bytes) -> Response {
     let params = RequestParameters::from_query(std::str::from_utf8(&body).unwrap_or(""));
     let authorization = authorization_header(&headers);
@@ -2484,29 +2834,58 @@ pub async fn token(State(state): State<OidcState>, headers: HeaderMap, body: Byt
         Ok(jwk) => jwk,
         Err(_) => return internal_error_response(),
     };
-    let password_authentication =
-        if params.get_first(parameter_names::GRANT_TYPE) == Some(grant_types::PASSWORD) {
-            let username = params
-                .get_first(parameter_names::USERNAME)
-                .unwrap_or_default();
-            let password = params
-                .get_first(parameter_names::PASSWORD)
-                .unwrap_or_default();
-            Some(match state.password_authenticator.as_ref() {
-                Some(authenticator) => {
-                    authenticator
-                        .authenticate_password(username, password)
-                        .await
-                }
-                None => Err(PasswordAuthenticationError::BadCredentials {
-                    description: brainid_support::i18n::Messages::get0(
-                        "error.uc.userdetail.invalid_credentials",
-                    ),
-                }),
-            })
-        } else {
-            None
-        };
+    let grant_type = params.get_first(parameter_names::GRANT_TYPE);
+    let password_authentication = if grant_type == Some(grant_types::PASSWORD) {
+        let username = params
+            .get_first(parameter_names::USERNAME)
+            .unwrap_or_default();
+        let password = params
+            .get_first(parameter_names::PASSWORD)
+            .unwrap_or_default();
+        Some(match state.password_authenticator.as_ref() {
+            Some(authenticator) => {
+                authenticator
+                    .authenticate_password(username, password)
+                    .await
+            }
+            None => Err(PasswordAuthenticationError::BadCredentials {
+                description: brainid_support::i18n::Messages::get0(
+                    "error.uc.userdetail.invalid_credentials",
+                ),
+            }),
+        })
+    } else {
+        None
+    };
+    match grant_type {
+        Some(grant_types::PASSWORD) => {
+            if let Some(Ok(principal)) = password_authentication.as_ref()
+                && let Err(response) =
+                    enforce_grant_app_access(&state, &principal.principal.id).await
+            {
+                return response;
+            }
+        }
+        Some(grant_types::REFRESH_TOKEN) => {
+            if let Some(refresh_token) = params.get_first(parameter_names::REFRESH_TOKEN)
+                && let Ok(Some(user_id)) =
+                    grant_user_id_for_token(&state, refresh_token, TokenType::RefreshToken).await
+                && let Err(response) = enforce_grant_app_access(&state, &user_id).await
+            {
+                return response;
+            }
+        }
+        Some(grant_types::AUTHORIZATION_CODE) => {
+            if let Some(code) = params.get_first(parameter_names::CODE)
+                && let Ok(Some(user_id)) =
+                    grant_user_id_for_token(&state, code, TokenType::Code).await
+                && let Err(response) = enforce_grant_app_access(&state, &user_id).await
+            {
+                return response;
+            }
+        }
+        _ => {}
+    }
     let state_for_token = state.clone();
     let result = tokio::task::spawn_blocking(move || {
         token_core(
@@ -3163,6 +3542,7 @@ mod tests {
         sessions: Arc<TestSessions>,
         dispatched: Arc<RecordingDispatcher>,
         app: Router,
+        state: OidcState,
     }
 
     fn app_for(state: OidcState) -> Router {
@@ -3268,6 +3648,7 @@ mod tests {
             session_revoked: None,
             authorization_endpoint: "https://auth.example.com/oauth2/authorize".into(),
             password_authenticator: Some(password_authenticator),
+            app_access: None,
             device_authorizations: Some(Arc::new(
                 crate::oidc_device::MemoryDeviceAuthorizationStore::default(),
             )),
@@ -3292,6 +3673,7 @@ mod tests {
             sessions,
             dispatched,
             app,
+            state,
         }
     }
 
@@ -5630,6 +6012,822 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(pending.scopes, vec!["email", "openid", "profile"]);
+    }
+
+    fn seed_session_at(fixture: &Fixture, session_id: &str, authenticated_at: DateTime<Utc>) {
+        fixture.sessions.sessions.lock().unwrap().insert(
+            session_id.to_string(),
+            SessionAuthentication {
+                user_id: "user-1".into(),
+                username: "alice".into(),
+                need_change_password: false,
+                authenticated_at: Some(authenticated_at),
+                applications: Vec::new(),
+                authorities: vec!["FACTOR_PASSWORD".to_string()],
+                provider_type: Some("username_password".into()),
+            },
+        );
+    }
+
+    async fn reauth_redis() -> redis::aio::ConnectionManager {
+        let url = std::env::var("BRAINID_TEST_REDIS_URL")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "redis://127.0.0.1:6379/15".to_string());
+        redis::Client::open(url.as_str())
+            .expect("redis client")
+            .get_connection_manager()
+            .await
+            .expect("redis connection manager on test DB")
+    }
+
+    fn query_pairs_map(url_text: &str) -> HashMap<String, String> {
+        let url = url::Url::parse(url_text).unwrap();
+        url.query_pairs().into_owned().collect()
+    }
+
+    #[tokio::test]
+    async fn load_principal_returns_none_when_user_lookup_filters_inactive_user() {
+        struct FilteredUserLookup;
+
+        #[async_trait]
+        impl OidcUserLookup for FilteredUserLookup {
+            async fn find_user_principal(
+                &self,
+                _user_id: &str,
+            ) -> Result<Option<UserPrincipal>, BrainIdException> {
+                Ok(None)
+            }
+        }
+
+        let mut fixture = fixture(true).await;
+        fixture.state.users = Arc::new(FilteredUserLookup);
+        let loaded = load_principal(&fixture.state, Some("session-1")).await;
+        assert!(loaded.unwrap().is_none());
+
+        let app = app_for(fixture.state.clone());
+        let response = send(
+            &app,
+            HttpRequest::builder()
+                .uri(authorize_uri("openid profile", ""))
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(
+            response.headers().get(header::LOCATION).unwrap(),
+            "https://auth.example.com/login"
+        );
+    }
+
+    #[tokio::test]
+    async fn max_age_rejects_non_integer_and_negative_values() {
+        let fixture = fixture(true).await;
+        for bad in [
+            "-1",
+            "-0",
+            "abc",
+            "",
+            "1.5",
+            "+5",
+            "99999999999999999999999999",
+        ] {
+            let uri = authorize_uri("openid", &format!("&max_age={}", urlencoding::encode(bad)));
+            let response = send(
+                &fixture.app,
+                HttpRequest::builder()
+                    .uri(uri)
+                    .header("cookie", session_cookie())
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await;
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "max_age={bad}");
+            assert_eq!(body_json(response).await["error"], "invalid_request");
+        }
+
+        let duplicate = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(authorize_uri("openid", "&max_age=60&max_age=60"))
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(duplicate.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(duplicate).await["error"], "invalid_request");
+
+        let implicit = fixture_with(implicit_client(), true, vec![]).await;
+        let response = send(
+            &implicit.app,
+            HttpRequest::builder()
+                .uri("/oauth2/authorize?response_type=token&client_id=uc&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcallback&scope=openid&state=s1&max_age=bad")
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(response).await["error"], "invalid_request");
+    }
+
+    #[tokio::test]
+    async fn prompt_none_implicit_without_session_redirects_login_required_to_rp() {
+        let fixture = fixture_with(implicit_client(), false, vec![]).await;
+        let uri = "/oauth2/authorize?response_type=id_token%20token&client_id=uc&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcallback&scope=openid%20profile&state=implicit-state&nonce=nonce-1&prompt=none";
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder().uri(uri).body(Body::empty()).unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(
+            !location.contains("/login"),
+            "must not redirect to login: {location}"
+        );
+        let parsed = url::Url::parse(&location).unwrap();
+        assert_eq!(parsed.host_str(), Some("client.example.com"));
+        assert_eq!(parsed.path(), "/callback");
+        assert!(parsed.fragment().is_none());
+        let pairs: HashMap<String, String> = query_pairs_map(&location);
+        assert_eq!(
+            pairs.get("error").map(String::as_str),
+            Some("login_required")
+        );
+        assert_eq!(
+            pairs.get("state").map(String::as_str),
+            Some("implicit-state")
+        );
+        assert!(
+            !fixture
+                .sessions
+                .saved
+                .lock()
+                .unwrap()
+                .contains_key("session-1")
+        );
+    }
+
+    #[tokio::test]
+    async fn prompt_login_forces_reauth_survives_session_rotation_and_resumes_without_loop() {
+        let redis = reauth_redis().await;
+        let mut fixture = fixture_with(test_client(false, true, false), false, vec![]).await;
+        fixture.state.redis = Some(redis.clone());
+        fixture.app = app_for(fixture.state.clone());
+
+        let store = crate::infra::RedisSessionStore::new(redis.clone());
+        let sid = format!("reauth-{}", uuid::Uuid::new_v4().simple());
+        let prior_auth = Utc::now() - Duration::seconds(120);
+        seed_session_at(&fixture, &sid, prior_auth);
+
+        let uri = authorize_uri("openid profile", "&prompt=login");
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&uri)
+                .header("cookie", session_cookie_for(&sid))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(
+            response.headers().get(header::LOCATION).unwrap(),
+            "https://auth.example.com/login"
+        );
+        assert!(
+            fixture
+                .sessions
+                .authentication(&sid)
+                .await
+                .unwrap()
+                .is_none(),
+            "forced re-auth must clear session authentication so /login does not bounce"
+        );
+        assert!(
+            response
+                .headers()
+                .get_all(header::SET_COOKIE)
+                .iter()
+                .filter_map(|value| value.to_str().ok())
+                .any(|cookie| cookie.contains(&format!(
+                    "{}=",
+                    brainid_support::constant::REMEMBER_ME_COOKIE_NAME
+                )) && cookie.contains("Max-Age=0")),
+            "forced re-auth redirect must clear the remember-me cookie"
+        );
+        let saved_query = fixture
+            .sessions
+            .saved
+            .lock()
+            .unwrap()
+            .get(&sid)
+            .and_then(|saved| saved.raw_query.clone())
+            .expect("saved request persisted for re-auth");
+
+        let rotated_sid = store.rotate_session_id(&sid).await.unwrap();
+        assert!(
+            reauth_marker_get(&fixture.state, &rotated_sid)
+                .await
+                .unwrap()
+                .is_some()
+        );
+
+        let fresh_auth = Utc::now();
+        seed_session_at(&fixture, &rotated_sid, fresh_auth);
+        let resume_uri = format!("/oauth2/authorize?{saved_query}");
+        let resumed = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&resume_uri)
+                .header("cookie", session_cookie_for(&rotated_sid))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(resumed.status(), StatusCode::FOUND);
+        let location = resumed
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(
+            location.starts_with("https://client.example.com/callback?"),
+            "expected RP callback after re-auth, got {location}"
+        );
+        assert!(!location.contains("reauth"));
+        let pairs = query_pairs_map(&location);
+        assert!(pairs.keys().all(|key| key == "code" || key == "state"));
+        assert_eq!(pairs.get("state").map(String::as_str), Some("state-value"));
+        assert_eq!(
+            reauth_marker_get(&fixture.state, &rotated_sid)
+                .await
+                .unwrap(),
+            None,
+            "re-auth marker must be consumed on resume"
+        );
+
+        let code = pairs.get("code").unwrap().clone();
+        let token_response = post_form(
+            &fixture.app,
+            "/oauth2/token",
+            Some(&basic("uc", "secret")),
+            form(&[
+                ("grant_type", "authorization_code"),
+                ("code", &code),
+                ("redirect_uri", "https://client.example.com/callback"),
+                ("code_verifier", VERIFIER),
+            ]),
+        )
+        .await;
+        assert_eq!(token_response.status(), StatusCode::OK);
+        let tokens = body_json(token_response).await;
+        let claims = decode_jwt(tokens["id_token"].as_str().unwrap());
+        let auth_time = claims["auth_time"].as_i64().expect("auth_time claim");
+        assert!(
+            auth_time >= fresh_auth.timestamp() - 1,
+            "auth_time must reflect re-auth"
+        );
+        assert!(auth_time > prior_auth.timestamp());
+
+        let _ = store.delete_session(&rotated_sid).await;
+        let _ = store.delete_session(&sid).await;
+    }
+
+    #[tokio::test]
+    async fn prompt_select_account_forces_reauth_and_does_not_loop_without_new_login() {
+        let redis = reauth_redis().await;
+        let mut fixture = fixture_with(test_client(false, true, false), false, vec![]).await;
+        fixture.state.redis = Some(redis.clone());
+        fixture.app = app_for(fixture.state.clone());
+
+        let store = crate::infra::RedisSessionStore::new(redis);
+        let sid = format!("select-acct-{}", uuid::Uuid::new_v4().simple());
+        let prior_auth = Utc::now() - Duration::seconds(90);
+        seed_session_at(&fixture, &sid, prior_auth);
+        let uri = authorize_uri("openid", "&prompt=select_account");
+
+        for _ in 0..2 {
+            let response = send(
+                &fixture.app,
+                HttpRequest::builder()
+                    .uri(&uri)
+                    .header("cookie", session_cookie_for(&sid))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await;
+            assert_eq!(response.status(), StatusCode::FOUND);
+            assert_eq!(
+                response.headers().get(header::LOCATION).unwrap(),
+                "https://auth.example.com/login"
+            );
+        }
+
+        seed_session_at(&fixture, &sid, Utc::now());
+        let resumed = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&uri)
+                .header("cookie", session_cookie_for(&sid))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(resumed.status(), StatusCode::FOUND);
+        let location = resumed
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(location.starts_with("https://client.example.com/callback?"));
+        assert_eq!(reauth_marker_get(&fixture.state, &sid).await.unwrap(), None);
+        let _ = store.delete_session(&sid).await;
+    }
+
+    #[tokio::test]
+    async fn max_age_reuses_fresh_session_and_reauthenticates_stale_or_zero_max_age_without_loop() {
+        let redis = reauth_redis().await;
+        let mut fixture = fixture_with(test_client(false, true, false), false, vec![]).await;
+        fixture.state.redis = Some(redis.clone());
+        fixture.app = app_for(fixture.state.clone());
+        let store = crate::infra::RedisSessionStore::new(redis);
+
+        let fresh_sid = format!("maxage-fresh-{}", uuid::Uuid::new_v4().simple());
+        seed_session_at(&fixture, &fresh_sid, Utc::now() - Duration::seconds(5));
+        let fresh = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(authorize_uri("openid", "&max_age=60"))
+                .header("cookie", session_cookie_for(&fresh_sid))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(fresh.status(), StatusCode::FOUND);
+        let fresh_location = fresh
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(fresh_location.starts_with("https://client.example.com/callback?"));
+
+        for (label, max_age) in [("stale", "60"), ("zero", "0")] {
+            let sid = format!("maxage-{label}-{}", uuid::Uuid::new_v4().simple());
+            seed_session_at(&fixture, &sid, Utc::now() - Duration::seconds(120));
+            let uri = authorize_uri("openid", &format!("&max_age={max_age}"));
+            let first = send(
+                &fixture.app,
+                HttpRequest::builder()
+                    .uri(&uri)
+                    .header("cookie", session_cookie_for(&sid))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await;
+            assert_eq!(first.status(), StatusCode::FOUND, "{label}");
+            assert_eq!(
+                first.headers().get(header::LOCATION).unwrap(),
+                "https://auth.example.com/login",
+                "{label} must force re-login"
+            );
+
+            seed_session_at(&fixture, &sid, Utc::now());
+            let resumed = send(
+                &fixture.app,
+                HttpRequest::builder()
+                    .uri(&uri)
+                    .header("cookie", session_cookie_for(&sid))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await;
+            assert_eq!(resumed.status(), StatusCode::FOUND, "{label} resume");
+            let location = resumed
+                .headers()
+                .get(header::LOCATION)
+                .unwrap()
+                .to_str()
+                .unwrap();
+            assert!(
+                location.starts_with("https://client.example.com/callback?"),
+                "{label} resume must not loop back to login: {location}"
+            );
+            assert_eq!(reauth_marker_get(&fixture.state, &sid).await.unwrap(), None);
+            let _ = store.delete_session(&sid).await;
+        }
+        let _ = store.delete_session(&fresh_sid).await;
+    }
+
+    #[tokio::test]
+    async fn implicit_prompt_login_forces_reauth_and_issues_clean_fragment_after_login() {
+        let redis = reauth_redis().await;
+        let mut fixture = fixture_with(implicit_client(), false, vec![]).await;
+        fixture.state.redis = Some(redis.clone());
+        fixture.app = app_for(fixture.state.clone());
+        let store = crate::infra::RedisSessionStore::new(redis);
+
+        let sid = format!("imp-reauth-{}", uuid::Uuid::new_v4().simple());
+        seed_session_at(&fixture, &sid, Utc::now() - Duration::seconds(120));
+        let uri = "/oauth2/authorize?response_type=token&client_id=uc&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcallback&scope=openid%20profile&state=imp-state&prompt=login";
+        let first = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(uri)
+                .header("cookie", session_cookie_for(&sid))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(first.status(), StatusCode::FOUND);
+        assert_eq!(
+            first.headers().get(header::LOCATION).unwrap(),
+            "https://auth.example.com/login"
+        );
+
+        seed_session_at(&fixture, &sid, Utc::now());
+        let resumed = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(uri)
+                .header("cookie", session_cookie_for(&sid))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(resumed.status(), StatusCode::FOUND);
+        let location = resumed
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(
+            location.starts_with("https://client.example.com/callback#"),
+            "{location}"
+        );
+        let fragment = location.split_once('#').unwrap().1;
+        let pairs: HashMap<String, String> = url::form_urlencoded::parse(fragment.as_bytes())
+            .into_owned()
+            .collect();
+        assert!(pairs.contains_key("access_token"));
+        assert_eq!(pairs.get("state").map(String::as_str), Some("imp-state"));
+        assert!(pairs.keys().all(|key| !key.contains("reauth")));
+        assert_eq!(reauth_marker_get(&fixture.state, &sid).await.unwrap(), None);
+        let _ = store.delete_session(&sid).await;
+    }
+
+    #[tokio::test]
+    async fn prompt_none_with_expired_max_age_returns_login_required_without_redirecting_to_login()
+    {
+        let redis = reauth_redis().await;
+        let mut fixture = fixture_with(test_client(false, true, false), false, vec![]).await;
+        fixture.state.redis = Some(redis.clone());
+        fixture.app = app_for(fixture.state.clone());
+        let store = crate::infra::RedisSessionStore::new(redis);
+
+        let sid = format!("none-maxage-{}", uuid::Uuid::new_v4().simple());
+        seed_session_at(&fixture, &sid, Utc::now() - Duration::seconds(300));
+        let uri = authorize_uri("openid", "&prompt=none&max_age=10");
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&uri)
+                .header("cookie", session_cookie_for(&sid))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(
+            location.starts_with("https://client.example.com/callback?"),
+            "{location}"
+        );
+        let pairs = query_pairs_map(&location);
+        assert_eq!(
+            pairs.get("error").map(String::as_str),
+            Some("login_required")
+        );
+        assert_eq!(pairs.get("state").map(String::as_str), Some("state-value"));
+        assert_eq!(reauth_marker_get(&fixture.state, &sid).await.unwrap(), None);
+
+        for other_prompt in ["login", "consent", "select_account"] {
+            let conflict = send(
+                &fixture.app,
+                HttpRequest::builder()
+                    .uri(authorize_uri(
+                        "openid",
+                        &format!("&prompt=none%20{other_prompt}"),
+                    ))
+                    .header("cookie", session_cookie_for(&sid))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await;
+            assert_eq!(conflict.status(), StatusCode::FOUND);
+            let conflict_location = conflict
+                .headers()
+                .get(header::LOCATION)
+                .unwrap()
+                .to_str()
+                .unwrap();
+            assert_eq!(
+                query_pairs_map(conflict_location)
+                    .get("error")
+                    .map(String::as_str),
+                Some("invalid_request")
+            );
+        }
+        let _ = store.delete_session(&sid).await;
+    }
+
+    #[tokio::test]
+    async fn prompt_consent_legacy_code_reprompts_despite_existing_consent() {
+        let mut client = test_client(true, true, false);
+        client.client_settings.require_authorization_consent = true;
+        let fixture = fixture_with(client, true, vec![]).await;
+        let mut consent = OAuth2AuthorizationConsent::new("internal-uc", "alice");
+        consent.add_scope("openid".to_string());
+        consent.add_scope("profile".to_string());
+        fixture.consents.save(&consent).unwrap();
+
+        let baseline = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(authorize_uri("openid profile", ""))
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(baseline.status(), StatusCode::FOUND);
+        let _ = code_from_redirect(&baseline);
+
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(authorize_uri("openid profile", "&prompt=consent"))
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("Consent required"));
+        assert!(
+            html.contains("value=\"profile\""),
+            "consent checkbox rendered: {html}"
+        );
+        let consent_state = html_input_value(&html, "state");
+
+        let approved = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/oauth2/authorize")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .header("cookie", session_cookie())
+                .body(Body::from(form(&[
+                    ("client_id", "uc"),
+                    ("state", &consent_state),
+                    ("scope", "profile"),
+                ])))
+                .unwrap(),
+        )
+        .await;
+        let _code = code_from_redirect(&approved);
+    }
+
+    #[tokio::test]
+    async fn prompt_consent_legacy_implicit_reprompts_and_resumes_without_loop() {
+        let fixture = fixture_with(implicit_client(), true, vec![]).await;
+        let mut consent = OAuth2AuthorizationConsent::new("internal-uc", "alice");
+        consent.add_scope("openid".to_string());
+        consent.add_scope("profile".to_string());
+        fixture.consents.save(&consent).unwrap();
+
+        let base_uri = "/oauth2/authorize?response_type=token&client_id=uc&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcallback&scope=openid%20profile&state=state-value";
+        let baseline = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(base_uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(baseline.status(), StatusCode::FOUND);
+
+        let consent_uri = format!("{base_uri}&prompt=consent");
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&consent_uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("value=\"profile\""));
+        let consent_state = html_input_value(&html, "state");
+
+        let approved = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/oauth2/authorize")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .header("cookie", session_cookie())
+                .body(Body::from(form(&[
+                    ("client_id", "uc"),
+                    ("state", &consent_state),
+                    ("scope", "profile"),
+                ])))
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(approved.status(), StatusCode::FOUND);
+        let location = approved
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        let parsed = url::Url::parse(&location).unwrap();
+        let resume_path = format!("{}?{}", parsed.path(), parsed.query().unwrap_or(""));
+        assert!(
+            url::form_urlencoded::parse(parsed.query().unwrap_or("").as_bytes())
+                .all(|(key, value)| key != "prompt" || !value.contains("consent")),
+            "post-consent resume URL must not re-trigger prompt=consent: {location}"
+        );
+        let final_response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(resume_path)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(final_response.status(), StatusCode::FOUND);
+        let callback = final_response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(
+            callback.starts_with("https://client.example.com/callback#"),
+            "{callback}"
+        );
+        assert!(callback.contains("access_token="));
+    }
+
+    #[tokio::test]
+    async fn prompt_consent_unified_reprompts_and_approves_without_loop() {
+        let config = app_scoped_client_config("app-1", true);
+        let fixture = fixture_with_state_options(
+            registered_client_from_config(&config),
+            true,
+            vec![SessionInformation::new("alice", "session-1", Utc::now())],
+            Arc::new(TestPasswordAuthenticator),
+            None,
+            true,
+            Some(config),
+        )
+        .await;
+        fixture
+            .consent_service
+            .record_consent(
+                "app-1",
+                "user-1",
+                &["openid".to_string(), "profile".to_string()],
+            )
+            .await
+            .unwrap();
+
+        let base_uri = authorize_uri("openid profile", "");
+        let baseline = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&base_uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(baseline.status(), StatusCode::FOUND);
+        assert!(
+            baseline
+                .headers()
+                .get(header::LOCATION)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("https://client.example.com/callback?")
+        );
+
+        let consent_uri = authorize_uri("openid profile", "&prompt=consent");
+        let response = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&consent_uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(
+            location.starts_with("https://auth.example.com/authorize?token="),
+            "expected unified consent confirmation redirect, got {location}"
+        );
+        let token = url::Url::parse(&location)
+            .unwrap()
+            .query_pairs()
+            .find(|(key, _)| key == "token")
+            .map(|(_, value)| value.into_owned())
+            .unwrap();
+        let pending = fixture
+            .consent_service
+            .find_pending(&token)
+            .await
+            .unwrap()
+            .expect("pending unified consent stored");
+
+        fixture
+            .consent_service
+            .record_consent(
+                "app-1",
+                "user-1",
+                &["openid".to_string(), "profile".to_string()],
+            )
+            .await
+            .unwrap();
+        fixture
+            .consent_service
+            .delete_pending(&token)
+            .await
+            .unwrap();
+
+        let resume_url = pending.resume_url().unwrap();
+        let resumed = send(
+            &fixture.app,
+            HttpRequest::builder()
+                .uri(&resume_url)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(resumed.status(), StatusCode::FOUND);
+        let final_location = resumed
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(
+            final_location.starts_with("https://client.example.com/callback?"),
+            "unified prompt=consent must not loop after approval: {final_location}"
+        );
+        let _ = code_from_redirect(&resumed);
     }
 }
 

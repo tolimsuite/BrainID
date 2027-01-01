@@ -18,11 +18,13 @@ impl InMemorySamlReplayCache {
     pub fn new() -> Self {
         Self::default()
     }
-}
 
-impl SamlReplayCache for InMemorySamlReplayCache {
-    fn mark_processed(&self, app_id: &str, request_id: &str) -> bool {
-        let now = Utc::now();
+    pub(crate) fn mark_processed_at(
+        &self,
+        app_id: &str,
+        request_id: &str,
+        now: DateTime<Utc>,
+    ) -> bool {
         let key = format!("{app_id}:{request_id}");
         let mut processed = self.processed.lock();
         processed.retain(|_, expires_at| *expires_at >= now);
@@ -31,5 +33,11 @@ impl SamlReplayCache for InMemorySamlReplayCache {
         }
         processed.insert(key, now + Duration::seconds(REPLAY_TTL_SECONDS));
         true
+    }
+}
+
+impl SamlReplayCache for InMemorySamlReplayCache {
+    fn mark_processed(&self, app_id: &str, request_id: &str) -> bool {
+        self.mark_processed_at(app_id, request_id, Utc::now())
     }
 }

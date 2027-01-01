@@ -405,6 +405,7 @@ pub fn build_oidc_state(shared: &AppOidcShared, config: &OidcClientConfig) -> Op
         session_revoked: shared.session_revoked.clone(),
         authorization_endpoint,
         password_authenticator: shared.password_authenticator.clone(),
+        app_access: Some(shared.app_access.clone()),
         device_authorizations: shared.device_authorizations.clone(),
         device_verification_uri,
         app_scoped: true,
@@ -970,6 +971,18 @@ mod tests {
         routes().with_state(shared_for(configs))
     }
 
+    fn app_for_with_access(
+        configs: Vec<OidcClientConfig>,
+        allowed_codes: Vec<String>,
+    ) -> (Router, Arc<Mutex<Vec<String>>>) {
+        let allowed = Arc::new(Mutex::new(allowed_codes));
+        let mut inner = (*shared_for(configs)).clone();
+        inner.app_access = Arc::new(TestAppAccess {
+            allowed: allowed.clone(),
+        });
+        (routes().with_state(Arc::new(inner)), allowed)
+    }
+
     fn session_cookie() -> String {
         format!(
             "{}={}",
@@ -1289,6 +1302,116 @@ mod tests {
                 ("grant_type", "password"),
                 ("username", "alice"),
                 ("password", "wrong"),
+            ]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(response).await["error"], "invalid_grant");
+    }
+
+    #[tokio::test]
+    async fn password_grant_rejects_resource_owner_without_app_access() {
+        let (app, _) = app_for_with_access(
+            vec![app_config("app-1", "app-one", "app-client")],
+            vec!["other-app".into()],
+        );
+        let response = post_form(
+            &app,
+            &format!("{AUTH_BASE}/token"),
+            Some(&basic("app-client", "secret")),
+            form(&[
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "secret"),
+                ("scope", "openid profile"),
+            ]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(response).await["error"], "invalid_grant");
+    }
+
+    #[tokio::test]
+    async fn refresh_token_grant_rejects_after_app_access_is_revoked() {
+        let (app, allowed) = app_for_with_access(
+            vec![app_config("app-1", "app-one", "app-client")],
+            vec!["app-one".into()],
+        );
+        let response = post_form(
+            &app,
+            &format!("{AUTH_BASE}/token"),
+            Some(&basic("app-client", "secret")),
+            form(&[
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "secret"),
+                ("scope", "openid profile"),
+            ]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let refresh_token = body_json(response).await["refresh_token"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        allowed.lock().unwrap().clear();
+        let response = post_form(
+            &app,
+            &format!("{AUTH_BASE}/token"),
+            Some(&basic("app-client", "secret")),
+            form(&[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", &refresh_token),
+            ]),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(body_json(response).await["error"], "invalid_grant");
+    }
+
+    #[tokio::test]
+    async fn authorization_code_exchange_rejects_after_app_access_is_revoked() {
+        let (app, allowed) = app_for_with_access(
+            vec![app_config("app-1", "app-one", "app-client")],
+            vec!["app-one".into()],
+        );
+        let uri = format!(
+            "{AUTH_BASE}/authorize?response_type=code&client_id=app-client&redirect_uri={}&scope={}",
+            urlencoding::encode("https://app.example.com/callback"),
+            urlencoding::encode("openid profile"),
+        );
+        let response = send(
+            &app,
+            HttpRequest::builder()
+                .uri(&uri)
+                .header("cookie", session_cookie())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let location = response
+            .headers()
+            .get(header::LOCATION)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        let code = url::Url::parse(&location)
+            .unwrap()
+            .query_pairs()
+            .find(|(key, _)| key == "code")
+            .map(|(_, value)| value.into_owned())
+            .unwrap();
+        allowed.lock().unwrap().clear();
+        let response = post_form(
+            &app,
+            &format!("{AUTH_BASE}/token"),
+            Some(&basic("app-client", "secret")),
+            form(&[
+                ("grant_type", "authorization_code"),
+                ("code", &code),
+                ("redirect_uri", "https://app.example.com/callback"),
             ]),
         )
         .await;

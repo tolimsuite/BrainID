@@ -1786,7 +1786,7 @@ impl OidcUserLookup for PgOidcUserLookup {
         user_id: &str,
     ) -> Result<Option<brainid_protocol_oidc::principal::UserPrincipal>, BrainIdException> {
         let row = sqlx::query(
-            "SELECT id_, username_, email_, phone_, email_verified, phone_verified, nick_name, avatar_, user_type, update_time FROM brainid_user WHERE id_ = $1 AND COALESCE(is_deleted, false) = false LIMIT 1",
+            "SELECT id_, username_, email_, phone_, email_verified, phone_verified, nick_name, avatar_, user_type, update_time FROM brainid_user WHERE id_ = $1 AND COALESCE(is_deleted, false) = false AND COALESCE(status_, 'enabled') = 'enabled' AND (expire_date IS NULL OR expire_date > CURRENT_DATE) LIMIT 1",
         )
         .bind(user_id)
         .fetch_optional(&self.pool)
@@ -1819,6 +1819,105 @@ impl OidcUserLookup for PgOidcUserLookup {
             update_time,
             user_type: text("user_type")?,
         }))
+    }
+}
+
+#[cfg(test)]
+mod oidc_user_lookup_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn oidc_user_lookup_only_returns_active_unexpired_accounts() {
+        let Some(url) = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())
+        else {
+            return;
+        };
+        let options: sqlx::postgres::PgConnectOptions =
+            url.parse().expect("valid test database URL");
+        let admin = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with(options.clone())
+            .await
+            .expect("connect to test database");
+        let schema = format!(
+            "brainid_oidc_user_lookup_test_{}",
+            uuid::Uuid::new_v4().simple()
+        );
+        sqlx::query(&format!("CREATE SCHEMA \"{schema}\""))
+            .execute(&admin)
+            .await
+            .expect("create isolated schema");
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(2)
+            .connect_with(options.options([("search_path", format!("{schema},public"))]))
+            .await
+            .expect("connect to isolated schema");
+        sqlx::query(
+            "CREATE TABLE brainid_user (LIKE public.brainid_user INCLUDING DEFAULTS INCLUDING CONSTRAINTS)",
+        )
+        .execute(&pool)
+        .await
+        .expect("clone brainid_user structure");
+
+        let lookup = PgOidcUserLookup::new(pool.clone());
+        let suffix = uuid::Uuid::new_v4().simple().to_string();
+        type PrincipalLookupCase<'a> = (&'a str, Option<&'a str>, bool, Option<i32>, bool, bool);
+        let cases: [PrincipalLookupCase<'_>; 10] = [
+            ("en", Some("enabled"), false, None, false, true),
+            ("unl-en", Some("enabled"), false, Some(30), false, true),
+            ("null-st", None, false, None, false, true),
+            ("dis", Some("disabled"), false, None, false, false),
+            ("lck", Some("locked"), true, None, false, false),
+            ("exp-lck", Some("expired_locked"), false, None, false, false),
+            ("exp-today", Some("enabled"), false, Some(0), false, false),
+            ("exp-past", Some("enabled"), false, Some(-1), false, false),
+            ("del-en", Some("enabled"), false, None, true, false),
+            ("en-fut-exp", Some("enabled"), false, Some(10), false, true),
+        ];
+        let mut outcomes = Vec::new();
+        for (label, status, lock_in_future, expire_offset, is_deleted, expected_active) in cases {
+            let user_id = format!("u-{label}-{suffix}");
+            let username = format!("user-{label}-{suffix}");
+            sqlx::query(
+                "INSERT INTO brainid_user (id_, username_, password_, data_origin, create_by, update_by, status_, lock_expired_time, expire_date, is_deleted) VALUES ($1, $2, 'hash', 'manual', 'test', 'test', $3, CASE WHEN $4 THEN CURRENT_TIMESTAMP + INTERVAL '10 minutes' ELSE NULL END, CASE WHEN $5::int IS NULL THEN NULL ELSE CURRENT_DATE + $5::int END, $6)",
+            )
+            .bind(&user_id)
+            .bind(&username)
+            .bind(status)
+            .bind(lock_in_future)
+            .bind(expire_offset)
+            .bind(is_deleted)
+            .execute(&pool)
+            .await
+            .expect("insert test user");
+            let found = lookup
+                .find_user_principal(&user_id)
+                .await
+                .expect("lookup principal");
+            outcomes.push((label, expected_active, found.map(|user| user.username)));
+        }
+
+        sqlx::query(&format!("DROP SCHEMA IF EXISTS \"{schema}\" CASCADE"))
+            .execute(&admin)
+            .await
+            .expect("drop isolated schema");
+
+        for (label, expected_active, actual_username) in outcomes {
+            if expected_active {
+                assert_eq!(
+                    actual_username,
+                    Some(format!("user-{label}-{suffix}")),
+                    "expected active user {label} to be returned"
+                );
+            } else {
+                assert_eq!(
+                    actual_username, None,
+                    "expected user {label} to be filtered out"
+                );
+            }
+        }
     }
 }
 

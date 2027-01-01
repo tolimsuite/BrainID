@@ -275,6 +275,7 @@ pub(crate) struct ProtocolSessionUser {
     pub username: String,
     pub authentication_provider: Option<String>,
     pub login_time: Option<chrono::NaiveDateTime>,
+    pub need_change_password: bool,
 }
 
 pub(crate) async fn optional_protocol_user(
@@ -304,6 +305,7 @@ pub(crate) async fn optional_protocol_user(
         username: view.username,
         authentication_provider: view.authentication_provider,
         login_time: view.login_time,
+        need_change_password: view.need_change_password.unwrap_or(false),
     }))
 }
 
@@ -431,6 +433,16 @@ async fn cas_dispatch_inner(
                 ))
                 .into_response());
             }
+            if auth.user.need_change_password.unwrap_or(false) {
+                return Err(
+                    crate::protocol_support::protocol_password_reset_required_response(
+                        &state,
+                        &headers,
+                        &unauthorized_context,
+                    )
+                    .await,
+                );
+            }
             let resume = crate::consent::ResumeRequest {
                 method: method.as_str().to_string(),
                 path: path.clone(),
@@ -449,6 +461,7 @@ async fn cas_dispatch_inner(
                     redirect_uri: None,
                     state: None,
                     prompt_none: false,
+                    force_consent: false,
                     auth_public_base_url: &crate::auth_public_base_url(),
                 },
             )
@@ -626,6 +639,7 @@ async fn cas_dispatch_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::consent::ConsentService;
     use crate::oidc_client::OidcClientStore;
     use brainid_core::web;
 
@@ -805,5 +819,198 @@ mod tests {
             "unknown command 'EVAL', with args beginning with: 'x'".to_string(),
         ));
         assert!(!is_unknown_getdel_command(&unknown_other_command));
+    }
+
+    async fn call_cas(
+        state: AppState,
+        headers: HeaderMap,
+        method: Method,
+        app_code: &str,
+        rest: &str,
+        query: Option<String>,
+    ) -> Response {
+        let path = format!("/connect/{app_code}/cas/{rest}");
+        cas_dispatch_inner(
+            state,
+            headers,
+            method,
+            app_code.to_string(),
+            rest.to_string(),
+            query,
+            path,
+            "test-client".to_string(),
+            Vec::new(),
+        )
+        .await
+        .unwrap_or_else(|response| response)
+    }
+
+    fn extract_cas_ticket(location: &str) -> Option<String> {
+        let (_, query) = location.split_once('?')?;
+        url::form_urlencoded::parse(query.as_bytes())
+            .find(|(key, _)| key == "ticket")
+            .map(|(_, value)| value.into_owned())
+    }
+
+    #[tokio::test]
+    async fn cas_login_redirects_need_change_password_before_consent_and_ticket() {
+        use crate::authentication::{LoginResume, resume_after_login};
+        use crate::test_support::{
+            body_string, location, reset_password_location, session_headers, setup_env,
+        };
+
+        let Some(env) = setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("cas", true).await;
+        for provider_type in ["username_password", "oidc"] {
+            let user = env.seed_user(true).await;
+            env.seed_session(
+                &user.session_id,
+                &user.user_id,
+                &user.username,
+                provider_type,
+                true,
+            )
+            .await;
+            let query = url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("service", &app.service_url)
+                .finish();
+            let response = call_cas(
+                env.state.clone(),
+                session_headers(&user.session_id),
+                Method::GET,
+                &app.app_code,
+                "login",
+                Some(query),
+            )
+            .await;
+            assert_eq!(response.status(), StatusCode::FOUND, "{provider_type}");
+            let target = location(&response).unwrap_or_default();
+            assert_eq!(target, reset_password_location());
+            assert!(!target.contains("ticket="));
+            assert_eq!(env.consent.pending_count(), 0);
+
+            let saved = env
+                .saved_redirect(&user.session_id)
+                .await
+                .expect("saved redirect persisted");
+            assert_eq!(
+                saved.action.as_deref(),
+                Some(format!("/connect/{}/cas/login", app.app_code).as_str())
+            );
+            let LoginResume::Redirect(resume_url) = resume_after_login(Some(&saved), "csrf") else {
+                panic!("expected GET resume redirect");
+            };
+            let (resume_path, resume_query) = resume_url.split_once('?').expect("resume query");
+            assert_eq!(resume_path, format!("/connect/{}/cas/login", app.app_code));
+            let resumed_service = url::form_urlencoded::parse(resume_query.as_bytes())
+                .find(|(key, _)| key == "service")
+                .map(|(_, value)| value.into_owned());
+            assert_eq!(resumed_service.as_deref(), Some(app.service_url.as_str()));
+
+            env.set_session_need_change_password(&user.session_id, false)
+                .await;
+            env.consent
+                .record_consent(&app.app_id, &user.user_id, &[])
+                .await
+                .unwrap();
+            let after_reset = call_cas(
+                env.state.clone(),
+                session_headers(&user.session_id),
+                Method::GET,
+                &app.app_code,
+                "login",
+                Some(format!(
+                    "service={}",
+                    url::form_urlencoded::byte_serialize(app.service_url.as_bytes())
+                        .collect::<String>()
+                )),
+            )
+            .await;
+            assert_eq!(after_reset.status(), StatusCode::FOUND);
+            let after_location = location(&after_reset).unwrap_or_default();
+            assert!(
+                after_location.starts_with(&app.service_url),
+                "expected CAS redirect to service after reset, got {after_location}"
+            );
+            let ticket = extract_cas_ticket(&after_location).expect("ticket issued after reset");
+            assert!(ticket.starts_with("ST-"));
+            env.track_cas_ticket(&ticket);
+        }
+
+        let fresh_app = env.seed_app("cas", false).await;
+        let normal_user = env.seed_user(false).await;
+        env.seed_session(
+            &normal_user.session_id,
+            &normal_user.user_id,
+            &normal_user.username,
+            "username_password",
+            false,
+        )
+        .await;
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("service", &fresh_app.service_url)
+            .finish();
+        let normal = call_cas(
+            env.state.clone(),
+            session_headers(&normal_user.session_id),
+            Method::GET,
+            &fresh_app.app_code,
+            "login",
+            Some(query),
+        )
+        .await;
+        assert_eq!(normal.status(), StatusCode::FOUND);
+        let normal_location = location(&normal).unwrap_or_default();
+        let ticket = extract_cas_ticket(&normal_location).expect("normal CAS ticket");
+        env.track_cas_ticket(&ticket);
+        assert!(body_string(normal).await.is_empty());
+        env.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn cas_logout_is_not_blocked_by_need_change_password() {
+        use crate::test_support::{location, session_headers, setup_env};
+
+        let Some(env) = setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("cas", false).await;
+        let user = env.seed_user(true).await;
+        env.seed_session(
+            &user.session_id,
+            &user.user_id,
+            &user.username,
+            "username_password",
+            true,
+        )
+        .await;
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("service", &app.service_url)
+            .finish();
+        let response = call_cas(
+            env.state.clone(),
+            session_headers(&user.session_id),
+            Method::POST,
+            &app.app_code,
+            "logout",
+            Some(query),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        assert_eq!(
+            location(&response).as_deref(),
+            Some(app.service_url.as_str())
+        );
+        assert!(
+            env.store
+                .load_session(&user.session_id)
+                .await
+                .unwrap()
+                .is_none(),
+            "CAS logout must still terminate the session"
+        );
+        env.cleanup().await;
     }
 }

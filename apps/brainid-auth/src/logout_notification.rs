@@ -63,7 +63,10 @@ pub struct ReqwestLogoutNotificationHttp {
 impl ReqwestLogoutNotificationHttp {
     pub fn new() -> Self {
         Self {
-            client: reqwest::Client::new(),
+            client: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .expect("logout notification HTTP client"),
         }
     }
 }
@@ -728,5 +731,73 @@ mod tests {
                 .unwrap();
         assert_eq!(row, (new_hash, "app-1".to_string()));
         drop_schema(&admin, &schema).await;
+    }
+
+    async fn start_redirect_server(
+        status: StatusCode,
+        location: String,
+        hits: Arc<std::sync::atomic::AtomicUsize>,
+    ) -> String {
+        async fn redirect_handler(
+            AxumState((status, location, hits)): AxumState<(
+                StatusCode,
+                String,
+                Arc<std::sync::atomic::AtomicUsize>,
+            )>,
+        ) -> Response {
+            hits.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            (status, [(axum::http::header::LOCATION, location)]).into_response()
+        }
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let app = Router::new()
+            .route("/start", post(redirect_handler))
+            .with_state((status, location, hits));
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        format!("http://{address}/start")
+    }
+
+    #[tokio::test]
+    async fn logout_notification_does_not_follow_302_or_307_redirects() {
+        let sink_tokens = Arc::new(Mutex::new(Vec::new()));
+        async fn sink(
+            AxumState(tokens): AxumState<Arc<Mutex<Vec<String>>>>,
+            body: Bytes,
+        ) -> StatusCode {
+            tokens
+                .lock()
+                .unwrap()
+                .push(String::from_utf8_lossy(&body).into_owned());
+            StatusCode::OK
+        }
+        let sink_listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let sink_address = sink_listener.local_addr().unwrap();
+        let sink_app = Router::new()
+            .route("/land", post(sink))
+            .with_state(sink_tokens.clone());
+        tokio::spawn(async move {
+            let _ = axum::serve(sink_listener, sink_app).await;
+        });
+        let sink_url = format!("http://{sink_address}/land");
+
+        for status in [StatusCode::FOUND, StatusCode::TEMPORARY_REDIRECT] {
+            let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let start_url = start_redirect_server(status, sink_url.clone(), hits.clone()).await;
+            let result = ReqwestLogoutNotificationHttp::new()
+                .post_logout_notification(&start_url, "signed.logout.jwt")
+                .await;
+            assert_eq!(
+                result,
+                Err(format!("unexpected HTTP status {}", status.as_u16()))
+            );
+            assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+            assert!(sink_tokens.lock().unwrap().is_empty());
+        }
     }
 }
