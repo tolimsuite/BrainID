@@ -352,7 +352,11 @@ class SecurityToolingTest(unittest.TestCase):
             for line in ignore.splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         ]
-        self.assertEqual(len(entries), 76)
+        self.assertEqual(len(entries), 75)
+        self.assertIn(
+            "71c9bffa8a0960c6c3b1fd183404bf51ec3da7bd:platform/oapi-sdk-python/tests/test_15_hardening.py:generic-api-key:36",
+            entries,
+        )
         for entry in entries:
             self.assertRegex(entry, r"^[0-9a-f]{40}:[^:]+:[a-z0-9-]+:\d+$")
         leaked = [entry for entry in entries if ":deploy/docker-compose-1panel.yml:" in entry]
