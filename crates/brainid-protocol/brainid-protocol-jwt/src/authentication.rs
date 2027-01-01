@@ -19,6 +19,7 @@ pub struct JwtLoginAuthenticationToken {
     pub principal: JwtPrincipal,
     pub target_url: Option<String>,
     pub config: JwtProtocolConfig,
+    pub nonce: Option<String>,
 }
 
 impl JwtLoginAuthenticationToken {
@@ -31,8 +32,28 @@ impl JwtLoginAuthenticationToken {
             principal,
             target_url,
             config,
+            nonce: None,
         }
     }
+
+    pub fn with_nonce(mut self, nonce: Option<String>) -> Self {
+        self.nonce = nonce;
+        self
+    }
+}
+
+pub fn sanitize_nonce(raw: Option<&str>) -> Result<Option<String>, JwtAuthenticationException> {
+    let Some(value) = raw.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    if value.chars().count() > crate::constant::MAX_NONCE_LENGTH
+        || value.chars().any(char::is_control)
+    {
+        return Err(JwtAuthenticationException::invalid_request(Messages::get0(
+            "error.protocol.jwt.nonce_invalid",
+        )));
+    }
+    Ok(Some(value.to_string()))
 }
 
 #[derive(Debug, Clone)]
@@ -146,6 +167,7 @@ impl<'a> JwtLoginAuthenticationTokenProvider<'a> {
             session_id: session_id.to_string(),
             id_token_time_to_live: time_to_live,
             private_key,
+            nonce: token.nonce.clone(),
         };
         let id_token = JwtIdTokenGenerator.generate(&context)?;
         let authentication = JwtAuthentication::new(

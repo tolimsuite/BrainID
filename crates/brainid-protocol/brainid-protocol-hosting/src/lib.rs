@@ -18,7 +18,7 @@ pub mod user;
 #[cfg(test)]
 pub(crate) mod test_support;
 
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 use axum::Router;
 use axum::extract::FromRef;
@@ -40,7 +40,9 @@ pub struct AppState {
     pub consent: Arc<dyn consent::ConsentService>,
 }
 
-pub fn auth_public_base_url() -> String {
+static AUTH_PUBLIC_BASE_URL_CACHE: RwLock<Option<String>> = RwLock::new(None);
+
+fn compute_auth_public_base_url() -> String {
     let server = ServerProperties::from_env();
     let configured = brainid_support::config::var("brainid.server.auth-public-base-url")
         .or_else(|_| brainid_support::config::var("BRAINID_SERVER_AUTHPUBLICBASEURL"))
@@ -50,6 +52,28 @@ pub fn auth_public_base_url() -> String {
     } else {
         configured.trim().trim_end_matches('/').to_string()
     }
+}
+
+pub fn auth_public_base_url() -> String {
+    if let Some(cached) = AUTH_PUBLIC_BASE_URL_CACHE
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .as_ref()
+    {
+        return cached.clone();
+    }
+    let computed = compute_auth_public_base_url();
+    let mut cache = AUTH_PUBLIC_BASE_URL_CACHE
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    cache.get_or_insert(computed).clone()
+}
+
+#[cfg(test)]
+pub(crate) fn reset_auth_public_base_url_cache() {
+    *AUTH_PUBLIC_BASE_URL_CACHE
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
 }
 
 pub fn router<S>() -> Router<S>
@@ -104,6 +128,7 @@ where
 #[cfg(test)]
 pub(crate) fn test_state_with_store(store: Arc<dyn oidc_client::OidcClientStore>) -> AppState {
     let pool = sqlx::postgres::PgPoolOptions::new()
+        .acquire_timeout(std::time::Duration::from_millis(100))
         .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
         .expect("lazy pool");
     let client = redis::Client::open("redis://127.0.0.1:1").expect("redis client");
@@ -208,6 +233,17 @@ mod routing_tests {
             )
             .await
             .unwrap();
+    }
+
+    #[test]
+    fn auth_public_base_url_is_cached_and_resettable() {
+        let first = auth_public_base_url();
+        assert!(
+            first.starts_with("http://") || first.starts_with("https://"),
+            "unexpected auth public base url: {first}"
+        );
+        reset_auth_public_base_url_cache();
+        assert_eq!(auth_public_base_url(), first);
     }
 
     #[tokio::test]

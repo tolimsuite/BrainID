@@ -28,6 +28,8 @@ pub struct ClaimedLogoutNotification {
     pub logout_notification_url: Option<String>,
     pub session_hash: String,
     pub user_id: String,
+    /// Protocol recorded with the session application row (oidc, saml, cas, jwt, form).
+    pub protocol: Option<String>,
     pub attempts: i32,
 }
 
@@ -200,7 +202,7 @@ pub async fn claim_due_logout_notification(
     connection: &mut PgConnection,
 ) -> Result<Option<ClaimedLogoutNotification>, sqlx::Error> {
     let row = sqlx::query(
-        "SELECT d.id_, d.jti, d.app_id, d.session_hash, d.user_id, d.attempts, a.client_id, a.code_ AS app_code, a.logout_notification_url FROM brainid_logout_notification d LEFT JOIN brainid_app a ON a.id_ = d.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) WHERE d.status = $1 AND d.next_attempt_time <= CURRENT_TIMESTAMP ORDER BY d.next_attempt_time, d.id_ LIMIT 1 FOR UPDATE OF d SKIP LOCKED",
+        "SELECT d.id_, d.jti, d.app_id, d.session_hash, d.user_id, d.attempts, a.client_id, a.code_ AS app_code, a.logout_notification_url, sa.protocol AS protocol FROM brainid_logout_notification d LEFT JOIN brainid_app a ON a.id_ = d.app_id AND (a.is_deleted IS NULL OR a.is_deleted = FALSE) LEFT JOIN brainid_session_application sa ON sa.session_hash = d.session_hash AND sa.app_id = d.app_id WHERE d.status = $1 AND d.next_attempt_time <= CURRENT_TIMESTAMP ORDER BY d.next_attempt_time, d.id_ LIMIT 1 FOR UPDATE OF d SKIP LOCKED",
     )
     .bind(LOGOUT_NOTIFICATION_PENDING)
     .fetch_optional(&mut *connection)
@@ -217,6 +219,7 @@ pub async fn claim_due_logout_notification(
             logout_notification_url: row.try_get("logout_notification_url")?,
             session_hash: row.try_get("session_hash")?,
             user_id: row.try_get("user_id")?,
+            protocol: row.try_get("protocol")?,
             attempts: row.try_get("attempts")?,
         })
     })
@@ -510,6 +513,7 @@ mod tests {
             claimed.logout_notification_url.as_deref(),
             Some("https://app.example.com/logout")
         );
+        assert_eq!(claimed.protocol.as_deref(), Some("oidc"));
         mark_logout_notification_retry(&mut tx, &claimed.id, 1, 5, "temporary failure")
             .await
             .unwrap();

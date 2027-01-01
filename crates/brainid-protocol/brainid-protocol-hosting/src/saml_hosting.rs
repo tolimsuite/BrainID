@@ -1,3 +1,4 @@
+use std::sync::{Arc, OnceLock};
 use std::time::Duration as StdDuration;
 
 use axum::extract::{Path, Request, State};
@@ -10,6 +11,7 @@ use brainid_application_saml::SamlProtocolConfig;
 use brainid_audit::enums::EventStatus;
 use brainid_audit::event::types::EventType;
 use brainid_communal::enums::app::{SamlNameIdFormat, SamlNameIdValueType};
+use brainid_core::security::session_termination::hash_session_id;
 use brainid_protocol_core::ProtocolUser;
 use brainid_protocol_saml::constant::{
     MAX_FUTURE_SECONDS, MAX_PAST_SECONDS, REPLAY_TTL_SECONDS, SAML_PROTOCOL_CACHE_PREFIX,
@@ -22,7 +24,7 @@ use brainid_protocol_saml::logout_message::SamlLogoutMessageGenerator;
 use brainid_protocol_saml::message::SamlAuthnRequest;
 use brainid_protocol_saml::metadata::SamlMetadataGenerator;
 use brainid_protocol_saml::redirect::SamlRedirectBinding;
-use brainid_protocol_saml::replay::{InMemorySamlReplayCache, SamlReplayCache};
+use brainid_protocol_saml::replay::SamlReplayCache;
 use brainid_protocol_saml::request::SamlHttpRequest;
 use brainid_protocol_saml::response_generator::SamlResponseGenerator;
 use brainid_protocol_saml::urls::SamlEndpointUrls;
@@ -32,6 +34,7 @@ use brainid_support::crypto::sha256_hex;
 use brainid_support::i18n::Messages;
 use chrono::{Local, TimeZone, Utc};
 use sqlx::{PgPool, Row};
+use tokio::sync::Semaphore;
 
 use crate::AppState;
 use crate::authentication::auth_login_url;
@@ -43,16 +46,55 @@ use crate::protocol_support::{
 };
 use crate::session::delete_session;
 
+const SAML_BLOCKING_CONCURRENCY: usize = 8;
+
+static SAML_BLOCKING_SEMAPHORE: OnceLock<Arc<Semaphore>> = OnceLock::new();
+
+fn saml_blocking_semaphore() -> Arc<Semaphore> {
+    SAML_BLOCKING_SEMAPHORE
+        .get_or_init(|| Arc::new(Semaphore::new(SAML_BLOCKING_CONCURRENCY)))
+        .clone()
+}
+
+/// Runs CPU-heavy SAML inflate/XML parsing/canonicalization work off the Tokio worker pool,
+/// bounded by a process-wide semaphore so concurrent unauthenticated requests cannot exhaust
+/// blocking threads.
+pub(crate) async fn run_saml_blocking<F, T>(work: F) -> Result<T, ApiError>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    let permit = saml_blocking_semaphore()
+        .acquire_owned()
+        .await
+        .map_err(|_| {
+            ApiError::rejection(
+                StatusCode::SERVICE_UNAVAILABLE,
+                Messages::get0("error.protocol.saml.processing_failed"),
+            )
+        })?;
+    match tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        work()
+    })
+    .await
+    {
+        Ok(value) => Ok(value),
+        Err(_) => Err(ApiError::rejection(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Messages::get0("error.protocol.saml.processing_failed"),
+        )),
+    }
+}
+
 pub struct RedisSamlReplayCache {
     redis_url: String,
-    fallback: InMemorySamlReplayCache,
 }
 
 impl RedisSamlReplayCache {
     pub fn new(redis_url: impl Into<String>) -> Self {
         Self {
             redis_url: redis_url.into(),
-            fallback: InMemorySamlReplayCache::new(),
         }
     }
 }
@@ -71,9 +113,8 @@ fn saml_duration_from_db(value: Option<i64>) -> Option<chrono::Duration> {
 impl SamlReplayCache for RedisSamlReplayCache {
     fn mark_processed(&self, app_id: &str, request_id: &str) -> bool {
         let key = saml_replay_key(app_id, request_id);
-        let url = self.redis_url.clone();
-        let mark = move || -> Result<bool, redis::RedisError> {
-            let client = redis::Client::open(url.as_str())?;
+        let mark = || -> Result<bool, redis::RedisError> {
+            let client = redis::Client::open(self.redis_url.as_str())?;
             let mut connection =
                 client.get_connection_with_timeout(StdDuration::from_millis(500))?;
             let result: Option<String> = redis::cmd("SET")
@@ -85,20 +126,22 @@ impl SamlReplayCache for RedisSamlReplayCache {
                 .query(&mut connection)?;
             Ok(result.is_some())
         };
-        let outcome = match tokio::runtime::Handle::try_current() {
-            Ok(handle)
-                if matches!(
-                    handle.runtime_flavor(),
-                    tokio::runtime::RuntimeFlavor::MultiThread
-                ) =>
-            {
-                tokio::task::block_in_place(mark)
-            }
-            _ => mark(),
-        };
-        match outcome {
+        match mark() {
             Ok(value) => value,
-            Err(_) => self.fallback.mark_processed(app_id, request_id),
+            Err(error) => {
+                // Fail closed: a replay cache that is unavailable must not let a request
+                // through, and must not silently fall back to per-process state.
+                tracing::warn!(
+                    error = %error,
+                    app_id,
+                    "{}",
+                    Messages::get(
+                        "log.protocol.saml.replay_cache_unavailable",
+                        &[error.to_string()]
+                    )
+                );
+                false
+            }
         }
     }
 }
@@ -197,26 +240,44 @@ fn saml_error_response(
     crate::error::send_error_response(StatusCode::BAD_REQUEST, &request.path, request.is_html())
 }
 
-fn validate_saml_authn_request(
+async fn validate_saml_authn_request(
     state: &AppState,
     config: &SamlProtocolConfig,
     urls: &SamlEndpointUrls,
     authn_request: &SamlAuthnRequest,
 ) -> Result<(), SamlAuthenticationException> {
-    SamlRequestValidator::new(state.saml_replay.clone()).validate(authn_request, config, urls)
+    let replay = state.saml_replay.clone();
+    let config = config.clone();
+    let urls = urls.clone();
+    let authn_request = authn_request.clone();
+    match run_saml_blocking(move || {
+        SamlRequestValidator::new(replay).validate(&authn_request, &config, &urls)
+    })
+    .await
+    {
+        Ok(result) => result,
+        Err(_) => Err(SamlAuthenticationException::initialization_failed()),
+    }
 }
 
-fn validate_saml_authn_request_checks(
+async fn validate_saml_authn_request_checks(
     state: &AppState,
     config: &SamlProtocolConfig,
     urls: &SamlEndpointUrls,
     authn_request: &SamlAuthnRequest,
 ) -> Result<(), SamlAuthenticationException> {
-    SamlRequestValidator::new(state.saml_replay.clone()).validate_checks(
-        authn_request,
-        config,
-        urls,
-    )
+    let replay = state.saml_replay.clone();
+    let config = config.clone();
+    let urls = urls.clone();
+    let authn_request = authn_request.clone();
+    match run_saml_blocking(move || {
+        SamlRequestValidator::new(replay).validate_checks(&authn_request, &config, &urls)
+    })
+    .await
+    {
+        Ok(result) => result,
+        Err(_) => Err(SamlAuthenticationException::initialization_failed()),
+    }
 }
 
 fn force_authn_requires_reauthentication(
@@ -414,8 +475,13 @@ async fn saml_sso_inner(
             ..SamlAuthnRequest::default()
         }
     } else {
-        let decoder = SamlAuthnRequestDecoder::new();
-        match decoder.decode(&http_request, &config) {
+        let decode_config = config.clone();
+        let decode_request = http_request.clone();
+        let decode_result = run_saml_blocking(move || {
+            SamlAuthnRequestDecoder::new().decode(&decode_request, &decode_config)
+        })
+        .await?;
+        match decode_result {
             Ok(authn_request) => authn_request,
             Err(error) => {
                 if let Some(session_user) = session_user.as_ref() {
@@ -448,7 +514,8 @@ async fn saml_sso_inner(
         Utc::now(),
     );
     if decision == SamlSsoSessionDecision::NoPassive {
-        if let Err(error) = validate_saml_authn_request(state, &config, &urls, &authn_request) {
+        if let Err(error) = validate_saml_authn_request(state, &config, &urls, &authn_request).await
+        {
             log_saml_error("log.protocol.saml.authn_request_failed", &error);
             if let Some(session_user) = session_user.as_ref() {
                 crate::protocol_audit::publish_protocol_authentication(
@@ -496,20 +563,21 @@ async fn saml_sso_inner(
             .await,
         );
     }
-    if !idp_initiated
-        && let Err(error) =
-            validate_saml_authn_request_checks(state, &config, &urls, &authn_request)
-    {
-        log_saml_error("log.protocol.saml.authn_request_failed", &error);
-        crate::protocol_audit::publish_protocol_authentication(
-            state,
-            &request.headers,
-            EventType::AppSso,
-            EventStatus::Fail,
-            audit_target.clone(),
-            &audit_actor,
-        );
-        return Ok(saml_error_response(&error, &request));
+    if !idp_initiated {
+        let validation =
+            validate_saml_authn_request_checks(state, &config, &urls, &authn_request).await;
+        if let Err(error) = validation {
+            log_saml_error("log.protocol.saml.authn_request_failed", &error);
+            crate::protocol_audit::publish_protocol_authentication(
+                state,
+                &request.headers,
+                EventType::AppSso,
+                EventStatus::Fail,
+                audit_target.clone(),
+                &audit_actor,
+            );
+            return Ok(saml_error_response(&error, &request));
+        }
     }
     let gate = crate::consent::enforce_consent_gate(
         state.consent.as_ref(),
@@ -541,21 +609,22 @@ async fn saml_sso_inner(
             ));
         }
     }
-    if !idp_initiated
-        && let Err(error) = validate_saml_authn_request(state, &config, &urls, &authn_request)
-    {
-        log_saml_error("log.protocol.saml.authn_request_failed", &error);
-        crate::protocol_audit::publish_protocol_authentication(
-            state,
-            &request.headers,
-            EventType::AppSso,
-            EventStatus::Fail,
-            audit_target.clone(),
-            &audit_actor,
-        );
-        return Ok(saml_error_response(&error, &request));
+    if !idp_initiated {
+        let validation = validate_saml_authn_request(state, &config, &urls, &authn_request).await;
+        if let Err(error) = validation {
+            log_saml_error("log.protocol.saml.authn_request_failed", &error);
+            crate::protocol_audit::publish_protocol_authentication(
+                state,
+                &request.headers,
+                EventType::AppSso,
+                EventStatus::Fail,
+                audit_target.clone(),
+                &audit_actor,
+            );
+            return Ok(saml_error_response(&error, &request));
+        }
     }
-    let session_hash = sha256_hex(&session_user.session_id);
+    let session_hash = hash_session_id(&session_user.session_id);
     let saml_user = saml_user_from_protocol_user(&session_user.user);
     let response = match SamlResponseGenerator::new().generate(
         &config,
@@ -636,8 +705,19 @@ async fn saml_slo_inner(
     let http_request = saml_http_request(&request);
     let urls = SamlEndpointUrls::new(crate::auth_public_base_url());
     if has_text(request.parameter("SAMLResponse")) {
-        let decoder = SamlLogoutMessageDecoder::new(state.saml_replay.clone());
-        return match decoder.decode_logout_response(&http_request, &config, &urls) {
+        let decode_config = config.clone();
+        let decode_request = http_request.clone();
+        let decode_urls = urls.clone();
+        let replay = state.saml_replay.clone();
+        let decoded = run_saml_blocking(move || {
+            SamlLogoutMessageDecoder::new(replay).decode_logout_response(
+                &decode_request,
+                &decode_config,
+                &decode_urls,
+            )
+        })
+        .await?;
+        return match decoded {
             Ok(logout_response) => {
                 tracing::info!(
                     "{}",
@@ -663,8 +743,19 @@ async fn saml_slo_inner(
         ));
     }
     let session_user = crate::cas_hosting::optional_protocol_user(state, &request.headers).await?;
-    let decoder = SamlLogoutMessageDecoder::new(state.saml_replay.clone());
-    let logout_request = match decoder.decode_logout_request(&http_request, &config, &urls) {
+    let decode_config = config.clone();
+    let decode_request = http_request.clone();
+    let decode_urls = urls.clone();
+    let replay = state.saml_replay.clone();
+    let decoded = run_saml_blocking(move || {
+        SamlLogoutMessageDecoder::new(replay).decode_logout_request(
+            &decode_request,
+            &decode_config,
+            &decode_urls,
+        )
+    })
+    .await?;
+    let logout_request = match decoded {
         Ok(logout_request) => logout_request,
         Err(error) => {
             log_saml_error("log.protocol.saml.logout_request_failed", &error);
@@ -1377,7 +1468,12 @@ mod tests {
         env.set_session_need_change_password(&get_user.session_id, false)
             .await;
         env.consent
-            .record_consent(&app.app_id, &get_user.user_id, &[])
+            .record_consent_for_protocol(
+                &app.app_id,
+                &get_user.user_id,
+                crate::consent::ConsentProtocol::Saml,
+                &[],
+            )
             .await
             .unwrap();
         let LoginResume::Redirect(resume_location) = resume_after_login(Some(&get_saved), "csrf")
@@ -1477,6 +1573,176 @@ mod tests {
                 .is_none(),
             "SAML SLO must still terminate the session"
         );
+        env.cleanup().await;
+    }
+
+    #[test]
+    fn redis_replay_cache_fails_closed_when_storage_is_unavailable() {
+        let cache = RedisSamlReplayCache::new("redis://127.0.0.1:1");
+        assert!(
+            !cache.mark_processed("app-1", "logout:_req"),
+            "storage failures must fail closed instead of falling back to process memory"
+        );
+        assert!(!cache.mark_processed("app-1", "logout:_req"));
+    }
+
+    #[tokio::test]
+    async fn saml_session_index_equals_logout_sid_hash() {
+        use crate::test_support::{body_string, setup_env};
+
+        let Some(env) = setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("saml", false).await;
+        let user = env.seed_user(false).await;
+        env.seed_session(
+            &user.session_id,
+            &user.user_id,
+            &user.username,
+            "oidc",
+            false,
+        )
+        .await;
+        let (uri, _, _) = saml_sso_uri_and_form(&app, "GET", "relay-sid");
+        let response = call_saml_sso(
+            &env,
+            &app.app_code,
+            &user.session_id,
+            &uri,
+            Method::GET,
+            String::new(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let html = body_string(response).await;
+        let marker = "name=\"SAMLResponse\" value=\"";
+        let start = html.find(marker).expect("SAMLResponse field") + marker.len();
+        let end = html[start..].find('"').expect("closing quote") + start;
+        let xml = String::from_utf8(
+            STANDARD
+                .decode(&html[start..end])
+                .expect("SAMLResponse base64"),
+        )
+        .expect("UTF-8 XML");
+        let marker = "SessionIndex=\"";
+        let start = xml.find(marker).expect("SessionIndex attribute") + marker.len();
+        let end = xml[start..].find('"').expect("SessionIndex end") + start;
+        let session_index = &xml[start..end];
+        let expected = hash_session_id(&user.session_id);
+        assert_eq!(session_index, expected);
+        assert_ne!(session_index, sha256_hex(&user.session_id));
+        env.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn saml_csrf_gate_accepts_only_verifiably_signed_authn_requests() {
+        use crate::protocol::ProtocolEndpointKind;
+        use crate::test_support::{setup_env, signing_pems};
+
+        let Some(env) = setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("saml", false).await;
+        let user = env.seed_user(false).await;
+        env.seed_session(
+            &user.session_id,
+            &user.user_id,
+            &user.username,
+            "oidc",
+            false,
+        )
+        .await;
+        let (certificate_pem, private_key_pem) = signing_pems();
+        sqlx::query(
+            "UPDATE brainid_app_saml_config SET sp_signing_certificate = $1 WHERE app_id = $2",
+        )
+        .bind(&certificate_pem)
+        .bind(&app.app_id)
+        .execute(&env.pool)
+        .await
+        .unwrap();
+        let urls = SamlEndpointUrls::new(crate::auth_public_base_url());
+        let request_xml = format!(
+            "<saml2p:AuthnRequest xmlns:saml2p=\"{}\" xmlns:saml2=\"urn:oasis:names:tc:SAML:2.0:assertion\" ID=\"_signed\" Version=\"2.0\" IssueInstant=\"{}\" Destination=\"{}\" AssertionConsumerServiceURL=\"{}\"><saml2:Issuer>{}</saml2:Issuer></saml2p:AuthnRequest>",
+            brainid_protocol_saml::constant::SAML_PROTOCOL_NS,
+            brainid_protocol_saml::message::format_instant(Utc::now()),
+            urls.sso_url(&app.app_code),
+            app.acs_url,
+            app.sp_entity_id,
+        );
+        let credentials =
+            SamlSigningCredentials::create_from_pem(&certificate_pem, &private_key_pem)
+                .expect("signing credentials");
+        let signed_xml = brainid_protocol_saml::xml_security::sign_enveloped(
+            &request_xml,
+            "_signed",
+            credentials.certificate_der(),
+            credentials.private_key(),
+        )
+        .expect("signed AuthnRequest");
+        let make_request = |path: &str, xml: &str| {
+            let encoded = STANDARD.encode(xml.as_bytes());
+            let body = url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("SAMLRequest", &encoded)
+                .append_pair("RelayState", "relay-1")
+                .finish();
+            let headers = crate::test_support::session_headers(&user.session_id);
+            axum::http::Request::builder()
+                .method(Method::POST)
+                .uri(path)
+                .header(
+                    axum::http::header::COOKIE,
+                    headers
+                        .get(axum::http::header::COOKIE)
+                        .expect("session cookie")
+                        .clone(),
+                )
+                .header(axum::http::header::ACCEPT, "text/html")
+                .header(
+                    axum::http::header::CONTENT_TYPE,
+                    "application/x-www-form-urlencoded",
+                )
+                .body(axum::body::Body::from(body))
+                .unwrap()
+        };
+        for path in [
+            format!("/connect/{}/saml/sso", app.app_code),
+            format!("/connect/{}/login", app.app_code),
+        ] {
+            let returned = crate::protocol_support::protocol_sso_post_csrf_gate(
+                &env.state,
+                ProtocolEndpointKind::Saml,
+                make_request(&path, &signed_xml),
+            )
+            .await
+            .expect("verifiably signed AuthnRequest bypasses confirmation");
+            let (_, body) = returned.into_parts();
+            let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
+            assert!(
+                String::from_utf8(body.to_vec())
+                    .unwrap()
+                    .contains("SAMLRequest="),
+                "{path}"
+            );
+
+            let tampered = signed_xml.replace(&app.sp_entity_id, "https://evil.example.com");
+            let response = crate::protocol_support::protocol_sso_post_csrf_gate(
+                &env.state,
+                ProtocolEndpointKind::Saml,
+                make_request(&path, &tampered),
+            )
+            .await
+            .expect_err("tampered SAML signature must require confirmation");
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            assert_eq!(
+                response
+                    .headers()
+                    .get(axum::http::header::CONTENT_TYPE)
+                    .and_then(|value| value.to_str().ok()),
+                Some("text/html;charset=UTF-8"),
+                "{path}"
+            );
+        }
         env.cleanup().await;
     }
 }

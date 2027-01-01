@@ -7,10 +7,13 @@ use axum::body::Bytes;
 use axum::extract::{ConnectInfo, Request};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use brainid_application_saml::SamlProtocolConfig;
 use brainid_core::web;
 use brainid_protocol_core::unauthorized::is_html_request;
 use brainid_protocol_saml::decoder::SamlMessageDecoder;
+use brainid_protocol_saml::message::parse_authn_request;
 use brainid_protocol_saml::request::SamlHttpRequest;
+use brainid_protocol_saml::signature::SamlSignatureValidator;
 use brainid_support::i18n::Messages;
 use brainid_support::security::savedredirect::{BRAINID_SECURITY_SAVED_REDIRECT, from_request};
 use brainid_support::security::web::ClientIpResolver;
@@ -316,7 +319,7 @@ fn protocol_parameter_allowed(path: &str, key: &str) -> bool {
             "SAMLRequest" | "SAMLResponse" | "RelayState" | "SigAlg" | "Signature"
         )
     } else if path.contains("/jwt/") {
-        matches!(key, "target_url" | "post_logout_redirect_uri")
+        matches!(key, "target_url" | "post_logout_redirect_uri" | "nonce")
     } else if path.contains("/cas/") {
         matches!(
             key,
@@ -435,7 +438,7 @@ pub async fn protocol_sso_post_csrf_gate(
         return Ok(request);
     }
     if kind == ProtocolEndpointKind::Saml {
-        match signed_saml_authn_request(&mut request).await {
+        match signed_saml_authn_request(state, &mut request).await {
             Ok(true) => return Ok(request),
             Ok(false) => {}
             Err(error) => return Err(error.into_response()),
@@ -477,7 +480,19 @@ async fn take_protocol_body(request: &mut Request) -> Result<Bytes, ApiError> {
     }
 }
 
-async fn signed_saml_authn_request(request: &mut Request) -> Result<bool, ApiError> {
+fn saml_app_code(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix("/connect/")?;
+    let app_code = rest.split('/').next()?;
+    (!app_code.is_empty()).then_some(app_code)
+}
+
+async fn signed_saml_authn_request(
+    state: &AppState,
+    request: &mut Request,
+) -> Result<bool, ApiError> {
+    let Some(app_code) = saml_app_code(request.uri().path()).map(str::to_string) else {
+        return Ok(false);
+    };
     let query = request.uri().query().map(str::to_string);
     let content_type = header_str(request.headers(), &header::CONTENT_TYPE).map(str::to_string);
     let bytes = take_protocol_body(request).await?;
@@ -488,15 +503,36 @@ async fn signed_saml_authn_request(request: &mut Request) -> Result<bool, ApiErr
         &bytes,
     );
     let http_request = SamlHttpRequest::from_parts("POST", query.as_deref(), parameters);
-    let Ok(decoded) = SamlMessageDecoder::new().decode(&http_request) else {
+    let Ok(Some(config)) = crate::saml_hosting::load_saml_config(&state.pool, &app_code).await
+    else {
         return Ok(false);
     };
-    if brainid_protocol_saml::message::parse_authn_request(&decoded.xml, None).is_err() {
-        return Ok(false);
+    let verified = crate::saml_hosting::run_saml_blocking(move || {
+        verify_signed_saml_authn_request(&http_request, &config)
+    })
+    .await;
+    Ok(verified.unwrap_or(false))
+}
+
+fn verify_signed_saml_authn_request(
+    request: &SamlHttpRequest,
+    config: &SamlProtocolConfig,
+) -> bool {
+    let Ok(decoded) = SamlMessageDecoder::new().decode(request) else {
+        return false;
+    };
+    if parse_authn_request(&decoded.xml, None).is_err() {
+        return false;
     }
-    Ok(brainid_protocol_saml::xml_security::has_xml_signature(
-        &decoded.xml,
-    ))
+    SamlSignatureValidator::new()
+        .validate_message(
+            request,
+            &decoded.xml,
+            config.sp_signing_certificate.as_deref(),
+            true,
+            true,
+        )
+        .is_ok()
 }
 
 async fn save_protocol_unauthorized_redirect(
@@ -1086,6 +1122,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn unauthorized_jwt_request_preserves_nonce_for_login_resume() {
+        let store = std::sync::Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        let state = crate::test_state_with_store(store.clone());
+        let query = "target_url=https%3A%2F%2Fapp.example.com&nonce=nonce-123";
+        let parameters = BTreeMap::from([
+            (
+                "target_url".to_string(),
+                vec!["https://app.example.com".to_string()],
+            ),
+            ("nonce".to_string(), vec!["nonce-123".to_string()]),
+        ]);
+        let method = Method::GET;
+        let context =
+            unauthorized_context(&method, "/connect/app/jwt/sso", Some(query), &parameters);
+        let response = protocol_unauthorized_response(&state, &HeaderMap::new(), &context).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let session_id = response
+            .extensions()
+            .get::<web::SessionCookie>()
+            .map(|cookie| cookie.0.clone())
+            .expect("anonymous session cookie");
+        let session = store.load_session(&session_id).await.unwrap().unwrap();
+        let saved: brainid_support::security::savedredirect::SavedRedirect =
+            serde_json::from_value(
+                session
+                    .attributes
+                    .get(brainid_support::security::savedredirect::BRAINID_SECURITY_SAVED_REDIRECT)
+                    .unwrap()
+                    .clone(),
+            )
+            .unwrap();
+        assert_eq!(saved.raw_query.as_deref(), Some(query));
+        assert!(
+            saved
+                .parameters
+                .iter()
+                .any(|parameter| parameter.key == "nonce" && parameter.value == "nonce-123")
+        );
+    }
+
+    #[tokio::test]
     async fn oversized_saved_redirect_is_rejected_without_creating_a_session() {
         let store = std::sync::Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
         let state = crate::test_state_with_store(store.clone());
@@ -1477,12 +1554,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn protocol_sso_csrf_gate_allows_signed_saml_authn_request_without_token() {
+    async fn protocol_sso_csrf_gate_rejects_unsigned_and_fake_saml_signatures() {
         let store = Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
         seed_authenticated_session(&store).await;
         let state = crate::test_state_with_store(store);
-        let xml = "<saml2p:AuthnRequest xmlns:saml2p=\"urn:oasis:names:tc:SAML:2.0:protocol\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"_req1\" Version=\"2.0\"><ds:Signature></ds:Signature></saml2p:AuthnRequest>";
-        let build_request = |xml: &str| {
+        let build_request = |path: &str, xml: &str| {
             let encoded = STANDARD.encode(xml.as_bytes());
             let body = url::form_urlencoded::Serializer::new(String::new())
                 .append_pair("SAMLRequest", &encoded)
@@ -1490,37 +1566,42 @@ mod tests {
                 .finish();
             Request::builder()
                 .method(Method::POST)
-                .uri("/connect/app-code/saml/sso")
+                .uri(path)
                 .header(header::COOKIE, authenticated_cookie(None))
                 .header(header::ACCEPT, "text/html")
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(axum::body::Body::from(body))
                 .unwrap()
         };
-        let returned =
-            protocol_sso_post_csrf_gate(&state, ProtocolEndpointKind::Saml, build_request(xml))
+        let unsigned = "<saml2p:AuthnRequest xmlns:saml2p=\"urn:oasis:names:tc:SAML:2.0:protocol\" ID=\"_req1\" Version=\"2.0\"><saml2:Issuer xmlns:saml2=\"urn:oasis:names:tc:SAML:2.0:assertion\">https://sp.example.com</saml2:Issuer></saml2p:AuthnRequest>";
+        let empty_signature = "<saml2p:AuthnRequest xmlns:saml2p=\"urn:oasis:names:tc:SAML:2.0:protocol\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"_req1\" Version=\"2.0\"><ds:Signature></ds:Signature></saml2p:AuthnRequest>";
+        let fake_signature = "<saml2p:AuthnRequest xmlns:saml2p=\"urn:oasis:names:tc:SAML:2.0:protocol\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"_req1\" Version=\"2.0\"><ds:Signature><ds:SignedInfo><ds:CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#\"/><ds:SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><ds:Reference URI=\"#_req1\"><ds:DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><ds:DigestValue>AAAA</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue>AAAA</ds:SignatureValue></ds:Signature></saml2p:AuthnRequest>";
+        for (path, xml) in [
+            ("/connect/app-code/saml/sso", unsigned),
+            ("/connect/app-code/saml/sso", empty_signature),
+            ("/connect/app-code/saml/sso", fake_signature),
+            ("/connect/app-code/login", empty_signature),
+            ("/connect/app-code/login", fake_signature),
+        ] {
+            let response = protocol_sso_post_csrf_gate(
+                &state,
+                ProtocolEndpointKind::Saml,
+                build_request(path, xml),
+            )
+            .await
+            .expect_err("unsigned or fake signature requires confirmation");
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            assert_eq!(
+                header_str(response.headers(), &header::CONTENT_TYPE),
+                Some("text/html;charset=UTF-8"),
+                "{path}"
+            );
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
                 .await
-                .expect("signed SAML POST bypasses confirmation");
-        let (_, body) = returned.into_parts();
-        let body = axum::body::to_bytes(body, usize::MAX).await.unwrap();
-        assert!(
-            String::from_utf8(body.to_vec())
-                .unwrap()
-                .contains("SAMLRequest=")
-        );
-
-        let unsigned = xml.replace("<ds:Signature></ds:Signature>", "");
-        let response = protocol_sso_post_csrf_gate(
-            &state,
-            ProtocolEndpointKind::Saml,
-            build_request(&unsigned),
-        )
-        .await
-        .expect_err("unsigned SAML POST needs confirmation");
-        assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(
-            header_str(response.headers(), &header::CONTENT_TYPE),
-            Some("text/html;charset=UTF-8")
-        );
+                .unwrap();
+            let html = String::from_utf8(body.to_vec()).unwrap();
+            assert!(html.contains("name=\"SAMLRequest\""), "{path}");
+            assert!(html.contains("name=\"_csrf\""), "{path}");
+        }
     }
 }

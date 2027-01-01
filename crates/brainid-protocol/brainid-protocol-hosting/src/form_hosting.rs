@@ -18,7 +18,7 @@ use brainid_protocol_form::constant::FORM_ERROR_URI;
 use brainid_protocol_form::error::{FormError, FormErrorCodes};
 use brainid_protocol_form::{
     FormAuthenticationEndpointResult, FormAuthenticationTokenProvider, FormAuthorizationService,
-    FormEndpointResponse, form_error_response, handle_form_authentication_request,
+    FormEndpointResponse, form_error_response, handle_form_authentication_request_with_subject,
 };
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
@@ -42,11 +42,11 @@ fn parse_form_encrypt_type(raw: &str) -> Option<FormEncryptType> {
 }
 
 fn parse_form_submit_type(raw: &str) -> Option<FormSubmitType> {
-    FormSubmitType::from_code(raw).or_else(|| match raw.to_ascii_uppercase().as_str() {
-        "POST" => Some(FormSubmitType::Post),
-        "GET" => Some(FormSubmitType::Get),
+    // Form credentials are only ever submitted with POST; legacy GET configurations are upgraded.
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "post" | "get" => Some(FormSubmitType::Post),
         _ => None,
-    })
+    }
 }
 
 pub async fn load_form_config(
@@ -182,6 +182,18 @@ async fn form_dispatch_inner(
     request: Request,
 ) -> Result<Response, ApiError> {
     let request = ProtocolRequest::from_request(request).await?;
+    if request.method == axum::http::Method::GET {
+        let mut response = ApiError::rejection(
+            axum::http::StatusCode::METHOD_NOT_ALLOWED,
+            Messages::get0("error.protocol.form.method_not_allowed"),
+        )
+        .into_response();
+        response.headers_mut().insert(
+            axum::http::header::ALLOW,
+            axum::http::HeaderValue::from_static("POST"),
+        );
+        return Ok(response);
+    }
     let Some(config) = load_form_config(&state.pool, app_code).await? else {
         return Err(ApiError::from(app_not_exist_exception()));
     };
@@ -265,16 +277,27 @@ async fn form_dispatch_inner(
         ..crate::protocol_audit::actor_from_session_user(&session_user)
     };
     let audit_target = crate::protocol_audit::application_target(&config.app_id, &config.app_name);
-    match handle_form_authentication_request(Some(&config), Some(principal), &provider, is_html)
-        .await
+    match handle_form_authentication_request_with_subject(
+        Some(&config),
+        Some(principal),
+        &provider,
+        is_html,
+    )
+    .await
     {
-        Ok(FormAuthenticationEndpointResult::Continue) => Ok(protocol_unauthorized_response(
-            state,
-            &request.headers,
-            &request.unauthorized_context(),
-        )
-        .await),
-        Ok(FormAuthenticationEndpointResult::Response(response)) => {
+        Ok(outcome) => {
+            let brainid_protocol_form::FormAuthenticationEndpointOutcome {
+                result,
+                authenticated_subject,
+            } = outcome;
+            let FormAuthenticationEndpointResult::Response(response) = result else {
+                return Ok(protocol_unauthorized_response(
+                    state,
+                    &request.headers,
+                    &request.unauthorized_context(),
+                )
+                .await);
+            };
             let success = response.status == axum::http::StatusCode::OK
                 && response.content_type == Some("text/html");
             crate::protocol_audit::publish_protocol_authentication(
@@ -294,11 +317,17 @@ async fn form_dispatch_inner(
                 },
             );
             if success {
+                // The SDK stores the posted username field value as its session subject, so the
+                // logout notification `sub` must carry that same protocol-visible subject.
+                let subject = authenticated_subject
+                    .as_deref()
+                    .filter(|value| !value.trim().is_empty())
+                    .unwrap_or(session_user.user.id.as_str());
                 crate::logout_notification::register_session_application(
                     state,
                     &session_user.session_id,
                     &config.app_id,
-                    &session_user.user.id,
+                    subject,
                     "form",
                 )
                 .await;
@@ -362,7 +391,7 @@ mod tests {
             Some(FormEncryptType::Base64)
         );
         assert_eq!(parse_form_submit_type("post"), Some(FormSubmitType::Post));
-        assert_eq!(parse_form_submit_type("GET"), Some(FormSubmitType::Get));
+        assert_eq!(parse_form_submit_type("GET"), Some(FormSubmitType::Post));
         assert_eq!(parse_form_encrypt_type("unknown"), None);
     }
 
@@ -388,7 +417,7 @@ mod tests {
 
         let uri = format!("/connect/{}/form/sso", app.app_code);
         let blocked_request = axum::http::Request::builder()
-            .method("GET")
+            .method("POST")
             .uri(&uri)
             .header(
                 axum::http::header::COOKIE,
@@ -399,6 +428,10 @@ mod tests {
                 ),
             )
             .header(axum::http::header::ACCEPT, "text/html")
+            .header(
+                axum::http::header::CONTENT_TYPE,
+                "application/x-www-form-urlencoded",
+            )
             .body(axum::body::Body::empty())
             .unwrap();
         let blocked = form_dispatch_inner(&env.state, &app.app_code, blocked_request)
@@ -422,11 +455,16 @@ mod tests {
         env.set_session_need_change_password(&user.session_id, false)
             .await;
         env.consent
-            .record_consent(&app.app_id, &user.user_id, &[])
+            .record_consent_for_protocol(
+                &app.app_id,
+                &user.user_id,
+                crate::consent::ConsentProtocol::Form,
+                &[],
+            )
             .await
             .unwrap();
         let after_request = axum::http::Request::builder()
-            .method("GET")
+            .method("POST")
             .uri(&uri)
             .header(
                 axum::http::header::COOKIE,
@@ -437,6 +475,10 @@ mod tests {
                 ),
             )
             .header(axum::http::header::ACCEPT, "text/html")
+            .header(
+                axum::http::header::CONTENT_TYPE,
+                "application/x-www-form-urlencoded",
+            )
             .body(axum::body::Body::empty())
             .unwrap();
         let after = form_dispatch_inner(&env.state, &app.app_code, after_request)
@@ -450,6 +492,21 @@ mod tests {
                 "name=\"login_pwd\" value=\"{expected_password_b64}\""
             )),
             "expected form credential field after password reset"
+        );
+        let registered_subject: String = sqlx::query_scalar(
+            "SELECT user_id FROM brainid_session_application WHERE session_hash = $1 AND app_id = $2",
+        )
+        .bind(brainid_core::security::session_termination::hash_session_id(
+            &user.session_id,
+        ))
+        .bind(&app.app_id)
+        .fetch_one(&env.pool)
+        .await
+        .expect("form session application registered");
+        assert_eq!(
+            registered_subject,
+            brainid_support::crypto::base64(b"form-acct"),
+            "form logout subject must equal the posted username field value"
         );
 
         let normal_app = env.seed_app("form", false).await;
@@ -470,7 +527,7 @@ mod tests {
         )
         .await;
         let normal_request = axum::http::Request::builder()
-            .method("GET")
+            .method("POST")
             .uri(format!("/connect/{}/form/sso", normal_app.app_code))
             .header(
                 axum::http::header::COOKIE,
@@ -481,6 +538,10 @@ mod tests {
                 ),
             )
             .header(axum::http::header::ACCEPT, "text/html")
+            .header(
+                axum::http::header::CONTENT_TYPE,
+                "application/x-www-form-urlencoded",
+            )
             .body(axum::body::Body::empty())
             .unwrap();
         let normal = form_dispatch_inner(&env.state, &normal_app.app_code, normal_request)
@@ -490,6 +551,62 @@ mod tests {
         let normal_html = body_string(normal).await;
         assert!(normal_html.contains(&brainid_support::crypto::base64(b"other-pass-9")));
 
+        env.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn form_sso_rejects_get_submissions_with_method_not_allowed() {
+        let Some(env) = crate::test_support::setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("form", false).await;
+        let user = env.seed_user(false).await;
+        env.seed_session(
+            &user.session_id,
+            &user.user_id,
+            &user.username,
+            "oidc",
+            false,
+        )
+        .await;
+        for path in [
+            format!("/connect/{}/form/sso", app.app_code),
+            format!("/connect/{}/form/initiator", app.app_code),
+        ] {
+            let request = axum::http::Request::builder()
+                .method("GET")
+                .uri(&path)
+                .header(
+                    axum::http::header::COOKIE,
+                    format!(
+                        "{}={}",
+                        brainid_core::web::SESSION_COOKIE_NAME,
+                        user.session_id
+                    ),
+                )
+                .header(axum::http::header::ACCEPT, "text/html")
+                .body(axum::body::Body::empty())
+                .unwrap();
+            let response = form_dispatch_inner(&env.state, &app.app_code, request)
+                .await
+                .unwrap_or_else(IntoResponse::into_response);
+            assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED, "{path}");
+            assert_eq!(
+                response
+                    .headers()
+                    .get(axum::http::header::ALLOW)
+                    .and_then(|value| value.to_str().ok()),
+                Some("POST")
+            );
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let text = String::from_utf8(body.to_vec()).unwrap();
+            assert!(
+                text.contains(&Messages::get0("error.protocol.form.method_not_allowed")),
+                "expected localized form GET rejection message, got {text}"
+            );
+        }
         env.cleanup().await;
     }
 }

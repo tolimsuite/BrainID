@@ -466,6 +466,8 @@ error-protocol-form-error_read_failed = An error occurred reading the form error
 
 error-protocol-form-error_write_failed = An error occurred writing the form error: { $arg0 }
 
+error-protocol-form-method_not_allowed = Form protocol only accepts POST requests
+
 error-protocol-jwt-argument_null = { $arg0 } must not be null.
 
 error-protocol-jwt-authentication_failed = JWT authentication failed
@@ -491,6 +493,8 @@ error-protocol-jwt-logout_parameter_invalid = JWT Logout Request Parameter: { $a
 error-protocol-jwt-public_key_not_rsa = JWT public key must be an RSA key
 
 error-protocol-jwt-token_expired = JWT token has expired
+
+error-protocol-jwt-nonce_invalid = JWT nonce is invalid
 
 error-protocol-oidc-access_token_generation_failed = The token generator failed to generate the access token.
 
@@ -575,6 +579,8 @@ error-protocol-saml-invalid_config = Invalid SAML application configuration
 error-protocol-saml-name_id_missing = Unable to build SAML NameID
 
 error-protocol-saml-response_generation_failed = Failed to generate SAML response
+
+error-protocol-saml-processing_failed = Failed to process the SAML message
 
 error-protocol-rate_limit-exceeded = Too many requests, please try again later
 
@@ -1255,6 +1261,8 @@ log-protocol-saml-response_issued = Issued SAML response for application { $arg0
 log-protocol-saml-logout_request_failed = SAML logout request failed: { $arg0 }, { $arg1 }
 
 log-protocol-saml-logout_response_received = Received SAML logout response from { $arg0 }
+
+log-protocol-saml-replay_cache_unavailable = SAML replay cache is unavailable: { $arg0 }
 
 log-protocol-anonymous_session_rate_limit-unavailable = Anonymous session rate limit counter is unavailable; allowing the request
 

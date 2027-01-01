@@ -380,7 +380,19 @@ async fn cas_dispatch_inner(
     resume_fields: Vec<crate::consent::FormField>,
 ) -> Result<Response, Response> {
     let rest = rest.trim_start_matches('/').to_string();
-    let params = parse_query_params(raw_query.as_deref());
+    // Requests entering through the unified login entry keep the protocol-visible canonical path
+    // so saved redirects preserve CAS parameters such as `service`.
+    let path = if rest == "login" && !path.contains("/cas/") {
+        format!("/connect/{app_code}/cas/login")
+    } else {
+        path
+    };
+    let mut params = parse_query_params(raw_query.as_deref());
+    for field in &resume_fields {
+        params
+            .entry(field.name.clone())
+            .or_insert_with(|| field.value.clone());
+    }
     let mut parameter_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (key, value) in &params {
         parameter_map.insert(key.clone(), vec![value.clone()]);
@@ -912,7 +924,12 @@ mod tests {
             env.set_session_need_change_password(&user.session_id, false)
                 .await;
             env.consent
-                .record_consent(&app.app_id, &user.user_id, &[])
+                .record_consent_for_protocol(
+                    &app.app_id,
+                    &user.user_id,
+                    crate::consent::ConsentProtocol::Cas,
+                    &[],
+                )
                 .await
                 .unwrap();
             let after_reset = call_cas(
@@ -1011,6 +1028,191 @@ mod tests {
                 .is_none(),
             "CAS logout must still terminate the session"
         );
+        env.cleanup().await;
+    }
+
+    async fn load_saved_redirect(
+        store: &Arc<crate::oidc_client::MemoryOidcClientStore>,
+        session_id: &str,
+    ) -> brainid_support::security::savedredirect::SavedRedirect {
+        let session = store.load_session(session_id).await.unwrap().unwrap();
+        serde_json::from_value(
+            session
+                .attributes
+                .get(brainid_support::security::savedredirect::BRAINID_SECURITY_SAVED_REDIRECT)
+                .expect("saved redirect attribute")
+                .clone(),
+        )
+        .unwrap()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn call_cas_path(
+        state: AppState,
+        headers: HeaderMap,
+        method: Method,
+        app_code: &str,
+        rest: &str,
+        query: Option<String>,
+        path: &str,
+        resume_fields: Vec<crate::consent::FormField>,
+    ) -> Response {
+        cas_dispatch_inner(
+            state,
+            headers,
+            method,
+            app_code.to_string(),
+            rest.to_string(),
+            query,
+            path.to_string(),
+            "test-client".to_string(),
+            resume_fields,
+        )
+        .await
+        .unwrap_or_else(|response| response)
+    }
+
+    #[tokio::test]
+    async fn unified_login_cas_preserves_service_on_unauthenticated_and_reset_resume() {
+        use crate::test_support::{location, reset_password_location, session_headers, setup_env};
+
+        let Some(env) = setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("cas", true).await;
+        let service_query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("service", &app.service_url)
+            .finish();
+        let unified_path = format!("/connect/{}/login", app.app_code);
+        let canonical_path = format!("/connect/{}/cas/login", app.app_code);
+
+        let mut html_headers = HeaderMap::new();
+        html_headers.insert(header::ACCEPT, HeaderValue::from_static("text/html"));
+        let anonymous = call_cas_path(
+            env.state.clone(),
+            html_headers,
+            Method::GET,
+            &app.app_code,
+            "login",
+            Some(service_query.clone()),
+            &unified_path,
+            Vec::new(),
+        )
+        .await;
+        assert_eq!(anonymous.status(), StatusCode::FOUND);
+        let anonymous_session = anonymous
+            .extensions()
+            .get::<web::SessionCookie>()
+            .map(|cookie| cookie.0.clone())
+            .expect("anonymous session cookie");
+        let saved = load_saved_redirect(&env.store, &anonymous_session).await;
+        assert_eq!(saved.action.as_deref(), Some(canonical_path.as_str()));
+        assert_eq!(saved.method, "GET");
+        assert_eq!(saved.raw_query.as_deref(), Some(service_query.as_str()));
+        assert!(
+            saved
+                .parameters
+                .iter()
+                .any(|parameter| parameter.key == "service" && parameter.value == app.service_url)
+        );
+
+        let user = env.seed_user(true).await;
+        env.seed_session(
+            &user.session_id,
+            &user.user_id,
+            &user.username,
+            "username_password",
+            true,
+        )
+        .await;
+        let reset = call_cas_path(
+            env.state.clone(),
+            session_headers(&user.session_id),
+            Method::GET,
+            &app.app_code,
+            "login",
+            Some(service_query.clone()),
+            &unified_path,
+            Vec::new(),
+        )
+        .await;
+        assert_eq!(reset.status(), StatusCode::FOUND);
+        assert_eq!(
+            location(&reset).as_deref(),
+            Some(reset_password_location().as_str())
+        );
+        let saved = load_saved_redirect(&env.store, &user.session_id).await;
+        assert_eq!(saved.action.as_deref(), Some(canonical_path.as_str()));
+        assert_eq!(saved.raw_query.as_deref(), Some(service_query.as_str()));
+
+        env.set_session_need_change_password(&user.session_id, false)
+            .await;
+        env.consent
+            .record_consent_for_protocol(
+                &app.app_id,
+                &user.user_id,
+                crate::consent::ConsentProtocol::Cas,
+                &[],
+            )
+            .await
+            .unwrap();
+        let resumed = call_cas_path(
+            env.state.clone(),
+            session_headers(&user.session_id),
+            Method::GET,
+            &app.app_code,
+            "login",
+            saved.raw_query.clone(),
+            saved.action.as_deref().unwrap(),
+            Vec::new(),
+        )
+        .await;
+        assert_eq!(resumed.status(), StatusCode::FOUND);
+        let resumed_location = location(&resumed).unwrap_or_default();
+        assert!(
+            resumed_location.starts_with(&app.service_url),
+            "expected CAS ticket redirect after reset resume, got {resumed_location}"
+        );
+        let ticket = extract_cas_ticket(&resumed_location).expect("CAS ticket issued");
+        env.track_cas_ticket(&ticket);
+
+        let body_user = env.seed_user(false).await;
+        env.seed_session(
+            &body_user.session_id,
+            &body_user.user_id,
+            &body_user.username,
+            "username_password",
+            false,
+        )
+        .await;
+        env.consent
+            .record_consent_for_protocol(
+                &app.app_id,
+                &body_user.user_id,
+                crate::consent::ConsentProtocol::Cas,
+                &[],
+            )
+            .await
+            .unwrap();
+        let post = call_cas_path(
+            env.state.clone(),
+            session_headers(&body_user.session_id),
+            Method::POST,
+            &app.app_code,
+            "login",
+            None,
+            &unified_path,
+            vec![crate::consent::FormField::new("service", &app.service_url)],
+        )
+        .await;
+        assert_eq!(post.status(), StatusCode::FOUND);
+        let post_location = location(&post).unwrap_or_default();
+        assert!(
+            post_location.starts_with(&app.service_url),
+            "expected CAS POST service body param to be preserved, got {post_location}"
+        );
+        let post_ticket = extract_cas_ticket(&post_location).expect("CAS ticket from POST");
+        env.track_cas_ticket(&post_ticket);
         env.cleanup().await;
     }
 }

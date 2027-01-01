@@ -26,6 +26,23 @@ pub struct IdTokenContext {
     pub session_id: String,
     pub id_token_time_to_live: Duration,
     pub private_key: String,
+    pub nonce: Option<String>,
+}
+
+/// Mirrors `brainid_core::security::session_termination::hash_session_id` so the JWT `sid`
+/// claim equals the logout notification `sid` value.
+pub fn hash_session_id(session_id: &str) -> String {
+    let bytes: Vec<u8> = session_id
+        .chars()
+        .map(|character| {
+            if character.is_ascii() {
+                character as u8
+            } else {
+                b'?'
+            }
+        })
+        .collect();
+    URL_SAFE_NO_PAD.encode(crypto::sha256(&bytes))
 }
 
 pub trait IdTokenGenerator: Send + Sync {
@@ -43,19 +60,38 @@ impl IdTokenGenerator for JwtIdTokenGenerator {
             .ok_or_else(JwtAuthenticationException::generate_id_token)?;
         let private_key = decode_private_key(&context.private_key)
             .map_err(|_| JwtAuthenticationException::generate_id_token())?;
+        let mut claims = json!({
+            "iss": context.issuer,
+            "sub": context.subject,
+            "aud": context.audience,
+            "iat": issued_at.timestamp(),
+            "exp": expires_at.timestamp(),
+            "jti": uuid::Uuid::new_v4().to_string(),
+        });
+        if !context.session_id.trim().is_empty()
+            && let Some(claims) = claims.as_object_mut()
+        {
+            claims.insert(
+                "sid".to_string(),
+                Value::String(hash_session_id(&context.session_id)),
+            );
+        }
+        if let Some(nonce) = context
+            .nonce
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            && let Some(claims) = claims.as_object_mut()
+        {
+            claims.insert("nonce".to_string(), Value::String(nonce.to_string()));
+        }
         let header = URL_SAFE_NO_PAD.encode(
             serde_json::to_vec(&json!({ "alg": RS256 }))
                 .map_err(|_| JwtAuthenticationException::generate_id_token())?,
         );
         let claims = URL_SAFE_NO_PAD.encode(
-            serde_json::to_vec(&json!({
-                "iss": context.issuer,
-                "sub": context.subject,
-                "aud": context.audience,
-                "iat": issued_at.timestamp(),
-                "exp": expires_at.timestamp(),
-            }))
-            .map_err(|_| JwtAuthenticationException::generate_id_token())?,
+            serde_json::to_vec(&claims)
+                .map_err(|_| JwtAuthenticationException::generate_id_token())?,
         );
         let signing_input = format!("{header}.{claims}");
         let signature = crypto::rsa_sign(

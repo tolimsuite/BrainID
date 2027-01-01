@@ -14,6 +14,7 @@ use sqlx::{PgPool, Row};
 pub const PENDING_TTL_SECONDS: u64 = 600;
 pub const PENDING_KEY_PREFIX: &str = "brainid:auth:consent:pending:v1:";
 const PENDING_TAKE_LUA: &str = "local value = redis.call('GET', KEYS[1]) if value then redis.call('DEL', KEYS[1]) end return value";
+const PROTOCOL_SCOPE_PREFIX: &str = "protocol:";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ConsentProtocol {
@@ -124,6 +125,9 @@ impl ResumeRequest {
 pub struct PendingConsent {
     pub app_id: String,
     pub app_code: String,
+    /// Authenticated user that initiated the authorization request.
+    #[serde(default)]
+    pub user_id: String,
     pub protocol: ConsentProtocol,
     #[serde(default)]
     pub scopes: Vec<String>,
@@ -140,9 +144,11 @@ pub struct PendingConsent {
 }
 
 impl PendingConsent {
+    #[allow(clippy::too_many_arguments)]
     pub fn from_resume(
         app_id: &str,
         app_code: &str,
+        user_id: &str,
         protocol: ConsentProtocol,
         scopes: &[String],
         resume: ResumeRequest,
@@ -163,6 +169,7 @@ impl PendingConsent {
         Ok(Self {
             app_id: app_id.to_string(),
             app_code: app_code.to_string(),
+            user_id: user_id.to_string(),
             protocol,
             scopes: unique_scopes.into_iter().collect(),
             resume_method: method,
@@ -172,6 +179,10 @@ impl PendingConsent {
             redirect_uri,
             state,
         })
+    }
+
+    pub fn belongs_to(&self, user_id: &str) -> bool {
+        !self.user_id.is_empty() && self.user_id == user_id
     }
 
     pub fn is_post_resume(&self) -> bool {
@@ -263,6 +274,14 @@ pub trait ConsentService: Send + Sync {
         scopes: &[String],
     ) -> Result<(), BrainIdException>;
 
+    async fn record_consent_for_protocol(
+        &self,
+        app_id: &str,
+        user_id: &str,
+        protocol: ConsentProtocol,
+        scopes: &[String],
+    ) -> Result<(), BrainIdException>;
+
     async fn create_pending(&self, pending: &PendingConsent) -> Result<String, BrainIdException>;
 
     async fn find_pending(&self, token: &str) -> Result<Option<PendingConsent>, BrainIdException>;
@@ -282,6 +301,41 @@ fn parse_scope_json(raw: Option<&str>) -> Result<BTreeSet<String>, BrainIdExcept
     };
     let scopes: Vec<String> = serde_json::from_str(raw).map_err(storage_error)?;
     Ok(scopes.into_iter().collect())
+}
+
+fn protocol_marker(protocol: ConsentProtocol) -> String {
+    format!("{PROTOCOL_SCOPE_PREFIX}{}", protocol.as_str())
+}
+
+fn stored_consent_covers(
+    stored: &BTreeSet<String>,
+    protocol: ConsentProtocol,
+    scopes: &[String],
+) -> bool {
+    let mut has_any_marker = false;
+    let mut has_protocol = false;
+    for entry in stored {
+        if let Some(marker) = entry.strip_prefix(PROTOCOL_SCOPE_PREFIX) {
+            has_any_marker = true;
+            if marker.eq_ignore_ascii_case(protocol.as_str()) {
+                has_protocol = true;
+            }
+        }
+    }
+    match protocol {
+        ConsentProtocol::Oidc => {
+            if has_any_marker && !has_protocol {
+                return false;
+            }
+            let granted: BTreeSet<&str> = stored
+                .iter()
+                .filter(|entry| !entry.starts_with(PROTOCOL_SCOPE_PREFIX))
+                .map(String::as_str)
+                .collect();
+            scopes.iter().all(|scope| granted.contains(scope.as_str()))
+        }
+        _ => has_protocol,
+    }
 }
 
 fn pending_key(token: &str) -> String {
@@ -333,6 +387,43 @@ impl PostgresRedisConsentService {
         }))
     }
 
+    async fn record_consent_entries(
+        &self,
+        app_id: &str,
+        user_id: &str,
+        entries: &[String],
+    ) -> Result<(), BrainIdException> {
+        let mut transaction = self.pool.begin().await.map_err(storage_error)?;
+        let existing: Option<Option<String>> = sqlx::query_scalar(
+            "SELECT scopes FROM brainid_app_consent WHERE app_id = $1 AND user_id = $2 FOR UPDATE",
+        )
+        .bind(app_id)
+        .bind(user_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(storage_error)?;
+        let mut merged = parse_scope_json(existing.as_ref().and_then(|value| value.as_deref()))?;
+        for entry in entries {
+            if !entry.trim().is_empty() {
+                merged.insert(entry.clone());
+            }
+        }
+        let serialized = serde_json::to_string(&merged.into_iter().collect::<Vec<_>>())
+            .map_err(storage_error)?;
+        sqlx::query(
+            "INSERT INTO brainid_app_consent (id_, app_id, user_id, scopes, create_time, update_time) VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (app_id, user_id) DO UPDATE SET scopes = EXCLUDED.scopes, update_time = CURRENT_TIMESTAMP",
+        )
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(app_id)
+        .bind(user_id)
+        .bind(serialized)
+        .execute(&mut *transaction)
+        .await
+        .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(())
+    }
+
     async fn get_and_delete(&self, key: &str) -> Result<Option<String>, BrainIdException> {
         let mut redis = self.redis.clone();
         match redis::cmd("GETDEL")
@@ -378,11 +469,9 @@ impl ConsentService for PostgresRedisConsentService {
         let Some(stored) = stored else {
             return Ok(false);
         };
-        if protocol != ConsentProtocol::Oidc {
-            return Ok(true);
-        }
-        let granted = parse_scope_json(stored.as_deref())?;
-        Ok(scopes.iter().all(|scope| granted.contains(scope)))
+        let mut stored_scopes = parse_scope_json(stored.as_deref())?;
+        stored_scopes.retain(|entry| !entry.is_empty());
+        Ok(stored_consent_covers(&stored_scopes, protocol, scopes))
     }
 
     async fn record_consent(
@@ -391,35 +480,23 @@ impl ConsentService for PostgresRedisConsentService {
         user_id: &str,
         scopes: &[String],
     ) -> Result<(), BrainIdException> {
-        let mut transaction = self.pool.begin().await.map_err(storage_error)?;
-        let existing: Option<Option<String>> = sqlx::query_scalar(
-            "SELECT scopes FROM brainid_app_consent WHERE app_id = $1 AND user_id = $2 FOR UPDATE",
-        )
-        .bind(app_id)
-        .bind(user_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(storage_error)?;
-        let mut merged = parse_scope_json(existing.as_ref().and_then(|value| value.as_deref()))?;
-        for scope in scopes {
-            if !scope.trim().is_empty() {
-                merged.insert(scope.clone());
-            }
-        }
-        let serialized = serde_json::to_string(&merged.into_iter().collect::<Vec<_>>())
-            .map_err(storage_error)?;
-        sqlx::query(
-            "INSERT INTO brainid_app_consent (id_, app_id, user_id, scopes, create_time, update_time) VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (app_id, user_id) DO UPDATE SET scopes = EXCLUDED.scopes, update_time = CURRENT_TIMESTAMP",
-        )
-        .bind(uuid::Uuid::new_v4().to_string())
-        .bind(app_id)
-        .bind(user_id)
-        .bind(serialized)
-        .execute(&mut *transaction)
-        .await
-        .map_err(storage_error)?;
-        transaction.commit().await.map_err(storage_error)?;
-        Ok(())
+        self.record_consent_entries(app_id, user_id, scopes).await
+    }
+
+    async fn record_consent_for_protocol(
+        &self,
+        app_id: &str,
+        user_id: &str,
+        protocol: ConsentProtocol,
+        scopes: &[String],
+    ) -> Result<(), BrainIdException> {
+        let mut entries: Vec<String> = scopes
+            .iter()
+            .filter(|scope| !scope.trim().is_empty() && !scope.starts_with(PROTOCOL_SCOPE_PREFIX))
+            .cloned()
+            .collect();
+        entries.push(protocol_marker(protocol));
+        self.record_consent_entries(app_id, user_id, &entries).await
     }
 
     async fn create_pending(&self, pending: &PendingConsent) -> Result<String, BrainIdException> {
@@ -497,7 +574,13 @@ impl MemoryConsentService {
             .lock()
             .unwrap()
             .get(&(app_id.to_string(), user_id.to_string()))
-            .map(|scopes| scopes.iter().cloned().collect())
+            .map(|scopes| {
+                scopes
+                    .iter()
+                    .filter(|scope| !scope.starts_with(PROTOCOL_SCOPE_PREFIX))
+                    .cloned()
+                    .collect()
+            })
             .unwrap_or_default()
     }
 }
@@ -522,10 +605,7 @@ impl ConsentService for MemoryConsentService {
         let Some(granted) = guard.get(&(app_id.to_string(), user_id.to_string())) else {
             return Ok(false);
         };
-        if protocol != ConsentProtocol::Oidc {
-            return Ok(true);
-        }
-        Ok(scopes.iter().all(|scope| granted.contains(scope)))
+        Ok(stored_consent_covers(granted, protocol, scopes))
     }
 
     async fn record_consent(
@@ -543,6 +623,26 @@ impl ConsentService for MemoryConsentService {
                 entry.insert(scope.clone());
             }
         }
+        Ok(())
+    }
+
+    async fn record_consent_for_protocol(
+        &self,
+        app_id: &str,
+        user_id: &str,
+        protocol: ConsentProtocol,
+        scopes: &[String],
+    ) -> Result<(), BrainIdException> {
+        let mut guard = self.consents.lock().unwrap();
+        let entry = guard
+            .entry((app_id.to_string(), user_id.to_string()))
+            .or_default();
+        for scope in scopes {
+            if !scope.trim().is_empty() && !scope.starts_with(PROTOCOL_SCOPE_PREFIX) {
+                entry.insert(scope.clone());
+            }
+        }
+        entry.insert(protocol_marker(protocol));
         Ok(())
     }
 
@@ -684,6 +784,7 @@ pub async fn enforce_consent_gate(
     let pending = PendingConsent::from_resume(
         request.app_id,
         request.app_code,
+        request.user_id,
         request.protocol,
         request.scopes,
         resume,
@@ -809,6 +910,7 @@ mod tests {
             assert_eq!(pending.resume_query, resume.query);
             assert_eq!(pending.resume_fields, resume.fields);
             assert_eq!(pending.scopes, scopes);
+            assert_eq!(pending.user_id, "user-1");
         }
     }
 
@@ -823,7 +925,7 @@ mod tests {
                 Vec::new()
             };
             service
-                .record_consent("app-1", "user-1", &scopes)
+                .record_consent_for_protocol("app-1", "user-1", protocol, &scopes)
                 .await
                 .unwrap();
             let outcome = enforce_consent_gate(
@@ -849,6 +951,81 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(outcome, ConsentGateOutcome::Proceed);
+    }
+
+    #[tokio::test]
+    async fn consent_records_are_scoped_by_protocol() {
+        let service = MemoryConsentService::new();
+        service.insert_app(app(true));
+        service
+            .record_consent_for_protocol("app-1", "user-1", ConsentProtocol::Saml, &[])
+            .await
+            .unwrap();
+        assert!(
+            service
+                .has_consent("app-1", "user-1", ConsentProtocol::Saml, &[])
+                .await
+                .unwrap()
+        );
+        for other in [
+            ConsentProtocol::Oidc,
+            ConsentProtocol::Cas,
+            ConsentProtocol::Jwt,
+            ConsentProtocol::Form,
+        ] {
+            assert!(
+                !service
+                    .has_consent("app-1", "user-1", other, &[])
+                    .await
+                    .unwrap(),
+                "{other:?} must not inherit SAML consent"
+            );
+        }
+
+        let oidc_scopes = vec!["openid".to_string(), "profile".to_string()];
+        service
+            .record_consent_for_protocol("app-1", "user-1", ConsentProtocol::Oidc, &oidc_scopes)
+            .await
+            .unwrap();
+        assert!(
+            service
+                .has_consent("app-1", "user-1", ConsentProtocol::Oidc, &oidc_scopes)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !service
+                .has_consent("app-1", "user-1", ConsentProtocol::Cas, &[])
+                .await
+                .unwrap()
+        );
+
+        let legacy = MemoryConsentService::new();
+        legacy.insert_app(app(true));
+        legacy
+            .record_consent("app-1", "user-1", &oidc_scopes)
+            .await
+            .unwrap();
+        assert!(
+            legacy
+                .has_consent("app-1", "user-1", ConsentProtocol::Oidc, &oidc_scopes)
+                .await
+                .unwrap()
+        );
+        for other in [
+            ConsentProtocol::Saml,
+            ConsentProtocol::Cas,
+            ConsentProtocol::Jwt,
+            ConsentProtocol::Form,
+        ] {
+            assert!(
+                !legacy
+                    .has_consent("app-1", "user-1", other, &[])
+                    .await
+                    .unwrap(),
+                "legacy markerless consent must not cover {other:?}"
+            );
+        }
     }
 
     #[tokio::test]
@@ -1045,6 +1222,7 @@ mod tests {
         let pending = PendingConsent::from_resume(
             "app-1",
             "app-one",
+            "user-1",
             ConsentProtocol::Form,
             &[],
             resume_post(
@@ -1073,6 +1251,7 @@ mod tests {
         let get_pending = PendingConsent::from_resume(
             "app-1",
             "app-one",
+            "user-1",
             ConsentProtocol::Cas,
             &[],
             resume_get(
@@ -1106,6 +1285,7 @@ mod tests {
         let invalid = PendingConsent::from_resume(
             "app-1",
             "app-one",
+            "user-1",
             ConsentProtocol::Cas,
             &[],
             resume_get("//evil.example.com/cas/login", None),
@@ -1142,6 +1322,7 @@ mod tests {
         let pending = PendingConsent::from_resume(
             "app-1",
             "app-one",
+            "user-1",
             ConsentProtocol::Jwt,
             &[],
             resume_get("/connect/app-one/jwt/sso", None),

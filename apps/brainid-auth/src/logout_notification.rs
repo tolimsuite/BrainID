@@ -26,6 +26,16 @@ pub const BACKCHANNEL_LOGOUT_EVENT_URI: &str = "http://schemas.openid.net/event/
 pub const LOGOUT_NOTIFICATION_TIMEOUT: Duration = Duration::from_secs(5);
 pub const LOGOUT_NOTIFICATION_WORKER_INTERVAL: Duration = Duration::from_secs(1);
 
+/// Whether the logout token carries `sid`. OIDC, SAML and JWT sessions have a `sid` surfaced by
+/// their protocol responses, while CAS and Form SDK sessions only expose a subject and are
+/// therefore revoked by `sub`.
+pub fn protocol_uses_sid(protocol: Option<&str>) -> bool {
+    !matches!(
+        protocol.map(str::to_ascii_lowercase).as_deref(),
+        Some("cas") | Some("form")
+    )
+}
+
 pub fn create_logout_notification_token(
     issuer: &str,
     delivery: &ClaimedLogoutNotification,
@@ -38,16 +48,23 @@ pub fn create_logout_notification_token(
         "typ": "logout+jwt",
         "kid": jwk.kid,
     });
-    let claims = json!({
+    let mut claims = json!({
         "iss": issuer,
         "aud": [delivery.app_id, client_id],
         "iat": now.timestamp(),
         "jti": delivery.jti,
         "event": LOGOUT_NOTIFICATION_EVENT,
         "sub": delivery.user_id,
-        "sid": delivery.session_hash,
         "events": { BACKCHANNEL_LOGOUT_EVENT_URI: {} },
     });
+    if protocol_uses_sid(delivery.protocol.as_deref())
+        && let Some(claims) = claims.as_object_mut()
+    {
+        claims.insert(
+            "sid".to_string(),
+            serde_json::Value::String(delivery.session_hash.clone()),
+        );
+    }
     sign_rs256_jwt(jwk, &header, &claims)
 }
 
@@ -375,6 +392,7 @@ mod tests {
             logout_notification_url: Some("https://app.example.com/logout".to_string()),
             session_hash: "sid-hash".to_string(),
             user_id: "user-1".to_string(),
+            protocol: Some("oidc".to_string()),
             attempts: 0,
         }
     }
@@ -420,6 +438,46 @@ mod tests {
         VerifyingKey::<Sha256>::new(public)
             .verify(format!("{}.{}", parts[0], parts[1]).as_bytes(), &signature)
             .unwrap();
+    }
+
+    #[test]
+    fn logout_token_carries_sid_only_for_protocols_with_a_session_id() {
+        let jwk = test_jwk();
+        let now = DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        for (protocol, expects_sid) in [
+            (Some("oidc"), true),
+            (Some("saml"), true),
+            (Some("jwt"), true),
+            (None, true),
+            (Some("cas"), false),
+            (Some("form"), false),
+            (Some("CAS"), false),
+            (Some("FORM"), false),
+        ] {
+            assert_eq!(protocol_uses_sid(protocol), expects_sid, "{protocol:?}");
+            let mut delivery = delivery();
+            delivery.protocol = protocol.map(str::to_string);
+            let token = create_logout_notification_token(
+                "https://auth.example.com",
+                &delivery,
+                "client-1",
+                now,
+                &jwk,
+            )
+            .unwrap();
+            let claims = decode_part(&token, 1);
+            assert_eq!(claims["sub"], "user-1", "{protocol:?}");
+            if expects_sid {
+                assert_eq!(claims["sid"], "sid-hash", "{protocol:?}");
+            } else {
+                assert!(
+                    claims.get("sid").is_none(),
+                    "protocol {protocol:?} must omit sid"
+                );
+            }
+        }
     }
 
     #[derive(Clone)]
