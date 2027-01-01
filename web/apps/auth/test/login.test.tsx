@@ -51,8 +51,8 @@ const mocked = requests as unknown as {
   verifyMfaCode: ReturnType<typeof vi.fn>;
 };
 
-function renderLogin() {
-  window.history.replaceState({}, '', '/login');
+function renderLogin(search = '') {
+  window.history.replaceState({}, '', `/login${search}`);
   return render(
     <I18nProvider i18n={i18n}>
       <LoginPage />
@@ -155,6 +155,60 @@ describe('LoginPage', () => {
 
     await waitFor(() => {
       expect(mocked.redirectTo).toHaveBeenCalledWith('/reset-password');
+    });
+    expect(mocked.redirectToContinue).not.toHaveBeenCalled();
+  });
+
+  it('carries a safe redirect to reset-password when the initial password must be changed', async () => {
+    mocked.authService.login.mockResolvedValue({ success: true });
+    mockedShared.fetchSessionStatus
+      .mockResolvedValueOnce({ authenticated: false })
+      .mockResolvedValueOnce({ authenticated: true, status: 'require_reset_password' });
+    renderLogin('?redirect=%2Fauthorize%3Ftoken%3Dabc');
+
+    await fillAccountAndSubmit();
+
+    await waitFor(() => {
+      expect(mocked.redirectTo).toHaveBeenCalledWith(
+        '/reset-password?redirect=%2Fauthorize%3Ftoken%3Dabc'
+      );
+    });
+    expect(mocked.redirectToContinue).not.toHaveBeenCalled();
+  });
+
+  it('does not carry a dot-segment bypass redirect to reset-password', async () => {
+    mocked.authService.login.mockResolvedValue({ success: true });
+    mockedShared.fetchSessionStatus
+      .mockResolvedValueOnce({ authenticated: false })
+      .mockResolvedValueOnce({ authenticated: true, status: 'require_reset_password' });
+    renderLogin('?redirect=%2F..%2F%2Fevil.com');
+
+    await fillAccountAndSubmit();
+
+    await waitFor(() => {
+      expect(mocked.redirectTo).toHaveBeenCalledWith('/reset-password');
+    });
+    expect(mocked.redirectToContinue).not.toHaveBeenCalled();
+  });
+
+  it('carries a safe redirect to reset-password after MFA requires a password reset', async () => {
+    mocked.fetchMfaChallenge.mockResolvedValue({ methods: ['SMS'], totpBound: false });
+    mocked.verifyMfaCode.mockResolvedValue({ success: true });
+    mockedShared.fetchSessionStatus
+      .mockResolvedValueOnce({ authenticated: false })
+      .mockResolvedValueOnce({ authenticated: true, status: 'require_reset_password' });
+    renderLogin('?redirect=%2Fauthorize%3Ftoken%3Dabc');
+
+    expect(await screen.findByText('二次验证')).toBeDefined();
+    fireEvent.change(await screen.findByPlaceholderText('请输入 6 位验证码'), {
+      target: { value: '123456' }
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^验\s?证$/ }));
+
+    await waitFor(() => {
+      expect(mocked.redirectTo).toHaveBeenCalledWith(
+        '/reset-password?redirect=%2Fauthorize%3Ftoken%3Dabc'
+      );
     });
     expect(mocked.redirectToContinue).not.toHaveBeenCalled();
   });

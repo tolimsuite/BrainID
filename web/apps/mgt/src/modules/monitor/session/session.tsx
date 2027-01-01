@@ -10,6 +10,7 @@ import type { ReactElement } from 'react';
 import { useAdministratorPermission } from '@/components/administrator-permission';
 
 import type { SessionList as SessionRow } from './data';
+import { collectSessionIds } from './model';
 import { getSessionList, removeAllByUser, removeByDevice, removeSessions } from './service';
 import useStyles from './style';
 
@@ -346,14 +347,18 @@ export const Session = (): ReactElement => {
         )}
         tableAlertOptionRender={
           canManage
-            ? ({ selectedRowKeys, onCleanSelected }) => (
+            ? ({ selectedRows, onCleanSelected }) => (
           <Space size={16}>
             <Popconfirm
               title={t('pages.other.session.batch-delete.confirm')}
               placement="bottomRight"
               icon={<QuestionCircleOutlined className={styles.dangerIcon} />}
               onConfirm={async () => {
-                const { success } = await removeSessions(selectedRowKeys.join(','));
+                const sessionIds = collectSessionIds(selectedRows).join(',');
+                if (!sessionIds) {
+                  return;
+                }
+                const { success } = await removeSessions(sessionIds);
                 if (success) {
                   message.success(t('app.operation_success'));
                   onCleanSelected();

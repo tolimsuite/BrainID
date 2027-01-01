@@ -4,9 +4,10 @@ import type { AuthResultEnvelope } from '@brainid/site-authentication';
 import { message } from 'antd';
 import { useEffect, useState } from 'react';
 
-import { RESET_PASSWORD_PATH, RESULT_STATE, SESSION_STATUS } from '../../../constant';
+import { RESULT_STATE, SESSION_STATUS } from '../../../constant';
 import { fetchSessionStatus } from '../../../requests';
 import { emailValidator, openPopup } from '../../../utils';
+import { buildResetPasswordRedirect } from '../model';
 import type { LoginFormValues, LoginType } from '../model';
 import type { MfaChallenge } from '../requests';
 import {
@@ -104,7 +105,7 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
     }
     const status = await fetchSessionStatus().catch(() => undefined);
     if (status?.status === SESSION_STATUS.REQUIRE_RESET_PASSWORD) {
-      redirectTo(RESET_PASSWORD_PATH);
+      redirectTo(buildResetPasswordRedirect(window.location.search, window.location.pathname));
       return;
     }
     redirectToContinue();
@@ -136,7 +137,7 @@ export function useLogin({ onCodeRejected }: UseLoginOptions): LoginFlow {
       if (result.success) {
         const status = await fetchSessionStatus().catch(() => undefined);
         if (status?.status === SESSION_STATUS.REQUIRE_RESET_PASSWORD) {
-          redirectTo(RESET_PASSWORD_PATH);
+          redirectTo(buildResetPasswordRedirect(window.location.search, window.location.pathname));
           return;
         }
         redirectToContinue();
