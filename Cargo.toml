@@ -95,7 +95,7 @@ bd-token-storage-memory = { path = "vendor/bd-token/bd-token-storage-memory" }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "matched-path", "query", "tokio"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync", "fs"] }
 tower = { version = "0.5", features = ["limit"] }
-tower-http = { version = "0.6", features = ["trace", "cors", "compression-gzip", "fs", "limit", "catch-panic", "timeout"] }
+tower-http = { version = "0.7", features = ["trace", "cors", "compression-gzip", "fs", "limit", "catch-panic", "timeout"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_urlencoded = "0.7"
