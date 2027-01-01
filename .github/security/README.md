@@ -38,6 +38,11 @@ current.
   - Test-only JWT/SAML fixtures under `platform/contract-fixtures/` and SDK test directories
     are fixture data, never production credentials.
 - **LOW / INFO**: reviewed during dependency updates; not release blockers.
+- Intentional inline Semgrep suppressions must carry a `nosemgrep` comment explaining the
+  reason in the source. The only accepted suppression is
+  `dockerfile.security.missing-user.missing-user` on the final `CMD` of `Dockerfile`:
+  supervisord starts as root only to drop privileges for the four services and to let the nginx
+  master read the root-only TLS key; workers run as `www-data` and services as `brainid`.
 
 ## gitleaks baseline and positive control
 

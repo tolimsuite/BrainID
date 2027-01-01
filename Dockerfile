@@ -115,6 +115,9 @@ COPY deploy/nginx/ /etc/nginx/templates/
 EXPOSE 8080 8443
 HEALTHCHECK --interval=15s --timeout=5s --start-period=180s --retries=5 \
   CMD ["/usr/local/bin/healthcheck.sh"]
+# Supervisord starts as root only to drop privileges for the four brainid services and to let
+# the nginx master read the root-only TLS key; workers and services run as www-data/brainid.
+# nosemgrep: dockerfile.security.missing-user.missing-user
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf", "-n"]
 
 FROM runtime AS image
