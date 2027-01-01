@@ -1,4 +1,7 @@
+import { MotionGlobalConfig } from '@brainid/site-motion';
 import { vi } from 'vitest';
+
+MotionGlobalConfig.skipAnimations = true;
 
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {

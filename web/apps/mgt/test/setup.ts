@@ -1,4 +1,7 @@
+import { MotionGlobalConfig } from '@brainid/site-motion';
 import { vi } from 'vitest';
+
+MotionGlobalConfig.skipAnimations = true;
 
 vi.mock('../src/components/administrator-permission', async (importOriginal) => {
   const actual =
