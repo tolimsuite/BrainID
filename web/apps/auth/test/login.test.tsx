@@ -673,11 +673,12 @@ describe('LoginPage', () => {
       showFooter: false
     });
 
-    const heading = await screen.findByRole('heading', { level: 1, name: /一个身份/ });
+    await screen.findByRole('heading', { level: 1, name: /一个身份/ });
+    await waitFor(() => expect(document.querySelector('video')).toBeNull());
+    const heading = screen.getByRole('heading', { level: 1, name: /一个身份/ });
     expect(heading.textContent).toBe('一个身份，\n连接每一次访问');
     expect(screen.queryByText('Hidden help')).toBeNull();
     expect(document.querySelector('footer')).toBeNull();
-    expect(document.querySelector('video')).toBeNull();
   });
 
   it('shows the looping video hero with only the brand and the single heading', async () => {
