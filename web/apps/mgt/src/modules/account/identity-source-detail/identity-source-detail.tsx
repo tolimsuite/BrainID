@@ -352,7 +352,7 @@ export const IdentitySourceDetail = (): ReactElement => {
                       basicConfig: omitUnchangedSecrets(
                         (config.basicConfig ?? {}) as Record<string, unknown>,
                         IDENTITY_SOURCE_SECRET_FIELDS
-                      ) as IdentitySourceConfigGetResult['basicConfig'],
+                      ) as { [key: string]: object },
                       strategyConfig: {
                         organization: { targetId },
                         user: strategyConfig.user ?? {}

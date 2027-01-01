@@ -3216,6 +3216,7 @@ mod tests {
             login: 2,
             otp_send: 5,
             otp_verify: 30,
+            saml: RateLimitSettings::default().saml,
         };
         let now = Instant::now();
         let key =

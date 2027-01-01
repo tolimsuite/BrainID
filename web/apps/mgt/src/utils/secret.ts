@@ -39,7 +39,7 @@ export function omitUnchangedSecrets<T extends Record<string, unknown>>(
   values: T,
   fields: readonly string[]
 ): T {
-  const result = { ...values };
+  const result: Record<string, unknown> = { ...values };
   for (const field of fields) {
     if (!(field in result)) {
       continue;
@@ -51,7 +51,7 @@ export function omitUnchangedSecrets<T extends Record<string, unknown>>(
       result[field] = next;
     }
   }
-  return result;
+  return result as T;
 }
 
 /** Clears stored secret placeholders from values loaded into a form. */
@@ -59,7 +59,7 @@ export function clearLoadedSecrets<T extends Record<string, unknown>>(
   values: T | undefined,
   fields: readonly string[]
 ): T {
-  const result = { ...(values ?? {}) } as T;
+  const result: Record<string, unknown> = { ...(values ?? {}) };
   for (const field of fields) {
     if (field in result) {
       const value = result[field];
@@ -68,5 +68,5 @@ export function clearLoadedSecrets<T extends Record<string, unknown>>(
       }
     }
   }
-  return result;
+  return result as T;
 }
