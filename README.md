@@ -220,8 +220,9 @@ set. Copy the example environment file, restrict its permissions, and fill in th
 values; at minimum set `BRAINID_DATASOURCE_PASSWORD`, `BRAINID_RABBITMQ_PASSWORD`,
 `BRAINID_AUTH_CLIENTS_UC_SECRET`, `BRAINID_AUTH_CLIENTS_MGT_SECRET`,
 `BRAINID_AUTH_UC_CLIENT_SECRET`, and `BRAINID_AUTH_MGT_CLIENT_SECRET`. Each client's own secret
-must match the copy registered on the Authentication Center. `.env.example` pins
-`BRAINID_VERSION=0.1.14-ga`; set `BRAINID_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid@sha256:<digest>`
+must match the copy registered on the Authentication Center. `.env.example` pins the image tag
+`BRAINID_VERSION=1.0.1.1-R2027` (the OCI projection of the hybrid version); set
+`BRAINID_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid@sha256:<digest>`
 to pin the immutable release digest instead of a tag. Never deploy the mutable `:latest` tag.
 
 ```bash
@@ -468,10 +469,13 @@ It expects the Authentication Center on `http://localhost:1990`, the User Center
 `BRAINID_E2E_MGT_URL`; set `BRAINID_E2E_BROWSER_CHANNEL` to use an installed browser, and set
 `BRAINID_E2E_ADMIN_PASSWORD` / `BRAINID_E2E_TARGET_PASSWORD` for the forced password reset.
 
-`VERSIONS` is the single source of truth for the application version. The root Cargo workspace
-version mirrors it, and the Docker image tag and OpenAPI document name derive from it. After
-changing it, update `Cargo.toml` and run `bun run version:sync` from `web/`; CI runs
-`bun run version:check` to reject drift.
+`VERSIONS` is the single source of truth for the application version and uses the hybrid format
+`MAJOR.MINOR.BUILD.PATCH+RYYYY` (for example `1.0.1.1+R2027`) defined in
+`.agents/rules/versioning.md`. SemVer manifests (the root Cargo workspace, web manifests and SDK
+packages) use the SemVer projection `MAJOR.MINOR.BUILD+RYYYY.PATCH`, Docker/OCI image tags and the
+OpenAPI document name use `MAJOR.MINOR.BUILD.PATCH-RYYYY` (for example `1.0.1.1-R2027`), and Git
+tags use `v<version>`. After changing `VERSIONS`, update `Cargo.toml` and the SDK manifests and
+run `bun run version:sync` from `web/`; CI runs `bun run version:check` to reject drift.
 
 Container images are built and pushed manually from a local machine; CI never logs in to or
 publishes to a container registry. The release commit must have green CI (the release workflow
@@ -483,10 +487,11 @@ recorded in the SBOM. After the version is on `main` and CI is green:
 ```bash
 docker login ccr.ccs.tencentyun.com
 VERSION="$(cat VERSIONS)"
+IMAGE_TAG="$(printf '%s' "$VERSION" | tr '+' '-')"
 REVISION="$(git rev-parse HEAD)"
 SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
 SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" docker buildx build --platform linux/amd64,linux/arm64 --push \
-  --tag "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}" \
+  --tag "ccr.ccs.tencentyun.com/tolim/brainid:${IMAGE_TAG}" \
   --tag ccr.ccs.tencentyun.com/tolim/brainid:latest \
   --build-arg "BRAINID_VERSION=${VERSION}" \
   --build-arg "BRAINID_REVISION=${REVISION}" \
@@ -510,17 +515,17 @@ bash scripts/release-sign.sh all --cosign-key /secure/path/cosign.key --cosign-p
 bash scripts/release-sign.sh all --keyless
 ```
 
-Artifacts land in `out/release/<version>/` (`release-manifest.json` with the commit, tag, OCI
-index and per-platform digests, binary SHA-256 values and SBOM digest; `brainid-sbom.cdx.json`;
-the manifest signature or bundle). Attach them to the GitHub release and deploy by digest. Verify
-with:
+Artifacts land in `out/release/<oci-version>/` (for example `out/release/1.0.1.1-R2027/`;
+`release-manifest.json` with the commit, tag, OCI index and per-platform digests, binary SHA-256
+values and SBOM digest; `brainid-sbom.cdx.json`; the manifest signature or bundle). Attach them to
+the GitHub release and deploy by digest. Verify with:
 
 ```bash
-docker buildx imagetools inspect "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}"
+docker buildx imagetools inspect "ccr.ccs.tencentyun.com/tolim/brainid:${IMAGE_TAG}"
 cosign verify --key /secure/path/cosign.pub "ccr.ccs.tencentyun.com/tolim/brainid@sha256:<index-digest>"
 cosign verify-blob --key /secure/path/cosign.pub \
-  --signature "out/release/${VERSION}/release-manifest.sig" \
-  "out/release/${VERSION}/release-manifest.json"
+  --signature "out/release/${IMAGE_TAG}/release-manifest.sig" \
+  "out/release/${IMAGE_TAG}/release-manifest.json"
 ```
 
 Pin deployed images by setting `BRAINID_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid@sha256:<index-digest>`

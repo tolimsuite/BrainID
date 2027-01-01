@@ -10,6 +10,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSIONS = (ROOT / "VERSIONS").read_text(encoding="utf-8").strip().splitlines()[0].strip()
+VERSION_MATCH = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)\.(\d+)\+R(\d{4})", VERSIONS)
+if VERSION_MATCH is None:
+    raise AssertionError(f"VERSIONS must use MAJOR.MINOR.BUILD.PATCH+RYYYY: {VERSIONS}")
+MAJOR, MINOR, BUILD, PATCH, YEAR = VERSION_MATCH.groups()
+OCI_VERSION = f"{MAJOR}.{MINOR}.{BUILD}.{PATCH}-R{YEAR}"
+SEMVER_VERSION = f"{MAJOR}.{MINOR}.{BUILD}+R{YEAR}.{PATCH}"
 REQUIRED_SECRETS = [
     "BRAINID_DATASOURCE_PASSWORD",
     "BRAINID_RABBITMQ_PASSWORD",
@@ -101,7 +107,7 @@ class ComposeSecretsTest(unittest.TestCase):
         for name in [*REQUIRED_SECRETS, "BRAINID_REDIS_PASSWORD", "BRAINID_ELASTICSEARCH_PASSWORD"]:
             self.assertRegex(example, rf"(?m)^{re.escape(name)}=$")
         self.assertIn("chmod 600 deploy/.env", example)
-        self.assertRegex(example, rf"(?m)^BRAINID_VERSION={re.escape(VERSIONS)}$")
+        self.assertRegex(example, rf"(?m)^BRAINID_VERSION={re.escape(OCI_VERSION)}$")
         self.assertIn("BRAINID_REDIS_TLS=false", example)
         self.assertIn("BRAINID_RABBITMQ_TLS=false", example)
         self.assertIn("BRAINID_DATASOURCE_PASSWORD_FILE=", example)
@@ -116,7 +122,7 @@ class ComposeHardeningTest(unittest.TestCase):
                     line for line in compose.splitlines() if not line.lstrip().startswith("#")
                 )
                 self.assertNotIn(":latest", code)
-                self.assertIn(f"BRAINID_VERSION:-{VERSIONS}", code)
+                self.assertIn(f"BRAINID_VERSION:-{OCI_VERSION}", code)
                 self.assertIn("BRAINID_IMAGE", code)
         local = read("deploy/docker-compose.local.yml")
         images = re.findall(r"(?m)^\s*image:\s*(\S+)\s*$", local)
@@ -300,7 +306,27 @@ class RuntimeDefaultsTest(unittest.TestCase):
         version_check = read("web/scripts/sync-version.mjs")
         self.assertIn("requiredNodeMajor = '24'", version_check)
         self.assertIn("scripts/route-coverage.py", version_check)
-        self.assertIn("apis_api_${version}.json", version_check)
+        self.assertIn("MAJOR.MINOR.BUILD.PATCH+RYYYY", version_check)
+        self.assertIn("apis_api_${ociVersion}.json", version_check)
+        self.assertRegex(version_check, r"semverVersion = `\$\{major\}\.\$\{minor\}\.\$\{build\}\+R\$\{year\}\.\$\{patch\}`")
+        self.assertRegex(version_check, r"ociVersion = `\$\{major\}\.\$\{minor\}\.\$\{build\}\.\$\{patch\}-R\$\{year\}`")
+        self.assertRegex(VERSIONS, r"^\d+\.\d+\.\d+\.\d+\+R\d{4}$")
+        self.assertRegex(SEMVER_VERSION, r"^\d+\.\d+\.\d+\+R\d{4}\.\d+$")
+        self.assertRegex(OCI_VERSION, r"^\d+\.\d+\.\d+\.\d+-R\d{4}$")
+
+    def test_release_version_projections_match_manifests(self):
+        cargo = read("Cargo.toml")
+        self.assertIn(f'version = "{SEMVER_VERSION}"', cargo)
+        pyproject = read("platform/oapi-sdk-python/pyproject.toml")
+        self.assertIn(f'version = "{SEMVER_VERSION}"', pyproject)
+        gradle = read("platform/oapi-sdk-java/build.gradle")
+        self.assertIn(f"version = '{SEMVER_VERSION}'", gradle)
+        rust_sdk = read("platform/oapi-sdk-rust/Cargo.toml")
+        self.assertIn(f'version = "{SEMVER_VERSION}"', rust_sdk)
+        openapi = read(f"api-docs/openapi/v3_0/apis_api_{OCI_VERSION}.json")
+        self.assertIn(f'"version" : "{VERSIONS}"', openapi)
+        version_ts = read("web/packages/site-ui/src/version.ts")
+        self.assertIn(f"export const APP_VERSION = '{VERSIONS}';", version_ts)
 
 
 class SecurityToolingTest(unittest.TestCase):
@@ -411,6 +437,9 @@ class SecurityToolingTest(unittest.TestCase):
         self.assertIn("actions/upload-artifact@", ci)
         self.assertIn("--severity HIGH,CRITICAL --ignore-unfixed", ci)
         self.assertIn("BRAINID_REVISION=${{ github.sha }}", ci)
+        self.assertIn("BRAINID_VERSION=${{ env.VERSION }}", ci)
+        self.assertIn("OCI_VERSION=${version//+/-}", ci)
+        self.assertIn("BRAINID_VERSION: ${{ env.OCI_VERSION }}", ci)
 
     def test_release_workflow_is_hardened_and_splits_permissions(self):
         release = read(".github/workflows/release.yml")
@@ -607,7 +636,7 @@ class ReleaseSignScriptTest(unittest.TestCase):
             result = self.run_script(
                 "manifest",
                 "--version",
-                "9.9.9-test",
+                "9.9.9.9+R2099",
                 "--commit",
                 "0123456789abcdef0123456789abcdef01234567",
                 "--output-dir",
@@ -625,8 +654,12 @@ class ReleaseSignScriptTest(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             manifest = json.loads((output / "release-manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["version"], "9.9.9-test")
-            self.assertEqual(manifest["tag"], "v9.9.9-test")
+            self.assertEqual(manifest["version"], "9.9.9.9+R2099")
+            self.assertEqual(manifest["tag"], "v9.9.9.9+R2099")
+            self.assertEqual(
+                manifest["imageReference"],
+                "ccr.ccs.tencentyun.com/tolim/brainid:9.9.9.9-R2099",
+            )
             self.assertEqual(manifest["commit"], "0123456789abcdef0123456789abcdef01234567")
             self.assertEqual(manifest["indexDigest"], "sha256:" + "a" * 64)
             self.assertEqual(manifest["platforms"]["linux/amd64"], "sha256:" + "b" * 64)
@@ -694,6 +727,11 @@ class ReleaseSignScriptTest(unittest.TestCase):
                     f"verify-blob --key {pubkey} --signature {output / 'release-manifest.sig'} {output / 'release-manifest.json'}",
                 ],
             )
+
+    def test_rejects_non_hybrid_release_version(self):
+        result = self.run_script("manifest", "--version", "9.9.9-test", "--allow-dirty")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MAJOR.MINOR.BUILD.PATCH+RYYYY", result.stderr)
 
     def test_sign_requires_a_key_or_keyless_mode(self):
         with tempfile.TemporaryDirectory() as directory:

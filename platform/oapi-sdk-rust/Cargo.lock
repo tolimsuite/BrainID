@@ -378,7 +378,7 @@ dependencies = [
 
 [[package]]
 name = "brainid-oapi-sdk"
-version = "0.1.14"
+version = "1.0.1+R2027.1"
 dependencies = [
  "aes",
  "async-trait",

@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "0.1.14-ga",
+  "version": "1.0.1+R2027.1",
   "private": true,
   "type": "module",
   "trustedDependencies": [],

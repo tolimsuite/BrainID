@@ -190,9 +190,9 @@ Elasticsearch 9.5。镜像发布支持 `linux/amd64` 与 `linux/arm64`。
 至少需要设置 `BRAINID_DATASOURCE_PASSWORD`、`BRAINID_RABBITMQ_PASSWORD`、
 `BRAINID_AUTH_CLIENTS_UC_SECRET`、`BRAINID_AUTH_CLIENTS_MGT_SECRET`、
 `BRAINID_AUTH_UC_CLIENT_SECRET` 与 `BRAINID_AUTH_MGT_CLIENT_SECRET`。客户端自身密钥必须与
-认证中心上登记的值一致。`.env.example` 固定 `BRAINID_VERSION=0.1.14-ga`；如需按不可变摘要部署，
-请设置 `BRAINID_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid@sha256:<digest>`，不要使用可变的
-`:latest` 标签。
+认证中心上登记的值一致。`.env.example` 固定镜像标签 `BRAINID_VERSION=1.0.1.1-R2027`（混合版本号的
+OCI 投影）；如需按不可变摘要部署，请设置
+`BRAINID_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid@sha256:<digest>`，不要使用可变的 `:latest` 标签。
 
 ```bash
 docker login ccr.ccs.tencentyun.com
@@ -415,9 +415,12 @@ bun run test:e2e
 覆盖。设置 `BRAINID_E2E_BROWSER_CHANNEL` 可使用已安装的浏览器，设置
 `BRAINID_E2E_ADMIN_PASSWORD` / `BRAINID_E2E_TARGET_PASSWORD` 用于强制修改密码流程。
 
-`VERSIONS` 是应用版本的唯一来源；根 Cargo workspace 版本镜像它，Docker 镜像 tag 与 OpenAPI
-文档名也由它推导。修改版本后，同步 `Cargo.toml`，并在 `web/` 下执行 `bun run version:sync`；
-CI 通过 `bun run version:check` 拒绝版本漂移。
+`VERSIONS` 是应用版本的唯一来源，使用 `.agents/rules/versioning.md` 定义的混合格式
+`MAJOR.MINOR.BUILD.PATCH+RYYYY`（例如 `1.0.1.1+R2027`）。SemVer 清单（根 Cargo workspace、前端清单与
+SDK 包）使用 SemVer 投影 `MAJOR.MINOR.BUILD+RYYYY.PATCH`，Docker/OCI 镜像 tag 与 OpenAPI 文档名使用
+`MAJOR.MINOR.BUILD.PATCH-RYYYY`（例如 `1.0.1.1-R2027`），Git tag 使用 `v<version>`。修改 `VERSIONS`
+后，同步 `Cargo.toml` 与各 SDK 清单，并在 `web/` 下执行 `bun run version:sync`；CI 通过
+`bun run version:check` 拒绝版本漂移。
 
 容器镜像由本地手动构建并推送，CI 从不登录或推送到容器镜像仓库；发布工作流会等待同一提交上的
 `CI` 运行通过后再创建 GitHub release/tag 并发送飞书通知。基础镜像、Rust 工具链（`1.101.0`，固定于
@@ -427,10 +430,11 @@ CI 通过 `bun run version:check` 拒绝版本漂移。
 ```bash
 docker login ccr.ccs.tencentyun.com
 VERSION="$(cat VERSIONS)"
+IMAGE_TAG="$(printf '%s' "$VERSION" | tr '+' '-')"
 REVISION="$(git rev-parse HEAD)"
 SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
 SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" docker buildx build --platform linux/amd64,linux/arm64 --push \
-  --tag "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}" \
+  --tag "ccr.ccs.tencentyun.com/tolim/brainid:${IMAGE_TAG}" \
   --tag ccr.ccs.tencentyun.com/tolim/brainid:latest \
   --build-arg "BRAINID_VERSION=${VERSION}" \
   --build-arg "BRAINID_REVISION=${REVISION}" \
@@ -453,16 +457,16 @@ bash scripts/release-sign.sh all --cosign-key /secure/path/cosign.key --cosign-p
 bash scripts/release-sign.sh all --keyless
 ```
 
-产物位于 `out/release/<version>/`（`release-manifest.json` 包含提交、tag、OCI index 与各架构摘要、
-二进制 SHA-256 与 SBOM 摘要；`brainid-sbom.cdx.json`；清单签名或 bundle）。请将这些文件附加到
-GitHub release 并按摘要部署，校验命令：
+产物位于 `out/release/<oci-version>/`（例如 `out/release/1.0.1.1-R2027/`；`release-manifest.json`
+包含提交、tag、OCI index 与各架构摘要、二进制 SHA-256 与 SBOM 摘要；`brainid-sbom.cdx.json`；
+清单签名或 bundle）。请将这些文件附加到 GitHub release 并按摘要部署，校验命令：
 
 ```bash
-docker buildx imagetools inspect "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}"
+docker buildx imagetools inspect "ccr.ccs.tencentyun.com/tolim/brainid:${IMAGE_TAG}"
 cosign verify --key /secure/path/cosign.pub "ccr.ccs.tencentyun.com/tolim/brainid@sha256:<index-digest>"
 cosign verify-blob --key /secure/path/cosign.pub \
-  --signature "out/release/${VERSION}/release-manifest.sig" \
-  "out/release/${VERSION}/release-manifest.json"
+  --signature "out/release/${IMAGE_TAG}/release-manifest.sig" \
+  "out/release/${IMAGE_TAG}/release-manifest.json"
 ```
 
 在 `deploy/.env` 中设置

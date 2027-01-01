@@ -2,7 +2,11 @@
 
 All notable changes to BrainID are documented here.
 
-## [Unreleased]
+## [1.0.1.1+R2027] - 2027-01-02
+
+### New Features
+
+- **First stable production release**: BrainID 1.0.1.1+R2027 is the first stable production release of 大脑 ID (BrainID). After the 0.1.x preview iterations and this comprehensive security-hardening pass across the Authentication Center, User Center, Admin Console, Open Platform and official SDKs, the core sign-in, authorization, session, identity-source and OpenAPI capabilities have been verified end to end and are ready for production deployment and upgrades.
 
 ### Bug Fixes
 

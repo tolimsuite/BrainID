@@ -3,7 +3,7 @@ name: brainid
 # Image reference: defaults to the current release version tag and is overridable with
 # BRAINID_IMAGE (for example ccr.ccs.tencentyun.com/tolim/brainid@sha256:<digest>).
 # Never deploy mutable :latest; see README.md and .agents/rules/release.md.
-x-image: &brainid-image ${BRAINID_IMAGE:-ccr.ccs.tencentyun.com/tolim/brainid:${BRAINID_VERSION:-0.1.14-ga}}
+x-image: &brainid-image ${BRAINID_IMAGE:-ccr.ccs.tencentyun.com/tolim/brainid:${BRAINID_VERSION:-1.0.1.1-R2027}}
 
 # Container hardening shared by the generic and 1Panel stacks:
 # - read-only root filesystem; every writable path is a tmpfs or a named volume;

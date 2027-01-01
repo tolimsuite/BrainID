@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'cn.tolim.brainid'
-version = '0.1.14'
+version = '1.0.1+R2027.1'
 
 repositories {
     mavenCentral()

@@ -2,7 +2,7 @@
 
 [package]
 name = "brainid-oapi-sdk"
-version = "0.1.14"
+version = "1.0.1+R2027.1"
 edition = "2021"
 license = "GPL-3.0-only"
 description = "BrainID OIDC / Back-Channel Logout / Open API SDK for Rust"

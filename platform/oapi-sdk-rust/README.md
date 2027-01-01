@@ -12,7 +12,7 @@ BrainID 业务系统接入 SDK：完整实现「统一登录 + 统一登出 + Op
 此外包含：Back-Channel Logout 接收与校验、L1 挑战应答、L2 会话检查、本地退出接管、无状态
 Bearer/JWT 防护（吊销 + 可选强制 introspection）、可选 RabbitMQ 消费者、Open API 客户端、axum 适配。
 
-- 包名：`brainid-oapi-sdk`，lib 名：`brainid_oapi_sdk`，版本 `0.1.14`，Edition 2021
+- 包名：`brainid-oapi-sdk`，lib 名：`brainid_oapi_sdk`，版本 `1.0.1+R2027.1`，Edition 2021
 - 独立 Cargo package（`Cargo.toml` 内含 `[workspace]`，不属于仓库根 workspace）
 - 模块目录：`config.rs` / `error.rs` / `model/` / `crypto/`（`jwt.rs`、`jwks.rs`、`xml_security.rs`、`keys.rs`）/
   `store/` / `protocol/`（`oidc.rs`、`saml.rs`、`cas.rs`、`jwt.rs`、`form.rs`）/
@@ -25,7 +25,7 @@ Bearer/JWT 防护（吊销 + 可选强制 introspection）、可选 RabbitMQ 消
 
 ```toml
 [dependencies]
-brainid-oapi-sdk = { path = "../BrainID/platform/oapi-sdk-rust", version = "0.1.14" }
+brainid-oapi-sdk = { path = "../BrainID/platform/oapi-sdk-rust", version = "1.0.1+R2027.1" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 

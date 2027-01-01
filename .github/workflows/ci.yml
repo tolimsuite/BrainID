@@ -385,7 +385,9 @@ jobs:
         run: bash scripts/bootstrap-db.sh
       - name: Resolve the project version and source date epoch
         run: |
-          echo "VERSION=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' VERSIONS | head -n 1)" >> "$GITHUB_ENV"
+          version="$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' VERSIONS | head -n 1)"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "OCI_VERSION=${version//+/-}" >> "$GITHUB_ENV"
           echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
@@ -429,7 +431,7 @@ jobs:
           BRAINID_RABBITMQ_HOST: host.docker.internal
           BRAINID_ELASTICSEARCH_URIS: http://host.docker.internal:9200
           BRAINID_RUST_IMAGE: brainid-rust:e2e
-          BRAINID_VERSION: ${{ env.VERSION }}
+          BRAINID_VERSION: ${{ env.OCI_VERSION }}
         run: |
           mkdir -p deploy/certs
           echo "127.0.0.1 sso.localhost mgt.localhost uc.localhost openapi.localhost" | sudo tee -a /etc/hosts

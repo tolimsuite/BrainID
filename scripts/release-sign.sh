@@ -6,7 +6,7 @@
 # manifest (commit, tag, OCI index/platform digests, binary SHA-256 values and SBOM digest),
 # signs the image digest and manifest with cosign (key-based or keyless) and verifies both.
 #
-# It writes artifacts under out/release/<version>/ (ignored by git) by default. Do not commit
+# It writes artifacts under out/release/<oci-version>/ (ignored by git) by default. Do not commit
 # generated manifests, signatures, keys or SBOM files.
 set -euo pipefail
 
@@ -38,10 +38,11 @@ Commands:
   all        manifest + sign + verify (default)
 
 Options:
-  --version <version>       Release version (default: first line of VERSIONS)
+  --version <version>       Release version in MAJOR.MINOR.BUILD.PATCH+RYYYY form
+                            (default: first line of VERSIONS)
   --image <repository>      Image repository (default: ccr.ccs.tencentyun.com/tolim/brainid)
   --commit <sha>            Release commit (default: git rev-parse HEAD)
-  --output-dir <dir>        Artifact directory (default: out/release/<version>)
+  --output-dir <dir>        Artifact directory (default: out/release/<oci-version>)
   --binaries-dir <dir>      Directory containing the four brainid-* binaries to hash
   --sbom-file <file>        Use an existing CycloneDX SBOM instead of generating one
   --skip-sbom               Do not generate an SBOM (testing/manifest-only use)
@@ -142,11 +143,15 @@ if [ -z "$VERSION" ]; then
   VERSION="$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$ROOT/VERSIONS" | head -n 1)"
 fi
 [ -n "$VERSION" ] || fail "no version found in VERSIONS; pass --version"
+if ! [[ "$VERSION" =~ ^([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\+R([0-9]{4})$ ]]; then
+  fail "version must use MAJOR.MINOR.BUILD.PATCH+RYYYY: $VERSION"
+fi
+OCI_VERSION="${BASH_REMATCH[1]}-R${BASH_REMATCH[2]}"
 if [ -z "$COMMIT" ]; then
   COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 fi
 if [ -z "$OUTPUT_DIR" ]; then
-  OUTPUT_DIR="$ROOT/out/release/$VERSION"
+  OUTPUT_DIR="$ROOT/out/release/$OCI_VERSION"
 fi
 mkdir -p "$OUTPUT_DIR"
 
@@ -162,7 +167,7 @@ resolve_digests() {
     return
   fi
   require_cmd docker
-  local reference="${IMAGE_REPO}:${VERSION}"
+  local reference="${IMAGE_REPO}:${OCI_VERSION}"
   if [ -z "$INDEX_DIGEST" ]; then
     INDEX_DIGEST="$(docker buildx imagetools inspect "$reference" --format '{{.Manifest.Digest}}')"
   fi
@@ -247,12 +252,12 @@ generate_sbom() {
     return
   fi
   if command -v syft >/dev/null 2>&1; then
-    syft scan "${IMAGE_REPO}:${VERSION}" -o "cyclonedx-json=$sbom"
+    syft scan "${IMAGE_REPO}:${OCI_VERSION}" -o "cyclonedx-json=$sbom"
     SBOM_TOOL="syft"
     return
   fi
   if command -v trivy >/dev/null 2>&1; then
-    trivy image --quiet --format cyclonedx --output "$sbom" "${IMAGE_REPO}:${VERSION}"
+    trivy image --quiet --format cyclonedx --output "$sbom" "${IMAGE_REPO}:${OCI_VERSION}"
     SBOM_TOOL="trivy"
     return
   fi
@@ -269,7 +274,7 @@ write_manifest() {
     REL_TAG="v$VERSION" \
     REL_COMMIT="$COMMIT" \
     REL_IMAGE_REPO="$IMAGE_REPO" \
-    REL_IMAGE_REF="${IMAGE_REPO}:${VERSION}" \
+    REL_IMAGE_REF="${IMAGE_REPO}:${OCI_VERSION}" \
     REL_INDEX_DIGEST="$INDEX_DIGEST" \
     REL_AMD64_DIGEST="$AMD64_DIGEST" \
     REL_ARM64_DIGEST="$ARM64_DIGEST" \
