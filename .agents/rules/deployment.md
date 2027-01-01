@@ -55,9 +55,10 @@ deployment configuration.
   deploy/.env`, and set `BRAINID_DATASOURCE_PASSWORD`, `BRAINID_RABBITMQ_PASSWORD`,
   `BRAINID_AUTH_CLIENTS_UC_SECRET`, `BRAINID_AUTH_CLIENTS_MGT_SECRET`,
   `BRAINID_AUTH_UC_CLIENT_SECRET`, and `BRAINID_AUTH_MGT_CLIENT_SECRET` (the paired auth and
-  client values must match). Compose images default to `BRAINID_VERSION` (the current release
-  tag) and can be pinned to an immutable digest with `BRAINID_IMAGE`; never deploy the mutable
-  `:latest` tag. Every setting `NAME` also supports a `NAME_FILE` secret file (explicit non-empty
+  client values must match). Compose images default to `BRAINID_VERSION` (the OCI projection of
+  the current release version, `MAJOR.MINOR.BUILD.PATCH-RYYYY`, for example `1.0.1.1-R2027`) and
+  can be pinned to an immutable digest with `BRAINID_IMAGE`; never deploy the mutable `:latest`
+  tag. Every setting `NAME` also supports a `NAME_FILE` secret file (explicit non-empty
   `NAME` wins, the file is trimmed) for `docker run`/systemd/Kubernetes deployments; mount secret
   files read-only with mode `0400`. It publishes host `8080`/`8443` and runs in plain-HTTP mode
   on the `*.localhost` domains.
@@ -67,8 +68,8 @@ deployment configuration.
   attachment, and the host `18080` publication) using placeholders only (no inline secret
   values), and runs only the application container; the middleware services are external and
   resolve by container name on `1panel-network`. It selects the release image via
-  `BRAINID_VERSION` / `BRAINID_IMAGE` (no mutable `:latest`), applies the same hardening, and
-  defaults `BRAINID_SESSION_COOKIE_SAME_SITE` to `lax`.
+  `BRAINID_VERSION` (the OCI image tag) / `BRAINID_IMAGE` (no mutable `:latest`), applies the
+  same hardening, and defaults `BRAINID_SESSION_COOKIE_SAME_SITE` to `lax`.
 - TLS certificates for the four domains go in `deploy/certs/` as `fullchain.pem` and
   `privkey.pem`. The image serves TLS from them by default; `BRAINID_HTTP_ONLY=true` serves
   plain HTTP on `8080` and is the generic stack's local default and the 1Panel mode behind the

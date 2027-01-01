@@ -7,9 +7,13 @@ const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const repositoryRoot = dirname(webRoot);
 const version = readFileSync(join(repositoryRoot, 'VERSIONS'), 'utf8').trim();
 
-if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
-  throw new Error(`VERSIONS does not contain a valid semantic version: ${version}`);
+const versionMatch = /^(\d+)\.(\d+)\.(\d+)\.(\d+)\+R(\d{4})$/.exec(version);
+if (!versionMatch) {
+  throw new Error(`VERSIONS must use MAJOR.MINOR.BUILD.PATCH+RYYYY: ${version}`);
 }
+const [, major, minor, build, patch, year] = versionMatch;
+const semverVersion = `${major}.${minor}.${build}+R${year}.${patch}`;
+const ociVersion = `${major}.${minor}.${build}.${patch}-R${year}`;
 
 const requiredNodeMajor = '24';
 const dockerfile = readFileSync(join(repositoryRoot, 'Dockerfile'), 'utf8');
@@ -29,12 +33,16 @@ for (const file of ['README.md', 'README.zh-CN.md', 'AGENTS.md']) {
   }
 }
 const routeCoverage = readFileSync(join(repositoryRoot, 'scripts/route-coverage.py'), 'utf8');
-if (!routeCoverage.includes('VERSIONS') || /apis_api_\d/.test(routeCoverage)) {
+if (!routeCoverage.includes('VERSIONS') || !routeCoverage.includes('apis_api_{document_version(')) {
   throw new Error('scripts/route-coverage.py must derive its OpenAPI document from VERSIONS');
 }
-const specFile = join(repositoryRoot, 'api-docs/openapi/v3_0', `apis_api_${version}.json`);
+const specFile = join(repositoryRoot, 'api-docs/openapi/v3_0', `apis_api_${ociVersion}.json`);
 if (!existsSync(specFile)) {
   throw new Error(`OpenAPI contract for ${version} is missing: ${relative(repositoryRoot, specFile)}`);
+}
+const spec = JSON.parse(readFileSync(specFile, 'utf8'));
+if (spec?.info?.version !== version) {
+  throw new Error(`OpenAPI info.version must be ${version}: ${relative(repositoryRoot, specFile)}`);
 }
 
 const dependencyFields = [
@@ -69,7 +77,7 @@ function updateInternalDependencies(packageJson) {
     }
     for (const name of Object.keys(dependencies)) {
       if (name.startsWith('@brainid/')) {
-        dependencies[name] = version;
+        dependencies[name] = semverVersion;
       }
     }
   }
@@ -98,29 +106,39 @@ const workspaceFiles = workspaceDirectories.map((directory) =>
 
 for (const file of workspaceFiles) {
   const packageJson = readJson(file);
-  packageJson.version = version;
+  packageJson.version = semverVersion;
   updateInternalDependencies(packageJson);
   writeJson(file, packageJson);
 }
 
-rootPackage.version = version;
+rootPackage.version = semverVersion;
 updateInternalDependencies(rootPackage);
 writeJson(rootPackageFile, rootPackage);
 
 const lockFile = join(webRoot, 'bun.lock');
-const lock = Bun.JSONC.parse(readFileSync(lockFile, 'utf8'));
-const before = JSON.stringify(lock);
-for (const directory of workspaceDirectories) {
-  const entry = lock.workspaces?.[directory];
-  if (entry) {
-    entry.version = version;
-    updateInternalDependencies(entry);
-  }
+const currentLock = readFileSync(lockFile, 'utf8');
+const overridesStart = currentLock.indexOf('\n  "overrides"');
+if (overridesStart < 0) {
+  throw new Error('bun.lock is missing the overrides section');
 }
-if (JSON.stringify(lock) !== before) {
+const workspaceLock = currentLock.slice(0, overridesStart);
+let workspaceVersionLines = 0;
+const updatedWorkspaceLock = workspaceLock
+  .replace(/^(\s*"version":\s*)"[^"]*"(,?)$/gm, (_match, prefix, comma) => {
+    workspaceVersionLines += 1;
+    return `${prefix}"${semverVersion}"${comma}`;
+  })
+  .replace(/^(\s*"@brainid\/[^"]+":\s*)"[^"]*"(,?)$/gm, (_match, prefix, comma) => `${prefix}"${semverVersion}"${comma}`);
+if (workspaceVersionLines !== workspaceDirectories.length) {
+  throw new Error(
+    `bun.lock has ${workspaceVersionLines} workspace version entries for ${workspaceDirectories.length} workspace packages`
+  );
+}
+const desiredLock = updatedWorkspaceLock + currentLock.slice(overridesStart);
+if (desiredLock !== currentLock) {
   drift.push(relative(repositoryRoot, lockFile));
   if (!checkOnly) {
-    writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`);
+    writeFileSync(lockFile, desiredLock);
   }
 }
 
@@ -138,7 +156,7 @@ if (currentGeneratedVersion !== generatedVersion) {
 
 if (drift.length > 0) {
   if (checkOnly) {
-    console.error(`Version drift detected for ${version}:`);
+    console.error(`Version drift detected for ${version} (SemVer ${semverVersion}, OCI ${ociVersion}):`);
     for (const file of drift) {
       console.error(`- ${file}`);
     }

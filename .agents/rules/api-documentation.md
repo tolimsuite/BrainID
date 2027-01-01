@@ -3,9 +3,11 @@
 These rules apply to the committed OpenAPI contract, typed clients and route-coverage checks.
 
 - The public API prefix is fixed at `/apis/brainid.tolim.cn/v1`; it is independent of `VERSIONS`.
-  The OpenAPI document filename still derives from the application version.
-- The committed contract lives at `api-docs/openapi/v3_0/apis_api_<version>.json` and is the
-  external HTTP contract the Rust applications serve.
+  The OpenAPI document filename derives from the application version through the OCI projection
+  `MAJOR.MINOR.BUILD.PATCH-RYYYY` defined in `.agents/rules/versioning.md`.
+- The committed contract lives at
+  `api-docs/openapi/v3_0/apis_api_<MAJOR.MINOR.BUILD.PATCH-RYYYY>.json` (its `info.version` is the
+  canonical `VERSIONS` string) and is the external HTTP contract the Rust applications serve.
 - The typed web client is checked in under `web/packages/api-client`; update its `src/` and
   `entry/api-client.ts` alongside the contract. Verify it with
   `cargo run --locked -p openapi-client-check` (or `bun run openapi:check` from `web/`).

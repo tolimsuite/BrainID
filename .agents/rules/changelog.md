@@ -20,7 +20,9 @@ has no entries:
   do not consume `[Unreleased]`. Move the entries into the new version section on release.
 - Put user-visible capabilities under New Features, usability and workflow improvements under
   Improvements, defect and security fixes under Bug Fixes, and tests, migrations, build/deployment
-  changes, and other maintenance under Chores.
+  changes, and other maintenance under Chores. A milestone announcement such as the first stable
+  production release may be the first bullet of New Features / 新增功能 so that it appears in both
+  the GitHub release notes and the Feishu card; keep both languages synchronized.
 - Published GitHub releases are bilingual, matching the style of
   `https://github.com/deepseek-ai/deepseek-harness/releases`: a `[中文](#cn-vX) | [English](#en-vX)`
   navigation line, Chinese section first, English section second, the first section heading in

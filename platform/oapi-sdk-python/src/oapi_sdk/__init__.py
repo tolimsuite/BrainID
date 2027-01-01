@@ -95,7 +95,7 @@ from .store import (
     SessionStore,
 )
 
-__version__ = "0.1.14"
+__version__ = "1.0.1+R2027.1"
 
 
 def resolve_authenticated_session(

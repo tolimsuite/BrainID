@@ -18,19 +18,25 @@ def load_route_coverage():
 
 
 class RouteCoverageTest(unittest.TestCase):
+    def test_document_version_projects_hybrid_version(self):
+        module = load_route_coverage()
+        self.assertEqual(module.document_version("1.0.1.1+R2027"), "1.0.1.1-R2027")
+        with self.assertRaises(SystemExit):
+            module.document_version("0.1.14-ga")
+
     def test_spec_path_follows_versions_file(self):
         module = load_route_coverage()
         original_root = module.ROOT
         try:
             with tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                (root / "VERSIONS").write_text("1.2.3\n", encoding="utf-8")
+                (root / "VERSIONS").write_text("1.2.3.4+R2027\n", encoding="utf-8")
                 module.ROOT = str(root)
                 self.assertEqual(
                     module.spec_path(),
-                    str(root / "api-docs" / "openapi" / "v3_0" / "apis_api_1.2.3.json"),
+                    str(root / "api-docs" / "openapi" / "v3_0" / "apis_api_1.2.3.4-R2027.json"),
                 )
-                spec = root / "api-docs" / "openapi" / "v3_0" / "apis_api_1.2.3.json"
+                spec = root / "api-docs" / "openapi" / "v3_0" / "apis_api_1.2.3.4-R2027.json"
                 spec.parent.mkdir(parents=True)
                 spec.write_text(
                     json.dumps({"paths": {"/apis/brainid.tolim.cn/v1/items": {}}}),

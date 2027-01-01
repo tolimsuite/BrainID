@@ -3,16 +3,16 @@
 ## Version and SDK packages
 
 - `VERSIONS` is the single source of truth for the application version and follows the hybrid
-  format defined in `.agents/rules/versioning.md` (once the tooling migration described there
-  lands); the root `Cargo.toml`
-  `[workspace.package].version` mirrors it, and the Dockerfile, the CI workflows and the OpenAPI
-  document name derive from it. Do not hardcode the application version elsewhere; after changing
-  it, update the Cargo workspace version and run `bun run version:sync` from `web/`. The official
-  platform SDK packages under `platform/` carry independent distribution versions in their own
-  manifests (`platform/oapi-sdk-python/pyproject.toml`, `platform/oapi-sdk-java/build.gradle`,
-  `platform/oapi-sdk-rust/Cargo.toml` and `Cargo.lock`); keep those versions aligned with
-  `VERSIONS` when changing the application version, but `bun run version:sync` does not update
-  them.
+  format `MAJOR.MINOR.BUILD.PATCH+RYYYY` defined in `.agents/rules/versioning.md`; the root
+  `Cargo.toml` `[workspace.package].version` mirrors its SemVer projection
+  `MAJOR.MINOR.BUILD+RYYYY.PATCH`, while the Dockerfile label, CI workflows, OpenAPI document name
+  and image tags derive from it through the projections in that rule. Do not hardcode the
+  application version elsewhere; after changing it, update the Cargo workspace version and run
+  `bun run version:sync` from `web/`. The official platform SDK packages under `platform/` carry
+  independent distribution versions in their own manifests (`platform/oapi-sdk-python/pyproject.toml`
+  and `__init__.py`, `platform/oapi-sdk-java/build.gradle`, `platform/oapi-sdk-rust/Cargo.toml` and
+  `Cargo.lock`); keep those versions aligned with the SemVer projection of `VERSIONS` when
+  changing the application version, but `bun run version:sync` does not update them.
 - Before tagging, move `[Unreleased]` changelog entries into the new `[<version>]` section in
   both changelog files; release notes are rendered from those versioned sections.
 
@@ -58,28 +58,29 @@
   required. Pass `BRAINID_REVISION` so the OCI `org.opencontainers.image.revision` label matches
   the release commit.
 - Build from the release commit on `main` and publish both platforms in one command. Pass
-  `BRAINID_VERSION=<version>` and `BRAINID_REVISION=<commit>`, use
+  `BRAINID_VERSION=<version>` (the canonical hybrid string) and `BRAINID_REVISION=<commit>`, use
   `--platform linux/amd64,linux/arm64`, and tag only
-  `ccr.ccs.tencentyun.com/tolim/brainid:<version>` and
-  `ccr.ccs.tencentyun.com/tolim/brainid:latest`. Registry provenance/SBOM attestations stay
-  disabled (`--provenance=false --sbom=false`) because they add manifests to the OCI index;
-  generate and publish the SBOM separately below:
+  `ccr.ccs.tencentyun.com/tolim/brainid:<oci-version>` and
+  `ccr.ccs.tencentyun.com/tolim/brainid:latest`, where `<oci-version>` is the OCI projection
+  `MAJOR.MINOR.BUILD.PATCH-RYYYY` (`+` is not valid in a Docker tag). Registry provenance/SBOM
+  attestations stay disabled (`--provenance=false --sbom=false`) because they add manifests to
+  the OCI index; generate and publish the SBOM separately below:
 
   ```bash
   docker buildx build --platform linux/amd64,linux/arm64 \
     --build-arg BRAINID_VERSION=<version> \
     --build-arg BRAINID_REVISION=<commit> \
     --build-arg SOURCE_DATE_EPOCH=<commit-epoch> \
-    -t ccr.ccs.tencentyun.com/tolim/brainid:<version> \
+    -t ccr.ccs.tencentyun.com/tolim/brainid:<oci-version> \
     -t ccr.ccs.tencentyun.com/tolim/brainid:latest \
     --provenance=false --sbom=false \
     --push .
   ```
 
-- Never create or push architecture-suffixed tags such as `<version>-amd64` or
-  `<version>-arm64`. These are not release artifacts: platform manifests must only be children of
-  the OCI image index, referenced by digest. If a two-step publication is unavoidable, push the
-  platform builds by digest (`push-by-digest=true`) and assemble only the `<version>` and
+- Never create or push architecture-suffixed tags such as `<oci-version>-amd64` or
+  `<oci-version>-arm64`. These are not release artifacts: platform manifests must only be children
+  of the OCI image index, referenced by digest. If a two-step publication is unavoidable, push the
+  platform builds by digest (`push-by-digest=true`) and assemble only the `<oci-version>` and
   `latest` tags with `docker buildx imagetools create`; leave no intermediate tags in the
   registry.
 - Before reporting success, verify that both tags resolve to the same OCI image index with
@@ -94,16 +95,17 @@
   bash scripts/release-sign.sh all --keyless
   ```
 
-  The script writes `out/release/<version>/release-manifest.json` (commit, tag, OCI index and
-  per-platform digests, `/app/bin` binary SHA-256 values, SBOM digest), a CycloneDX SBOM
-  (`syft` or `trivy`), and the image/manifest signatures. It then verifies both with `cosign
-  verify` / `cosign verify-blob`. Attach the manifest, SBOM, signature/bundle, and the binary
-  checksums to the GitHub release; keep cosign private keys outside the repository. If the
-  registry does not store OCI signatures, the signed manifest remains the verifiable record
-  against the recorded digests.
+  The script writes `out/release/<oci-version>/release-manifest.json` (canonical `version`,
+  `v<version>` tag, OCI image reference, commit, OCI index and per-platform digests, `/app/bin`
+  binary SHA-256 values, SBOM digest), a CycloneDX SBOM (`syft` or `trivy`), and the
+  image/manifest signatures. It then verifies both with `cosign verify` / `cosign verify-blob`.
+  Attach the manifest, SBOM, signature/bundle, and the binary checksums to the GitHub release;
+  keep cosign private keys outside the repository. If the registry does not store OCI signatures,
+  the signed manifest remains the verifiable record against the recorded digests.
 - Deploy by immutable digest: set
   `BRAINID_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid@sha256:<index-digest>` in `deploy/.env`
-  (or a version tag via `BRAINID_VERSION`); compose files must never reference mutable `:latest`.
+  (or an OCI image tag `<oci-version>` via `BRAINID_VERSION`); compose files must never reference
+  mutable `:latest`.
   Consumers can verify with
   `cosign verify --key /secure/path/cosign.pub "ccr.ccs.tencentyun.com/tolim/brainid@sha256:<index-digest>"`
   and `cosign verify-blob --key ... --signature ... release-manifest.json`.

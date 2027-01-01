@@ -45,9 +45,8 @@ Pick the highest-precedence change class in the release; the order is
   `PATCH=1`. Do not skip numbers or reuse a released value.
 - The year marker never resets the numeric segments and the numeric segments never encode the
   year.
-- Legacy transition: the current `VERSIONS` value `0.1.14-ga` is a legacy pre-hybrid version.
-  The first hybrid release starts a fresh baseline, `1.0.1.1+R<release year>` (for a 2027
-  release: `1.0.1.1+R2027`); no arithmetic carries over from legacy values.
+- Legacy transition: the pre-hybrid line ended at `0.1.14-ga`; the first hybrid release was the
+  fresh baseline `1.0.1.1+R2027`; no arithmetic carries over from legacy values.
 
 ## Projections for repository tooling
 
@@ -56,38 +55,35 @@ fixed projections; never invent another spelling.
 
 | Consumer | Form | Example |
 | --- | --- | --- |
-| `VERSIONS`, release manifest `version`, changelog sections `## [<version>]`, display, release notes | canonical | `1.0.1.1+R2027` |
+| `VERSIONS`, release manifest `version`, changelog sections `## [<version>]`, release notes, OpenAPI `info.version` and `@brainid/api-client` headers, `web/packages/site-ui/src/version.ts` (`APP_VERSION`), Dockerfile `BRAINID_VERSION` build arg and `org.opencontainers.image.version` label | canonical | `1.0.1.1+R2027` |
 | Git tags and GitHub releases | `v` + canonical | `v1.0.1.1+R2027` |
-| OCI/Docker tags, OpenAPI document filename, artifact directories and URLs (no `+` allowed or safe) | `MAJOR.MINOR.BUILD.PATCH-RYYYY` (canonical with `+` replaced by `-`) | `1.0.1.1-R2027`, `apis_api_1.0.1.1-R2027.json` |
-| SemVer-only manifests and lockfiles: root `Cargo.toml`, `web/**/package.json`, `web/bun.lock`, `web/packages/site-ui/src/version.ts`, SDK manifests when aligned | `MAJOR.MINOR.BUILD+RYYYY.PATCH` (3-part SemVer core, year and patch in build metadata) | `1.0.1+R2027.1` |
+| OCI/Docker image tags, deploy `.env` and compose `BRAINID_VERSION` image tag, OpenAPI document filename, `out/release/<oci-version>/` artifact directories and URLs (`+` not allowed or safe) | `MAJOR.MINOR.BUILD.PATCH-RYYYY` (canonical with `+` replaced by `-`) | `1.0.1.1-R2027`, `apis_api_1.0.1.1-R2027.json` |
+| SemVer-only manifests and lockfiles: root `Cargo.toml` and `Cargo.lock`, `web/**/package.json`, `web/bun.lock`, SDK manifests (`pyproject.toml`, `build.gradle`, `Cargo.toml`, `Cargo.lock`) and Python `__version__` when aligned | `MAJOR.MINOR.BUILD+RYYYY.PATCH` (3-part SemVer core, year and patch in build metadata) | `1.0.1+R2027.1` |
 
 - SemVer ignores build metadata for precedence, so SemVer tooling cannot order two patch
   releases; compare full canonical strings instead and pin exact versions in deployment.
 - `VERSIONS` keeps the canonical string. Every consumer that derives a version must use the
   projection above, never hardcode a version.
 
-## Tooling migration before the first hybrid release
+## Tooling support
 
-The current tooling assumes SemVer: `web/scripts/sync-version.mjs` rejects four numeric
-segments, `scripts/route-coverage.py` and `web/scripts/sync-version.mjs` use
-`apis_api_<VERSIONS>.json` literally, and `scripts/release-sign.sh`, `.github/workflows/ci.yml`
-and `.github/workflows/release.yml` copy `VERSIONS` into tags, image tags and artifact paths.
-Do not write a hybrid value into `VERSIONS` until a single approved release-tooling change
-updates all of them together:
+The hybrid format is implemented across the release tooling:
 
-- `web/scripts/sync-version.mjs`: validate the hybrid format, write the SemVer projection into
-  `package.json`, `bun.lock` and `version.ts`, and check the projected OpenAPI filename.
-- `scripts/route-coverage.py`: derive `apis_api_<MAJOR.MINOR.BUILD.PATCH-RYYYY>.json`.
-- `scripts/release-sign.sh`: accept `+` in the version and use the OCI projection for artifact
-  directory and tag names.
-- `.github/workflows/ci.yml` and `release.yml`: keep tag matching `v<canonical>` and pass the
-  OCI projection to image builds.
-- Rename the OpenAPI document and update `scripts/tests/test_deploy_config.py`,
-  `scripts/tests/test_route_coverage.py` and the `.github/scripts/render_release_*.py` tests.
-
-The migration change also updates `VERSIONS`, the workspace/SDK versions, changelog headings and
-release documentation, and runs `bun run version:sync`, `bun run version:check`,
-`python3 scripts/route-coverage.py` and the script tests.
+- `web/scripts/sync-version.mjs` validates the hybrid format, derives the SemVer and OCI
+  projections, writes the SemVer projection into `web/**/package.json` and `web/bun.lock`, writes
+  the canonical version into `web/packages/site-ui/src/version.ts`, and checks that the
+  `apis_api_<oci-version>.json` document exists with `info.version` equal to the canonical version.
+- `scripts/route-coverage.py` and `tools/openapi-client-check/src/main.rs` derive
+  `apis_api_<MAJOR.MINOR.BUILD.PATCH-RYYYY>.json` from `VERSIONS`.
+- `scripts/release-sign.sh` records the canonical `version` and `v<canonical>` Git tag in the
+  release manifest, uses the OCI projection for the image reference, image tag and default
+  `out/release/<oci-version>/` directory, and rejects versions outside the hybrid format.
+- `.github/workflows/ci.yml` passes the canonical version to the image build label and the OCI
+  projection to the compose stack environment; `.github/workflows/release.yml` matches and creates
+  Git tags as `v<canonical>` and renders release notes/card from the canonical changelog section.
+- `scripts/tests/test_deploy_config.py` and `scripts/tests/test_route_coverage.py` assert the
+  projections; `.github/scripts/render_release_notes.py` and `render_release_card.py` accept the
+  canonical version (verify by rendering the current changelog section).
 
 ## Ask before every release
 

@@ -7,11 +7,31 @@ fn read(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
+fn document_version(version: &str) -> Result<String, String> {
+    let Some((numeric, year)) = version.trim().split_once("+R") else {
+        return Err(format!(
+            "VERSIONS must use MAJOR.MINOR.BUILD.PATCH+RYYYY: {version}"
+        ));
+    };
+    let parts = numeric.split('.').collect::<Vec<_>>();
+    let valid_part = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit());
+    if parts.len() != 4
+        || parts.iter().any(|part| !valid_part(part))
+        || year.len() != 4
+        || !valid_part(year)
+    {
+        return Err(format!(
+            "VERSIONS must use MAJOR.MINOR.BUILD.PATCH+RYYYY: {version}"
+        ));
+    }
+    Ok(format!("{numeric}-R{year}"))
+}
+
 fn load_contract(root: &Path) -> Result<Value, String> {
     let version = read(&root.join("VERSIONS"))?;
     let path = root.join(format!(
         "api-docs/openapi/v3_0/apis_api_{}.json",
-        version.trim()
+        document_version(&version)?
     ));
     let text = read(&path)?;
     serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
@@ -98,5 +118,21 @@ fn main() {
     if let Err(error) = run() {
         eprintln!("{error}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::document_version;
+
+    #[test]
+    fn projects_hybrid_version_to_openapi_document_name() {
+        assert_eq!(document_version("1.0.1.1+R2027").unwrap(), "1.0.1.1-R2027");
+    }
+
+    #[test]
+    fn rejects_non_hybrid_versions() {
+        assert!(document_version("0.1.14-ga").is_err());
+        assert!(document_version("1.0.1.1+2027").is_err());
     }
 }
