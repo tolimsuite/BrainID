@@ -1,0 +1,85 @@
+{
+  "outline_intent_version": 2,
+  "source": "Draw an observability platform architecture. The collection layer has a log collector and a metric collector; the processing layer has a cleaning service and an aggregation service; the consumption layer has a search console and an alert service. The log collector sends logs to the cleaning service, and the cleaning service sends cleaned results to the search console; the metric collector sends metrics to the aggregation service, and the aggregation service sends aggregated metrics to the alert service. The collection, processing, and consumption layers are arranged vertically, and both paths must be fully displayed. The alert service is highlighted in orange #FF8800.\nThe two business nodes in each layer must be in the same row, and the three layers remain stacked vertically.",
+  "focus": "Preserve complete business content, ownership and relationships, and clearly express the reading order",
+  "target_width": 1600,
+  "target_height": 900,
+  "min_font_size": 10,
+  "budget": {
+    "model_repairs": 2,
+    "handoffs": 1,
+    "layout_candidates": 4,
+    "max_tokens": 64000,
+    "seconds": 1800
+  },
+  "regions": [
+    {
+      "id": "collect",
+      "label": "Collection Layer",
+      "source_quote": "The collection layer has a log collector and a metric collector",
+      "suggestions": {
+        "grid_columns": 3
+      },
+      "open": [
+        "layout",
+        "granularity",
+        "grouping",
+        "routing",
+        "style"
+      ]
+    },
+    {
+      "id": "process",
+      "label": "Processing Layer",
+      "source_quote": "the processing layer has a cleaning service and an aggregation service",
+      "suggestions": {
+        "grid_columns": 3
+      },
+      "open": [
+        "layout",
+        "granularity",
+        "grouping",
+        "routing",
+        "style"
+      ]
+    },
+    {
+      "id": "consume",
+      "label": "Consumption Layer",
+      "source_quote": "the consumption layer has a search console and an alert service",
+      "suggestions": {
+        "grid_columns": 3
+      },
+      "open": [
+        "layout",
+        "granularity",
+        "grouping",
+        "routing",
+        "style"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "explicit_two_columns_0",
+      "kind": "grid_columns",
+      "target": "Collection Layer",
+      "value": 2,
+      "source_quote": "The two business nodes in each layer must be in the same row, and the three layers remain stacked vertically."
+    },
+    {
+      "id": "explicit_two_columns_1",
+      "kind": "grid_columns",
+      "target": "Processing Layer",
+      "value": 2,
+      "source_quote": "The two business nodes in each layer must be in the same row, and the three layers remain stacked vertically."
+    },
+    {
+      "id": "explicit_two_columns_2",
+      "kind": "grid_columns",
+      "target": "Consumption Layer",
+      "value": 2,
+      "source_quote": "The two business nodes in each layer must be in the same row, and the three layers remain stacked vertically."
+    }
+  ]
+}

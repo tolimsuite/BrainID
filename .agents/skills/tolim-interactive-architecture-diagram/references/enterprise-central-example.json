@@ -1,0 +1,407 @@
+{
+  "version": 1,
+  "kind": "matrix",
+  "template": "shared-tracks",
+  "template_version": 1,
+  "presentation_preset": "red-gold-compact-v1",
+  "id": "matrix_0070ff583078",
+  "title": "Procurement and Supply Chain Collaboration (CRRC-style Structure Example)",
+  "rows": [
+    {
+      "id": "row_1"
+    },
+    {
+      "id": "row_2"
+    },
+    {
+      "id": "row_3"
+    },
+    {
+      "id": "row_4"
+    },
+    {
+      "id": "row_5"
+    },
+    {
+      "id": "row_6"
+    },
+    {
+      "id": "row_7"
+    },
+    {
+      "id": "row_8"
+    },
+    {
+      "id": "row_9"
+    },
+    {
+      "id": "row_10"
+    }
+  ],
+  "columns": [
+    {
+      "id": "benefits",
+      "title": "",
+      "cells": [
+        {
+          "id": "n_9bcc8c053745",
+          "title": "Aligned\nManagement Standards",
+          "role": "entity",
+          "start": 1,
+          "span": 3
+        },
+        {
+          "id": "n_b8af840a39c8",
+          "title": "Efficient\nResource Integration",
+          "role": "entity",
+          "start": 4,
+          "span": 3
+        },
+        {
+          "id": "n_7c33dc8bda2c",
+          "title": "Collaborative\nBusiness Operations",
+          "role": "entity",
+          "start": 7,
+          "span": 4
+        }
+      ],
+      "style_role": "frame"
+    },
+    {
+      "id": "categories",
+      "title": "",
+      "cells": [
+        {
+          "id": "n_9741847719ce",
+          "title": "Top-level Design",
+          "role": "entity",
+          "start": 1,
+          "span": 3
+        },
+        {
+          "id": "n_da2500e8fdb7",
+          "title": "Coordinated Planning",
+          "role": "entity",
+          "start": 4,
+          "span": 3
+        },
+        {
+          "id": "n_24e582d01a29",
+          "title": "Process Control",
+          "role": "entity",
+          "start": 7,
+          "span": 4
+        }
+      ],
+      "style_role": "frame"
+    },
+    {
+      "id": "core",
+      "title": "",
+      "cells": [
+        {
+          "id": "foundation",
+          "title": "Unified Support Elements",
+          "role": "group",
+          "style_role": "foundation",
+          "columns": 5,
+          "flow": "row",
+          "items": [
+            {
+              "id": "n_6ac1f24f0056",
+              "title": "①\nSystems\nand Policies",
+              "role": "entity"
+            },
+            {
+              "id": "n_84b3102cf7b1",
+              "title": "②\nCategory\nManagement",
+              "role": "entity"
+            },
+            {
+              "id": "n_a8d143636771",
+              "title": "③\nSupplier\nManagement",
+              "role": "entity"
+            },
+            {
+              "id": "n_497fd95c488c",
+              "title": "④\nDigital\nPlatform",
+              "role": "entity"
+            },
+            {
+              "id": "n_cb12f419e873",
+              "title": "⑤\nCapability\nBuilding",
+              "role": "entity"
+            }
+          ],
+          "start": 1,
+          "span": 3
+        },
+        {
+          "id": "planning",
+          "title": "Procurement and Supply Chain Special Plan and Annual Work Priorities",
+          "role": "group",
+          "style_role": "planning",
+          "columns": 5,
+          "flow": "row",
+          "items": [
+            {
+              "id": "n_9162539ed341",
+              "title": "Resilience and Safety Management",
+              "role": "entity"
+            },
+            {
+              "id": "n_d36586ca1ea1",
+              "title": "Digital Intelligence Management",
+              "role": "entity"
+            },
+            {
+              "id": "n_a2f5c157c1f8",
+              "title": "Green and Low-carbon Management",
+              "role": "entity"
+            },
+            {
+              "id": "n_9764ba694d36",
+              "title": "Evaluation and Supervision",
+              "role": "entity"
+            },
+            {
+              "id": "n_b54dd5fb6a03",
+              "title": "Talent Team Building",
+              "role": "entity"
+            }
+          ],
+          "start": 4,
+          "span": 3
+        },
+        {
+          "id": "process_1",
+          "title": "Procurement and Logistics Operations",
+          "role": "group",
+          "columns": 7,
+          "flow": "row",
+          "items": [
+            {
+              "id": "n_68d6d48169ae",
+              "title": "Procurement\nCategory",
+              "role": "entity"
+            },
+            {
+              "id": "n_63b9207a3a5d",
+              "title": "Procurement\nDemand",
+              "role": "entity"
+            },
+            {
+              "id": "n_9aba55ddc527",
+              "title": "Procurement\nSourcing",
+              "role": "entity"
+            },
+            {
+              "id": "n_ab7b949d5dc0",
+              "title": "Contract\nManagement",
+              "role": "entity"
+            },
+            {
+              "id": "n_6a18a1c42cfa",
+              "title": "Order\nExecution",
+              "role": "entity"
+            },
+            {
+              "id": "n_d9ad092c3e68",
+              "title": "Warehousing\nand Logistics",
+              "role": "entity"
+            },
+            {
+              "id": "n_d472207fc95a",
+              "title": "Procurement\nSettlement",
+              "role": "entity"
+            }
+          ],
+          "start": 7,
+          "span": 3
+        },
+        {
+          "id": "process_2",
+          "title": "Supplier Management Operations",
+          "role": "group",
+          "columns": 7,
+          "flow": "row",
+          "items": [
+            {
+              "id": "n_ff3116520411",
+              "title": "Supplier\nDevelopment",
+              "role": "entity"
+            },
+            {
+              "id": "n_752429e5082d",
+              "title": "Supplier\nCertification",
+              "role": "entity"
+            },
+            {
+              "id": "n_5d7016aa1c85",
+              "title": "Supplier\nEvaluation",
+              "role": "entity"
+            },
+            {
+              "id": "n_419f9581c6b4",
+              "title": "Grading and\nClassification",
+              "role": "entity"
+            },
+            {
+              "id": "n_9eb17e38a80a",
+              "title": "Supplier\nImprovement",
+              "role": "entity"
+            },
+            {
+              "id": "n_5ecb863ed5ca",
+              "title": "Supplier\nExit",
+              "role": "entity"
+            },
+            {
+              "id": "n_68f8b30df0a8",
+              "title": "Relationship\nManagement",
+              "role": "entity"
+            }
+          ],
+          "start": 10,
+          "span": 1
+        }
+      ],
+      "style_role": "business"
+    },
+    {
+      "id": "purchasing_modes",
+      "title": "",
+      "cells": [
+        {
+          "id": "n_143d306ec99f",
+          "title": "Full\nCentralized Procurement",
+          "role": "entity",
+          "start": 1,
+          "span": 1
+        },
+        {
+          "id": "n_5f1b2fe16432",
+          "title": "Tier-1 Centralized\n“1+N”\nProcurement Model",
+          "role": "entity",
+          "start": 2,
+          "span": 7
+        },
+        {
+          "id": "n_04561d8e4e5d",
+          "title": "Tier-2\nCentralized Procurement",
+          "role": "entity",
+          "start": 9,
+          "span": 2
+        }
+      ],
+      "style_role": "frame"
+    },
+    {
+      "id": "departments",
+      "title": "",
+      "cells": [
+        {
+          "id": "n_be17479121f7",
+          "title": "Industry Chain and\nSupply Chain\nManagement Committee",
+          "role": "entity",
+          "start": 1,
+          "span": 1
+        },
+        {
+          "id": "n_23b211221f04",
+          "title": "Industry Chain\nManagement Department",
+          "role": "entity",
+          "start": 2,
+          "span": 1
+        },
+        {
+          "id": "n_f6943bc7696c",
+          "title": "Related\nFunctional Departments",
+          "role": "entity",
+          "start": 3,
+          "span": 2
+        },
+        {
+          "id": "n_e2b4925c9792",
+          "title": "Business Units",
+          "role": "entity",
+          "start": 5,
+          "span": 1
+        },
+        {
+          "id": "n_c35fc3bfed86",
+          "title": "“1+N”\nCentralized Procurement Units",
+          "role": "entity",
+          "start": 6,
+          "span": 2
+        },
+        {
+          "id": "n_d9747bec9592",
+          "title": "Supplier Management\nEvaluation Center",
+          "role": "entity",
+          "start": 8,
+          "span": 1
+        },
+        {
+          "id": "n_1f5d13349cc2",
+          "title": "Subsidiaries\nat All Levels",
+          "role": "entity",
+          "start": 9,
+          "span": 2
+        }
+      ],
+      "style_role": "frame"
+    },
+    {
+      "id": "management_levels",
+      "title": "",
+      "cells": [
+        {
+          "id": "n_f5f5f7e39325",
+          "title": "Decision\nMaking\nLevel",
+          "role": "entity",
+          "start": 1,
+          "span": 1
+        },
+        {
+          "id": "n_d03a70040bac",
+          "title": "Management\nLevel",
+          "role": "entity",
+          "start": 2,
+          "span": 4
+        },
+        {
+          "id": "n_1e4a92cee4f3",
+          "title": "Operation\nLevel",
+          "role": "entity",
+          "start": 6,
+          "span": 5
+        }
+      ],
+      "style_role": "frame"
+    },
+    {
+      "id": "legal_levels",
+      "title": "",
+      "cells": [
+        {
+          "id": "n_f272a54a40a7",
+          "title": "Headquarters",
+          "role": "entity",
+          "start": 1,
+          "span": 5
+        },
+        {
+          "id": "n_593fee8653f4",
+          "title": "Tier-1\nSubsidiaries",
+          "role": "entity",
+          "start": 6,
+          "span": 5
+        }
+      ],
+      "style_role": "frame"
+    }
+  ],
+  "footer": "Audit and Supervision: Check procurement, supply chain management and related business activities according to responsibilities",
+  "edges": []
+}
