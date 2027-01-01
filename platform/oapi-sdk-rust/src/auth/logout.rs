@@ -83,14 +83,11 @@ impl BrainIDAuth {
         }
         let jwks_uri = if self.config.logout_jwks_uri_explicit() {
             self.config.logout_jwks_uri()
-        } else if let Some(uri) = jwks_uri_override {
-            let trimmed = uri.trim();
-            if trimmed.is_empty() {
-                return Err(BrainIDError::InvalidRequest(
-                    "jwksUri must not be empty".to_string(),
-                ));
-            }
-            trimmed.trim_end_matches('/').to_string()
+        } else if let Some(uri) = jwks_uri_override
+            .map(str::trim)
+            .filter(|uri| !uri.is_empty())
+        {
+            validate_jwks_uri_override(uri)?
         } else {
             self.config.logout_jwks_uri()
         };
@@ -109,10 +106,23 @@ impl BrainIDAuth {
             return Ok(LogoutTokenOutcome::Duplicate);
         }
         if let Some(sid) = validated.sid.as_deref() {
-            let deleted = self.session_store.delete_sessions_by_sid(sid).await?;
+            let mut deleted = self.session_store.delete_sessions_by_sid(sid).await?;
             self.logout_store
                 .mark_revoked_sid(sid, self.config.revocation_ttl_seconds)
                 .await?;
+            // A sid that matches no local session means the application protocol did not
+            // bind the session to the central sid (CAS/JWT/Form): fall back to the subject.
+            if deleted == 0 {
+                if let Some(subject) = validated.sub.as_deref() {
+                    deleted += self
+                        .session_store
+                        .delete_sessions_by_subject(subject)
+                        .await?;
+                    self.logout_store
+                        .mark_revoked_subject(subject, self.config.revocation_ttl_seconds)
+                        .await?;
+                }
+            }
             Ok(LogoutTokenOutcome::Ok {
                 deleted_sessions: deleted,
             })
@@ -304,6 +314,36 @@ impl BrainIDAuth {
         )
     }
 
+    /// Set-Cookie header for the browser-bound pending login state cookie.
+    pub fn state_cookie_header(&self, state: &str) -> String {
+        let secure = if self.config.cookie_secure() {
+            "; Secure"
+        } else {
+            ""
+        };
+        format!(
+            "{}={}; Path=/; Max-Age={}; HttpOnly; SameSite=Lax{}",
+            self.config.login_state_cookie_name(),
+            state,
+            self.config.pending_login_ttl_seconds,
+            secure
+        )
+    }
+
+    /// Set-Cookie header clearing the pending login state cookie.
+    pub fn clear_state_cookie_header(&self) -> String {
+        let secure = if self.config.cookie_secure() {
+            "; Secure"
+        } else {
+            ""
+        };
+        format!(
+            "{}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax{}",
+            self.config.login_state_cookie_name(),
+            secure
+        )
+    }
+
     pub fn clear_session_cookie_header(&self) -> String {
         let secure = if self.config.cookie_secure() {
             "; Secure"
@@ -357,8 +397,35 @@ impl BrainIDAuth {
 
 }
 
-fn error_response(status: u16, error: &str, description: &str) -> SdkResponse {
-    SdkResponse::json(
+/// Validate a message-supplied `jwksUri` override: absolute http(s) URL with a host;
+/// plain HTTP is only allowed for loopback development hosts.
+fn validate_jwks_uri_override(raw: &str) -> Result<String, BrainIDError> {
+    let trimmed = raw.trim();
+    let parsed = url::Url::parse(trimmed)
+        .map_err(|_| BrainIDError::InvalidRequest("invalid jwks_uri".to_string()))?;
+    let scheme = parsed.scheme();
+    let host = parsed.host_str().unwrap_or("");
+    if host.is_empty() || !matches!(scheme, "http" | "https") {
+        return Err(BrainIDError::InvalidRequest("invalid jwks_uri".to_string()));
+    }
+    if scheme == "http" && !is_loopback_host(host) {
+        return Err(BrainIDError::InvalidRequest("invalid jwks_uri".to_string()));
+    }
+    Ok(trimmed.trim_end_matches('/').to_string())
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    let normalized = host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_ascii_lowercase();
+    normalized == "localhost"
+        || normalized == "127.0.0.1"
+        || normalized == "::1"
+        || normalized.ends_with(".localhost")
+}
+
+fn error_response(status: u16, error: &str, description: &str) -> SdkResponse {    SdkResponse::json(
         status,
         &json!({"error": error, "error_description": description}),
     )

@@ -55,9 +55,14 @@ async fn cas_callback_success_builds_session_and_logout_by_sub() {
     config.cas_service_url = "https://app.example.com/cas/service".to_string();
     let stores = common::build_auth(config.clone());
 
+    let start = stores.auth.start_login(None).await.unwrap();
     let mut params = HashMap::new();
     params.insert("ticket".to_string(), "ST-123".to_string());
-    let result = stores.auth.handle_callback(&params).await.unwrap();
+    let result = stores
+        .auth
+        .handle_callback_with_state(&params, Some(&start.state))
+        .await
+        .unwrap();
     assert_eq!(result.redirect_after, "/");
     let session = &result.session;
     assert_eq!(session.subject, "u-123");
@@ -137,9 +142,14 @@ async fn cas_callback_without_user_id_uses_cas_user_and_username() {
     let mut config = test_config(&server.base_url);
     config.protocol = "cas".to_string();
     let stores = common::build_auth(config);
+    let start = stores.auth.start_login(None).await.unwrap();
     let mut params = HashMap::new();
     params.insert("ticket".to_string(), "ST-plain".to_string());
-    let result = stores.auth.handle_callback(&params).await.unwrap();
+    let result = stores
+        .auth
+        .handle_callback_with_state(&params, Some(&start.state))
+        .await
+        .unwrap();
     assert_eq!(result.session.subject, "plainuser");
     assert_eq!(result.session.claims.get("sub"), Some(&json!("plainuser")));
     assert_eq!(result.session.claims.get("username"), Some(&json!("plainuser")));
@@ -160,9 +170,10 @@ async fn cas_callback_error_classification() {
     let stores = common::build_auth(config);
 
     // Missing ticket is an invalid request and does not call the server.
+    let start = stores.auth.start_login(None).await.unwrap();
     let error = stores
         .auth
-        .handle_callback(&HashMap::new())
+        .handle_callback_with_state(&HashMap::new(), Some(&start.state))
         .await
         .unwrap_err();
     assert!(matches!(error, BrainIDError::InvalidRequest(_)));
@@ -171,38 +182,63 @@ async fn cas_callback_error_classification() {
     let mut params = HashMap::new();
     params.insert("ticket".to_string(), "ST-1".to_string());
 
+    let start = stores.auth.start_login(None).await.unwrap();
     server.state.set_cas_response(
         200,
         r#"<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas"><cas:authenticationFailure code="INVALID_TICKET">bad ticket</cas:authenticationFailure></cas:serviceResponse>"#,
     );
     assert!(matches!(
-        stores.auth.handle_callback(&params).await.unwrap_err(),
+        stores
+            .auth
+            .handle_callback_with_state(&params, Some(&start.state))
+            .await
+            .unwrap_err(),
         BrainIDError::InvalidToken(_)
     ));
 
+    let start = stores.auth.start_login(None).await.unwrap();
     server.state.set_cas_response(200, "<not-xml");
     assert!(matches!(
-        stores.auth.handle_callback(&params).await.unwrap_err(),
+        stores
+            .auth
+            .handle_callback_with_state(&params, Some(&start.state))
+            .await
+            .unwrap_err(),
         BrainIDError::InvalidToken(_)
     ));
 
+    let start = stores.auth.start_login(None).await.unwrap();
     server.state.set_cas_response(200, "<other/>");
     assert!(matches!(
-        stores.auth.handle_callback(&params).await.unwrap_err(),
+        stores
+            .auth
+            .handle_callback_with_state(&params, Some(&start.state))
+            .await
+            .unwrap_err(),
         BrainIDError::InvalidToken(_)
     ));
 
+    let start = stores.auth.start_login(None).await.unwrap();
     server
         .state
         .set_cas_response(200, "<cas:serviceResponse xmlns:cas=\"http://www.yale.edu/tp/cas\"><cas:authenticationSuccess><cas:user></cas:user></cas:authenticationSuccess></cas:serviceResponse>");
     assert!(matches!(
-        stores.auth.handle_callback(&params).await.unwrap_err(),
+        stores
+            .auth
+            .handle_callback_with_state(&params, Some(&start.state))
+            .await
+            .unwrap_err(),
         BrainIDError::InvalidToken(_)
     ));
 
+    let start = stores.auth.start_login(None).await.unwrap();
     server.state.set_cas_response(500, "server error");
     assert!(matches!(
-        stores.auth.handle_callback(&params).await.unwrap_err(),
+        stores
+            .auth
+            .handle_callback_with_state(&params, Some(&start.state))
+            .await
+            .unwrap_err(),
         BrainIDError::ServerError(_)
     ));
     assert_eq!(stores.sessions.len().await.unwrap(), 0);

@@ -70,6 +70,12 @@ class CasProtocolTests(unittest.TestCase):
     def tearDown(self):
         self.server.close()
 
+    def _callback(self, params, state=None, **kwargs):
+        if state is None:
+            state = self.auth.start_login(now=BASE_NOW)["state"]
+        kwargs.setdefault("now", BASE_NOW)
+        return self.auth.handle_callback(params, login_state_cookie=state, **kwargs)
+
     def _validate_handler(self, req):
         body = self.xml_response
         if isinstance(body, str):
@@ -77,7 +83,7 @@ class CasProtocolTests(unittest.TestCase):
         return self.status, {"Content-Type": "application/xml"}, body
 
     def test_callback_success_with_attributes_and_session(self):
-        result = self.auth.handle_callback({"ticket": "ST-123"}, now=BASE_NOW)
+        result = self._callback({"ticket": "ST-123"}, now=BASE_NOW)
         session = result["session"]
         self.assertEqual(result["redirect_after"], "/")
         self.assertEqual(session.subject, "user-1")
@@ -124,7 +130,7 @@ class CasProtocolTests(unittest.TestCase):
         self.xml_response = cas_success_xml(
             "cas-alice", {"username": "attr-alice", "email": "a@example.com"}
         )
-        result = self.auth.handle_callback({"ticket": "ST-1"}, now=BASE_NOW)
+        result = self._callback({"ticket": "ST-1"}, now=BASE_NOW)
         claims = result["session"].claims
         self.assertEqual(result["session"].subject, "cas-alice")
         self.assertEqual(claims["sub"], "cas-alice")
@@ -132,14 +138,14 @@ class CasProtocolTests(unittest.TestCase):
         self.assertEqual(claims["preferred_username"], "attr-alice")
 
         self.xml_response = cas_success_xml("cas-bob", None, include_attributes=False)
-        result2 = self.auth.handle_callback({"ticket": "ST-2"}, now=BASE_NOW)
+        result2 = self._callback({"ticket": "ST-2"}, now=BASE_NOW)
         self.assertEqual(result2["session"].subject, "cas-bob")
         self.assertEqual(result2["session"].claims["username"], "cas-bob")
 
         self.xml_response = cas_success_xml(
             "cas-carol", {"userId": "   ", "username": "   "}
         )
-        result3 = self.auth.handle_callback({"ticket": "ST-3"}, now=BASE_NOW)
+        result3 = self._callback({"ticket": "ST-3"}, now=BASE_NOW)
         self.assertEqual(result3["session"].subject, "cas-carol")
         self.assertEqual(result3["session"].claims["username"], "cas-carol")
 
@@ -147,7 +153,7 @@ class CasProtocolTests(unittest.TestCase):
         for params in ({}, {"ticket": ""}, {"ticket": "   "}, {"ticket": None}):
             with self.subTest(params=params):
                 with self.assertRaises(InvalidRequest):
-                    self.auth.handle_callback(params, now=BASE_NOW)
+                    self._callback(params, now=BASE_NOW)
         self.assertEqual(
             self.server.requests_for(
                 f"/connect/{APP_CODE}/cas/p3/serviceValidate"
@@ -168,28 +174,31 @@ class CasProtocolTests(unittest.TestCase):
                 self.status = 200
                 self.xml_response = body
                 with self.assertRaises(InvalidToken):
-                    self.auth.handle_callback({"ticket": "ST-bad"}, now=BASE_NOW)
+                    self._callback({"ticket": "ST-bad"}, now=BASE_NOW)
 
     def test_callback_http_and_network_failure_raise_server_error(self):
         self.status = 500
         self.xml_response = cas_failure_xml("SERVER_ERROR", "oops")
         with self.assertRaises(ServerError):
-            self.auth.handle_callback({"ticket": "ST-1"}, now=BASE_NOW)
+            self._callback({"ticket": "ST-1"}, now=BASE_NOW)
 
         self.status = 200
         self.xml_response = b"\xff\xfe"
         with self.assertRaises(InvalidToken):
-            self.auth.handle_callback({"ticket": "ST-1"}, now=BASE_NOW)
+            self._callback({"ticket": "ST-1"}, now=BASE_NOW)
 
         config = make_config(
             self.server, protocol="cas", auth_internal_base_url="http://127.0.0.1:1"
         )
         auth = BrainIDAuth(config, clock=self.clock)
+        state = auth.start_login(now=BASE_NOW)["state"]
         with self.assertRaises(ServerError):
-            auth.handle_callback({"ticket": "ST-1"}, now=BASE_NOW)
+            auth.handle_callback(
+                {"ticket": "ST-1"}, now=BASE_NOW, login_state_cookie=state
+            )
 
     def test_logout_notification_by_subject_deletes_cas_session_and_session_check_401(self):
-        result = self.auth.handle_callback({"ticket": "ST-1"}, now=BASE_NOW)
+        result = self._callback({"ticket": "ST-1"}, now=BASE_NOW)
         session = result["session"]
         cookie = f"brainid_session={session.session_id}"
         self.assertEqual(

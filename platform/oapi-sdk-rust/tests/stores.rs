@@ -83,6 +83,7 @@ async fn pending_login_store_concurrent_consume_is_atomic() {
         redirect_after: "/".to_string(),
         created_at: 100,
         request_id: String::new(),
+        state_cookie_hash: String::new(),
     };
     store.save_pending_login(pending.clone(), 50).await.unwrap();
     assert_eq!(store.peek_pending_login("state-race").await.unwrap(), Some(pending.clone()));

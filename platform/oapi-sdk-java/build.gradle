@@ -9,6 +9,12 @@ repositories {
     mavenCentral()
 }
 
+// Dependency locking and checksum verification metadata make SDK builds reproducible;
+// refresh with: ./gradlew test --write-locks --write-verification-metadata sha256
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.release = 17
     options.encoding = 'UTF-8'

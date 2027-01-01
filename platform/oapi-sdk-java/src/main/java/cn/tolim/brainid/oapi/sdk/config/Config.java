@@ -40,7 +40,9 @@ public final class Config {
     private final String samlSpEncryptionPrivateKey;
     private final String samlNameIdFormat;
     private final boolean samlRequireSignature;
+    private final boolean samlAllowUnsolicited;
     private final String jwtPublicKey;
+    private final boolean jwtAllowUnsolicited;
     private final String formUsernameField;
     private final String formPasswordField;
     private final String formSubjectField;
@@ -50,6 +52,7 @@ public final class Config {
     private final String logoutNotificationPath;
     private final String sessionCheckPath;
     private final String sessionCookieName;
+    private final String loginStateCookieName;
     private final long sessionTtlSeconds;
     private final long pendingLoginTtlSeconds;
     private final long clockSkewSeconds;
@@ -100,6 +103,7 @@ public final class Config {
                 ? "" : builder.samlSpEncryptionPrivateKey.trim();
         this.samlNameIdFormat = normalizeOptional(builder.samlNameIdFormat, DEFAULT_SAML_NAME_ID_FORMAT);
         this.samlRequireSignature = builder.samlRequireSignature;
+        this.samlAllowUnsolicited = builder.samlAllowUnsolicited;
         this.jwtPublicKey = builder.jwtPublicKey == null ? "" : builder.jwtPublicKey.trim();
         if (this.protocol == ProtocolType.JWT) {
             if (this.jwtPublicKey.isEmpty()) {
@@ -111,6 +115,7 @@ public final class Config {
                 throw new ConfigError("invalid jwt_public_key");
             }
         }
+        this.jwtAllowUnsolicited = builder.jwtAllowUnsolicited;
         this.formUsernameField = normalizeOptional(builder.formUsernameField, "username");
         this.formPasswordField = normalizeOptional(builder.formPasswordField, "password");
         this.formSubjectField = normalizeOptional(builder.formSubjectField, "");
@@ -131,6 +136,8 @@ public final class Config {
         this.logoutNotificationPath = notificationPath;
         this.sessionCheckPath = normalizePath(builder.sessionCheckPath, "/auth/session-check");
         this.sessionCookieName = normalizeOptional(builder.sessionCookieName, "brainid_session");
+        this.loginStateCookieName = normalizeOptional(
+                builder.loginStateCookieName, "brainid_login_state");
         this.sessionTtlSeconds = builder.sessionTtlSeconds;
         this.pendingLoginTtlSeconds = builder.pendingLoginTtlSeconds;
         this.clockSkewSeconds = builder.clockSkewSeconds;
@@ -232,7 +239,17 @@ public final class Config {
         if (requireSig != null) {
             builder.samlRequireSignature(requireSig);
         }
+        Boolean allowUnsolicitedSaml = firstBoolean(
+                values, "saml_allow_unsolicited", "samlAllowUnsolicited");
+        if (allowUnsolicitedSaml != null) {
+            builder.samlAllowUnsolicited(allowUnsolicitedSaml);
+        }
         setString(values, builder, "jwt_public_key", "jwtPublicKey", builder::jwtPublicKey);
+        Boolean allowUnsolicitedJwt = firstBoolean(
+                values, "jwt_allow_unsolicited", "jwtAllowUnsolicited");
+        if (allowUnsolicitedJwt != null) {
+            builder.jwtAllowUnsolicited(allowUnsolicitedJwt);
+        }
         setString(values, builder, "form_username_field", "formUsernameField", builder::formUsernameField);
         setString(values, builder, "form_password_field", "formPasswordField", builder::formPasswordField);
         setString(values, builder, "form_subject_field", "formSubjectField", builder::formSubjectField);
@@ -242,6 +259,8 @@ public final class Config {
         setString(values, builder, "logout_notification_path", "logoutNotificationPath", builder::logoutNotificationPath);
         setString(values, builder, "session_check_path", "sessionCheckPath", builder::sessionCheckPath);
         setString(values, builder, "session_cookie_name", "sessionCookieName", builder::sessionCookieName);
+        setString(values, builder, "login_state_cookie_name", "loginStateCookieName",
+                builder::loginStateCookieName);
         setLong(values, builder, "session_ttl_seconds", "sessionTtlSeconds", builder::sessionTtlSeconds);
         setLong(values, builder, "pending_login_ttl_seconds", "pendingLoginTtlSeconds", builder::pendingLoginTtlSeconds);
         setLong(values, builder, "clock_skew_seconds", "clockSkewSeconds", builder::clockSkewSeconds);
@@ -493,6 +512,26 @@ public final class Config {
         return samlRequireSignature;
     }
 
+    public boolean isSamlAllowUnsolicited() {
+        return samlAllowUnsolicited;
+    }
+
+    public boolean getSamlAllowUnsolicited() {
+        return samlAllowUnsolicited;
+    }
+
+    public boolean isJwtAllowUnsolicited() {
+        return jwtAllowUnsolicited;
+    }
+
+    public boolean getJwtAllowUnsolicited() {
+        return jwtAllowUnsolicited;
+    }
+
+    public String getLoginStateCookieName() {
+        return loginStateCookieName;
+    }
+
     public String getJwtPublicKey() {
         return jwtPublicKey;
     }
@@ -667,7 +706,9 @@ public final class Config {
         private String samlSpEncryptionPrivateKey;
         private String samlNameIdFormat = DEFAULT_SAML_NAME_ID_FORMAT;
         private boolean samlRequireSignature = true;
+        private boolean samlAllowUnsolicited = false;
         private String jwtPublicKey;
+        private boolean jwtAllowUnsolicited = false;
         private String formUsernameField = "username";
         private String formPasswordField = "password";
         private String formSubjectField = "";
@@ -677,6 +718,7 @@ public final class Config {
         private String logoutNotificationPath;
         private String sessionCheckPath = "/auth/session-check";
         private String sessionCookieName = "brainid_session";
+        private String loginStateCookieName = "brainid_login_state";
         private long sessionTtlSeconds = 18000L;
         private long pendingLoginTtlSeconds = 600L;
         private long clockSkewSeconds = 60L;
@@ -810,8 +852,18 @@ public final class Config {
             return this;
         }
 
+        public Builder samlAllowUnsolicited(boolean samlAllowUnsolicited) {
+            this.samlAllowUnsolicited = samlAllowUnsolicited;
+            return this;
+        }
+
         public Builder jwtPublicKey(String jwtPublicKey) {
             this.jwtPublicKey = jwtPublicKey;
+            return this;
+        }
+
+        public Builder jwtAllowUnsolicited(boolean jwtAllowUnsolicited) {
+            this.jwtAllowUnsolicited = jwtAllowUnsolicited;
             return this;
         }
 
@@ -857,6 +909,11 @@ public final class Config {
 
         public Builder sessionCookieName(String sessionCookieName) {
             this.sessionCookieName = sessionCookieName;
+            return this;
+        }
+
+        public Builder loginStateCookieName(String loginStateCookieName) {
+            this.loginStateCookieName = loginStateCookieName;
             return this;
         }
 

@@ -113,6 +113,8 @@ class BrainIDWSGIMiddleware:
             phrase = ""
         status_line = f"{response.status} {phrase}".strip()
         headers: List[Tuple[str, str]] = list(response.headers.items())
+        for cookie in response.cookies:
+            headers.append(("Set-Cookie", cookie))
         if not any(key.lower() == "content-length" for key, _ in headers):
             headers.append(("Content-Length", str(len(response.body))))
         start_response(status_line, headers)

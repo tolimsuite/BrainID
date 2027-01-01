@@ -47,7 +47,9 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
 | `saml_sp_encryption_private_key` | 否 | 空 | SP RSA 私钥（PEM）；配置后支持解密 EncryptedAssertion |
 | `saml_name_id_format` | 否 | `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified` | SAML NameIDPolicy Format |
 | `saml_require_signature` | 否 | `true` | 是否强制要求 SAMLResponse/Assertion 带有有效 XML 签名 |
+| `saml_allow_unsolicited` | 否 | `false` | 是否接受无 `InResponseTo` 且无匹配 pending 的 IdP-initiated SAMLResponse |
 | `jwt_public_key` | 否 | 空 | JWT 协议应用签名公钥（PEM 公钥/证书或 RSA JWK JSON）；`protocol=jwt` 时必填 |
+| `jwt_allow_unsolicited` | 否 | `false` | 是否接受未匹配本 SDK 发起 pending 登录的 JWT 回调（门户/IdP 发起） |
 | `form_username_field` | 否 | `username` | Form 协议用户名表单字段名 |
 | `form_password_field` | 否 | `password` | Form 协议密码表单字段名（禁止写入会话/日志） |
 | `form_subject_field` | 否 | 空（取用户名字段） | Form 协议用于本地会话 subject 的表单字段名 |
@@ -57,6 +59,7 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
 | `logout_notification_path` | 否 | `/logout/connect/back-channel/{app_code}` | 退出通知接收路径（框架适配） |
 | `session_check_path` | 否 | `/auth/session-check` | L2 会话检查路径（框架适配） |
 | `session_cookie_name` | 否 | `brainid_session` | 本地会话 Cookie 名 |
+| `login_state_cookie_name` | 否 | `brainid_login_state` | 浏览器绑定登录状态 Cookie 名 |
 | `session_ttl_seconds` | 否 | `18000` | 本地会话有效期（秒，自创建起绝对过期） |
 | `pending_login_ttl_seconds` | 否 | `600` | 登录 state 有效期 |
 | `clock_skew_seconds` | 否 | `60` | JWT 时间校验容忍偏差 |
@@ -65,7 +68,7 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
 | `http_timeout_seconds` | 否 | `10` | 服务端 HTTP 调用超时 |
 | `cookie_secure` | 否 | `auth_base_url` 以 `https://` 开头则为 true | 会话 Cookie 是否带 `Secure` |
 | `introspection_enabled` | 否 | `false` | 本地会话/Bearer 校验是否强制调用 introspect |
-| `logout_jwks_uri` | 否 | 空 | 显式覆盖退出通知验签 JWKS 地址（通常指向内网 `/connect/jwks`） |
+| `logout_jwks_uri` | 否 | 空 | 显式覆盖退出通知验签 JWKS 地址（通常指向内网 `/connect/jwks`）；配置后忽略 RabbitMQ 消息中的 `jwksUri` |
 | `openapi_base_url` | 否 | `{auth_base_url}/apis/brainid.tolim.cn/v1` | Open API 基址 |
 | `rabbitmq_url` | 否 | 空 | 配置后启用 RabbitMQ 退出通知消费者 |
 | `rabbitmq_exchange` | 否 | `brainid.events` | topic exchange |
@@ -93,17 +96,25 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
 - 生成随机 `state`、`nonce`、`code_verifier`（PKCE，UTF-8 字符集 `[A-Za-z0-9-._~]`，长度 43..128；可用 32 字节 base64url 无填充），
   `code_challenge = BASE64URL_NOPAD(SHA256(ASCII(code_verifier)))`。
 - `redirect_after` 仅允许安全的站内相对路径（以单个 `/` 开头且不以 `//` 开头，不含 scheme）；不合法则回退 `/`。
-- 保存 pending login：`{state, nonce, code_verifier, redirect_after, created_at}`，TTL `pending_login_ttl_seconds`，按 `state` 索引且**一次性消费**（原子 get+delete）。
+- 保存 pending login：`{state, nonce, code_verifier, redirect_after, created_at, state_cookie_hash}`，其中
+  `state_cookie_hash = lowercase_hex(SHA256(UTF8(cookie_value)))`，`cookie_value = state`；TTL
+  `pending_login_ttl_seconds`，按 `state` 索引且**一次性消费**（原子 get+delete）。所有五种协议
+  （OIDC/SAML/CAS/JWT/Form）的 pending login 都绑定浏览器登录状态 Cookie。
 - 返回 `{url, state}`，`url` 为 `authorization_endpoint` 加查询参数（URL 编码）：
   `response_type=code`、`client_id`、`redirect_uri`、`scope`（空格连接）、`state`、`nonce`、
   `code_challenge`、`code_challenge_method=S256`。
+- 框架适配器在登录响应上设置状态 Cookie：`Set-Cookie: <login_state_cookie_name>=<state>; Path=/;
+  Max-Age=<pending_login_ttl_seconds>; HttpOnly; SameSite=Lax`（`cookie_secure=true` 时追加 `; Secure`）。
 
 ### 2.2 `handle_callback(params)`
 
-输入 query 参数 map（`code`、`state`、`error`、`error_description`）。
+输入 query 参数 map（`code`、`state`、`error`、`error_description`）以及浏览器登录状态 Cookie 原始值
+（`handle_callback(params, login_state_cookie=...)`；框架适配器自动从 `Cookie` 头读取
+`login_state_cookie_name`）。
 
 1. 若存在 `error` -> 抛出/返回 `InvalidRequest`（描述包含 `error`）。`code`、`state` 为空 -> `InvalidRequest`。
-2. 消费 pending login（`state` 不存在/过期/重复使用 -> `InvalidRequest`）。
+2. 消费 pending login（`state` 不存在/过期/重复使用 -> `InvalidRequest`），并校验浏览器状态 Cookie：
+   缺失、为空或哈希与 pending 的 `state_cookie_hash` 不一致 -> `InvalidRequest`（跨浏览器回调/登录 CSRF 被拒）。
 3. 调 token endpoint：`POST token_endpoint`，头 `Authorization: Basic base64_standard(client_id + ":" + client_secret)`、
    `Content-Type: application/x-www-form-urlencoded`、`Accept: application/json`，表单：
    `grant_type=authorization_code`、`code`、`redirect_uri`、`code_verifier`。
@@ -135,8 +146,12 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
 
 - 输入原始 JWT 字符串和可选 `jwks_uri_override`。
 - 解析三段式 JWT，header：`alg` 必须为 `RS256`，`typ` 必须为 `logout+jwt`；payload 必须为 JSON 对象。
-- 验签：JWKS 默认使用配置 `logout_jwks_uri`（优先显式配置）或 `{auth_internal_base_url}/connect/jwks`；
-  RabbitMQ 消息带 `jwksUri` 时：若配置未显式设置 `logout_jwks_uri`，使用消息里的 `jwksUri`（不得为空）。
+- 验签：JWKS 默认使用配置 `logout_jwks_uri`（优先显式配置）或 `{auth_internal_base_url}/connect/jwks`。
+  显式配置 `logout_jwks_uri` 时**忽略**消息内 `jwksUri`（即使其格式非法）。未显式配置时，消息内非空
+  `jwksUri` 作为覆盖地址，但必须先通过校验：必须是带非空 host 的绝对 `http`/`https` URL（不得含 userinfo）；
+  `http` 仅允许回环开发主机（`localhost`、`127.0.0.1`、`::1`、`*.localhost`）；`data:`、`file:`、相对地址、
+  非回环明文 `http` 一律拒绝（HTTP 入口 400 / RabbitMQ 永久消息错误 `InvalidMessage`）；空/缺失视为未提供，
+  回退默认地址。（消息 `jwksUri` 属于契约设计，但不再是未校验的 SSRF/信任覆盖面。）
   JWKS 文档兼容 `{"keys":[...]}` 与单个 JWK 对象。仅接受 `kty=RSA` 的 JWK（`n`、`e` base64url 无填充）。
   - header 有 `kid`：必须为非空字符串，`kid` 为 `null`、空字符串或其他类型时直接判定为无效 token，不请求 JWKS；匹配该 `kid` 的 key 均无法验签（含未找到 `kid`）则强制刷新 JWKS 重试一次，仍失败 -> 校验失败。
   - header 无 `kid`：尝试全部 RSA key；签名不匹配则强制刷新 JWKS 重试一次。
@@ -158,8 +173,14 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
     - 返回 `TestChallenge` 结果，HTTP 端点响应 `200` JSON `{"proof":"<proof>","test":true}`。
   - **L2 正常退出**：
     - jti 去重：`mark_jti_seen(jti, revocation_ttl_seconds)`；若此前已见 -> 返回 `Duplicate`（仍 200）；
-    - 若 `sid` 存在：`delete_sessions_by_sid(sid)`，并 `mark_revoked_sid(sid, revocation_ttl_seconds)`（不要吊销 `sub`，避免影响新登录）；
+    - 若 `sid` 存在：先 `delete_sessions_by_sid(sid)` 并 `mark_revoked_sid(sid, revocation_ttl_seconds)`；
+      若按 `sid` **匹配删除 0 个本地会话**（CAS/Form/JWT 等协议本地会话无 sid）且 `sub` 存在，则**同时**
+      `delete_sessions_by_subject(sub)` 并 `mark_revoked_subject(sub, revocation_ttl_seconds)`；
+      若按 `sid` 命中了本地会话，则**不要吊销 `sub`**，避免影响新登录；
     - 否则（仅 `sub`）：`delete_sessions_by_subject(sub)`，并 `mark_revoked_subject(sub, revocation_ttl_seconds)`；
+    - 主体匹配必须同时考虑 `session.subject` 以及会话 `claims` 中的身份别名 `sub`、`userId`、`username`
+      （去空白、非空），使 CAS/Form 等 `subject` 与中心 `user_id` 不同的协议也能被统一登出吊销；
+      会话认证（`authenticate_session` / Bearer 校验）同样检查这些别名的吊销状态；
     - 返回 `Ok` 结果含 `deleted_sessions` 数量。
 - 附：`compute_test_proof(jti, client_secret)` 与 `verify_test_proof(proof, jti, client_secret)`（常量时间比较）所有语言均暴露。
 
@@ -237,7 +258,9 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
   - JSON 无效/缺少非空 `token` -> 永久错误 `InvalidMessage`；
   - `clientId` 缺失或不等于 `client_id` -> **忽略**（`handled=false, ignored_reason="client_id_mismatch"`），不处理 token；
   - 若配置了 `app_id` 且消息 `appId` 存在且不等于 `app_id` -> 忽略（`ignored_reason="app_id_mismatch"`）；
-  - 通过则调用 3.1（`jwks_uri_override` 取消息 `jwksUri`，按 3.1 优先级规则），返回其 outcome（含 `deleted_sessions`/`duplicate`/`test`/`proof`）。
+  - 通过则调用 3.1（`jwks_uri_override` 取消息 `jwksUri`：显式配置 `logout_jwks_uri` 时忽略消息值；否则按 3.1
+    校验，空串视为未提供，校验失败为永久错误 `InvalidMessage`），返回其 outcome（含
+    `deleted_sessions`/`duplicate`/`test`/`proof`）。
 - 消费确认策略：忽略/成功/永久校验失败（非法消息/非法 token）-> ack，避免毒消息循环；
   传输类失败（JWKS 拉取失败等 `ServerError`）-> nack 重新入队。
 - 消费实现：Python 可选 `pika`（`pip install brainid-oapi-sdk[rabbitmq]`），Java 使用 `com.rabbitmq:amqp-client`，Rust 使用 `lapin`（feature `rabbitmq`，默认开启或显式说明）。核心消息处理逻辑必须可脱离 broker 单测。
@@ -274,8 +297,8 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
 
 | 方法 | 路径 | 行为 |
 | --- | --- | --- |
-| GET | `login_path` | 调 `start_login`；query 可带 `redirect_after`；`302` 到 authorize URL，`Cache-Control: no-store` |
-| GET/POST | `callback_path` | 合并 query 与 POST `application/x-www-form-urlencoded` 表单参数后调 `handle_callback`；成功 `302` 到 `redirect_after` 并 `Set-Cookie` 会话 Cookie（`Path=/; Max-Age=<session_ttl_seconds>; HttpOnly; SameSite=Lax`，按 `cookie_secure` 加 `; Secure`）；失败 `400` JSON 错误（`ServerError` 返回 500） |
+| GET | `login_path` | 调 `start_login`；query 可带 `redirect_after`；`302` 到 authorize URL，`Set-Cookie` 浏览器登录状态 Cookie（`<login_state_cookie_name>=<state>; Path=/; Max-Age=<pending_login_ttl_seconds>; HttpOnly; SameSite=Lax`），`Cache-Control: no-store` |
+| GET/POST | `callback_path` | 合并 query 与 POST `application/x-www-form-urlencoded` 表单参数，并从 `Cookie` 头读取 `login_state_cookie_name`，携带状态 Cookie 原始值调 `handle_callback`；成功 `302` 到 `redirect_after` 并 `Set-Cookie` 会话 Cookie（`Path=/; Max-Age=<session_ttl_seconds>; HttpOnly; SameSite=Lax`，按 `cookie_secure` 加 `; Secure`），同时追加清除状态 Cookie（`<login_state_cookie_name>=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`）；失败 `400` JSON 错误（`ServerError` 返回 500） |
 | POST | `logout_notification_path` | 调 `handle_logout_notification` |
 | GET/POST | `logout_path` | 调本地退出：清除 Cookie（`Max-Age=0`）并 `302` 到 BrainID `/connect/logout` 地址 |
 | GET/POST | `session_check_path` | 调 `handle_session_check`；返回 200/401 JSON |
@@ -290,6 +313,7 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
 
 - 错误类型至少区分：`ConfigError`、`InvalidRequest`、`InvalidToken`、`TokenExchangeError`、`ServerError`（可重试的 JWKS/网络失败）、`OpenApiError`、`StorageError`。语言可按习惯封装为枚举/异常层次。
 - 日志/错误信息与响应体中**禁止输出** `client_secret`、access/id/refresh token 原文、Cookie 值。响应错误只给简短 reason。
+  `Session`、`PendingLogin`、`AccessToken` 及配置模型的 `Debug`/`repr`/`toString` 必须脱敏 token/code_verifier/状态哈希（显示 `<redacted>`）。
 - 所有验签拒绝必须 fail closed；网络失败区分 400（token 无效）与 500（JWKS 不可用）。
 - 线程/并发安全：token 缓存、JWKS 缓存、内存 Store 在并发访问下必须安全。
 - 内存实现需做 TTL 过期清理（访问时清理即可，避免无限增长）。
@@ -329,19 +353,21 @@ README 要求：安装/构建、配置项表、核心 API 示例、如何挂载�
 `BrainIDAuth.start_login`、`handle_callback` 按 `config.protocol` 分派。除 OIDC 保持第 2 节行为外，其余协议语义如下（三语言一致）：
 
 ### 10.1 CAS
-- `start_login(redirect_after)`：`service = cas_service_url`（默认 `redirect_uri`）；返回 URL
-  `{auth_base_url}/connect/{app_code}/login?service=<urlencoded service>`（统一登录入口），`state` 为随机串（仅信息性质）。
-- `handle_callback(params)`：要求 `ticket` 非空（否则 `InvalidRequest`）；调
+- `start_login(redirect_after)`：`service = cas_service_url`（默认 `redirect_uri`）；保存绑定浏览器状态 Cookie 的
+  pending（`state` 为随机串，亦为 Cookie 值，`redirect_after="/"`）；返回 URL
+  `{auth_base_url}/connect/{app_code}/login?service=<urlencoded service>`（统一登录入口）与 `state`。
+- `handle_callback(params, login_state_cookie)`：要求 `ticket` 非空（否则 `InvalidRequest`）并消费与
+  `login_state_cookie` 哈希匹配的 pending（缺失/不匹配/过期 -> `InvalidRequest`）；调
   `GET {auth_internal_base_url}/connect/{app_code}/cas/p3/serviceValidate?service=<urlencoded service>&ticket=<urlencoded ticket>`，
   头 `Accept: application/xml`。网络/非 2xx -> `ServerError`；XML 解析失败或 `cas:authenticationFailure` -> `InvalidToken`。
 - 解析 `cas:serviceResponse/cas:authenticationSuccess`：`cas:user` 文本为 CAS 用户名；`cas:attributes` 下各子元素 localName -> 文本（`userId`、`username`、`email`、`phone`、`displayName`、`nickName`）；构造 claims：
   `sub` = `attributes.userId`（去空白非空）否则 CAS 用户名；`username`/`preferred_username` = `attributes.username` 否则 CAS 用户名；`name` = `displayName`；`email`、`phone`；`cas_user` = CAS 用户名；其余 attributes 平铺键值。无 `sid`。
 - 若按上述规则计算出的 `sub` 为空（`cas:user` 缺失或空白且 `attributes.userId` 缺失或空白）-> `InvalidToken`；`cas:user` 缺失时 `cas_user` 与回退用户名为 `""`。
-- 建立本地会话：`subject = claims["sub"]`，`sid=None`，`id_token=""`，`access_token=""`，`claims=claims`，`redirect_after="/"`。
+- 建立本地会话：`subject = claims["sub"]`，`sid=None`，`id_token=""`，`access_token=""`，`claims=claims`，`redirect_after=pending.redirect_after`（默认 `/`）。
 
 ### 10.2 SAML 2.0
 - `start_login(redirect_after)`：
-  - 生成请求 ID `_<uuid>` 与随机 `state`；保存 pending `{state, request_id, redirect_after, created_at}`（一次性消费，TTL `pending_login_ttl_seconds`）。
+  - 生成请求 ID `_<uuid>` 与随机 `state`；保存 pending `{state, request_id, redirect_after, created_at, state_cookie_hash=SHA256_hex(state)}`（一次性消费，TTL `pending_login_ttl_seconds`），状态 Cookie 值为 `state`。
   - 构造 AuthnRequest XML（命名空间 `urn:oasis:names:tc:SAML:2.0:protocol` / `...:assertion`）：
     `ID`、`Version="2.0"`、`IssueInstant`（UTC `yyyy-MM-ddTHH:mm:ssZ`）、`Destination = saml_idp_sso_url`、
     `ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect"`、`AssertionConsumerServiceURL = saml_acs_url`；
@@ -362,22 +388,25 @@ README 要求：安装/构建、配置项表、核心 API 示例、如何挂载�
     - Response/Assertion Issuer 等于 `saml_idp_entity_id`（默认 `{auth_base_url}/connect/{app_code}/saml`）；Response `Destination` 若存在等于 `saml_acs_url`；
     - Conditions 必须存在：`NotOnOrAfter` 存在且 `now - skew < NotOnOrAfter`，`NotBefore` 若存在则 `now + skew >= NotBefore`；`AudienceRestriction/Audience` 包含 `saml_sp_entity_id`；
     - Subject NameID 非空；`SubjectConfirmationData` 若存在：`Recipient` 等于 `saml_acs_url`，`NotOnOrAfter` 若存在未过期；
-    - `InResponseTo` 取自 Response 根属性或 `SubjectConfirmationData/@InResponseTo` 的非空值（多处非空值必须一致，不一致 -> `InvalidToken`）：若存在，必须匹配 pending `request_id` 并消费该 pending，`RelayState` 非空时须等于 pending `state`；无匹配 pending -> `InvalidToken`。两处均无（非空）`InResponseTo`（IdP-initiated）：允许；若 `RelayState` 匹配 pending `state` 则消费并取其 `redirect_after`，否则 `redirect_after="/"`。
+    - `InResponseTo` 取自 Response 根属性或 `SubjectConfirmationData/@InResponseTo` 的非空值（多处非空值必须一致，不一致 -> `InvalidToken`）：若存在，必须匹配 pending `request_id` 并消费该 pending，`RelayState` 非空时须等于 pending `state`，且必须校验 `login_state_cookie` 与 pending `state_cookie_hash` 匹配（缺失/不匹配 -> `InvalidRequest`）；无匹配 pending -> `InvalidToken`。两处均无（非空）`InResponseTo`（IdP-initiated）：仅当 `saml_allow_unsolicited=true` 才允许；若 `RelayState` 匹配 pending `state` 则校验状态 Cookie 并消费、取其 `redirect_after`，否则（opt-in 下）`redirect_after="/"`；未开启 opt-in 的 IdP-initiated 响应（无匹配 pending）-> `InvalidToken`。
+    - 重放保护通过可配置的吊销存储（`RevocationStore` / `LogoutStore.mark_jti_seen`）记录 `saml:response:<Response ID>`（无 ID 时 `saml:response:sha256:<hex digest>`）与 `saml:assertion:<Assertion ID>`，TTL `revocation_ttl_seconds`；重复 -> `InvalidToken`。
     - AttributeStatement 解析 `Attribute/@Name` -> 首个 `AttributeValue` 文本，存入 claims；`sub = attributes.userId`（去空白非空）否则 `attributes.username` 否则 NameID；`username/preferred_username = attributes.username` 否则 NameID；`name = displayName`、`email`、`phone`；`name_id` = NameID；`sid` = AuthnStatement `SessionIndex`（非空）。
   - 会话：`subject = claims["sub"]`，`sid = claims.get("sid")`（BrainID 的 SessionIndex 即 `hash_session_id(auth session)`），`id_token=""`，`access_token=""`，`claims=claims`，`redirect_after` 取自 pending（默认 `/`）。
 
 ### 10.3 JWT
 - `jwt_public_key` 必须非空（PEM 公钥、PEM 证书或 RSA JWK JSON），否则构造配置时报 `ConfigError`。
-- `start_login(redirect_after)`：URL `{auth_base_url}/connect/{app_code}/login`；若传入合法安全相对 `redirect_after`，附加 `?target_url=<urlencoded>`。`state` 为随机串（信息性质）。
-- `handle_callback(params)`：从 query 或 POST 表单取 `id_token`（非空，否则 `InvalidRequest`）；用 `jwt_public_key` 做 RS256 验签（header `alg=RS256`）；claims 校验：
+- `start_login(redirect_after)`：URL `{auth_base_url}/connect/{app_code}/login?nonce=<urlencoded nonce>`；若传入合法安全相对 `redirect_after`，再附加 `&target_url=<urlencoded>`。保存绑定浏览器状态 Cookie 的 pending `{state, nonce, redirect_after, state_cookie_hash=SHA256_hex(state)}`，`state` 为随机串（同时为 Cookie 值）。
+- `handle_callback(params, login_state_cookie)`：从 query 或 POST 表单取 `id_token`（非空，否则 `InvalidRequest`）；用 `jwt_public_key` 做 RS256 验签（header `alg=RS256`）；claims 校验：
   - `iss`（去尾 `/`）= `{auth_base_url}/connect/{app_code}/jwt/sso`；
   - `aud`（字符串或数组）包含 `app_code`；
-  - `sub` 非空；`exp` 必填且 `now - skew < exp`；`iat` 若存在须 `<= now + skew`。
-- 本地会话：`subject = claims["sub"]`，`sid = claims.get("sid")`（BrainID JWT token 通常无 sid，允许缺失），`id_token=token`，`access_token=""`，`claims=claims`，`redirect_after` = 安全化后的 `params["target_url"]`，否则 `/`。
+  - `sub` 非空；`exp` 必填且 `now - skew < exp`；`iat` 若存在须 `<= now + skew`；
+  - `jti` 必须存在且为非空字符串；通过可配置吊销存储 `mark_jti_seen(jti, revocation_ttl_seconds)` 去重，重复使用 -> `InvalidToken`（重放 id_token 被拒）。
+- 浏览器绑定：使用 `login_state_cookie` 哈希消费匹配 pending；有 pending 时要求 `id_token` 的 `nonce` claim 与 pending `nonce` 一致（缺失/不匹配 -> `InvalidToken`），`redirect_after` 优先取安全化后的 `params["target_url"]`，否则 pending `redirect_after`（默认 `/`）。无匹配 pending 的回调（门户/IdP 发起）默认拒绝（`InvalidRequest`），仅当 `jwt_allow_unsolicited=true` 时允许且此时 `id_token` 不得携带 `nonce` claim（否则 `InvalidToken`）。
+- 本地会话：`subject = claims["sub"]`，`sid = claims.get("sid")`（存为会话 sid，允许缺失），`id_token=token`，`access_token=""`，`claims=claims`。
 
 ### 10.4 Form（表单协议）
-- `start_login(redirect_after)`：URL `{auth_base_url}/connect/{app_code}/login`（BrainID 将按 Form 配置自动提交表单到应用的 `login_url`，通常指向 SDK `callback_path`）；`state` 为随机串。
-- `handle_callback(params)`：要求 `form_username_field != form_password_field` 且 `params[form_username_field]` 去空白非空（否则 `InvalidRequest`）；`subject_value = params[form_subject_field]`（`form_subject_field` 配置非空、不等于 `form_password_field` 且对应值去空白非空）否则用户名；构造 claims：复制所有表单参数但**删除 `form_password_field` 键**，并写入 `sub=subject_value`、`username=用户名`；建立会话：`subject=subject_value`、`sid=None`、`id_token=""`、`access_token=""`、`claims`、`redirect_after="/"`。严禁将密码写入会话、claims、日志或错误消息。
+- `start_login(redirect_after)`：URL `{auth_base_url}/connect/{app_code}/login`（BrainID 将按 Form 配置自动提交表单到应用的 `login_url`，通常指向 SDK `callback_path`）；保存绑定浏览器状态 Cookie 的 pending（`state` 为随机串且为 Cookie 值）。
+- `handle_callback(params, login_state_cookie)`：消费与状态 Cookie 哈希匹配的 pending（缺失/不匹配/过期 -> `InvalidRequest`）；要求 `form_username_field != form_password_field` 且 `params[form_username_field]` 去空白非空（否则 `InvalidRequest`）；`subject_value = params[form_subject_field]`（`form_subject_field` 配置非空、不等于 `form_password_field` 且对应值去空白非空）否则用户名；构造 claims：复制所有表单参数但**删除 `form_password_field` 键**，并写入 `sub=subject_value`、`username=用户名`；建立会话：`subject=subject_value`、`sid=None`、`id_token=""`、`access_token=""`、`claims`、`redirect_after=pending.redirect_after`（默认 `/`）。严禁将密码写入会话、claims、日志或错误消息。
 - 说明：Form 协议本身不向应用传递 BrainID 用户 ID，若需要按 `sub` 匹配统一退出通知，可在 `form_subject_field` 指向应用收到的用户标识字段（或依赖本地 `/logout` 与浏览器统一登出）。
 
 ### 10.5 本地退出与非 OIDC 协议
@@ -385,7 +414,9 @@ README 要求：安装/构建、配置项表、核心 API 示例、如何挂载�
   - OIDC 且 session 有 `id_token`：按第 3.3 节拼接 `id_token_hint` 等参数；
   - 其他情况（非 OIDC 或没有 id_token）：直接 302 到 `{auth_base_url}/connect/logout`。
 - `logout_redirect_url(None)` 返回 `{auth_base_url}/connect/logout`。
-- 统一退出通知/会话检查/RabbitMQ/Open API 逻辑对五种协议通用；通知按 `sid`（SAML SessionIndex / OIDC sid）或 `sub`（userId）删除对应本地会话，并写入吊销表。
+- 统一退出通知/会话检查/RabbitMQ/Open API 逻辑对五种协议通用；通知按 `sid`（SAML SessionIndex / OIDC sid / JWT id_token sid）删除对应本地会话；`sid` 缺失或未命中任何本地会话时回退按 `sub` 删除，并匹配会话 subject 与 claims 别名（`sub`/`userId`/`username`），同时写入相应吊销表。
+- 所有协议的 `start_login` 都生成浏览器绑定的 pending 与状态 Cookie；所有协议的回调（OIDC/SAML/CAS/JWT/Form）都必须校验状态 Cookie 与 pending 的绑定，跨浏览器回调被拒。IdP-initiated SAML（`saml_allow_unsolicited`）与未匹配 pending 的 JWT（`jwt_allow_unsolicited`）必须显式配置 opt-in。
+- XML 解析（SAML Response/Assertion/元数据、CAS 响应与解密后断言）统一拒绝 DOCTYPE/DTD 与实体声明，限制节点数（≤20,000）与嵌套深度（≤64）。
 
 ## 11. 目录结构规范（禁止平铺）
 
@@ -418,3 +449,4 @@ Rust 必须按模块目录组织：`src/config.rs`、`src/error.rs`、`src/model
 4. **JWT**：`jwt_public_key` 必填校验；start_login target_url；回调 GET query 与 POST 表单均可验签成功；拒绝错误 iss/aud/exp/签名/alg；建会话 sid 缺省；退出通知按 sub 删除。
 5. **Form**：start_login URL；POST 表单（含自定义字段名/`form_subject_field`）建会话；密码字段不进入 claims/session；缺用户名字段报 400；session_check 与退出流程。
 6. **统一登出/路由**：callback 路由支持 GET 与 POST 表单（各协议）；logout 对非 OIDC 302 到 `/connect/logout`；L1 挑战、L2 session_check、RabbitMQ、OpenAPI 原测试保持通过。
+7. **加固项**：SAML/CAS/解密断言拒绝 DOCTYPE/DTD、实体、超深/超宽 XML；`sid` 缺失或未命中回退 `sub`（含 `userId`/`username` 别名）删除 CAS/Form/JWT 会话；伪造 RabbitMQ `jwksUri`（`data:`/`file:`/相对/非回环 http）被拒且显式 `logout_jwks_uri` 时被忽略；五种协议的跨浏览器回调因状态 Cookie 缺失/不匹配被拒，IdP-initiated SAML/JWT 需显式 opt-in；JWT `nonce` 校验与 `jti` 重放拒绝；模型输出脱敏；Rust SDK SAML 重放走可配置 `LogoutStore`。

@@ -7,6 +7,7 @@ import time
 from typing import Dict, Optional, Set, Tuple
 
 from ..models import PendingLogin, Session
+from ..models.models import session_subject_aliases
 from .base import PendingLoginStore, RevocationStore, SessionStore
 
 
@@ -30,6 +31,18 @@ class MemoryPendingLoginStore(PendingLoginStore):
         with self._lock:
             self._purge(current)
             self._items[pending.state] = (pending, expires_at)
+
+    def peek(self, state: str, now: Optional[float] = None) -> Optional[PendingLogin]:
+        current = _resolve_now(now)
+        with self._lock:
+            self._purge(current)
+            entry = self._items.get(state)
+            if entry is None:
+                return None
+            pending, expires_at = entry
+            if current >= expires_at:
+                return None
+            return pending
 
     def consume(self, state: str, now: Optional[float] = None) -> Optional[PendingLogin]:
         current = _resolve_now(now)
@@ -66,6 +79,29 @@ class MemoryPendingLoginStore(PendingLoginStore):
                 return None
             return pending
 
+    def consume_by_state_cookie_hash(
+        self, cookie_hash: str, now: Optional[float] = None
+    ) -> Optional[PendingLogin]:
+        if not cookie_hash:
+            return None
+        current = _resolve_now(now)
+        with self._lock:
+            self._purge(current)
+            match_state = None
+            for state, (pending, _expires_at) in self._items.items():
+                if pending.expected_state_cookie_hash() == cookie_hash:
+                    match_state = state
+                    break
+            if match_state is None:
+                return None
+            entry = self._items.pop(match_state, None)
+            if entry is None:
+                return None
+            pending, expires_at = entry
+            if current >= expires_at:
+                return None
+            return pending
+
 
 class MemorySessionStore(SessionStore):
     def __init__(self) -> None:
@@ -81,12 +117,12 @@ class MemorySessionStore(SessionStore):
                 ids.discard(session.session_id)
                 if not ids:
                     self._sid_index.pop(session.sid, None)
-        if session.subject:
-            ids = self._subject_index.get(session.subject)
+        for key in session_subject_aliases(session):
+            ids = self._subject_index.get(key)
             if ids is not None:
                 ids.discard(session.session_id)
                 if not ids:
-                    self._subject_index.pop(session.subject, None)
+                    self._subject_index.pop(key, None)
 
     def _purge(self, now: float) -> None:
         expired = [
@@ -109,8 +145,8 @@ class MemorySessionStore(SessionStore):
             self._sessions[session.session_id] = session
             if session.sid:
                 self._sid_index.setdefault(session.sid, set()).add(session.session_id)
-            if session.subject:
-                self._subject_index.setdefault(session.subject, set()).add(session.session_id)
+            for key in session_subject_aliases(session):
+                self._subject_index.setdefault(key, set()).add(session.session_id)
 
     def get(self, session_id: str, now: Optional[float] = None) -> Optional[Session]:
         current = _resolve_now(now)

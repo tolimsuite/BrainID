@@ -58,6 +58,10 @@ class LoginFlowTest {
         }
     }
 
+    private static AuthResult callback(Auth auth, Map<String, String> params) {
+        return auth.handleCallback(params, params.get("state"));
+    }
+
     private static Map<String, String> queryParams(String url) {
         return UrlCodec.parseForm(URI.create(url).getRawQuery());
     }
@@ -139,7 +143,7 @@ class LoginFlowTest {
             clock.advanceSeconds(601);
             assertNull(auth.getPendingLoginStore().consume(expired.getState()));
             InvalidRequest ex = assertThrows(InvalidRequest.class,
-                    () -> auth.handleCallback(Map.of("code", "c", "state", expired.getState())));
+                    () -> callback(auth, Map.of("code", "c", "state", expired.getState())));
             assertTrue(ex.getMessage().contains("state"));
         }
     }
@@ -183,7 +187,7 @@ class LoginFlowTest {
             LoginStartResult start = auth.startLogin("/dashboard?tab=1");
             PendingLogin pending = pendingStore.last;
             pendingRef.set(pending);
-            AuthResult result = auth.handleCallback(Map.of("code", "auth-code-1", "state", start.getState()));
+            AuthResult result = callback(auth, Map.of("code", "auth-code-1", "state", start.getState()));
             Session session = result.getSession();
             assertEquals("/dashboard?tab=1", result.getRedirectAfter());
             assertTrue(session.getSessionId().matches(
@@ -215,7 +219,7 @@ class LoginFlowTest {
 
             // Second use of the same state must fail without calling token endpoint again.
             InvalidRequest reuse = assertThrows(InvalidRequest.class,
-                    () -> auth.handleCallback(Map.of("code", "auth-code-1", "state", start.getState())));
+                    () -> callback(auth, Map.of("code", "auth-code-1", "state", start.getState())));
             assertTrue(reuse.getMessage().contains("state"));
             assertEquals(1, server.requestsTo("/connect/demo-app/token").size());
         }
@@ -244,7 +248,7 @@ class LoginFlowTest {
                 return MockResponse.json(200, response);
             });
             LoginStartResult start = auth.startLogin();
-            AuthResult result = auth.handleCallback(Map.of("code", "c", "state", start.getState()));
+            AuthResult result = callback(auth, Map.of("code", "c", "state", start.getState()));
             assertEquals("", result.getSession().getAccessToken());
             assertNull(result.getSession().getRefreshToken());
             assertEquals("/", result.getRedirectAfter());
@@ -258,19 +262,19 @@ class LoginFlowTest {
             Config config = TestSupport.configBuilder(server).build();
             Auth auth = TestSupport.auth(config, clock);
             InvalidRequest error = assertThrows(InvalidRequest.class,
-                    () -> auth.handleCallback(Map.of("error", "access_denied",
+                    () -> callback(auth, Map.of("error", "access_denied",
                             "error_description", "user cancelled", "state", "x")));
             assertTrue(error.getMessage().contains("access_denied"));
-            assertThrows(InvalidRequest.class, () -> auth.handleCallback(Map.of("state", "x")));
-            assertThrows(InvalidRequest.class, () -> auth.handleCallback(Map.of("code", "c")));
+            assertThrows(InvalidRequest.class, () -> callback(auth, Map.of("state", "x")));
+            assertThrows(InvalidRequest.class, () -> callback(auth, Map.of("code", "c")));
             assertThrows(InvalidRequest.class,
-                    () -> auth.handleCallback(Map.of("code", "c", "state", "unknown")));
+                    () -> callback(auth, Map.of("code", "c", "state", "unknown")));
 
             server.route("/connect/demo-app/token", request -> MockResponse.json(400,
                     Map.of("error", "invalid_grant", "error_description", "authorization code expired")));
             LoginStartResult start = auth.startLogin();
             TokenExchangeError tokenError = assertThrows(TokenExchangeError.class,
-                    () -> auth.handleCallback(Map.of("code", "secret-auth-code", "state", start.getState())));
+                    () -> callback(auth, Map.of("code", "secret-auth-code", "state", start.getState())));
             assertEquals(400, tokenError.getHttpStatus());
             assertEquals("invalid_grant", tokenError.getError());
             assertEquals("authorization code expired", tokenError.getErrorDescription());
@@ -281,17 +285,17 @@ class LoginFlowTest {
 
             // State was consumed even though exchange failed.
             assertThrows(InvalidRequest.class,
-                    () -> auth.handleCallback(Map.of("code", "c", "state", start.getState())));
+                    () -> callback(auth, Map.of("code", "c", "state", start.getState())));
 
             server.route("/connect/demo-app/token", request -> MockResponse.json(200, Map.of("access_token", "x")));
             LoginStartResult start2 = auth.startLogin();
             assertThrows(TokenExchangeError.class,
-                    () -> auth.handleCallback(Map.of("code", "c", "state", start2.getState())));
+                    () -> callback(auth, Map.of("code", "c", "state", start2.getState())));
 
             server.route("/connect/demo-app/token", request -> MockResponse.text(200, "not json", "text/plain"));
             LoginStartResult start3 = auth.startLogin();
             assertThrows(TokenExchangeError.class,
-                    () -> auth.handleCallback(Map.of("code", "c", "state", start3.getState())));
+                    () -> callback(auth, Map.of("code", "c", "state", start3.getState())));
         }
     }
 
@@ -347,7 +351,7 @@ class LoginFlowTest {
                 });
                 LoginStartResult start = auth.startLogin();
                 assertThrows(InvalidToken.class,
-                        () -> auth.handleCallback(Map.of("code", "c", "state", start.getState())),
+                        () -> callback(auth, Map.of("code", "c", "state", start.getState())),
                         tokenCase.name);
             }
         }

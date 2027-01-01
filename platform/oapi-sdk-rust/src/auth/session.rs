@@ -34,9 +34,11 @@ impl BrainIDAuth {
                 return Ok(None);
             }
         }
-        if !session.subject.is_empty() && self.logout_store.revoked_subject(&session.subject).await? {
-            let _ = self.session_store.delete_session(session_id).await;
-            return Ok(None);
+        for alias in crate::model::subject_aliases(&session) {
+            if self.logout_store.revoked_subject(&alias).await? {
+                let _ = self.session_store.delete_session(session_id).await;
+                return Ok(None);
+            }
         }
         if self.config.introspection_enabled {
             let active = match self.introspect_token(&session.access_token).await {

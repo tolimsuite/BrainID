@@ -1,8 +1,13 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 /// Local session established after a successful login callback.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+///
+/// Token material (`id_token`, `access_token`, `refresh_token`) is never printed
+/// by the `Debug` implementation.
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct Session {
     pub session_id: String,
     pub subject: String,
@@ -16,8 +21,28 @@ pub struct Session {
     pub expires_at: u64,
 }
 
+impl fmt::Debug for Session {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Session")
+            .field("session_id", &self.session_id)
+            .field("subject", &self.subject)
+            .field("sid", &self.sid)
+            .field("id_token", &"<redacted>")
+            .field("access_token", &"<redacted>")
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| "<redacted>"),
+            )
+            .field("claims", &self.claims)
+            .field("created_at", &self.created_at)
+            .field("last_accessed_at", &self.last_accessed_at)
+            .field("expires_at", &self.expires_at)
+            .finish()
+    }
+}
+
 /// Pending login state saved between `start_login` and `handle_callback`.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PendingLogin {
     pub state: String,
     pub nonce: String,
@@ -27,6 +52,36 @@ pub struct PendingLogin {
     /// SAML AuthnRequest ID (empty for non-SAML protocols).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub request_id: String,
+    /// SHA-256 hex hash of the browser-bound login state cookie value.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub state_cookie_hash: String,
+}
+
+impl PendingLogin {
+    /// Hash of the browser state cookie this pending login is bound to.
+    /// Pending logins created by `start_login` always store the hash explicitly;
+    /// manually seeded records fall back to the hash of their state value.
+    pub(crate) fn expected_state_cookie_hash(&self) -> String {
+        if self.state_cookie_hash.is_empty() {
+            crate::crypto::sha256_hex(&self.state)
+        } else {
+            self.state_cookie_hash.clone()
+        }
+    }
+}
+
+impl fmt::Debug for PendingLogin {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PendingLogin")
+            .field("state", &self.state)
+            .field("nonce", &self.nonce)
+            .field("code_verifier", &"<redacted>")
+            .field("redirect_after", &self.redirect_after)
+            .field("created_at", &self.created_at)
+            .field("request_id", &self.request_id)
+            .field("state_cookie_hash", &"<redacted>")
+            .finish()
+    }
 }
 
 /// Result of `start_login`.
@@ -104,4 +159,22 @@ fn claim_subject(claims: &Map<String, Value>) -> String {
         }
     }
     String::new()
+}
+
+/// Subjects a logout token `sub` may match for this session: the session subject
+/// plus identity aliases from the protocol claims (`sub`, `userId`, `username`).
+pub(crate) fn subject_aliases(session: &Session) -> Vec<String> {
+    let mut keys = Vec::new();
+    if !session.subject.is_empty() {
+        keys.push(session.subject.clone());
+    }
+    for name in ["sub", "userId", "username"] {
+        if let Some(value) = session.claims.get(name).and_then(Value::as_str) {
+            let value = value.trim();
+            if !value.is_empty() && !keys.iter().any(|existing| existing == value) {
+                keys.push(value.to_string());
+            }
+        }
+    }
+    keys
 }

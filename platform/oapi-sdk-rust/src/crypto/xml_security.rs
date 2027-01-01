@@ -3,11 +3,14 @@ use std::ops::Range;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use roxmltree::{Document, Node};
+use roxmltree::{Document, Node, ParsingOptions};
 use sha2::{Digest, Sha256, Sha384, Sha512};
 
 use crate::crypto::constant_time_equals;
 use crate::crypto::keys::{RsaDigest, certificate_public_key, verify_rsa_signature};
+
+pub(crate) const MAX_XML_DEPTH: usize = 64;
+pub(crate) const MAX_XML_NODES: u32 = 20_000;
 
 pub(crate) const DSIG_NS: &str = "http://www.w3.org/2000/09/xmldsig#";
 const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
@@ -27,6 +30,33 @@ pub(crate) enum XmlSignatureError {
     Malformed,
     AlgorithmInvalid,
     SignatureInvalid,
+    TooComplex,
+}
+
+/// Parse untrusted XML with DTD disabled, a node limit and an iterative depth limit.
+pub(crate) fn parse_xml_document(xml: &str) -> Result<Document<'_>, XmlSignatureError> {
+    let options = ParsingOptions {
+        allow_dtd: false,
+        nodes_limit: MAX_XML_NODES,
+        ..Default::default()
+    };
+    let document =
+        Document::parse_with_options(xml, options).map_err(|_| XmlSignatureError::Malformed)?;
+    ensure_xml_depth(&document)?;
+    Ok(document)
+}
+
+fn ensure_xml_depth(document: &Document<'_>) -> Result<(), XmlSignatureError> {
+    let mut stack: Vec<(Node<'_, '_>, usize)> = vec![(document.root(), 0)];
+    while let Some((node, depth)) = stack.pop() {
+        if depth > MAX_XML_DEPTH {
+            return Err(XmlSignatureError::TooComplex);
+        }
+        for child in node.children().filter(|child| child.is_element()) {
+            stack.push((child, depth + 1));
+        }
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,15 +154,19 @@ fn write_canonical(
     skip: Option<&Range<usize>>,
     inclusive_prefixes: &[String],
     with_comments: bool,
+    depth: usize,
     output: &mut String,
-) {
+) -> Result<(), XmlSignatureError> {
+    if depth > MAX_XML_DEPTH {
+        return Err(XmlSignatureError::TooComplex);
+    }
     if let Some(range) = skip {
         if node.range() == *range {
-            return;
+            return Ok(());
         }
     }
     if !node.is_element() {
-        return;
+        return Ok(());
     }
     let source = node.document().input_text();
     let mut rendered = rendered.clone();
@@ -220,8 +254,9 @@ fn write_canonical(
                 skip,
                 inclusive_prefixes,
                 with_comments,
+                depth + 1,
                 output,
-            );
+            )?;
         } else if child.is_text() {
             escape_text(child.text().unwrap_or_default(), output);
         } else if child.is_comment() {
@@ -243,6 +278,7 @@ fn write_canonical(
     output.push_str("</");
     output.push_str(&name);
     output.push('>');
+    Ok(())
 }
 
 fn exclusive_c14n_with_prefixes(
@@ -250,7 +286,7 @@ fn exclusive_c14n_with_prefixes(
     skip: Option<&Range<usize>>,
     inclusive_prefixes: &[String],
     with_comments: bool,
-) -> String {
+) -> Result<String, XmlSignatureError> {
     let mut output = String::new();
     write_canonical(
         node,
@@ -258,9 +294,10 @@ fn exclusive_c14n_with_prefixes(
         skip,
         inclusive_prefixes,
         with_comments,
+        0,
         &mut output,
-    );
-    output
+    )?;
+    Ok(output)
 }
 
 fn direct_child<'a, 'input>(
@@ -315,7 +352,7 @@ pub(crate) fn validate_xml_signature(
     xml: &str,
     certificate_der: &[u8],
 ) -> Result<(), XmlSignatureError> {
-    let document = Document::parse(xml).map_err(|_| XmlSignatureError::Malformed)?;
+    let document = parse_xml_document(xml)?;
     validate_document_signature(&document, None, certificate_der)
 }
 
@@ -326,7 +363,7 @@ pub(crate) fn validate_xml_signature_for_element(
     element_id: &str,
     certificate_der: &[u8],
 ) -> Result<(), XmlSignatureError> {
-    let document = Document::parse(xml).map_err(|_| XmlSignatureError::Malformed)?;
+    let document = parse_xml_document(xml)?;
     validate_document_signature(&document, Some(element_id), certificate_der)
 }
 
@@ -389,7 +426,7 @@ fn validate_signature_node(
         None,
         &signed_info_prefixes,
         signed_info_canonicalization.includes_comments(),
-    );
+    )?;
     let signature_value = direct_child(signature, DSIG_NS, "SignatureValue")
         .and_then(|node| node.text())
         .ok_or(XmlSignatureError::Malformed)?;
@@ -498,7 +535,7 @@ fn validate_signature_node(
         Some(&signature_range),
         &reference_prefixes,
         reference_canonicalization.includes_comments(),
-    );
+    )?;
     let computed = digest_algorithm.digest(canonical_referenced.as_bytes());
     let digest_value = direct_child(reference, DSIG_NS, "DigestValue")
         .and_then(|node| node.text())

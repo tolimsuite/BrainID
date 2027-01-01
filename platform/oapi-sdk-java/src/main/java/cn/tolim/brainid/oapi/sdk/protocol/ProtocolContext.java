@@ -97,6 +97,16 @@ public final class ProtocolContext {
         }
     }
 
+    public PendingLogin consumePendingByStateCookieHash(String cookieHash) {
+        try {
+            return pendingLoginStore.consumeByStateCookieHash(cookieHash);
+        } catch (StorageError e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new StorageError("pending login store failure", e);
+        }
+    }
+
     public Session createAndSaveSession(String subject, String sid, String idToken, String accessToken,
                                         String refreshToken, Map<String, Object> claims) {
         long now = now();

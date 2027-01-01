@@ -17,6 +17,14 @@ public interface PendingLoginStore {
         return null;
     }
 
+    /**
+     * Atomically removes and returns the pending login bound to a browser login state
+     * cookie hash (SHA-256 hex of the cookie value), or null.
+     */
+    default PendingLogin consumeByStateCookieHash(String cookieHash) {
+        return null;
+    }
+
     default void cleanupExpired() {
     }
 }

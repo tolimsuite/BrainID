@@ -86,6 +86,7 @@ async fn axum_oidc_callback_accepts_post_form() {
             Request::builder()
                 .method("POST")
                 .uri(format!("/auth/callback?state={}", start.state))
+                .header(header::COOKIE, format!("brainid_login_state={}", start.state))
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded; charset=UTF-8")
                 .body(Body::from(body))
                 .unwrap(),
@@ -125,12 +126,14 @@ async fn axum_cas_post_callback_and_error_response() {
         200,
         r#"<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas"><cas:authenticationSuccess><cas:user>casuser</cas:user><cas:attributes><cas:userId>u-123</cas:userId><cas:username>alice</cas:username></cas:attributes></cas:authenticationSuccess></cas:serviceResponse>"#,
     );
+    let start = stores.auth.start_login(None).await.unwrap();
     let response = app
         .clone()
         .oneshot(
             Request::builder()
                 .method("POST")
                 .uri("/auth/callback")
+                .header(header::COOKIE, format!("brainid_login_state={}", start.state))
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(Body::from(form_body(&[("ticket", "ST-axum")])))
                 .unwrap(),
@@ -161,12 +164,14 @@ async fn axum_cas_post_callback_and_error_response() {
 
     // CAS server failure surfaces as 500 server_error on the callback route.
     server.state.set_cas_response(500, "down");
+    let start = stores.auth.start_login(None).await.unwrap();
     let response = app
         .clone()
         .oneshot(
             Request::builder()
                 .method("POST")
                 .uri("/auth/callback")
+                .header(header::COOKIE, format!("brainid_login_state={}", start.state))
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(Body::from(form_body(&[("ticket", "ST-fail")])))
                 .unwrap(),
@@ -230,12 +235,21 @@ async fn axum_jwt_post_and_get_callback_and_plain_logout() {
     let stores = build_auth(config);
     let app = router(stores.auth.clone());
     let now = common::now_seconds();
+    let start = stores.auth.start_login(None).await.unwrap();
+    let pending = stores
+        .pending
+        .peek_pending_login(&start.state)
+        .await
+        .unwrap()
+        .unwrap();
     let claims = json!({
         "iss": format!("{}/connect/demo/jwt/sso", server.base_url),
         "aud": "demo",
         "sub": "jwt-axum-user",
         "exp": now + 300,
         "iat": now,
+        "nonce": pending.nonce,
+        "jti": "jti-axum-1",
     });
     let token = sign_fixture_rs256(claims);
 
@@ -246,6 +260,7 @@ async fn axum_jwt_post_and_get_callback_and_plain_logout() {
             Request::builder()
                 .method("POST")
                 .uri("/auth/callback")
+                .header(header::COOKIE, format!("brainid_login_state={}", start.state))
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(Body::from(form_body(&[
                     ("id_token", &token),
@@ -263,12 +278,21 @@ async fn axum_jwt_post_and_get_callback_and_plain_logout() {
     let cookie = form_cookie(response.headers().get(header::SET_COOKIE).unwrap().to_str().unwrap());
 
     // GET query callback.
+    let start2 = stores.auth.start_login(None).await.unwrap();
+    let pending2 = stores
+        .pending
+        .peek_pending_login(&start2.state)
+        .await
+        .unwrap()
+        .unwrap();
     let claims2 = json!({
         "iss": format!("{}/connect/demo/jwt/sso", server.base_url),
         "aud": ["other", "demo"],
         "sub": "jwt-axum-user-2",
         "exp": now + 300,
         "iat": now,
+        "nonce": pending2.nonce,
+        "jti": "jti-axum-2",
     });
     let token2 = sign_fixture_rs256(claims2);
     let query = form_body(&[("id_token", &token2), ("target_url", "/jwt-get")]);
@@ -278,6 +302,7 @@ async fn axum_jwt_post_and_get_callback_and_plain_logout() {
             Request::builder()
                 .method("GET")
                 .uri(format!("/auth/callback?{query}"))
+                .header(header::COOKIE, format!("brainid_login_state={}", start2.state))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -336,12 +361,14 @@ async fn axum_form_post_callback_session_and_validation() {
     let app = router(stores.auth.clone());
 
     // Missing username -> 400 JSON error.
+    let start = stores.auth.start_login(None).await.unwrap();
     let response = app
         .clone()
         .oneshot(
             Request::builder()
                 .method("POST")
                 .uri("/auth/callback")
+                .header(header::COOKIE, format!("brainid_login_state={}", start.state))
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(Body::from(form_body(&[
                     ("password", "secret"),
@@ -356,12 +383,14 @@ async fn axum_form_post_callback_session_and_validation() {
         Some(&json!("invalid_request"))
     );
 
+    let start = stores.auth.start_login(None).await.unwrap();
     let response = app
         .clone()
         .oneshot(
             Request::builder()
                 .method("POST")
                 .uri("/auth/callback")
+                .header(header::COOKIE, format!("brainid_login_state={}", start.state))
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(Body::from(form_body(&[
                     ("username", "form-axum-user"),
@@ -441,6 +470,7 @@ async fn axum_saml_post_callback_with_fixture() {
                 redirect_after: "/saml-axum".to_string(),
                 created_at: FIXED_NOW,
                 request_id: FIXTURE_REQUEST_ID.to_string(),
+                state_cookie_hash: String::new(),
             },
             600,
         )
@@ -456,6 +486,10 @@ async fn axum_saml_post_callback_with_fixture() {
             Request::builder()
                 .method("POST")
                 .uri("/auth/callback")
+                .header(
+                    header::COOKIE,
+                    format!("brainid_login_state={FIXTURE_RELAY_STATE}"),
+                )
                 .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(Body::from(body))
                 .unwrap(),

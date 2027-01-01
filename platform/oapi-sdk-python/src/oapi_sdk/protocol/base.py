@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -9,8 +11,31 @@ from typing import Any, Callable, Dict, Optional
 
 from ..config import BrainIDConfig
 from ..core.jwks import JwksCache
-from ..models import Session
+from ..errors import InvalidRequest
+from ..models import PendingLogin, Session
 from ..store import PendingLoginStore, RevocationStore, SessionStore
+
+
+def state_cookie_hash(state: str) -> str:
+    """SHA-256 hex hash of a browser-bound login state cookie value."""
+    return hashlib.sha256(state.encode("utf-8")).hexdigest()
+
+
+def pending_cookie_hash(cookie_value: Optional[str]) -> Optional[str]:
+    if not isinstance(cookie_value, str):
+        return None
+    value = cookie_value.strip()
+    if not value:
+        return None
+    return state_cookie_hash(value)
+
+
+def verify_pending_state_cookie(pending: PendingLogin, login_state_cookie: Optional[str]) -> None:
+    actual = pending_cookie_hash(login_state_cookie)
+    if actual is None:
+        raise InvalidRequest("missing login state cookie")
+    if not hmac.compare_digest(actual, pending.expected_state_cookie_hash()):
+        raise InvalidRequest("login state cookie mismatch")
 
 
 @dataclass
@@ -43,9 +68,37 @@ class LoginProtocol(ABC):
 
     @abstractmethod
     def handle_callback(
-        self, params: Dict[str, Any], now: Optional[float] = None
+        self,
+        params: Dict[str, Any],
+        now: Optional[float] = None,
+        *,
+        login_state_cookie: Optional[str] = None,
     ) -> Dict[str, Any]:
         raise NotImplementedError
+
+    def _save_pending(
+        self,
+        *,
+        state: str,
+        redirect_after: str,
+        current: float,
+        nonce: str = "",
+        code_verifier: str = "",
+        request_id: Optional[str] = None,
+    ) -> PendingLogin:
+        pending = PendingLogin(
+            state=state,
+            nonce=nonce,
+            code_verifier=code_verifier,
+            redirect_after=redirect_after,
+            created_at=current,
+            request_id=request_id,
+            state_cookie_hash=state_cookie_hash(state),
+        )
+        self.context.pending_login_store.save(
+            pending, self.config.pending_login_ttl_seconds, now=current
+        )
+        return pending
 
     def create_session(
         self,

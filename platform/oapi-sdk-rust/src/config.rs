@@ -59,8 +59,14 @@ pub struct BrainIDConfig {
     pub saml_name_id_format: String,
     #[serde(alias = "samlRequireSignature")]
     pub saml_require_signature: bool,
+    /// Accept SAML responses without `InResponseTo`/pending login (IdP-initiated).
+    #[serde(alias = "samlAllowUnsolicited")]
+    pub saml_allow_unsolicited: bool,
     #[serde(alias = "jwtPublicKey")]
     pub jwt_public_key: String,
+    /// Accept JWT callbacks that do not match a pending login started by this SDK.
+    #[serde(alias = "jwtAllowUnsolicited")]
+    pub jwt_allow_unsolicited: bool,
     #[serde(alias = "formUsernameField")]
     pub form_username_field: String,
     #[serde(alias = "formPasswordField")]
@@ -79,6 +85,9 @@ pub struct BrainIDConfig {
     pub session_check_path: String,
     #[serde(alias = "sessionCookieName")]
     pub session_cookie_name: String,
+    /// Cookie name used for the browser-bound pending login state cookie.
+    #[serde(alias = "loginStateCookieName")]
+    pub login_state_cookie_name: String,
     #[serde(alias = "sessionTtlSeconds")]
     pub session_ttl_seconds: u64,
     #[serde(alias = "pendingLoginTtlSeconds")]
@@ -133,7 +142,9 @@ impl Default for BrainIDConfig {
             saml_sp_encryption_private_key: String::new(),
             saml_name_id_format: DEFAULT_SAML_NAME_ID_FORMAT.to_string(),
             saml_require_signature: true,
+            saml_allow_unsolicited: false,
             jwt_public_key: String::new(),
+            jwt_allow_unsolicited: false,
             form_username_field: "username".to_string(),
             form_password_field: "password".to_string(),
             form_subject_field: String::new(),
@@ -143,6 +154,7 @@ impl Default for BrainIDConfig {
             logout_notification_path: String::new(),
             session_check_path: "/auth/session-check".to_string(),
             session_cookie_name: "brainid_session".to_string(),
+            login_state_cookie_name: "brainid_login_state".to_string(),
             session_ttl_seconds: 18000,
             pending_login_ttl_seconds: 600,
             clock_skew_seconds: 60,
@@ -185,7 +197,9 @@ impl fmt::Debug for BrainIDConfig {
             .field("saml_sp_encryption_private_key", &"<redacted>")
             .field("saml_name_id_format", &self.saml_name_id_format)
             .field("saml_require_signature", &self.saml_require_signature)
+            .field("saml_allow_unsolicited", &self.saml_allow_unsolicited)
             .field("jwt_public_key", &self.jwt_public_key)
+            .field("jwt_allow_unsolicited", &self.jwt_allow_unsolicited)
             .field("form_username_field", &self.form_username_field)
             .field("form_password_field", &self.form_password_field)
             .field("form_subject_field", &self.form_subject_field)
@@ -195,6 +209,7 @@ impl fmt::Debug for BrainIDConfig {
             .field("logout_notification_path", &self.logout_notification_path)
             .field("session_check_path", &self.session_check_path)
             .field("session_cookie_name", &self.session_cookie_name)
+            .field("login_state_cookie_name", &self.login_state_cookie_name)
             .field("session_ttl_seconds", &self.session_ttl_seconds)
             .field("pending_login_ttl_seconds", &self.pending_login_ttl_seconds)
             .field("clock_skew_seconds", &self.clock_skew_seconds)
@@ -270,6 +285,9 @@ impl BrainIDConfig {
         }
         if self.form_password_field.trim().is_empty() {
             self.form_password_field = "password".to_string();
+        }
+        if self.login_state_cookie_name.trim().is_empty() {
+            self.login_state_cookie_name = "brainid_login_state".to_string();
         }
         if self.saml_name_id_format.trim().is_empty() {
             self.saml_name_id_format = DEFAULT_SAML_NAME_ID_FORMAT.to_string();
@@ -572,6 +590,25 @@ impl BrainIDConfig {
 
     pub fn saml_require_signature(&self) -> bool {
         self.saml_require_signature
+    }
+
+    /// Whether unsolicited (IdP-initiated) SAML responses are accepted.
+    pub fn saml_allow_unsolicited(&self) -> bool {
+        self.saml_allow_unsolicited
+    }
+
+    /// Whether JWT callbacks without a matching pending login are accepted.
+    pub fn jwt_allow_unsolicited(&self) -> bool {
+        self.jwt_allow_unsolicited
+    }
+
+    /// Cookie name for the browser-bound pending login state cookie.
+    pub fn login_state_cookie_name(&self) -> String {
+        if self.login_state_cookie_name.trim().is_empty() {
+            "brainid_login_state".to_string()
+        } else {
+            self.login_state_cookie_name.trim().to_string()
+        }
     }
 
     pub fn form_username_field(&self) -> String {

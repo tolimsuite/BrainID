@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 from typing import Any, Optional
 
-from ..errors import InvalidMessage, InvalidToken, ServerError, StorageError
+from ..errors import InvalidMessage, InvalidRequest, InvalidToken, ServerError, StorageError
 from ..models import LogoutMessageResult
 
 
@@ -49,7 +49,7 @@ class RabbitMQLogoutConsumer:
         try:
             self.auth.handle_logout_message(body)
             return "ack"
-        except (InvalidMessage, InvalidToken):
+        except (InvalidMessage, InvalidRequest, InvalidToken):
             return "ack"
         except (ServerError, StorageError):
             return "nack_requeue"

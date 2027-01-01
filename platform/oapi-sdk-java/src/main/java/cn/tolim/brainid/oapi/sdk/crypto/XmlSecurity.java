@@ -43,6 +43,8 @@ public final class XmlSecurity {
     public static final String SHA384_DIGEST_URI = "http://www.w3.org/2001/04/xmldsig-more#sha384";
     public static final String SHA512_DIGEST_URI = "http://www.w3.org/2001/04/xmlenc#sha512";
     private static final String XML_NS = "http://www.w3.org/XML/1998/namespace";
+    public static final int MAX_XML_DEPTH = 64;
+    public static final int MAX_XML_NODES = 20000;
 
     private XmlSecurity() {
     }
@@ -88,9 +90,40 @@ public final class XmlSecurity {
                     throw exception;
                 }
             });
-            return builder.parse(new InputSource(new StringReader(xml)));
+            Document document = builder.parse(new InputSource(new StringReader(xml)));
+            checkXmlLimits(document);
+            return document;
+        } catch (XmlException e) {
+            throw e;
         } catch (Exception e) {
             throw new XmlException("invalid XML", e);
+        }
+    }
+
+    private static void checkXmlLimits(Document document) {
+        Node root = document.getDocumentElement();
+        if (root == null) {
+            throw new XmlException("missing root element");
+        }
+        java.util.ArrayDeque<Object[]> stack = new java.util.ArrayDeque<>();
+        stack.push(new Object[] {root, 1});
+        int count = 0;
+        while (!stack.isEmpty()) {
+            Object[] current = stack.pop();
+            Node node = (Node) current[0];
+            int depth = (Integer) current[1];
+            if (depth > MAX_XML_DEPTH) {
+                throw new XmlException("XML nesting too deep");
+            }
+            count++;
+            if (count > MAX_XML_NODES) {
+                throw new XmlException("XML node limit exceeded");
+            }
+            for (Node child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
+                if (child instanceof Element) {
+                    stack.push(new Object[] {child, depth + 1});
+                }
+            }
         }
     }
 
@@ -257,13 +290,16 @@ public final class XmlSecurity {
                                                List<String> inclusivePrefixes, boolean withComments) {
         StringBuilder output = new StringBuilder();
         Map<String, String> rendered = new TreeMap<>();
-        writeCanonical(element, rendered, skip, inclusivePrefixes, withComments, output);
+        writeCanonical(element, rendered, skip, inclusivePrefixes, withComments, output, 0);
         return output.toString();
     }
 
     private static void writeCanonical(Element element, Map<String, String> parentRendered,
                                        Element skip, List<String> inclusivePrefixes, boolean withComments,
-                                       StringBuilder output) {
+                                       StringBuilder output, int depth) {
+        if (depth > MAX_XML_DEPTH) {
+            throw new XmlException("XML canonicalization nesting too deep");
+        }
         if (skip != null && element == skip) {
             return;
         }
@@ -342,7 +378,7 @@ public final class XmlSecurity {
         output.append('>');
         for (Node node = element.getFirstChild(); node != null; node = node.getNextSibling()) {
             if (node instanceof Element child) {
-                writeCanonical(child, rendered, skip, inclusivePrefixes, withComments, output);
+                writeCanonical(child, rendered, skip, inclusivePrefixes, withComments, output, depth + 1);
             } else if (node.getNodeType() == Node.TEXT_NODE || node.getNodeType() == Node.CDATA_SECTION_NODE) {
                 output.append(escapeText(node.getNodeValue()));
             } else if (node.getNodeType() == Node.COMMENT_NODE) {

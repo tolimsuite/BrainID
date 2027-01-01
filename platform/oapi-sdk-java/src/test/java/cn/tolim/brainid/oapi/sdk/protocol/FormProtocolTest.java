@@ -27,6 +27,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class FormProtocolTest {
+    private static AuthResult callback(Auth auth, Map<String, String> params) {
+        return auth.handleCallback(params, auth.startLogin().getState());
+    }
+
     @Test
     void startLoginUsesUnifiedLoginEndpoint() throws Exception {
         try (TestServer server = new TestServer()) {
@@ -54,7 +58,7 @@ class FormProtocolTest {
             params.put("email", "alice@example.com");
             params.put("department", "sales");
             params.put("remember", "true");
-            AuthResult result = auth.handleCallback(params);
+            AuthResult result = callback(auth, params);
             Session session = result.getSession();
             assertEquals("/", result.getRedirectAfter());
             assertEquals("alice", session.getSubject());
@@ -104,9 +108,11 @@ class FormProtocolTest {
                     .formSubjectField("uid")
                     .build();
             Auth auth = TestSupport.auth(config, clock);
+            String state = auth.startLogin().getState();
             HttpResponse post = auth.handleRoute(Request.builder()
                     .method("POST")
                     .path("/auth/callback")
+                    .headers(Map.of("Cookie", "brainid_login_state=" + state))
                     .contentType("application/x-www-form-urlencoded")
                     .body("user=bob&passcode=TopSecretPass&uid=uid-42&login_type=sso")
                     .build());
@@ -142,7 +148,7 @@ class FormProtocolTest {
                     Map.of("Cookie", "brainid_session=" + sessionId)).getStatus());
 
             // Blank subject field value falls back to username.
-            Session fallback = auth.handleCallback(Map.of("user", "carol", "passcode", "pw",
+            Session fallback = callback(auth, Map.of("user", "carol", "passcode", "pw",
                     "uid", "   ")).getSession();
             assertEquals("carol", fallback.getSubject());
         }
@@ -155,14 +161,16 @@ class FormProtocolTest {
             Config config = TestSupport.configBuilder(server).protocol("form").build();
             Auth auth = TestSupport.auth(config, clock);
             InvalidRequest exception = assertThrows(InvalidRequest.class,
-                    () -> auth.handleCallback(Map.of("password", "DoNotLeakMe", "email", "x@example.com")));
+                    () -> callback(auth, Map.of("password", "DoNotLeakMe", "email", "x@example.com")));
             assertFalse(exception.getMessage().contains("DoNotLeakMe"));
-            assertThrows(InvalidRequest.class, () -> auth.handleCallback(Map.of("username", "  ")));
-            assertThrows(InvalidRequest.class, () -> auth.handleCallback(Map.of()));
+            assertThrows(InvalidRequest.class, () -> callback(auth, Map.of("username", "  ")));
+            assertThrows(InvalidRequest.class, () -> callback(auth, Map.of()));
 
+            String state = auth.startLogin().getState();
             HttpResponse routeError = auth.handleRoute(Request.builder()
                     .method("POST")
                     .path("/auth/callback")
+                    .headers(Map.of("Cookie", "brainid_login_state=" + state))
                     .contentType("application/x-www-form-urlencoded")
                     .body("password=HiddenPass&email=x%40example.com")
                     .build());
@@ -185,12 +193,14 @@ class FormProtocolTest {
                     .build();
             Auth collidingAuth = TestSupport.auth(collidingUsername, clock);
             InvalidRequest collisionError = assertThrows(InvalidRequest.class,
-                    () -> collidingAuth.handleCallback(Map.of("password", "DoNotLeakSecret")));
+                    () -> callback(collidingAuth, Map.of("password", "DoNotLeakSecret")));
             assertFalse(collisionError.getMessage().contains("DoNotLeakSecret"));
 
+            String state = collidingAuth.startLogin().getState();
             HttpResponse routeError = collidingAuth.handleRoute(Request.builder()
                     .method("POST")
                     .path("/auth/callback")
+                    .headers(Map.of("Cookie", "brainid_login_state=" + state))
                     .contentType("application/x-www-form-urlencoded")
                     .body("password=DoNotLeakSecret")
                     .build());
@@ -206,7 +216,7 @@ class FormProtocolTest {
                     .formSubjectField("password")
                     .build();
             Auth subjectAuth = TestSupport.auth(collidingSubject, clock);
-            Session session = subjectAuth.handleCallback(
+            Session session = callback(subjectAuth,
                     Map.of("username", "alice", "password", "HiddenSecret")).getSession();
             assertEquals("alice", session.getSubject());
             assertEquals("alice", session.getClaims().get("sub"));
@@ -227,9 +237,11 @@ class FormProtocolTest {
             Auth auth = TestSupport.auth(config, clock);
             String body = "username=" + UrlCodec.encode("alice smith")
                     + "&password=" + UrlCodec.encode("p@ss word");
+            String state = auth.startLogin().getState();
             HttpResponse response = auth.handleRoute(Request.builder()
                     .method("POST")
                     .path("/auth/callback")
+                    .headers(Map.of("Cookie", "brainid_login_state=" + state))
                     .contentType("application/x-www-form-urlencoded; charset=UTF-8")
                     .body(body)
                     .build());

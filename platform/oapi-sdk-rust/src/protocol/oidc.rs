@@ -4,7 +4,9 @@ use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use serde_json::{Map, Value};
 use url::form_urlencoded;
 
-use crate::auth::{BrainIDAuth, sanitize_redirect_after};
+use crate::auth::{
+    BrainIDAuth, new_pending_login, sanitize_redirect_after, verify_pending_state_cookie,
+};
 use crate::crypto::jwks::verify_jwt_signature_cached;
 use crate::crypto::jwt::parse_jwt;
 use crate::crypto::{constant_time_equals, random_url_token};
@@ -31,14 +33,14 @@ pub(crate) async fn start_login(
     let code_verifier = random_url_token();
     let code_challenge = pkce_s256_challenge(&code_verifier);
     let redirect_after = sanitize_redirect_after(redirect_after);
-    let pending = PendingLogin {
-        state: state.clone(),
-        nonce: nonce.clone(),
+    let pending = new_pending_login(
+        state.clone(),
+        nonce.clone(),
         code_verifier,
         redirect_after,
-        created_at: auth.now(),
-        request_id: String::new(),
-    };
+        auth.now(),
+        String::new(),
+    );
     auth.pending_login_store
         .save_pending_login(pending, auth.config.pending_login_ttl_seconds)
         .await?;
@@ -138,6 +140,7 @@ fn validate_callback_params(
 pub(crate) async fn handle_callback(
     auth: &BrainIDAuth,
     params: &HashMap<String, String>,
+    login_state_cookie: Option<&str>,
 ) -> Result<CallbackResult, BrainIDError> {
     let (code, state) = validate_callback_params(params)?;
     let pending = auth
@@ -145,6 +148,7 @@ pub(crate) async fn handle_callback(
         .consume_pending_login(&state)
         .await?
         .ok_or_else(|| BrainIDError::InvalidRequest("invalid or expired state".to_string()))?;
+    verify_pending_state_cookie(&pending, login_state_cookie)?;
     let tokens = exchange_code(auth, &code, &pending).await?;
     let claims = verify_id_token(auth, &tokens.id_token, &pending.nonce).await?;
     let subject = claims

@@ -93,6 +93,8 @@ class BrainIDASGIMiddleware:
             raw_headers.append(
                 (key.lower().encode("latin-1"), str(value).encode("latin-1"))
             )
+        for cookie in response.cookies:
+            raw_headers.append((b"set-cookie", str(cookie).encode("latin-1")))
         if not has_length:
             raw_headers.append((b"content-length", str(len(response.body)).encode("ascii")))
         await send(

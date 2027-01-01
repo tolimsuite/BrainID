@@ -96,6 +96,17 @@ async fn router_login_redirect_callback_cookie_and_session_check() {
         Some("S256")
     );
     let state = params.get("state").cloned().unwrap();
+    let state_cookie = response
+        .headers()
+        .get(header::SET_COOKIE)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(state_cookie.starts_with("brainid_login_state="));
+    assert!(state_cookie.contains("HttpOnly"));
+    assert!(state_cookie.contains("SameSite=Lax"));
+    assert!(state_cookie.contains("Max-Age=600"));
     let pending = stores
         .pending
         .peek_pending_login(&state)
@@ -116,11 +127,64 @@ async fn router_login_redirect_callback_cookie_and_session_check() {
         "id_token": id_token,
         "access_token": "access-1",
     }));
-    let response = app
+    // Cross-browser callback without the state cookie is rejected.
+    let rejected = app
         .clone()
         .oneshot(get_req(&format!(
             "/auth/callback?code=code%2B1&state={state}"
         )))
+        .await
+        .unwrap();
+    assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
+
+    // A fresh login restores a pending state for the browser-bound callback.
+    let login = app
+        .clone()
+        .oneshot(get_req("/auth/login?redirect_after=%2Fdashboard%3Fa%3D1%26b%3D2"))
+        .await
+        .unwrap();
+    let state_cookie = login
+        .headers()
+        .get(header::SET_COOKIE)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    let location = login
+        .headers()
+        .get(header::LOCATION)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    let authorize_url = Url::parse(&location).unwrap();
+    let params: HashMap<String, String> = authorize_url.query_pairs().into_owned().collect();
+    let state = params.get("state").cloned().unwrap();
+    let pending = stores
+        .pending
+        .peek_pending_login(&state)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(pending.redirect_after, "/dashboard?a=1&b=2");
+    let _ = response_text(login).await;
+
+    let id_token = app_key().sign_rs256(id_token_claims(
+        &server.base_url,
+        &pending.nonce,
+        "user-1",
+        Some("sid-1"),
+    ));
+    server.state.set_token_body(json!({
+        "id_token": id_token,
+        "access_token": "access-1",
+    }));
+    let response = app
+        .clone()
+        .oneshot(get_with_cookie_req(
+            &format!("/auth/callback?code=code%2B1&state={state}"),
+            &state_cookie,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::FOUND);
@@ -265,20 +329,23 @@ async fn router_callback_sets_secure_cookie_when_configured() {
     ));
     server.state.set_token_body(json!({"id_token": id_token}));
     let response = app
-        .oneshot(get_req(&format!(
-            "/auth/callback?code=c&state={}",
-            start.state
-        )))
+        .oneshot(get_with_cookie_req(
+            &format!("/auth/callback?code=c&state={}", start.state),
+            &format!("brainid_login_state={}", start.state),
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::FOUND);
-    let set_cookie = response
+    let cookies: Vec<&str> = response
         .headers()
-        .get(header::SET_COOKIE)
-        .unwrap()
-        .to_str()
-        .unwrap();
-    assert!(set_cookie.ends_with("; Path=/; Max-Age=90; HttpOnly; SameSite=Lax; Secure"));
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|value| value.to_str().unwrap())
+        .collect();
+    assert!(cookies
+        .iter()
+        .any(|cookie| cookie.ends_with("; Path=/; Max-Age=90; HttpOnly; SameSite=Lax; Secure")));
+    assert!(cookies.iter().any(|cookie| cookie.starts_with("brainid_login_state=;")));
 }
 
 #[tokio::test]

@@ -56,6 +56,13 @@ public final class Crypto {
         }
     }
 
+    public static String sha256Hex(String value) {
+        if (value == null) {
+            return "";
+        }
+        return HexFormat.of().formatHex(sha256(value.getBytes(StandardCharsets.UTF_8)));
+    }
+
     public static String hmacSha256Hex(String secret, String message) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

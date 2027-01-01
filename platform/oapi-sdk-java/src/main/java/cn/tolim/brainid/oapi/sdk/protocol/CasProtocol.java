@@ -11,6 +11,7 @@ import cn.tolim.brainid.oapi.sdk.error.InvalidToken;
 import cn.tolim.brainid.oapi.sdk.error.ServerError;
 import cn.tolim.brainid.oapi.sdk.model.AuthResult;
 import cn.tolim.brainid.oapi.sdk.model.LoginStartResult;
+import cn.tolim.brainid.oapi.sdk.model.PendingLogin;
 import cn.tolim.brainid.oapi.sdk.model.Session;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -27,19 +28,35 @@ public class CasProtocol implements Protocol {
     @Override
     public LoginStartResult startLogin(ProtocolContext context, String redirectAfter) {
         Config config = context.getConfig();
+        String state = Crypto.randomToken(32);
+        long now = context.now();
+        context.savePending(new PendingLogin(
+                state, null, null, "/", now, now + config.getPendingLoginTtlSeconds(),
+                null, Crypto.sha256Hex(state)));
         String service = config.getCasServiceUrl();
         String url = config.getUnifiedLoginEndpoint() + "?service=" + UrlCodec.encode(service);
-        return new LoginStartResult(url, Crypto.randomToken(32));
+        return new LoginStartResult(url, state);
     }
 
     @Override
-    public AuthResult handleCallback(ProtocolContext context, Map<String, String> params) {
+    public AuthResult handleCallback(ProtocolContext context, Map<String, String> params,
+                                     String loginStateCookie) {
         Map<String, String> input = params == null ? Map.of() : params;
         String ticket = input.get("ticket");
         if (ticket == null || ticket.trim().isEmpty()) {
             throw new InvalidRequest("missing ticket");
         }
         Config config = context.getConfig();
+        String cookieHash = ProtocolSupport.pendingCookieHash(loginStateCookie);
+        if (cookieHash == null) {
+            throw new InvalidRequest("missing login state cookie");
+        }
+        PendingLogin pending = context.consumePendingByStateCookieHash(cookieHash);
+        if (pending == null || pending.getExpiresAt() <= context.now()) {
+            throw new InvalidRequest("missing or expired login state");
+        }
+        String redirectAfter = pending.getRedirectAfter() == null || pending.getRedirectAfter().isEmpty()
+                ? "/" : pending.getRedirectAfter();
         String service = config.getCasServiceUrl();
         String url = config.getAuthInternalBaseUrl() + "/connect/" + config.getAppCode()
                 + "/cas/p3/serviceValidate?service=" + UrlCodec.encode(service)
@@ -107,7 +124,7 @@ public class CasProtocol implements Protocol {
             claims.put("phone", attributes.get("phone"));
         }
         Session session = context.createAndSaveSession(subject, null, "", "", null, claims);
-        return new AuthResult(session, "/");
+        return new AuthResult(session, redirectAfter);
     }
 
     private static Element directChildByLocalName(Element parent, String localName) {

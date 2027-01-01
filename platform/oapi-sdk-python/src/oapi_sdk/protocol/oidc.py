@@ -23,8 +23,7 @@ from ..errors import (
     InvalidToken,
     TokenExchangeError,
 )
-from ..models import PendingLogin
-from .base import LoginProtocol, ProtocolContext
+from .base import LoginProtocol, ProtocolContext, verify_pending_state_cookie
 
 
 def _parse_token_error_body(body: bytes) -> Dict[str, str]:
@@ -102,15 +101,12 @@ class OidcProtocol(LoginProtocol):
         code_verifier = generate_code_verifier()
         code_challenge = pkce_challenge(code_verifier)
 
-        pending = PendingLogin(
+        self._save_pending(
             state=state,
             nonce=nonce,
             code_verifier=code_verifier,
             redirect_after=safe_redirect,
-            created_at=current,
-        )
-        self.context.pending_login_store.save(
-            pending, config.pending_login_ttl_seconds, now=current
+            current=current,
         )
 
         params = [
@@ -127,7 +123,11 @@ class OidcProtocol(LoginProtocol):
         return {"url": url, "state": state}
 
     def handle_callback(
-        self, params: Dict[str, Any], now: Optional[float] = None
+        self,
+        params: Dict[str, Any],
+        now: Optional[float] = None,
+        *,
+        login_state_cookie: Optional[str] = None,
     ) -> Dict[str, Any]:
         params_map = parse_query_dict(params)
         error = params_map.get("error")
@@ -149,6 +149,7 @@ class OidcProtocol(LoginProtocol):
         pending = self.context.pending_login_store.consume(state, now=current)
         if pending is None:
             raise InvalidRequest("invalid or expired state")
+        verify_pending_state_cookie(pending, login_state_cookie)
 
         token_data = self._exchange_code(code, pending.code_verifier)
 

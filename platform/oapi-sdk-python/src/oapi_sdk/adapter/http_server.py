@@ -102,6 +102,8 @@ class BrainIDHTTPRequestHandler(BaseHTTPRequestHandler):
             if key.lower() == "content-length":
                 has_length = True
             self.send_header(key, str(value))
+        for cookie in response.cookies:
+            self.send_header("Set-Cookie", str(cookie))
         if not has_length:
             self.send_header("Content-Length", str(len(response.body)))
         self.end_headers()

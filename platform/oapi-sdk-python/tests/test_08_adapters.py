@@ -92,10 +92,13 @@ class AdapterTestBase(unittest.TestCase):
         )
         self.assertEqual(login.status, 302)
         state = support.parse_query_values(login.header("Location"))["state"]
+        state_cookie = login.header("Set-Cookie").split(";", 1)[0]
+        self.assertTrue(state_cookie.startswith("brainid_login_state="))
         callback = call_wsgi(
             middleware,
             path="/auth/callback",
             query=f"code=code-1&state={state}",
+            headers={"Cookie": state_cookie},
         )
         self.assertEqual(callback.status, 302)
         return callback
@@ -197,11 +200,15 @@ class WsgiAdapterTests(AdapterTestBase):
             path="/auth/login",
             query="redirect_after=%2Fdashboard%3Fx%3D1",
         )
-        state = support.parse_query_values(login.header("Location"))["state"]
+        params = support.parse_query_values(login.header("Location"))
+        state = params["state"]
+        state_cookie = login.header("Set-Cookie").split(";", 1)[0]
+        self.assertTrue(state_cookie.startswith("brainid_login_state="))
         response = call_wsgi(
             self.middleware,
             path="/auth/callback",
             query=f"code=code-1&state={state}",
+            headers={"Cookie": state_cookie},
         )
         self.assertEqual(response.status, 302)
         self.assertEqual(response.header("Location"), "/dashboard?x=1")
@@ -504,10 +511,13 @@ class AsgiAdapterTests(AdapterTestBase):
             query="redirect_after=%2Fasgi%2Fhome",
         )
         state = support.parse_query_values(login.header("Location"))["state"]
+        state_cookie = login.header("Set-Cookie").split(";", 1)[0]
+        self.assertTrue(state_cookie.startswith("brainid_login_state="))
         _scope2, callback = asgi_request(
             self.middleware,
             path="/auth/callback",
             query=f"code=code-1&state={state}",
+            headers={"Cookie": state_cookie},
         )
         self.assertEqual(callback.status, 302)
         self.assertEqual(callback.header("Location"), "/asgi/home")
@@ -675,9 +685,12 @@ class HttpServerAdapterTests(AdapterTestBase):
         self.assertEqual(login.status, 302)
         self.assertEqual(login.header("Cache-Control"), "no-store")
         state = support.parse_query_values(login.header("Location"))["state"]
+        state_cookie = login.header("Set-Cookie").split(";", 1)[0]
+        self.assertTrue(state_cookie.startswith("brainid_login_state="))
 
         callback = http_request_without_redirects(
-            base + f"/auth/callback?code=c1&state={state}"
+            base + f"/auth/callback?code=c1&state={state}",
+            headers={"Cookie": state_cookie},
         )
         self.assertEqual(callback.status, 302)
         self.assertEqual(callback.header("Location"), "/dash")

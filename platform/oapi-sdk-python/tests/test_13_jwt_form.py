@@ -39,7 +39,7 @@ def _apply_overrides(claims: dict, overrides: dict) -> dict:
     return claims
 
 
-def make_jwt_claims(now: float = BASE_NOW, **overrides) -> dict:
+def make_jwt_claims(now: float = BASE_NOW, nonce=None, jti="jwt-jti-default", **overrides) -> dict:
     claims = {
         "iss": JWT_ISSUER,
         "aud": JWT_APP_CODE,
@@ -48,7 +48,18 @@ def make_jwt_claims(now: float = BASE_NOW, **overrides) -> dict:
         "exp": now + 300,
         "sid": "jwt-sid-1",
     }
+    if jti is not DROP:
+        claims["jti"] = jti
+    if nonce is not None and nonce is not DROP:
+        claims["nonce"] = nonce
     return _apply_overrides(claims, overrides)
+
+
+def begin_jwt_login(auth, redirect_after=None, now: float = BASE_NOW):
+    start = auth.start_login(redirect_after, now=now)
+    pending = auth.pending_login_store.peek(start["state"], now=now)
+    assert pending is not None
+    return start["state"], pending
 
 
 def sign_jwt(header: dict, claims: dict, key) -> str:
@@ -136,10 +147,19 @@ class JwtProtocolTests(unittest.TestCase):
             make_jwt_config(**overrides), clock=support.FakeClock(BASE_NOW)
         )
 
+    def _token_for(self, auth, *, jti="jti-jwt", redirect_after=None, **overrides):
+        state, pending = begin_jwt_login(auth, redirect_after=redirect_after)
+        token = make_jwt_token(make_jwt_claims(nonce=pending.nonce, jti=jti, **overrides))
+        return state, token
+
     def test_jwt_callback_success_sid_and_redirect(self):
         auth = self.make_auth()
-        token = make_jwt_token()
-        result = auth.handle_callback({"id_token": token, "target_url": "/dashboard"}, now=BASE_NOW)
+        state, token = self._token_for(auth, jti="jti-jwt-1")
+        result = auth.handle_callback(
+            {"id_token": token, "target_url": "/dashboard"},
+            now=BASE_NOW,
+            login_state_cookie=state,
+        )
         session = result["session"]
         self.assertEqual(result["redirect_after"], "/dashboard")
         self.assertEqual(session.subject, "user-jwt")
@@ -162,42 +182,110 @@ class JwtProtocolTests(unittest.TestCase):
 
     def test_jwt_callback_without_sid_and_invalid_target_url(self):
         auth = self.make_auth()
-        token = make_jwt_token(make_jwt_claims(sid=DROP))
+        state, token = self._token_for(auth, jti="jti-jwt-nosid", sid=DROP)
         result = auth.handle_callback(
-            {"id_token": token, "target_url": "https://evil.example.com"}, now=BASE_NOW
+            {"id_token": token, "target_url": "https://evil.example.com"},
+            now=BASE_NOW,
+            login_state_cookie=state,
         )
         self.assertIsNone(result["session"].sid)
         self.assertNotIn("sid", result["session"].claims)
         self.assertEqual(result["redirect_after"], "/")
 
-        result2 = auth.handle_callback({"id_token": token}, now=BASE_NOW)
+        state2, token2 = self._token_for(auth, jti="jti-jwt-nosid-2", sid=DROP)
+        result2 = auth.handle_callback(
+            {"id_token": token2}, now=BASE_NOW, login_state_cookie=state2
+        )
         self.assertEqual(result2["redirect_after"], "/")
 
     def test_jwt_audience_list_and_issuer_trailing_slash(self):
         auth = self.make_auth()
-        token = make_jwt_token(
-            make_jwt_claims(aud=["other", JWT_APP_CODE], iss=JWT_ISSUER + "/")
+        state, token = self._token_for(
+            auth, jti="jti-jwt-aud", aud=["other", JWT_APP_CODE], iss=JWT_ISSUER + "/"
         )
-        result = auth.handle_callback({"id_token": token}, now=BASE_NOW)
+        result = auth.handle_callback(
+            {"id_token": token}, now=BASE_NOW, login_state_cookie=state
+        )
         self.assertEqual(result["session"].subject, "user-jwt")
 
     def test_jwt_public_key_formats_pem_public_key_and_jwk(self):
         # PEM PUBLIC KEY derived from KEY1 JWK, signed by KEY1.
         pem = public_key_pem_from_jwk(KEY1.jwk())
         auth = self.make_auth(jwt_public_key=pem)
-        token = make_jwt_token(key=KEY1)
-        result = auth.handle_callback({"id_token": token}, now=BASE_NOW)
+        state, pending = begin_jwt_login(auth)
+        token = make_jwt_token(make_jwt_claims(nonce=pending.nonce, jti="jti-pem"), key=KEY1)
+        result = auth.handle_callback(
+            {"id_token": token}, now=BASE_NOW, login_state_cookie=state
+        )
         self.assertEqual(result["session"].subject, "user-jwt")
 
         # Certificate PEM already covered; JWK JSON and dict.
-        for key_value in (json.dumps(KEY1.jwk()), KEY1.jwk()):
+        for index, key_value in enumerate((json.dumps(KEY1.jwk()), KEY1.jwk())):
             with self.subTest(key_type=type(key_value).__name__):
                 auth2 = self.make_auth(jwt_public_key=key_value)
-                token2 = make_jwt_token(key=KEY1)
+                state2, pending2 = begin_jwt_login(auth2)
+                token2 = make_jwt_token(
+                    make_jwt_claims(nonce=pending2.nonce, jti=f"jti-jwk-{index}"),
+                    key=KEY1,
+                )
                 self.assertEqual(
-                    auth2.handle_callback({"id_token": token2}, now=BASE_NOW)["session"].subject,
+                    auth2.handle_callback(
+                        {"id_token": token2},
+                        now=BASE_NOW,
+                        login_state_cookie=state2,
+                    )["session"].subject,
                     "user-jwt",
                 )
+
+    def test_jwt_browser_binding_nonce_and_replay(self):
+        auth = self.make_auth()
+        state, pending = begin_jwt_login(auth)
+        token = make_jwt_token(make_jwt_claims(nonce=pending.nonce, jti="jti-bind"))
+
+        # Missing or wrong state cookie is rejected.
+        for cookie in (None, "attacker-state"):
+            with self.subTest(cookie=cookie):
+                fresh_state, fresh_pending = begin_jwt_login(auth)
+                fresh_token = make_jwt_token(
+                    make_jwt_claims(nonce=fresh_pending.nonce, jti=f"jti-bind-{cookie}")
+                )
+                with self.assertRaises(InvalidRequest):
+                    auth.handle_callback(
+                        {"id_token": fresh_token},
+                        now=BASE_NOW,
+                        login_state_cookie=cookie,
+                    )
+
+        # Nonce mismatch is rejected.
+        bad_nonce = make_jwt_token(make_jwt_claims(nonce="wrong-nonce", jti="jti-bind-nonce"))
+        with self.assertRaises(InvalidToken):
+            auth.handle_callback(
+                {"id_token": bad_nonce}, now=BASE_NOW, login_state_cookie=state
+            )
+
+        # A valid callback consumes the pending state; replay is rejected.
+        ok_state, ok_pending = begin_jwt_login(auth)
+        ok_token = make_jwt_token(
+            make_jwt_claims(nonce=ok_pending.nonce, jti="jti-bind-ok")
+        )
+        auth.handle_callback(
+            {"id_token": ok_token}, now=BASE_NOW, login_state_cookie=ok_state
+        )
+        with self.assertRaises(InvalidRequest):
+            auth.handle_callback(
+                {"id_token": ok_token}, now=BASE_NOW, login_state_cookie=ok_state
+            )
+
+        # IdP-initiated id_tokens are rejected unless explicitly opted in.
+        unsolicited = make_jwt_token(make_jwt_claims(jti="jti-unsolicited"))
+        with self.assertRaises(InvalidRequest):
+            auth.handle_callback({"id_token": unsolicited}, now=BASE_NOW)
+
+        opt_in = self.make_auth(jwt_allow_unsolicited=True)
+        session = opt_in.handle_callback({"id_token": unsolicited}, now=BASE_NOW)["session"]
+        self.assertEqual(session.subject, "user-jwt")
+        with self.assertRaises(InvalidToken):
+            opt_in.handle_callback({"id_token": unsolicited}, now=BASE_NOW)
 
     def test_jwt_missing_id_token_raises_invalid_request(self):
         auth = self.make_auth()
@@ -221,6 +309,7 @@ class JwtProtocolTests(unittest.TestCase):
             "exp_string": make_jwt_token(make_jwt_claims(exp="later")),
             "future_iat": make_jwt_token(make_jwt_claims(iat=BASE_NOW + 61)),
             "iat_string": make_jwt_token(make_jwt_claims(iat="now")),
+            "missing_jti": make_jwt_token(make_jwt_claims(jti=DROP)),
             "bad_signature": make_jwt_token(key=KEY2),
             "alg_none": make_jwt_token(header={"alg": "none"}),
             "alg_hs256": make_jwt_token(header={"alg": "HS256"}),
@@ -235,8 +324,10 @@ class JwtProtocolTests(unittest.TestCase):
 
     def test_jwt_iat_within_skew_accepted(self):
         auth = self.make_auth()
-        token = make_jwt_token(make_jwt_claims(iat=BASE_NOW + 60))
-        result = auth.handle_callback({"id_token": token}, now=BASE_NOW)
+        state, token = self._token_for(auth, jti="jti-jwt-skew", iat=BASE_NOW + 60)
+        result = auth.handle_callback(
+            {"id_token": token}, now=BASE_NOW, login_state_cookie=state
+        )
         self.assertEqual(result["session"].subject, "user-jwt")
 
     def test_jwt_logout_notification_and_non_oidc_local_logout(self):
@@ -248,8 +339,10 @@ class JwtProtocolTests(unittest.TestCase):
                 logout_jwks_uri=server.base_url + "/connect/jwks",
             )
             auth = BrainIDAuth(config, clock=support.FakeClock(BASE_NOW))
-            token = make_jwt_token()
-            session = auth.handle_callback({"id_token": token}, now=BASE_NOW)["session"]
+            state, token = self._token_for(auth, jti="jti-jwt-logout-1")
+            session = auth.handle_callback(
+                {"id_token": token}, now=BASE_NOW, login_state_cookie=state
+            )["session"]
             cookie = {"Cookie": f"brainid_session={session.session_id}"}
             self.assertEqual(auth.handle_session_check(cookie, now=BASE_NOW).status, 200)
 
@@ -275,7 +368,10 @@ class JwtProtocolTests(unittest.TestCase):
             )
 
             # Local logout for a non-OIDC protocol returns plain unified logout URL.
-            session2 = auth.handle_callback({"id_token": token}, now=BASE_NOW)["session"]
+            state2, token2 = self._token_for(auth, jti="jti-jwt-logout-2")
+            session2 = auth.handle_callback(
+                {"id_token": token2}, now=BASE_NOW, login_state_cookie=state2
+            )["session"]
             local = auth.handle_local_logout(
                 headers={"Cookie": f"brainid_session={session2.session_id}"},
                 now=BASE_NOW,
@@ -295,6 +391,11 @@ class FormProtocolTests(unittest.TestCase):
             make_form_config(**overrides), clock=support.FakeClock(BASE_NOW)
         )
 
+    def _callback(self, auth, params, **kwargs):
+        state = auth.start_login(now=BASE_NOW)["state"]
+        kwargs.setdefault("now", BASE_NOW)
+        return auth.handle_callback(params, login_state_cookie=state, **kwargs)
+
     def test_form_callback_success_default_fields_password_excluded(self):
         auth = self.make_auth()
         params = {
@@ -303,7 +404,7 @@ class FormProtocolTests(unittest.TestCase):
             "email": "alice@example.com",
             "extra": "value",
         }
-        result = auth.handle_callback(params, now=BASE_NOW)
+        result = self._callback(auth, params, now=BASE_NOW)
         session = result["session"]
         self.assertEqual(result["redirect_after"], "/")
         self.assertEqual(session.subject, "alice")
@@ -351,7 +452,7 @@ class FormProtocolTests(unittest.TestCase):
             "uid_field": "user-42",
             "role": "admin",
         }
-        result = auth.handle_callback(params, now=BASE_NOW)
+        result = self._callback(auth, params, now=BASE_NOW)
         session = result["session"]
         self.assertEqual(session.subject, "user-42")
         self.assertEqual(session.claims["sub"], "user-42")
@@ -363,13 +464,13 @@ class FormProtocolTests(unittest.TestCase):
 
         # Empty subject field value falls back to username.
         params2 = {"user_field": "bob", "uid_field": "   ", "pass_field": "pw"}
-        result2 = auth.handle_callback(params2, now=BASE_NOW)
+        result2 = self._callback(auth, params2, now=BASE_NOW)
         self.assertEqual(result2["session"].subject, "bob")
         self.assertEqual(result2["session"].claims["sub"], "bob")
 
         # Subject field without value falls back to username.
         params3 = {"user_field": "carol"}
-        result3 = auth.handle_callback(params3, now=BASE_NOW)
+        result3 = self._callback(auth, params3, now=BASE_NOW)
         self.assertEqual(result3["session"].subject, "carol")
 
     def test_form_password_field_cannot_become_subject(self):
@@ -378,7 +479,7 @@ class FormProtocolTests(unittest.TestCase):
             form_password_field="password",
             form_subject_field="password",
         )
-        result = auth.handle_callback(
+        result = self._callback(auth, 
             {"username": "alice", "password": "hidden-secret"}, now=BASE_NOW
         )
         self.assertEqual(result["session"].subject, "alice")
@@ -399,7 +500,7 @@ class FormProtocolTests(unittest.TestCase):
         ):
             with self.subTest(params=params):
                 with self.assertRaises(InvalidRequest) as ctx:
-                    auth.handle_callback(params, now=BASE_NOW)
+                    self._callback(auth, params, now=BASE_NOW)
                 self.assertNotIn("do-not-leak", str(ctx.exception))
 
     def test_form_logout_notification_by_subject(self):
@@ -411,7 +512,7 @@ class FormProtocolTests(unittest.TestCase):
                 logout_jwks_uri=server.base_url + "/connect/jwks",
             )
             auth = BrainIDAuth(config, clock=support.FakeClock(BASE_NOW))
-            session = auth.handle_callback(
+            session = self._callback(auth, 
                 {"username": "alice", "password": "pw"}, now=BASE_NOW
             )["session"]
             cookie = {"Cookie": f"brainid_session={session.session_id}"}

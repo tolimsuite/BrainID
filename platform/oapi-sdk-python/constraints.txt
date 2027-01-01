@@ -1,0 +1,2 @@
+# Optional RabbitMQ extra dependency constraint (pika is only required for [rabbitmq]).
+pika>=1.3.0,<2

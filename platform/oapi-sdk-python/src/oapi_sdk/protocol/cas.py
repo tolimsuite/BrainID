@@ -6,12 +6,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any, Dict, Optional
-from xml.dom import Node, minidom
+from xml.dom import Node
 
 from ..core.crypto import generate_state
 from ..core.http import parse_query_dict
+from ..core.xml_security import XmlSignatureError, parse_xml
 from ..errors import InvalidRequest, InvalidToken, ServerError
-from .base import LoginProtocol
+from .base import LoginProtocol, pending_cookie_hash
 
 CAS_NS = "http://www.yale.edu/tp/cas"
 
@@ -74,12 +75,18 @@ class CasProtocol(LoginProtocol):
         self, redirect_after: Optional[str] = None, now: Optional[float] = None
     ) -> Dict[str, str]:
         state = generate_state()
+        current = self.context.resolve_now(now)
+        self._save_pending(state=state, redirect_after="/", current=current)
         service = self.config.cas_service_url
         query = urllib.parse.urlencode([("service", service)])
         return {"url": f"{self.config.cas_login_endpoint}?{query}", "state": state}
 
     def handle_callback(
-        self, params: Dict[str, Any], now: Optional[float] = None
+        self,
+        params: Dict[str, Any],
+        now: Optional[float] = None,
+        *,
+        login_state_cookie: Optional[str] = None,
     ) -> Dict[str, Any]:
         params_map = parse_query_dict(params)
         ticket_raw = params_map.get("ticket")
@@ -87,6 +94,15 @@ class CasProtocol(LoginProtocol):
             raise InvalidRequest("missing ticket")
         ticket = ticket_raw
         current = self.context.resolve_now(now)
+        cookie_hash = pending_cookie_hash(login_state_cookie)
+        if cookie_hash is None:
+            raise InvalidRequest("missing login state cookie")
+        pending = self.context.pending_login_store.consume_by_state_cookie_hash(
+            cookie_hash, now=current
+        )
+        if pending is None:
+            raise InvalidRequest("missing or expired login state")
+        redirect_after = pending.redirect_after or "/"
         service = self.config.cas_service_url
         query = urllib.parse.urlencode([("service", service), ("ticket", ticket)])
         url = f"{self.config.cas_validate_endpoint}?{query}"
@@ -119,8 +135,8 @@ class CasProtocol(LoginProtocol):
         except UnicodeDecodeError:
             raise InvalidToken("invalid cas response") from None
         try:
-            document = minidom.parseString(text.encode("utf-8"))
-        except Exception:
+            document = parse_xml(text)
+        except XmlSignatureError:
             raise InvalidToken("invalid cas response") from None
         root = document.documentElement
         if root is None or _local_name(root) != "serviceResponse":
@@ -180,5 +196,5 @@ class CasProtocol(LoginProtocol):
             refresh_token=None,
             claims=claims,
             now=current,
-            redirect_after="/",
+            redirect_after=redirect_after,
         )

@@ -56,7 +56,8 @@ public class InMemorySessionStore implements SessionStore {
         int deleted = 0;
         for (Map.Entry<String, Session> entry : sessions.entrySet()) {
             Session session = entry.getValue();
-            if (subject.equals(session.getSubject()) && sessions.remove(entry.getKey(), session)) {
+            if (session.subjectAliases().contains(subject)
+                    && sessions.remove(entry.getKey(), session)) {
                 deleted++;
             }
         }

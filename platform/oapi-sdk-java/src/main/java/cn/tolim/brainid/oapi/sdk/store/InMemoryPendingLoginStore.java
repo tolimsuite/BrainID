@@ -42,6 +42,18 @@ public class InMemoryPendingLoginStore implements PendingLoginStore {
         maybeCleanup();
     }
 
+    /** Reads (without consuming) a non-expired pending login. */
+    public PendingLogin peek(String state) {
+        if (state == null || state.isEmpty()) {
+            return null;
+        }
+        PendingLogin login = pending.get(state);
+        if (login == null || login.getExpiresAt() <= now()) {
+            return null;
+        }
+        return login;
+    }
+
     @Override
     public PendingLogin consume(String state) {
         if (state == null || state.isEmpty()) {
@@ -67,6 +79,27 @@ public class InMemoryPendingLoginStore implements PendingLoginStore {
         for (Map.Entry<String, PendingLogin> entry : pending.entrySet()) {
             PendingLogin value = entry.getValue();
             if (requestId.equals(value.getRequestId()) && pending.remove(entry.getKey(), value)) {
+                matched = value;
+                break;
+            }
+        }
+        maybeCleanup();
+        if (matched == null || matched.getExpiresAt() <= now()) {
+            return null;
+        }
+        return matched;
+    }
+
+    @Override
+    public PendingLogin consumeByStateCookieHash(String cookieHash) {
+        if (cookieHash == null || cookieHash.isEmpty()) {
+            return null;
+        }
+        PendingLogin matched = null;
+        for (Map.Entry<String, PendingLogin> entry : pending.entrySet()) {
+            PendingLogin value = entry.getValue();
+            if (cookieHash.equals(value.expectedStateCookieHash())
+                    && pending.remove(entry.getKey(), value)) {
                 matched = value;
                 break;
             }

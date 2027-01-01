@@ -242,18 +242,38 @@ async fn logout_message_jwks_uri_override_and_precedence() {
     assert_eq!(server.state.jwks_calls("/connect/jwks-alt"), 1);
     assert_eq!(server.state.jwks_calls("/connect/jwks"), 0);
 
-    // Empty jwksUri without explicit config is a request error.
+    // Empty jwksUri is treated as absent and falls back to the default JWKS.
     save_test_session(&stores.sessions, "alt-2", "user-1", Some("sid-alt-2")).await;
     let token = sign_logout_token(
         logout_key(),
         logout_claims(&issuer, "jti-alt-2", Some("user-1"), Some("sid-alt-2")),
     );
-    let error = stores
+    let outcome = stores
         .auth
         .handle_logout_message(&message(None, Some(CLIENT_ID), &token, Some("")))
         .await
-        .unwrap_err();
-    assert!(matches!(error, BrainIDError::InvalidRequest(_)));
+        .unwrap();
+    assert_eq!(outcome, LogoutOutcome::Ok { deleted_sessions: 1 });
+    assert_eq!(server.state.jwks_calls("/connect/jwks"), 1);
+
+    // Message-supplied jwksUri must be an absolute http(s) URL with a host; non-loopback
+    // plain HTTP, data:, file: and relative values are rejected before any fetch.
+    for forged in [
+        "data:application/json;base64,e30=",
+        "file:///etc/passwd",
+        "/connect/jwks",
+        "http://evil.example/jwks",
+        "ftp://127.0.0.1/jwks",
+    ] {
+        let payload = message(None, Some(CLIENT_ID), &token, Some(forged));
+        let error = stores.auth.handle_logout_message(&payload).await.unwrap_err();
+        assert!(
+            matches!(error, BrainIDError::InvalidRequest(_)),
+            "forged jwksUri {forged} should be rejected"
+        );
+    }
+    assert_eq!(server.state.jwks_calls("/connect/jwks-alt"), 1);
+    assert_eq!(server.state.jwks_calls("/connect/jwks"), 1);
 
     // Explicit config logout_jwks_uri always wins over the message jwksUri.
     let mut config = server.config();
@@ -271,6 +291,24 @@ async fn logout_message_jwks_uri_override_and_precedence() {
             Some(CLIENT_ID),
             &default_token,
             Some(&alt_uri),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(outcome, LogoutOutcome::Ok { deleted_sessions: 1 });
+
+    // Explicit config ignores even a forged data: jwksUri override.
+    save_test_session(&explicit.sessions, "exp-forged", "user-1", Some("sid-exp-forged")).await;
+    let forged_token = sign_logout_token(
+        logout_key(),
+        logout_claims(&issuer, "jti-exp-forged", Some("user-1"), Some("sid-exp-forged")),
+    );
+    let outcome = explicit
+        .auth
+        .handle_logout_message(&message(
+            None,
+            Some(CLIENT_ID),
+            &forged_token,
+            Some("data:application/json;base64,e30="),
         ))
         .await
         .unwrap();

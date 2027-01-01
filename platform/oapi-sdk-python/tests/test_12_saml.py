@@ -106,6 +106,13 @@ def sign_response_uri_empty(response_xml: str) -> str:
     )
 
 
+def call_saml(auth, params, now=NOW, state=None):
+    """Invoke the SAML callback with the browser-bound login state cookie."""
+    if state is None and isinstance(params, dict):
+        state = params.get("RelayState")
+    return auth.handle_callback(params, now=now, login_state_cookie=state)
+
+
 class SamlFixtureTests(unittest.TestCase):
     def make_auth(self, **overrides):
         return BrainIDAuth(
@@ -128,7 +135,7 @@ class SamlFixtureTests(unittest.TestCase):
                 auth = self.make_auth(**overrides)
                 saml_seed_pending(auth, redirect_after="/welcome", now=NOW)
                 fixture_b64 = read_fixture(name + ".b64")
-                result = auth.handle_callback(
+                result = call_saml(auth, 
                     {"SAMLResponse": fixture_b64, "RelayState": SAML_FIXTURE_RELAY_STATE},
                     now=NOW,
                 )
@@ -167,7 +174,7 @@ class SamlFixtureTests(unittest.TestCase):
 
                 # Replaying the same response must fail.
                 with self.assertRaises(InvalidToken):
-                    auth.handle_callback(
+                    call_saml(auth, 
                         {
                             "SAMLResponse": fixture_b64,
                             "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -180,7 +187,7 @@ class SamlFixtureTests(unittest.TestCase):
         saml_seed_pending(auth)
         b64 = read_fixture("saml-response-encrypted.b64")
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {"SAMLResponse": b64, "RelayState": SAML_FIXTURE_RELAY_STATE},
                 now=NOW,
             )
@@ -190,7 +197,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth = self.make_auth(saml_sp_encryption_private_key="not-a-private-key")
         saml_seed_pending(auth)
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {"SAMLResponse": b64, "RelayState": SAML_FIXTURE_RELAY_STATE},
                 now=NOW,
             )
@@ -212,7 +219,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth2 = self.make_auth(saml_sp_encryption_private_key=saml_key_pem())
         saml_seed_pending(auth2)
         with self.assertRaises(InvalidToken):
-            auth2.handle_callback(
+            call_saml(auth2, 
                 {
                     "SAMLResponse": b64_of(tampered_xml),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -232,7 +239,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth = self.make_auth(saml_sp_encryption_private_key=saml_key_pem())
         saml_seed_pending(auth)
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {
                     "SAMLResponse": b64_of(injected),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -245,7 +252,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth = self.make_auth(saml_idp_certificate="not-a-certificate")
         saml_seed_pending(auth)
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {"SAMLResponse": b64, "RelayState": SAML_FIXTURE_RELAY_STATE},
                 now=NOW,
             )
@@ -253,7 +260,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth2 = self.make_auth(saml_idp_entity_id="https://wrong-idp.example.com")
         saml_seed_pending(auth2)
         with self.assertRaises(InvalidToken):
-            auth2.handle_callback(
+            call_saml(auth2, 
                 {"SAMLResponse": b64, "RelayState": SAML_FIXTURE_RELAY_STATE},
                 now=NOW,
             )
@@ -266,7 +273,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth = self.make_auth()
         saml_seed_pending(auth)
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {
                     "SAMLResponse": b64_of(tampered_content),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -281,7 +288,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth2 = self.make_auth()
         saml_seed_pending(auth2)
         with self.assertRaises(InvalidToken):
-            auth2.handle_callback(
+            call_saml(auth2, 
                 {
                     "SAMLResponse": b64_of(tampered_sig),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -296,7 +303,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth3 = self.make_auth()
         saml_seed_pending(auth3)
         with self.assertRaises(InvalidToken):
-            auth3.handle_callback(
+            call_saml(auth3, 
                 {
                     "SAMLResponse": b64_of(tampered_assertion),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -313,7 +320,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth = self.make_auth()
         saml_seed_pending(auth)
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {
                     "SAMLResponse": b64_of(signed_xml),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -339,7 +346,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth = self.make_auth()
         saml_seed_pending(auth)
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {
                     "SAMLResponse": b64_of(duplicated),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -363,7 +370,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth2 = self.make_auth()
         saml_seed_pending(auth2)
         with self.assertRaises(InvalidToken):
-            auth2.handle_callback(
+            call_saml(auth2, 
                 {
                     "SAMLResponse": b64_of(wrapped_response),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -386,7 +393,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth3 = self.make_auth()
         saml_seed_pending(auth3)
         with self.assertRaises(InvalidToken):
-            auth3.handle_callback(
+            call_saml(auth3, 
                 {
                     "SAMLResponse": b64_of(wrapped_outer),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -404,7 +411,7 @@ class SamlFixtureTests(unittest.TestCase):
         auth = self.make_auth()
         saml_seed_pending(auth)
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {
                     "SAMLResponse": b64_of(signed_xml),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -422,7 +429,7 @@ class SamlFixtureTests(unittest.TestCase):
             )
             auth = BrainIDAuth(config, clock=support.FakeClock(NOW))
             saml_seed_pending(auth)
-            result = auth.handle_callback(
+            result = call_saml(auth, 
                 {
                     "SAMLResponse": read_fixture("saml-response-signed.b64"),
                     "RelayState": SAML_FIXTURE_RELAY_STATE,
@@ -480,7 +487,7 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
             params["RelayState"] = state
         elif relay_state is not None:
             params["RelayState"] = relay_state
-        return auth, build_kwargs, auth.handle_callback(params, now=now)
+        return auth, build_kwargs, call_saml(auth, params, now=now, state=state)
 
     def test_generated_signed_response_assertion_and_encrypted(self):
         cases = [
@@ -548,7 +555,7 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
             response_xml, "_wrong-r", private_key=KEY2
         )
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {"SAMLResponse": b64_of(signed_wrong), "RelayState": "wrong-key"},
                 now=NOW,
             )
@@ -642,7 +649,7 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
             assertion_id="_unknown-irt-a",
         )
         with self.assertRaises(InvalidToken):
-            auth2.handle_callback(
+            call_saml(auth2, 
                 {"SAMLResponse": encoded, "RelayState": "relay-x"}, now=NOW
             )
 
@@ -655,7 +662,7 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
             sign_response=True, response_id="_relay-r", assertion_id="_relay-a"
         )
         with self.assertRaises(InvalidToken):
-            auth3.handle_callback(
+            call_saml(auth3, 
                 {"SAMLResponse": encoded2, "RelayState": "wrong-state"}, now=NOW
             )
 
@@ -671,7 +678,7 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
         _xml3, encoded3 = build_test_saml_response(
             sign_response=True, response_id="_norelay-r", assertion_id="_norelay-a"
         )
-        result = auth4.handle_callback({"SAMLResponse": encoded3}, now=NOW)
+        result = call_saml(auth4, {"SAMLResponse": encoded3}, now=NOW, state="no-relay-state")
         self.assertEqual(result["redirect_after"], "/no-relay-dest")
         self.assertIsNone(
             auth4.pending_login_store.consume("no-relay-state", now=NOW)
@@ -689,13 +696,13 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
         _xml, encoded = build_test_saml_response(
             sign_response=True, response_id="_once-r", assertion_id="_once-a"
         )
-        result = auth.handle_callback(
+        result = call_saml(auth, 
             {"SAMLResponse": encoded, "RelayState": "relay-once"}, now=NOW
         )
         self.assertEqual(result["redirect_after"], "/dash")
         self.assertIsNone(auth.pending_login_store.consume("relay-once", now=NOW))
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {"SAMLResponse": encoded, "RelayState": "relay-once"}, now=NOW
             )
 
@@ -707,23 +714,34 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
             },
             "response_kwargs": {"response_in_response_to": False},
         }
-        # No RelayState / no pending -> allowed with redirect_after "/".
-        auth = self.make_auth()
+        # No RelayState / no pending -> rejected unless explicitly opted in.
+        strict = self.make_auth()
+        _strict_xml, strict_encoded = build_test_saml_response(
+            sign_response=True,
+            response_id="_idp-strict-r1",
+            assertion_id="_idp-strict-a1",
+            **idp_kwargs,
+        )
+        with self.assertRaises(InvalidToken):
+            call_saml(strict, {"SAMLResponse": strict_encoded}, now=NOW)
+
+        # No RelayState / no pending -> allowed with redirect_after "/" once opted in.
+        auth = self.make_auth(saml_allow_unsolicited=True)
         _xml, encoded = build_test_saml_response(
             sign_response=True,
             response_id="_idp-r1",
             assertion_id="_idp-a1",
             **idp_kwargs,
         )
-        result = auth.handle_callback({"SAMLResponse": encoded}, now=NOW)
+        result = call_saml(auth, {"SAMLResponse": encoded}, now=NOW)
         self.assertEqual(result["redirect_after"], "/")
         self.assertEqual(result["session"].subject, "user-1")
         # Same IdP-initiated response replayed -> rejected.
         with self.assertRaises(InvalidToken):
-            auth.handle_callback({"SAMLResponse": encoded}, now=NOW)
+            call_saml(auth, {"SAMLResponse": encoded}, now=NOW)
 
         # RelayState matching pending state consumes it and uses redirect_after.
-        auth2 = self.make_auth()
+        auth2 = self.make_auth(saml_allow_unsolicited=True)
         saml_seed_pending(
             auth2,
             state="idp-state",
@@ -737,21 +755,21 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
             assertion_id="_idp-a2",
             **idp_kwargs,
         )
-        result2 = auth2.handle_callback(
+        result2 = call_saml(auth2, 
             {"SAMLResponse": encoded2, "RelayState": "idp-state"}, now=NOW
         )
         self.assertEqual(result2["redirect_after"], "/idp-destination")
         self.assertIsNone(auth2.pending_login_store.consume("idp-state", now=NOW))
 
         # Unknown RelayState still allowed as IdP-initiated with "/".
-        auth3 = self.make_auth()
+        auth3 = self.make_auth(saml_allow_unsolicited=True)
         _xml3, encoded3 = build_test_saml_response(
             sign_response=True,
             response_id="_idp-r3",
             assertion_id="_idp-a3",
             **idp_kwargs,
         )
-        result3 = auth3.handle_callback(
+        result3 = call_saml(auth3, 
             {"SAMLResponse": encoded3, "RelayState": "unknown-relay"}, now=NOW
         )
         self.assertEqual(result3["redirect_after"], "/")
@@ -763,7 +781,7 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
             sign_response=True, response_id="_ttl-r", assertion_id="_ttl-a"
         )
         with self.assertRaises(InvalidToken):
-            auth.handle_callback(
+            call_saml(auth, 
                 {"SAMLResponse": encoded, "RelayState": "expired-pending"},
                 now=NOW + 700,
             )
@@ -775,12 +793,12 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
         for params in ({}, {"SAMLResponse": ""}, {"SAMLResponse": "   "}):
             with self.subTest(params=params):
                 with self.assertRaises(InvalidRequest):
-                    auth.handle_callback(params, now=NOW)
+                    call_saml(auth, params, now=NOW)
         for body in ("not-base64!!!", b64_of("not xml"), b64_of("<a></a>")):
             with self.subTest(body=body[:20]):
                 saml_seed_pending(auth)
                 with self.assertRaises(InvalidToken):
-                    auth.handle_callback(
+                    call_saml(auth, 
                         {"SAMLResponse": body, "RelayState": SAML_FIXTURE_RELAY_STATE},
                         now=NOW,
                     )
@@ -872,7 +890,7 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
             redirect_after="/uri-ok",
             now=NOW,
         )
-        result = auth.handle_callback(
+        result = call_saml(auth, 
             {"SAMLResponse": b64_of(signed_response), "RelayState": "uri-state"},
             now=NOW,
         )
@@ -892,12 +910,12 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
         self.assertNotIn(' ID="', response_xml)
         encoded = b64_of(sign_response_uri_empty(response_xml))
 
-        auth = self.make_auth()
-        result = auth.handle_callback({"SAMLResponse": encoded}, now=NOW)
+        auth = self.make_auth(saml_allow_unsolicited=True)
+        result = call_saml(auth, {"SAMLResponse": encoded}, now=NOW)
         self.assertEqual(result["session"].subject, "user-1")
         self.assertEqual(result["redirect_after"], "/")
         with self.assertRaises(InvalidToken):
-            auth.handle_callback({"SAMLResponse": encoded}, now=NOW)
+            call_saml(auth, {"SAMLResponse": encoded}, now=NOW)
 
         other_assertion = support.build_saml_assertion_xml(
             assertion_id="_idless-a2",
@@ -911,7 +929,7 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
             response_in_response_to=False,
         ).replace(' ID="_idless-r2"', "", 1)
         other_encoded = b64_of(sign_response_uri_empty(other_response))
-        other_result = auth.handle_callback({"SAMLResponse": other_encoded}, now=NOW)
+        other_result = call_saml(auth, {"SAMLResponse": other_encoded}, now=NOW)
         self.assertEqual(other_result["session"].sid, "sid-test-2")
 
 
@@ -957,7 +975,7 @@ class SamlMetadataTests(unittest.TestCase):
                 response_kwargs={"in_response_to": req},
                 assertion_kwargs={"in_response_to": req},
             )
-            result = auth.handle_callback(
+            result = call_saml(auth, 
                 {"SAMLResponse": encoded, "RelayState": state}, now=NOW
             )
             self.assertEqual(result["redirect_after"], f"/m{index}")
@@ -978,7 +996,7 @@ class SamlMetadataTests(unittest.TestCase):
             response_kwargs={"in_response_to": req, "now": new_now},
             assertion_kwargs={"in_response_to": req, "now": new_now},
         )
-        result3 = auth.handle_callback(
+        result3 = call_saml(auth, 
             {"SAMLResponse": encoded, "RelayState": state}, now=new_now
         )
         self.assertEqual(result3["redirect_after"], "/m3")
@@ -1015,7 +1033,7 @@ class SamlMetadataTests(unittest.TestCase):
                     assertion_id=f"_meta-bad-a{index}",
                 )
                 with self.assertRaises(expected_error):
-                    auth.handle_callback(
+                    call_saml(auth, 
                         {"SAMLResponse": encoded, "RelayState": state}, now=NOW
                     )
 
@@ -1028,7 +1046,7 @@ class SamlMetadataTests(unittest.TestCase):
             sign_response=True, response_id="_meta-500-r", assertion_id="_meta-500-a"
         )
         with self.assertRaises(ServerError):
-            auth.handle_callback(
+            call_saml(auth, 
                 {"SAMLResponse": encoded, "RelayState": "meta-500"}, now=NOW
             )
 
@@ -1042,7 +1060,7 @@ class SamlMetadataTests(unittest.TestCase):
             sign_response=True, response_id="_meta-net-r", assertion_id="_meta-net-a"
         )
         with self.assertRaises(ServerError):
-            auth2.handle_callback(
+            call_saml(auth2, 
                 {"SAMLResponse": encoded2, "RelayState": "meta-net"}, now=NOW
             )
 

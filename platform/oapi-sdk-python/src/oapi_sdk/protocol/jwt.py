@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import hmac
 import urllib.parse
 from typing import Any, Dict, Optional
 
-from ..config import BrainIDConfig
-from ..core.crypto import generate_state
+from ..core.crypto import generate_nonce, generate_state
 from ..core.http import (
     is_safe_redirect_after,
     parse_query_dict,
@@ -15,7 +15,7 @@ from ..core.http import (
 from ..core.jwt import audience_contains, is_number, verify_rs256_with_public_key
 from ..core.rsa import parse_rsa_public_key
 from ..errors import ConfigError, InvalidRequest, InvalidToken
-from .base import LoginProtocol
+from .base import LoginProtocol, pending_cookie_hash
 
 
 class JwtProtocol(LoginProtocol):
@@ -32,14 +32,28 @@ class JwtProtocol(LoginProtocol):
         self, redirect_after: Optional[str] = None, now: Optional[float] = None
     ) -> Dict[str, str]:
         state = generate_state()
+        nonce = generate_nonce()
+        current = self.context.resolve_now(now)
+        safe_redirect = sanitize_redirect_after(redirect_after)
+        self._save_pending(
+            state=state,
+            nonce=nonce,
+            redirect_after=safe_redirect,
+            current=current,
+        )
         url = self.config.unified_login_endpoint
+        params = [("nonce", nonce)]
         if is_safe_redirect_after(redirect_after):
-            query = urllib.parse.urlencode([("target_url", redirect_after)])
-            url = f"{url}?{query}"
+            params.append(("target_url", redirect_after))
+        url = f"{url}?{urllib.parse.urlencode(params)}"
         return {"url": url, "state": state}
 
     def handle_callback(
-        self, params: Dict[str, Any], now: Optional[float] = None
+        self,
+        params: Dict[str, Any],
+        now: Optional[float] = None,
+        *,
+        login_state_cookie: Optional[str] = None,
     ) -> Dict[str, Any]:
         params_map = parse_query_dict(params)
         token = params_map.get("id_token")
@@ -69,10 +83,44 @@ class JwtProtocol(LoginProtocol):
                 raise InvalidToken("invalid iat")
             if issued_at > current + config.clock_skew_seconds:
                 raise InvalidToken("invalid iat")
+        jti = claims.get("jti")
+        if not isinstance(jti, str) or jti.strip() == "":
+            raise InvalidToken("missing jti")
+
+        # A state cookie must match the pending login started by this SDK. Callbacks without
+        # a matching pending login (IdP/portal-initiated) require explicit opt-in.
+        pending = None
+        cookie_hash = pending_cookie_hash(login_state_cookie)
+        if cookie_hash is not None:
+            pending = self.context.pending_login_store.consume_by_state_cookie_hash(
+                cookie_hash, now=current
+            )
+        if pending is not None:
+            nonce = claims.get("nonce")
+            if not isinstance(nonce, str) or not hmac.compare_digest(
+                nonce.encode("utf-8"), pending.nonce.encode("utf-8")
+            ):
+                raise InvalidToken("invalid nonce")
+            requested = sanitize_redirect_after(params_map.get("target_url"))
+            redirect_after = (
+                requested
+                if requested != "/"
+                else (pending.redirect_after or "/")
+            )
+        elif getattr(config, "jwt_allow_unsolicited", False):
+            if "nonce" in claims:
+                raise InvalidToken("nonce is not allowed in unsolicited id_token")
+            redirect_after = sanitize_redirect_after(params_map.get("target_url"))
+        else:
+            raise InvalidRequest("missing or expired login state")
+
+        if not self.context.revocation_store.mark_jti_seen(
+            jti, config.revocation_ttl_seconds, now=current
+        ):
+            raise InvalidToken("replayed id_token")
 
         sid_raw = claims.get("sid")
         sid = sid_raw if isinstance(sid_raw, str) and sid_raw.strip() != "" else None
-        redirect_after = sanitize_redirect_after(params_map.get("target_url"))
         return self.create_session(
             subject=subject,
             sid=sid,

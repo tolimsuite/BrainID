@@ -80,6 +80,7 @@ def make_jwt_token(**overrides):
         "sub": "user-jwt",
         "iat": BASE_NOW,
         "exp": BASE_NOW + 300,
+        "jti": "jti-adapter-default",
     }
     claims.update(overrides)
     key = parse_rsa_private_key(saml_key_pem())
@@ -142,6 +143,10 @@ class AdapterProtocolTestBase(unittest.TestCase):
             clock=support.FakeClock(BASE_NOW),
         )
 
+    def begin_login(self, auth, redirect_after=None, now=BASE_NOW):
+        start = auth.start_login(redirect_after, now=now)
+        return start["state"], self.pending_store.saved[start["state"]]
+
     def saml_auth(self, **overrides):
         overrides.setdefault("saml_idp_certificate", saml_cert_pem())
         auth = BrainIDAuth(
@@ -171,11 +176,15 @@ class WsgiProtocolAdapterTests(AdapterProtocolTestBase):
         body = urllib.parse.urlencode(
             {"user": "alice", "pass": "secret-password", "uid": "user-42", "email": "a@example.com"}
         ).encode()
+        state, pending = self.begin_login(auth)
         response = call_wsgi(
             middleware,
             method="POST",
             path="/auth/callback",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": f"brainid_login_state={state}",
+            },
             body=body,
         )
         self.assertEqual(response.status, 302)
@@ -200,11 +209,15 @@ class WsgiProtocolAdapterTests(AdapterProtocolTestBase):
         self.assertEqual(check.status, 200)
         self.assertEqual(check.json()["subject"], "user-42")
 
+        state2, _ = self.begin_login(auth)
         missing = call_wsgi(
             middleware,
             method="POST",
             path="/auth/callback",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": f"brainid_login_state={state2}",
+            },
             body=b"pass=leaked-password",
         )
         self.assertEqual(missing.status, 400)
@@ -226,14 +239,18 @@ class WsgiProtocolAdapterTests(AdapterProtocolTestBase):
     def test_jwt_post_form_and_query_merge(self):
         auth = self.jwt_auth()
         middleware = BrainIDWSGIMiddleware(dummy_wsgi_app, auth)
-        token = make_jwt_token()
+        state, pending = self.begin_login(auth)
+        token = make_jwt_token(nonce=pending.nonce, jti="jti-wsgi-1")
         body = urllib.parse.urlencode({"id_token": token}).encode()
         response = call_wsgi(
             middleware,
             method="POST",
             path="/auth/callback",
             query="target_url=%2Ffrom-query",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": f"brainid_login_state={state}",
+            },
             body=body,
         )
         self.assertEqual(response.status, 302)
@@ -242,7 +259,10 @@ class WsgiProtocolAdapterTests(AdapterProtocolTestBase):
         self.assertIn("brainid_session=", cookie)
 
         # Form values take precedence over query values with same key.
-        token2 = make_jwt_token(sub="user-jwt-2")
+        state2, pending2 = self.begin_login(auth)
+        token2 = make_jwt_token(
+            sub="user-jwt-2", nonce=pending2.nonce, jti="jti-wsgi-2"
+        )
         body2 = urllib.parse.urlencode(
             {"id_token": token2, "target_url": "/from-form"}
         ).encode()
@@ -251,18 +271,24 @@ class WsgiProtocolAdapterTests(AdapterProtocolTestBase):
             method="POST",
             path="/auth/callback",
             query="target_url=%2Ffrom-query",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": f"brainid_login_state={state2}",
+            },
             body=body2,
         )
         self.assertEqual(response2.status, 302)
         self.assertEqual(response2.header("Location"), "/from-form")
 
         # GET query still works for JWT.
+        state3, pending3 = self.begin_login(auth)
+        token3 = make_jwt_token(nonce=pending3.nonce, jti="jti-wsgi-3")
         response3 = call_wsgi(
             middleware,
             path="/auth/callback",
-            query="id_token=" + urllib.parse.quote(token)
+            query="id_token=" + urllib.parse.quote(token3)
             + "&target_url=%2Fget-target",
+            headers={"Cookie": f"brainid_login_state={state3}"},
         )
         self.assertEqual(response3.status, 302)
         self.assertEqual(response3.header("Location"), "/get-target")
@@ -289,7 +315,10 @@ class WsgiProtocolAdapterTests(AdapterProtocolTestBase):
             middleware,
             method="POST",
             path="/auth/callback",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": "brainid_login_state=relay-wsgi",
+            },
             body=body,
         )
         self.assertEqual(response.status, 302)
@@ -304,7 +333,10 @@ class WsgiProtocolAdapterTests(AdapterProtocolTestBase):
             middleware,
             method="POST",
             path="/auth/callback",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": "brainid_login_state=x",
+            },
             body=b"SAMLResponse=broken&RelayState=x",
         )
         self.assertEqual(bad.status, 400)
@@ -344,7 +376,10 @@ class WsgiProtocolAdapterTests(AdapterProtocolTestBase):
                 middleware,
                 method="POST",
                 path="/auth/callback",
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                headers={
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "Cookie": "brainid_login_state=relay-meta500",
+                },
                 body=body,
             )
             self.assertEqual(response.status, 500)
@@ -371,11 +406,15 @@ class AsgiProtocolAdapterTests(AdapterProtocolTestBase):
         body = urllib.parse.urlencode(
             {"user": "alice", "pass": "secret-asgi", "uid": "uid-asgi"}
         ).encode()
+        state, _pending = self.begin_login(auth)
         _scope, response = asgi_request(
             middleware,
             method="POST",
             path="/auth/callback",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": f"brainid_login_state={state}",
+            },
             body=body,
         )
         self.assertEqual(response.status, 302)
@@ -388,11 +427,15 @@ class AsgiProtocolAdapterTests(AdapterProtocolTestBase):
             "secret-asgi", json.dumps(session.to_dict(), ensure_ascii=False)
         )
 
+        state2, _pending2 = self.begin_login(auth)
         _scope2, missing = asgi_request(
             middleware,
             method="POST",
             path="/auth/callback",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": f"brainid_login_state={state2}",
+            },
             body=b"pass=no-username",
         )
         self.assertEqual(missing.status, 400)
@@ -410,7 +453,10 @@ class AsgiProtocolAdapterTests(AdapterProtocolTestBase):
     def test_jwt_post_callback(self):
         auth = self.jwt_auth()
         middleware = BrainIDASGIMiddleware(dummy_asgi_app, auth)
-        token = make_jwt_token(sub="asgi-jwt-user")
+        state, pending = self.begin_login(auth)
+        token = make_jwt_token(
+            sub="asgi-jwt-user", nonce=pending.nonce, jti="jti-asgi-1"
+        )
         body = urllib.parse.urlencode(
             {"id_token": token, "target_url": "/asgi-jwt-target"}
         ).encode()
@@ -418,7 +464,10 @@ class AsgiProtocolAdapterTests(AdapterProtocolTestBase):
             middleware,
             method="POST",
             path="/auth/callback",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": f"brainid_login_state={state}",
+            },
             body=body,
         )
         self.assertEqual(response.status, 302)
@@ -451,7 +500,10 @@ class AsgiProtocolAdapterTests(AdapterProtocolTestBase):
             middleware,
             method="POST",
             path="/auth/callback",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": "brainid_login_state=relay-asgi",
+            },
             body=body,
         )
         self.assertEqual(response.status, 302)
@@ -462,7 +514,10 @@ class AsgiProtocolAdapterTests(AdapterProtocolTestBase):
             middleware,
             method="POST",
             path="/auth/callback",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": "brainid_login_state=x",
+            },
             body=b"SAMLResponse=invalid&RelayState=x",
         )
         self.assertEqual(bad.status, 400)
@@ -483,10 +538,14 @@ class HttpServerProtocolAdapterTests(AdapterProtocolTestBase):
         body = urllib.parse.urlencode(
             {"user": "alice", "pass": "secret-http", "uid": "uid-http"}
         ).encode()
+        state, _pending = self.begin_login(auth)
         response = http_request_without_redirects(
             base + "/auth/callback",
             method="POST",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": f"brainid_login_state={state}",
+            },
             body=body,
         )
         self.assertEqual(response.status, 302)
@@ -506,10 +565,14 @@ class HttpServerProtocolAdapterTests(AdapterProtocolTestBase):
         self.assertEqual(check.status, 200)
         self.assertEqual(check.json()["subject"], "uid-http")
 
+        state2, _pending2 = self.begin_login(auth)
         missing = http_request_without_redirects(
             base + "/auth/callback",
             method="POST",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": f"brainid_login_state={state2}",
+            },
             body=b"pass=http-secret",
         )
         self.assertEqual(missing.status, 400)
@@ -519,14 +582,20 @@ class HttpServerProtocolAdapterTests(AdapterProtocolTestBase):
     def test_jwt_post_callback_http_handler(self):
         auth = self.jwt_auth()
         base = self.start_http_server(make_http_handler(auth))
-        token = make_jwt_token(sub="http-jwt-user")
+        state, pending = self.begin_login(auth)
+        token = make_jwt_token(
+            sub="http-jwt-user", nonce=pending.nonce, jti="jti-http-1"
+        )
         body = urllib.parse.urlencode(
             {"id_token": token, "target_url": "/http-jwt"}
         ).encode()
         response = http_request_without_redirects(
             base + "/auth/callback",
             method="POST",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": f"brainid_login_state={state}",
+            },
             body=body,
         )
         self.assertEqual(response.status, 302)
@@ -554,7 +623,10 @@ class HttpServerProtocolAdapterTests(AdapterProtocolTestBase):
         response = http_request_without_redirects(
             base + "/auth/callback",
             method="POST",
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Cookie": "brainid_login_state=relay-http",
+            },
             body=body,
         )
         self.assertEqual(response.status, 302)

@@ -57,6 +57,16 @@ pub trait PendingLoginStore: Send + Sync {
         Ok(None)
     }
 
+    /// Atomically fetch and delete a pending login bound to the given browser state
+    /// cookie hash (SHA-256 hex of the cookie value). Protocols whose callback carries
+    /// no state parameter (CAS, JWT, Form) locate their pending login through this.
+    async fn consume_pending_login_by_state_cookie_hash(
+        &self,
+        _cookie_hash: &str,
+    ) -> Result<Option<PendingLogin>, BrainIDError> {
+        Ok(None)
+    }
+
     fn set_clock(&self, _now_fn: ClockFn) {}
 }
 

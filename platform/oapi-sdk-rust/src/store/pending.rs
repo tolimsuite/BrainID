@@ -129,4 +129,24 @@ impl PendingLoginStore for InMemoryPendingLoginStore {
             .filter(|entry| entry.expires_at > now)
             .map(|entry| entry.pending))
     }
+
+    async fn consume_pending_login_by_state_cookie_hash(
+        &self,
+        cookie_hash: &str,
+    ) -> Result<Option<PendingLogin>, BrainIDError> {
+        if cookie_hash.is_empty() {
+            return Ok(None);
+        }
+        let now = (read_clock(&self.clock))();
+        let mut guard = lock_state(&self.state, "pending login store")?;
+        Self::purge(&mut guard, now);
+        let key = guard
+            .iter()
+            .find(|(_, entry)| entry.pending.expected_state_cookie_hash() == cookie_hash)
+            .map(|(key, _)| key.clone());
+        let removed = key.and_then(|key| guard.remove(&key));
+        Ok(removed
+            .filter(|entry| entry.expires_at > now)
+            .map(|entry| entry.pending))
+    }
 }
