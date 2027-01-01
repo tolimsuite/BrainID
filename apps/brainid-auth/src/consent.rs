@@ -358,6 +358,9 @@ pub async fn info(
         Ok(pending) => pending,
         Err(response) => return response,
     };
+    if !pending.belongs_to(&user_id) {
+        return request_not_found_response();
+    }
     let app = match state.consent.app_info_by_id(&pending.app_id).await {
         Ok(Some(app)) => app,
         Ok(None) => return app_not_found_response(),
@@ -405,6 +408,9 @@ pub async fn approve(
         Ok(pending) => pending,
         Err(response) => return response,
     };
+    if !pending.belongs_to(&user_id) {
+        return request_not_found_response();
+    }
     let app = match state.consent.app_info_by_id(&pending.app_id).await {
         Ok(Some(app)) => app,
         Ok(None) => return app_not_found_response(),
@@ -423,18 +429,19 @@ pub async fn approve(
         Ok(false) => return access_denied_response(),
         Err(error) => return exception_response(&error),
     }
+    let pending = match state.consent.take_pending(&token).await {
+        Ok(Some(pending)) => pending,
+        Ok(None) => return request_not_found_response(),
+        Err(error) => return exception_response(&error),
+    };
+    if !pending.belongs_to(&user_id) {
+        return request_not_found_response();
+    }
     if let Err(error) = state
         .consent
-        .record_consent(&pending.app_id, &user.id, &pending.scopes)
+        .record_consent_for_protocol(&pending.app_id, &user.id, pending.protocol, &pending.scopes)
         .await
     {
-        tracing::error!(
-            "{}",
-            Messages::get("log.auth.consent.approve_failed", &[error.to_string()])
-        );
-        return save_failed_response();
-    }
-    if let Err(error) = state.consent.delete_pending(&token).await {
         tracing::error!(
             "{}",
             Messages::get("log.auth.consent.approve_failed", &[error.to_string()])
@@ -489,17 +496,28 @@ pub async fn deny(
     headers: HeaderMap,
     Json(request): Json<ConsentTokenRequest>,
 ) -> Response {
-    if let Err(response) = require_session(&state, &headers).await {
-        return response;
-    }
+    let user_id = match require_session(&state, &headers).await {
+        Ok(user_id) => user_id,
+        Err(response) => return response,
+    };
     let Some(token) = normalized_token(request.token) else {
         return request_not_found_response();
     };
+    let pending = match load_pending(&state, &token).await {
+        Ok(pending) => pending,
+        Err(response) => return response,
+    };
+    if !pending.belongs_to(&user_id) {
+        return request_not_found_response();
+    }
     let pending = match state.consent.take_pending(&token).await {
         Ok(Some(pending)) => pending,
         Ok(None) => return request_not_found_response(),
         Err(error) => return exception_response(&error),
     };
+    if !pending.belongs_to(&user_id) {
+        return request_not_found_response();
+    }
     let error_redirect_url = if pending.protocol == ConsentProtocol::Oidc {
         match pending.redirect_uri.as_deref() {
             Some(redirect_uri) => {
@@ -527,15 +545,16 @@ pub async fn switch_account(
     headers: HeaderMap,
     Json(request): Json<ConsentTokenRequest>,
 ) -> Response {
-    if let Err(response) = require_session(&state, &headers).await {
-        return response;
-    }
+    let user_id = match require_session(&state, &headers).await {
+        Ok(user_id) => user_id,
+        Err(response) => return response,
+    };
     let Some(token) = normalized_token(request.token) else {
         return request_not_found_response();
     };
     match state.consent.find_pending(&token).await {
-        Ok(Some(_)) => {}
-        Ok(None) => return request_not_found_response(),
+        Ok(Some(pending)) if pending.belongs_to(&user_id) => {}
+        Ok(_) => return request_not_found_response(),
         Err(error) => return exception_response(&error),
     }
     if let Err(error) = state.sessions.terminate_current_session(&headers).await {
@@ -748,10 +767,32 @@ mod tests {
         redirect_uri: Option<&str>,
         state: Option<&str>,
     ) -> String {
+        seed_pending_for(
+            "user-1",
+            consent,
+            protocol,
+            scopes,
+            resume,
+            redirect_uri,
+            state,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn seed_pending_for(
+        user_id: &str,
+        consent: &MemoryConsentService,
+        protocol: ConsentProtocol,
+        scopes: &[&str],
+        resume: ResumeRequest,
+        redirect_uri: Option<&str>,
+        state: Option<&str>,
+    ) -> String {
         let scopes: Vec<String> = scopes.iter().map(|scope| (*scope).to_string()).collect();
         let pending = PendingConsent::from_resume(
             "app-1",
             "app-one",
+            user_id,
             protocol,
             &scopes,
             resume,
@@ -928,7 +969,8 @@ mod tests {
         );
 
         let harness = build_harness(Some("missing-user"));
-        let token = seed_pending(
+        let token = seed_pending_for(
+            "missing-user",
             &harness.consent,
             ConsentProtocol::Cas,
             &[],
@@ -1415,6 +1457,122 @@ mod tests {
                 .await
                 .unwrap()
                 .is_some()
+        );
+    }
+
+    #[tokio::test]
+    async fn pending_consent_is_bound_to_the_initiating_user() {
+        let harness = build_harness(Some("user-2"));
+        let token = seed_pending_for(
+            "user-1",
+            &harness.consent,
+            ConsentProtocol::Cas,
+            &[],
+            get_resume(
+                "/connect/app-one/cas/login",
+                Some("service=https%3A%2F%2Fapp.example.com"),
+            ),
+            None,
+            None,
+        );
+        let info_uri = format!("{API_PATH}/authorize/info?token={token}");
+        let response = send(
+            &harness.app,
+            Request::builder()
+                .uri(&info_uri)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        let (status, body) = response_json(response).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            body["message"],
+            Messages::get0("error.auth.consent.request_not_found")
+        );
+        for path in ["approve", "deny", "switch-account"] {
+            let uri = format!("{API_PATH}/authorize/{path}");
+            let response = send(
+                &harness.app,
+                json_request(Method::POST, &uri, &json!({"token": token}).to_string()),
+            )
+            .await;
+            let (status, body) = response_json(response).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{path}");
+            assert_eq!(
+                body["message"],
+                Messages::get0("error.auth.consent.request_not_found"),
+                "{path}"
+            );
+        }
+        assert_eq!(harness.sessions.terminated.load(Ordering::SeqCst), 0);
+        assert!(
+            harness
+                .consent
+                .find_pending(&token)
+                .await
+                .unwrap()
+                .is_some(),
+            "mismatched callers must not consume the pending request"
+        );
+        assert!(
+            !harness
+                .consent
+                .has_consent("app-1", "user-2", ConsentProtocol::Cas, &[])
+                .await
+                .unwrap()
+        );
+    }
+
+    #[tokio::test]
+    async fn concurrent_approvals_consume_the_pending_token_atomically() {
+        let harness = build_harness(Some("user-1"));
+        let token = seed_pending(
+            &harness.consent,
+            ConsentProtocol::Cas,
+            &[],
+            get_resume(
+                "/connect/app-one/cas/login",
+                Some("service=https%3A%2F%2Fapp.example.com"),
+            ),
+            None,
+            None,
+        );
+        let uri = format!("{API_PATH}/authorize/approve");
+        let body = json!({"token": token}).to_string();
+        let (first, second) = tokio::join!(
+            send(&harness.app, json_request(Method::POST, &uri, &body),),
+            send(&harness.app, json_request(Method::POST, &uri, &body),)
+        );
+        let mut statuses = [response_json(first).await.0, response_json(second).await.0];
+        statuses.sort_by_key(|status| status.as_u16());
+        assert_eq!(
+            statuses,
+            [StatusCode::OK, StatusCode::BAD_REQUEST],
+            "exactly one concurrent approval may consume the token"
+        );
+        assert!(
+            harness
+                .consent
+                .find_pending(&token)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            harness
+                .consent
+                .has_consent("app-1", "user-1", ConsentProtocol::Cas, &[])
+                .await
+                .unwrap()
+        );
+        assert!(
+            !harness
+                .consent
+                .has_consent("app-1", "user-1", ConsentProtocol::Saml, &[])
+                .await
+                .unwrap(),
+            "CAS approval must not grant consent to other protocols"
         );
     }
 }

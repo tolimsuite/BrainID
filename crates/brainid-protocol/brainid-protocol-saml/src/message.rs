@@ -105,7 +105,8 @@ fn direct_child_text(node: Node<'_, '_>, namespace: &str, name: &str) -> Option<
 }
 
 fn parse_document(xml: &str) -> Result<Document<'_>, SamlAuthenticationException> {
-    Document::parse(xml).map_err(|_| SamlAuthenticationException::request_decode_failed())
+    crate::xml_security::parse_xml_bounded(xml)
+        .map_err(|_| SamlAuthenticationException::request_decode_failed())
 }
 
 pub fn parse_authn_request(

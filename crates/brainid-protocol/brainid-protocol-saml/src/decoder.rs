@@ -5,7 +5,9 @@ use base64::engine::general_purpose::STANDARD;
 
 use brainid_application_saml::SamlProtocolConfig;
 
-use crate::constant::{MAX_FUTURE_SECONDS, MAX_MESSAGE_BYTES, MAX_PAST_SECONDS};
+use crate::constant::{
+    MAX_FUTURE_SECONDS, MAX_MESSAGE_BYTES, MAX_PAST_SECONDS, redirect_message_limit,
+};
 use crate::error::SamlAuthenticationException;
 use crate::message::{
     SamlAuthnRequest, SamlLogoutRequest, SamlLogoutResponse, parse_authn_request,
@@ -53,7 +55,7 @@ impl SamlMessageDecoder {
             })
             .ok_or_else(SamlAuthenticationException::request_decode_failed)?;
         let xml = if method == "GET" {
-            inflate_and_base64_decode(encoded, MAX_MESSAGE_BYTES)
+            inflate_and_base64_decode(encoded, redirect_message_limit(encoded.len()))
         } else {
             decode_post_body(encoded)
         }
@@ -67,8 +69,16 @@ impl SamlMessageDecoder {
 }
 
 fn decode_post_body(encoded: &str) -> Result<String, String> {
+    let encoded = encoded.trim();
+    let max_encoded_bytes = MAX_MESSAGE_BYTES
+        .saturating_mul(4)
+        .saturating_div(3)
+        .saturating_add(8);
+    if encoded.len() as u64 > max_encoded_bytes {
+        return Err("encoded SAML message exceeds size limit".to_string());
+    }
     let bytes = STANDARD
-        .decode(encoded.trim())
+        .decode(encoded)
         .map_err(|error| error.to_string())?;
     if bytes.len() as u64 > MAX_MESSAGE_BYTES {
         return Err("decoded SAML message exceeds size limit".to_string());

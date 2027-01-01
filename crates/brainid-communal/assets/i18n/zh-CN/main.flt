@@ -466,6 +466,8 @@ error-protocol-form-error_read_failed = 读取表单错误信息失败：{ $arg0
 
 error-protocol-form-error_write_failed = 写入表单错误信息失败：{ $arg0 }
 
+error-protocol-form-method_not_allowed = 表单协议仅接受 POST 请求
+
 error-protocol-jwt-argument_null = { $arg0 } 被标记为非空，但实际为 null
 
 error-protocol-jwt-authentication_failed = JWT 认证失败
@@ -491,6 +493,8 @@ error-protocol-jwt-logout_parameter_invalid = JWT 注销请求参数：{ $arg0 }
 error-protocol-jwt-public_key_not_rsa = JWT 公钥必须是 RSA 密钥
 
 error-protocol-jwt-token_expired = JWT 令牌已过期
+
+error-protocol-jwt-nonce_invalid = JWT nonce 无效
 
 error-protocol-oidc-access_token_generation_failed = 令牌生成器未能生成访问令牌
 
@@ -575,6 +579,8 @@ error-protocol-saml-invalid_config = SAML 应用配置无效
 error-protocol-saml-name_id_missing = 无法生成 SAML 名称标识
 
 error-protocol-saml-response_generation_failed = 生成 SAML 响应失败
+
+error-protocol-saml-processing_failed = 处理 SAML 消息失败
 
 error-protocol-rate_limit-exceeded = 请求过于频繁，请稍后再试
 
@@ -1255,6 +1261,8 @@ log-protocol-saml-response_issued = 已为应用 { $arg0 } 签发 SAML 响应
 log-protocol-saml-logout_request_failed = SAML 登出请求处理失败：{ $arg0 }，{ $arg1 }
 
 log-protocol-saml-logout_response_received = 已收到来自 { $arg0 } 的 SAML 登出响应
+
+log-protocol-saml-replay_cache_unavailable = SAML 重放缓存不可用：{ $arg0 }
 
 log-protocol-anonymous_session_rate_limit-unavailable = 匿名会话限流计数器不可用，已放行本次请求
 

@@ -34,4 +34,19 @@ pub const MAX_PAST_SECONDS: i64 = 300;
 pub const MAX_FUTURE_SECONDS: i64 = 60;
 // A request stamped with the maximum future skew stays acceptable until IssueInstant + MAX_PAST_SECONDS.
 pub const REPLAY_TTL_SECONDS: i64 = MAX_PAST_SECONDS + MAX_FUTURE_SECONDS + 60;
-pub const MAX_MESSAGE_BYTES: u64 = 5 * 1024 * 1024;
+// POST bodies are capped at the request body limit; GET redirect messages are capped relative to their encoded size.
+pub const MAX_MESSAGE_BYTES: u64 = 256 * 1024;
+pub const MIN_REDIRECT_MESSAGE_BYTES: u64 = 64 * 1024;
+pub const MAX_REDIRECT_MESSAGE_BYTES: u64 = 256 * 1024;
+pub const REDIRECT_INFLATE_SIZE_MULTIPLIER: u64 = 8;
+
+pub const MAX_XML_NODES: u32 = 20_000;
+pub const MAX_XML_DEPTH: usize = 64;
+
+/// Upper bound for a deflated redirect message, tied to the encoded request size so a small
+/// query cannot expand into a multi-megabyte XML document.
+pub fn redirect_message_limit(encoded_len: usize) -> u64 {
+    (encoded_len as u64)
+        .saturating_mul(REDIRECT_INFLATE_SIZE_MULTIPLIER)
+        .clamp(MIN_REDIRECT_MESSAGE_BYTES, MAX_REDIRECT_MESSAGE_BYTES)
+}

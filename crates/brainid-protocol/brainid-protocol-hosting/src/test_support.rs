@@ -77,6 +77,14 @@ fn test_signing() -> &'static TestSigning {
     })
 }
 
+pub(crate) fn signing_pems() -> (String, String) {
+    let signing = test_signing();
+    (
+        signing.certificate_pem.clone(),
+        signing.private_key_pem.clone(),
+    )
+}
+
 pub(crate) struct TestApp {
     pub app_id: String,
     pub app_code: String,

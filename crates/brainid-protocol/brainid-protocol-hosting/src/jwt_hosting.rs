@@ -13,7 +13,7 @@ use brainid_communal::constant::protocol_constants::jwt_endpoint_constants::JWT_
 use brainid_communal::enums::app::{JwtBindingType, JwtIdTokenSubjectType};
 use brainid_protocol_jwt::authentication::{
     JwtLoginAuthenticationTokenProvider, JwtLoginOutcome, JwtLogoutAuthenticationConverter,
-    JwtLogoutAuthenticationProvider, JwtRequestAuthenticationTokenConverter,
+    JwtLogoutAuthenticationProvider, JwtRequestAuthenticationTokenConverter, sanitize_nonce,
 };
 use brainid_protocol_jwt::authorization::{
     JwtAuthentication, JwtAuthorizationService, JwtLoginAccount, JwtStoreError,
@@ -381,12 +381,16 @@ async fn jwt_sso_inner(
         account: default_account.clone(),
     };
     let target_url = request.parameter("target_url").map(str::to_string);
+    let nonce = match sanitize_nonce(request.parameter("nonce")) {
+        Ok(nonce) => nonce,
+        Err(error) => return Ok(jwt_error_response(&error, is_html)),
+    };
     let token = match JwtRequestAuthenticationTokenConverter::convert(
         Some(principal.clone()),
         target_url,
         Some(config.clone()),
     ) {
-        Ok(token) => token,
+        Ok(token) => token.with_nonce(nonce),
         Err(error) => return Ok(jwt_error_response(&error, is_html)),
     };
     let session_id = session_user.session_id.clone();
@@ -764,6 +768,7 @@ mod tests {
         let target_url = format!("https://jwt-rp.example.com/{}/home", app.app_code);
         let query = url::form_urlencoded::Serializer::new(String::new())
             .append_pair("target_url", &target_url)
+            .append_pair("nonce", "nonce-abc")
             .finish();
 
         let user = env.seed_user(true).await;
@@ -814,7 +819,12 @@ mod tests {
         env.set_session_need_change_password(&user.session_id, false)
             .await;
         env.consent
-            .record_consent(&app.app_id, &user.user_id, &[])
+            .record_consent_for_protocol(
+                &app.app_id,
+                &user.user_id,
+                crate::consent::ConsentProtocol::Jwt,
+                &[],
+            )
             .await
             .unwrap();
         let after_reset = call_jwt(
@@ -833,6 +843,32 @@ mod tests {
             html.contains("name=\"id_token\" value=\""),
             "expected id_token form field after reset"
         );
+        {
+            use base64::Engine;
+            use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+            let marker = "name=\"id_token\" value=\"";
+            let start = html.find(marker).expect("id_token field") + marker.len();
+            let end = html[start..].find('"').expect("id_token end") + start;
+            let id_token = &html[start..end];
+            let payload = id_token.split('.').nth(1).expect("id_token payload");
+            let claims: serde_json::Value = serde_json::from_slice(
+                &URL_SAFE_NO_PAD
+                    .decode(payload)
+                    .expect("id_token payload base64url"),
+            )
+            .expect("id_token claims JSON");
+            assert_eq!(
+                claims["sid"],
+                brainid_core::security::session_termination::hash_session_id(&user.session_id)
+            );
+            assert_eq!(claims["nonce"], "nonce-abc");
+            assert!(
+                claims["jti"]
+                    .as_str()
+                    .is_some_and(|value| !value.is_empty()),
+                "id_token must carry a unique jti"
+            );
+        }
 
         let normal_app = env.seed_app("jwt", false).await;
         let normal_user = env.seed_user(false).await;

@@ -55,6 +55,7 @@ fn generates_verifiable_id_token_with_expected_claims() {
         session_id: "session-id".to_string(),
         id_token_time_to_live: Duration::minutes(5),
         private_key,
+        nonce: None,
     };
     let id_token = JwtIdTokenGenerator
         .generate(&context)
@@ -106,8 +107,77 @@ fn generates_verifiable_id_token_with_expected_claims() {
             - claims.issue_time().expect("iat").timestamp(),
         300
     );
-    assert_eq!(claims.additional_claims().len(), 0);
-    assert!(!claims.additional_claims().contains_key("sid"));
+    let additional = claims.additional_claims();
+    assert_eq!(additional.len(), 2);
+    let jti = additional
+        .get("jti")
+        .and_then(Value::as_str)
+        .expect("jti claim");
+    assert!(uuid::Uuid::parse_str(jti).is_ok());
+    assert_eq!(
+        additional.get("sid").and_then(Value::as_str),
+        Some(crate::token::hash_session_id("session-id").as_str())
+    );
+    assert!(!additional.contains_key("nonce"));
+}
+
+#[test]
+fn id_token_jti_is_unique_and_nonce_is_echoed_when_present() {
+    let (private_key, public_key) = rsa_key_pair();
+    let context = IdTokenContext {
+        issuer: "https://idp.example.com".to_string(),
+        subject: "alice".to_string(),
+        audience: "app-code".to_string(),
+        session_id: String::new(),
+        id_token_time_to_live: Duration::minutes(5),
+        private_key,
+        nonce: Some("  nonce-value  ".to_string()),
+    };
+    let first = JwtIdTokenGenerator
+        .generate(&context)
+        .expect("token generation succeeds");
+    let second = JwtIdTokenGenerator
+        .generate(&context)
+        .expect("token generation succeeds");
+    let first_claims =
+        JwtUtils::parser_token(&first.token_value, &public_key).expect("token parses");
+    let second_claims =
+        JwtUtils::parser_token(&second.token_value, &public_key).expect("token parses");
+    let first_jti = first_claims
+        .additional_claims()
+        .get("jti")
+        .and_then(Value::as_str)
+        .expect("jti claim");
+    let second_jti = second_claims
+        .additional_claims()
+        .get("jti")
+        .and_then(Value::as_str)
+        .expect("jti claim");
+    assert_ne!(first_jti, second_jti);
+    assert_eq!(
+        first_claims.additional_claims().get("nonce"),
+        Some(&json!("nonce-value"))
+    );
+    assert!(!first_claims.additional_claims().contains_key("sid"));
+}
+
+#[test]
+fn sanitize_nonce_trims_bounds_and_rejects_invalid_values() {
+    let sanitize = crate::authentication::sanitize_nonce;
+    assert_eq!(sanitize(None).unwrap(), None);
+    assert_eq!(sanitize(Some("   ")).unwrap(), None);
+    assert_eq!(
+        sanitize(Some("  abc-123  ")).unwrap(),
+        Some("abc-123".to_string())
+    );
+    let too_long = "a".repeat(crate::constant::MAX_NONCE_LENGTH + 1);
+    let error = sanitize(Some(&too_long)).expect_err("long nonce rejected");
+    assert_eq!(
+        error.error().description(),
+        Some(Messages::get0("error.protocol.jwt.nonce_invalid").as_str())
+    );
+    let error = sanitize(Some("bad\nvalue")).expect_err("control char rejected");
+    assert_eq!(error.error().error_code(), JwtErrorCodes::INVALID_REQUEST);
 }
 
 #[test]
@@ -121,6 +191,7 @@ fn rejects_tampered_expired_and_wrong_key_tokens() {
         session_id: String::new(),
         id_token_time_to_live: Duration::minutes(5),
         private_key: private_key.clone(),
+        nonce: None,
     };
     let id_token = JwtIdTokenGenerator
         .generate(&context)
@@ -158,6 +229,7 @@ fn token_generation_failure_uses_jwt_error_format() {
         session_id: String::new(),
         id_token_time_to_live: Duration::minutes(1),
         private_key: "not-a-private-key".to_string(),
+        nonce: None,
     };
     let error = JwtIdTokenGenerator
         .generate(&context)
@@ -450,7 +522,8 @@ fn login_provider_uses_user_id_subject_and_generates_claims() {
         principal.clone(),
         Some("https://sp.example.com/target".to_string()),
         config.clone(),
-    );
+    )
+    .with_nonce(Some("nonce-123".to_string()));
     let provider = JwtLoginAuthenticationTokenProvider::new(&InMemoryJwtAuthorizationService);
     let outcome = provider
         .authenticate(token, "https://uc.example.com", "session-id")
@@ -467,6 +540,24 @@ fn login_provider_uses_user_id_subject_and_generates_claims() {
     assert_eq!(claims.subject(), Some("user-id"));
     assert_eq!(claims.issuer(), Some(expected_issuer.as_str()));
     assert_eq!(claims.audience(), vec!["app-code".to_string()]);
+    assert_eq!(
+        claims
+            .additional_claims()
+            .get("sid")
+            .and_then(Value::as_str),
+        Some(crate::token::hash_session_id("session-id").as_str())
+    );
+    assert_eq!(
+        claims.additional_claims().get("nonce"),
+        Some(&json!("nonce-123"))
+    );
+    assert!(
+        claims
+            .additional_claims()
+            .get("jti")
+            .and_then(Value::as_str)
+            .is_some_and(|value| !value.is_empty())
+    );
     assert_eq!(
         claims.expiration_time().expect("exp").timestamp()
             - claims.issue_time().expect("iat").timestamp(),
@@ -540,6 +631,13 @@ fn login_provider_resolves_app_user_subject_and_errors() {
     let claims = JwtUtils::parser_token(&result.id_token.token_value, &public_key)
         .expect("generated token parses");
     assert_eq!(claims.subject(), Some("app-alice"));
+    assert_eq!(
+        claims
+            .additional_claims()
+            .get("sid")
+            .and_then(Value::as_str),
+        Some(crate::token::hash_session_id("session-id").as_str())
+    );
 
     let missing = AccountAuthorizationService { account: None };
     let provider = JwtLoginAuthenticationTokenProvider::new(&missing);

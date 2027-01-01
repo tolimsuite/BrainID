@@ -32,6 +32,13 @@ pub enum FormAuthenticationEndpointResult {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FormAuthenticationEndpointOutcome {
+    pub result: FormAuthenticationEndpointResult,
+    /// Value of the username field posted to the application; matches the SDK session subject.
+    pub authenticated_subject: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FormEndpointAccess {
     Continue,
     Forbidden(String),
@@ -75,24 +82,56 @@ pub async fn handle_form_authentication_request(
     provider: &FormAuthenticationTokenProvider,
     is_html_request: bool,
 ) -> Result<FormAuthenticationEndpointResult, FormErrorWriteError> {
+    Ok(handle_form_authentication_request_with_subject(
+        config,
+        principal,
+        provider,
+        is_html_request,
+    )
+    .await?
+    .result)
+}
+
+pub async fn handle_form_authentication_request_with_subject(
+    config: Option<&FormProtocolConfig>,
+    principal: Option<ProtocolPrincipal>,
+    provider: &FormAuthenticationTokenProvider,
+    is_html_request: bool,
+) -> Result<FormAuthenticationEndpointOutcome, FormErrorWriteError> {
     let request = match convert_form_request(principal, config) {
         Ok(request) => request,
         Err(exception) => {
-            return Ok(FormAuthenticationEndpointResult::Response(
-                form_error_response(&exception.error, is_html_request)?,
-            ));
+            return Ok(FormAuthenticationEndpointOutcome {
+                result: FormAuthenticationEndpointResult::Response(form_error_response(
+                    &exception.error,
+                    is_html_request,
+                )?),
+                authenticated_subject: None,
+            });
         }
     };
     match provider.authenticate(request).await {
-        Ok(FormAuthenticationOutcome::Skipped(_)) => Ok(FormAuthenticationEndpointResult::Continue),
+        Ok(FormAuthenticationOutcome::Skipped(_)) => Ok(FormAuthenticationEndpointOutcome {
+            result: FormAuthenticationEndpointResult::Continue,
+            authenticated_subject: None,
+        }),
         Ok(FormAuthenticationOutcome::Authenticated(token)) => {
-            Ok(FormAuthenticationEndpointResult::Response(
-                form_success_response(&token.config, &token),
-            ))
+            let subject = token.account_username.clone();
+            Ok(FormAuthenticationEndpointOutcome {
+                result: FormAuthenticationEndpointResult::Response(form_success_response(
+                    &token.config,
+                    &token,
+                )),
+                authenticated_subject: Some(subject),
+            })
         }
-        Err(exception) => Ok(FormAuthenticationEndpointResult::Response(
-            form_error_response(&exception.error, is_html_request)?,
-        )),
+        Err(exception) => Ok(FormAuthenticationEndpointOutcome {
+            result: FormAuthenticationEndpointResult::Response(form_error_response(
+                &exception.error,
+                is_html_request,
+            )?),
+            authenticated_subject: None,
+        }),
     }
 }
 
@@ -144,14 +183,13 @@ pub fn render_form_redirect(
         "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<title>Redirect - BrainID</title>\n<meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\"/>\n<meta name=\"robots\" content=\"noindex, nofollow, nocache, noarchive\"/>\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>\n</head>\n<body>\n<div id=\"root\">\n<form ",
     );
     let login_url = config.login_url.as_deref().unwrap_or_default();
-    let submit_type = config
-        .submit_type
-        .map(|value| value.code_str())
-        .unwrap_or("post");
+    // Credentials must never be submitted through the URL query string; legacy `get` configs are
+    // upgraded to POST unconditionally.
+    let submit_type = "post";
     html.push_str(&format!(
         "action=\"{}\" method=\"{}\" hidden>\n",
         escape_html(login_url),
-        escape_html(submit_type),
+        submit_type,
     ));
     let username_field = config.username_field.as_deref().unwrap_or_default();
     html.push_str(&format!(
@@ -361,6 +399,17 @@ mod tests {
         assert!(response.body.contains("name=\"tenant\" value=\"brainid\""));
         assert!(response.body.contains("nonce=\"nonce-1\""));
         assert!(response.body.contains("document.forms[0].submit();"));
+
+        let legacy_get_config = FormProtocolConfig {
+            submit_type: Some(brainid_communal::enums::app::FormSubmitType::Get),
+            ..config
+        };
+        let legacy = render_form_redirect(&legacy_get_config, &token, "nonce-2");
+        assert!(
+            legacy.contains("method=\"post\""),
+            "legacy GET submissions must be upgraded to POST"
+        );
+        assert!(!legacy.contains("method=\"get\""));
     }
 
     #[test]

@@ -12,8 +12,10 @@ use brainid_support::crypto;
 
 use crate::constant::{
     AES256_CBC_URI, DSIG_NS, ENVELOPED_SIGNATURE_URI, EXC_C14N_URI, EXC_C14N_WITH_COMMENTS_URI,
+    MAX_REDIRECT_MESSAGE_BYTES, MAX_XML_DEPTH, MAX_XML_NODES, MIN_REDIRECT_MESSAGE_BYTES,
     POST_BINDING, REDIRECT_BINDING, RSA_OAEP_URI, RSA_SHA256_URI, SAML_ASSERTION_NS,
     SAML_METADATA_NS, SAML_PROTOCOL_NS, SHA256_DIGEST_URI, STATUS_NO_PASSIVE,
+    redirect_message_limit,
 };
 use crate::credentials::SamlSigningCredentials;
 use crate::decoder::{SamlAuthnRequestDecoder, SamlLogoutMessageDecoder, SamlMessageDecoder};
@@ -36,7 +38,8 @@ use crate::user::SamlUser;
 use crate::validator::SamlRequestValidator;
 use crate::xml_security::{
     XmlSignatureAlgorithm, XmlSignatureError, exclusive_c14n, exclusive_c14n_with_prefixes,
-    sign_bytes_for, sign_enveloped, validate_xml_signature, validate_xml_signature_for_element,
+    parse_xml_bounded, sign_bytes_for, sign_enveloped, validate_xml_signature,
+    validate_xml_signature_for_element,
 };
 
 fn assert_code(result: Result<(), SamlAuthenticationException>, expected: &str) {
@@ -661,7 +664,7 @@ fn exclusive_c14n_sorts_attributes_and_emits_utilized_namespaces() {
     let xml =
         "<b:z xmlns:b=\"urn:b\" xmlns:a=\"urn:a\" b:y=\"2\" a:x=\"1\" y=\"0\">t&amp;&lt;&gt;</b:z>";
     let document = Document::parse(xml).expect("valid XML");
-    let canonical = exclusive_c14n(document.root_element(), None);
+    let canonical = exclusive_c14n(document.root_element(), None).expect("canonicalizes");
     assert_eq!(
         canonical,
         "<b:z xmlns:a=\"urn:a\" xmlns:b=\"urn:b\" y=\"0\" a:x=\"1\" b:y=\"2\">t&amp;&lt;&gt;</b:z>"
@@ -673,7 +676,7 @@ fn exclusive_c14n_matches_libxml2_request_vector_with_distinct_prefixes() {
     let xml = r#"<saml2p:AuthnRequest xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:unused="urn:unused" ID="_req1" Version="2.0" IssueInstant="2026-01-01T00:00:00.000Z"><saml2:Issuer>https://sp.example.com</saml2:Issuer><saml2p:NameIDPolicy Format="urn:oasis:names:tc:SAML:2.0:nameid-format:transient"/></saml2p:AuthnRequest>"#;
     let document = Document::parse(xml).expect("valid XML");
     assert_eq!(
-        exclusive_c14n(document.root_element(), None),
+        exclusive_c14n(document.root_element(), None).expect("canonicalizes"),
         r#"<saml2p:AuthnRequest xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol" ID="_req1" IssueInstant="2026-01-01T00:00:00.000Z" Version="2.0"><saml2:Issuer xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion">https://sp.example.com</saml2:Issuer><saml2p:NameIDPolicy Format="urn:oasis:names:tc:SAML:2.0:nameid-format:transient"></saml2p:NameIDPolicy></saml2p:AuthnRequest>"#
     );
 }
@@ -683,14 +686,14 @@ fn exclusive_c14n_matches_libxml2_response_and_default_namespace_vectors() {
     let response = r#"<saml2p:Response xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ID="_resp1" Version="2.0"><saml2:Issuer>https://idp.example.com</saml2:Issuer><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:SignedInfo/></ds:Signature><saml2p:Status><saml2p:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></saml2p:Status></saml2p:Response>"#;
     let document = Document::parse(response).expect("valid XML");
     assert_eq!(
-        exclusive_c14n(document.root_element(), None),
+        exclusive_c14n(document.root_element(), None).expect("canonicalizes"),
         r#"<saml2p:Response xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol" ID="_resp1" Version="2.0"><saml2:Issuer xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion">https://idp.example.com</saml2:Issuer><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:SignedInfo></ds:SignedInfo></ds:Signature><saml2p:Status><saml2p:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"></saml2p:StatusCode></saml2p:Status></saml2p:Response>"#
     );
 
     let default_namespace = r#"<AuthnRequest xmlns="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:unused="urn:unused" ID="_req1"><Issuer xmlns="urn:oasis:names:tc:SAML:2.0:assertion">https://sp.example.com</Issuer></AuthnRequest>"#;
     let document = Document::parse(default_namespace).expect("valid XML");
     assert_eq!(
-        exclusive_c14n(document.root_element(), None),
+        exclusive_c14n(document.root_element(), None).expect("canonicalizes"),
         r#"<AuthnRequest xmlns="urn:oasis:names:tc:SAML:2.0:protocol" ID="_req1"><Issuer xmlns="urn:oasis:names:tc:SAML:2.0:assertion">https://sp.example.com</Issuer></AuthnRequest>"#
     );
 }
@@ -773,7 +776,9 @@ fn xml_signature_rejects_unsupported_canonicalization_and_transforms() {
     let xml = authn_xml(None, None);
     let document = Document::parse(&xml).expect("valid XML");
     let digest = STANDARD.encode(crypto::sha256(
-        exclusive_c14n(document.root_element(), None).as_bytes(),
+        exclusive_c14n(document.root_element(), None)
+            .expect("canonicalizes")
+            .as_bytes(),
     ));
     let cases = [
         (
@@ -787,7 +792,8 @@ fn xml_signature_rejects_unsupported_canonicalization_and_transforms() {
             "<ds:SignedInfo xmlns:ds=\"{DSIG_NS}\"><ds:CanonicalizationMethod Algorithm=\"{canonicalization}\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"{RSA_SHA256_URI}\"></ds:SignatureMethod><ds:Reference URI=\"#_req1\"><ds:Transforms><ds:Transform Algorithm=\"{first_transform}\"></ds:Transform><ds:Transform Algorithm=\"{EXC_C14N_URI}\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"{SHA256_DIGEST_URI}\"></ds:DigestMethod><ds:DigestValue>{digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
         );
         let signed_info_document = Document::parse(&signed_info).expect("valid SignedInfo XML");
-        let canonical_signed_info = exclusive_c14n(signed_info_document.root_element(), None);
+        let canonical_signed_info =
+            exclusive_c14n(signed_info_document.root_element(), None).expect("canonicalizes");
         let signature = sign_bytes_for(
             XmlSignatureAlgorithm::RsaSha256,
             &idp().private_key,
@@ -879,7 +885,8 @@ fn xml_signature_accepts_exc_c14n_with_comments_transform() {
         "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" xmlns:saml2=\"{SAML_ASSERTION_NS}\" ID=\"_req1\" Version=\"2.0\" IssueInstant=\"2026-01-01T00:00:00Z\"><saml2:Issuer>https://sp.example.com</saml2:Issuer><!-- audit note --></saml2p:AuthnRequest>"
     );
     let document = Document::parse(&xml).expect("valid XML");
-    let canonical = exclusive_c14n_with_prefixes(document.root_element(), None, &[], true);
+    let canonical = exclusive_c14n_with_prefixes(document.root_element(), None, &[], true)
+        .expect("canonicalizes");
     let digest = STANDARD.encode(crypto::sha256(canonical.as_bytes()));
     let signed_info = format!(
         "<ds:SignedInfo xmlns:ds=\"{DSIG_NS}\"><ds:CanonicalizationMethod Algorithm=\"{EXC_C14N_URI}\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"{RSA_SHA256_URI}\"></ds:SignatureMethod><ds:Reference URI=\"#_req1\"><ds:Transforms><ds:Transform Algorithm=\"{ENVELOPED_SIGNATURE_URI}\"></ds:Transform><ds:Transform Algorithm=\"{EXC_C14N_WITH_COMMENTS_URI}\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"{SHA256_DIGEST_URI}\"></ds:DigestMethod><ds:DigestValue>{digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
@@ -907,7 +914,9 @@ fn xml_signature_accepts_transform_list_in_java_compatible_order() {
     let xml = authn_xml(None, None);
     let document = Document::parse(&xml).expect("valid XML");
     let digest = STANDARD.encode(crypto::sha256(
-        exclusive_c14n(document.root_element(), None).as_bytes(),
+        exclusive_c14n(document.root_element(), None)
+            .expect("canonicalizes")
+            .as_bytes(),
     ));
     let signed_info = format!(
         "<ds:SignedInfo xmlns:ds=\"{DSIG_NS}\"><ds:CanonicalizationMethod Algorithm=\"{EXC_C14N_URI}\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"{RSA_SHA256_URI}\"></ds:SignatureMethod><ds:Reference URI=\"#_req1\"><ds:Transforms><ds:Transform Algorithm=\"{EXC_C14N_URI}\"></ds:Transform><ds:Transform Algorithm=\"{ENVELOPED_SIGNATURE_URI}\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"{SHA256_DIGEST_URI}\"></ds:DigestMethod><ds:DigestValue>{digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
@@ -921,6 +930,7 @@ fn xml_signature_accepts_transform_list_in_java_compatible_order() {
                 .root_element(),
             None,
         )
+        .expect("canonicalizes")
         .as_bytes(),
     )
     .expect("signing succeeds");
@@ -941,7 +951,9 @@ fn xml_signature_accepts_exc_c14n_with_comments_canonicalization_method() {
     let xml = authn_xml(None, None);
     let document = Document::parse(&xml).expect("valid XML");
     let digest = STANDARD.encode(crypto::sha256(
-        exclusive_c14n(document.root_element(), None).as_bytes(),
+        exclusive_c14n(document.root_element(), None)
+            .expect("canonicalizes")
+            .as_bytes(),
     ));
     let signed_info = format!(
         "<ds:SignedInfo xmlns:ds=\"{DSIG_NS}\"><ds:CanonicalizationMethod Algorithm=\"{EXC_C14N_WITH_COMMENTS_URI}\"></ds:CanonicalizationMethod><ds:SignatureMethod Algorithm=\"{RSA_SHA256_URI}\"></ds:SignatureMethod><ds:Reference URI=\"#_req1\"><ds:Transforms><ds:Transform Algorithm=\"{ENVELOPED_SIGNATURE_URI}\"></ds:Transform><ds:Transform Algorithm=\"{EXC_C14N_URI}\"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm=\"{SHA256_DIGEST_URI}\"></ds:DigestMethod><ds:DigestValue>{digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>"
@@ -955,6 +967,7 @@ fn xml_signature_accepts_exc_c14n_with_comments_canonicalization_method() {
                 .root_element(),
             None,
         )
+        .expect("canonicalizes")
         .as_bytes(),
     )
     .expect("signing succeeds");
@@ -1556,4 +1569,163 @@ fn post_redirect_page_escapes_relay_state_and_omits_empty_relay_state() {
     let without_relay =
         render_post_redirect_page("https://sp.example.com/acs", "PHNhbWw+", None, "n");
     assert!(!without_relay.contains("name=\"RelayState\""));
+}
+
+fn nested_authn_request_xml(depth: usize) -> String {
+    let mut xml = format!(
+        "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" ID=\"_deep\" Version=\"2.0\" IssueInstant=\"{}\">",
+        format_instant(Utc::now())
+    );
+    for _ in 0..depth {
+        xml.push_str("<a>");
+    }
+    for _ in 0..depth {
+        xml.push_str("</a>");
+    }
+    xml.push_str("</saml2p:AuthnRequest>");
+    xml
+}
+
+#[test]
+fn deeply_nested_xml_is_rejected_before_canonicalization_without_recursion() {
+    let xml = nested_authn_request_xml(20_000);
+    assert!(matches!(
+        parse_xml_bounded(&xml),
+        Err(XmlSignatureError::Malformed)
+    ));
+    assert_eq!(
+        validate_xml_signature(&xml, &idp().certificate_der),
+        Err(XmlSignatureError::Malformed)
+    );
+    let parse_error = parse_authn_request(&xml, None).expect_err("deep XML must be rejected");
+    assert_eq!(parse_error.code(), "REQUEST_DECODE_FAILED");
+    assert!(!crate::xml_security::has_xml_signature(&xml));
+    let decoder_error = SamlAuthnRequestDecoder::new()
+        .decode_with_policy(&post_saml("SAMLRequest", &xml), None, false)
+        .expect_err("decoder must reject deep XML");
+    assert_eq!(decoder_error.code(), "REQUEST_DECODE_FAILED");
+}
+
+#[test]
+fn xml_at_depth_limit_is_accepted_and_one_level_deeper_is_rejected() {
+    let at_limit = nested_authn_request_xml(MAX_XML_DEPTH - 1);
+    assert!(parse_authn_request(&at_limit, None).is_ok());
+    let over_limit = nested_authn_request_xml(MAX_XML_DEPTH);
+    assert!(parse_authn_request(&over_limit, None).is_err());
+}
+
+#[test]
+fn exclusive_c14n_returns_error_instead_of_recursing_past_depth_limit() {
+    let xml = nested_authn_request_xml(MAX_XML_DEPTH + 1);
+    let document = Document::parse(&xml).expect("valid XML");
+    assert_eq!(
+        exclusive_c14n(document.root_element(), None),
+        Err(XmlSignatureError::Malformed)
+    );
+}
+
+#[test]
+fn xml_with_more_than_nodes_limit_is_rejected() {
+    let mut xml = format!(
+        "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" ID=\"_wide\" Version=\"2.0\">"
+    );
+    for _ in 0..=MAX_XML_NODES {
+        xml.push_str("<a/>");
+    }
+    xml.push_str("</saml2p:AuthnRequest>");
+    assert!(matches!(
+        parse_xml_bounded(&xml),
+        Err(XmlSignatureError::Malformed)
+    ));
+    assert!(parse_authn_request(&xml, None).is_err());
+    assert!(!crate::xml_security::has_xml_signature(&xml));
+}
+
+#[test]
+fn xml_with_doctype_is_rejected() {
+    let xml = format!(
+        "<!DOCTYPE AuthnRequest [<!ENTITY x \"y\">]><saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" ID=\"_dtd\" Version=\"2.0\"><a/></saml2p:AuthnRequest>"
+    );
+    assert!(parse_authn_request(&xml, None).is_err());
+    assert!(matches!(
+        parse_xml_bounded(&xml),
+        Err(XmlSignatureError::Malformed)
+    ));
+}
+
+#[test]
+fn redirect_message_limit_is_clamped_and_tied_to_request_size() {
+    assert_eq!(redirect_message_limit(64), MIN_REDIRECT_MESSAGE_BYTES);
+    assert_eq!(
+        redirect_message_limit(1024 * 1024),
+        MAX_REDIRECT_MESSAGE_BYTES
+    );
+    let middle = redirect_message_limit(16 * 1024);
+    assert!(middle > MIN_REDIRECT_MESSAGE_BYTES && middle < MAX_REDIRECT_MESSAGE_BYTES);
+}
+
+#[test]
+fn inflated_authn_request_exceeding_the_size_cap_is_rejected() {
+    let expanded = format!(
+        "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" ID=\"_bomb\" Version=\"2.0\">{}</saml2p:AuthnRequest>",
+        "A".repeat(512 * 1024)
+    );
+    let encoded = deflate_and_base64(&expanded).expect("deflate XML");
+    let query = format!("SAMLRequest={}", form_url_encode(&encoded));
+    let request = SamlHttpRequest::redirect(&query);
+    let error = SamlMessageDecoder::new()
+        .decode(&request)
+        .expect_err("oversized inflated message must be rejected");
+    assert_eq!(error.code(), "REQUEST_DECODE_FAILED");
+}
+
+fn incompressible_ascii(len: usize) -> String {
+    const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
+    let mut state: u32 = 0x1234_5678;
+    let mut output = String::with_capacity(len);
+    for _ in 0..len {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        output.push(ALPHABET[((state >> 16) as usize) % ALPHABET.len()] as char);
+    }
+    output
+}
+
+#[test]
+fn eight_kilobyte_deflate_payload_expanding_past_the_cap_is_rejected() {
+    let mut expanded = incompressible_ascii(12 * 1024);
+    expanded.push_str(&"A".repeat(320 * 1024));
+    let encoded = deflate_and_base64(&expanded).expect("deflate payload");
+    assert!(
+        encoded.len() >= 8 * 1024,
+        "expected an ~8 KiB deflate payload, got {} encoded bytes",
+        encoded.len()
+    );
+    let limit = redirect_message_limit(encoded.len());
+    assert!(
+        limit < expanded.len() as u64,
+        "limit {} must stay below expanded size {}",
+        limit,
+        expanded.len()
+    );
+    let query = format!("SAMLRequest={}", form_url_encode(&encoded));
+    let request = SamlHttpRequest::redirect(&query);
+    let error = SamlMessageDecoder::new()
+        .decode(&request)
+        .expect_err("deflate expansion past the cap must be rejected");
+    assert_eq!(error.code(), "REQUEST_DECODE_FAILED");
+}
+
+#[test]
+fn post_body_exceeding_the_size_cap_is_rejected_before_parsing() {
+    let expanded = format!(
+        "<saml2p:AuthnRequest xmlns:saml2p=\"{SAML_PROTOCOL_NS}\" ID=\"_post\" Version=\"2.0\">{}</saml2p:AuthnRequest>",
+        "A".repeat(300 * 1024)
+    );
+    let encoded = STANDARD.encode(expanded.as_bytes());
+    let request = post_saml("SAMLRequest", &expanded);
+    let error = SamlMessageDecoder::new()
+        .decode(&request)
+        .expect_err("oversized POST message must be rejected");
+    assert_eq!(error.code(), "REQUEST_DECODE_FAILED");
+    assert!(encoded.len() > 256 * 1024);
 }

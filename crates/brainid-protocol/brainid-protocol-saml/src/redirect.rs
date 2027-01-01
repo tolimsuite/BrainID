@@ -54,6 +54,9 @@ pub fn inflate_and_base64_decode(encoded: &str, max_bytes: u64) -> Result<String
     let compressed = STANDARD
         .decode(encoded.trim())
         .map_err(|error| error.to_string())?;
+    if compressed.len() as u64 > max_bytes {
+        return Err("compressed SAML message exceeds size limit".to_string());
+    }
     let decoder = DeflateDecoder::new(compressed.as_slice());
     let mut output = Vec::new();
     decoder
