@@ -2,13 +2,14 @@
 # Every entry is a commit-qualified historical fingerprint captured from the full-history scan
 # (`gitleaks git --config .gitleaks.toml`). Commit-qualified fingerprints never suppress new
 # commits, and no path or value allowlist is used for the historical deployment secrets.
-# Positive control: `gitleaks git --log-opts="-1 7372248d" --gitleaks-ignore-path=/dev/null ...`
-# must still report the leaked compose credentials. Review this file on every release.
+# Positive control: CI copies the repository to a temporary directory without this file and runs
+# gitleaks git on 7372248d, which must still report the leaked compose credentials. Review this
+# file on every release.
 
 # Historical production credentials in deploy/docker-compose-1panel.yml, introduced in commit
 # 7372248d and removed in 2abab5bf. Treat these values as leaked and rotate them; the
 # file is intentionally NOT path-allowlisted. The positive-control check in CI runs
-# gitleaks on 7372248d with this ignore file disabled and must still report them.
+# gitleaks on 7372248d in a copy without this ignore file and must still report them.
 # Fingerprints below only baseline that exact historical commit.
 7372248db1211d933274bf5104b6f8396e9995e6:deploy/docker-compose-1panel.yml:env-secret-literal:22
 7372248db1211d933274bf5104b6f8396e9995e6:deploy/docker-compose-1panel.yml:env-secret-literal:25

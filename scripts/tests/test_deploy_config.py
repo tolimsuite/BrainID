@@ -326,7 +326,7 @@ class SecurityToolingTest(unittest.TestCase):
             for line in ignore.splitlines()
             if line.strip() and not line.lstrip().startswith("#")
         ]
-        self.assertEqual(len(entries), 74)
+        self.assertEqual(len(entries), 76)
         for entry in entries:
             self.assertRegex(entry, r"^[0-9a-f]{40}:[^:]+:[a-z0-9-]+:\d+$")
         leaked = [entry for entry in entries if ":deploy/docker-compose-1panel.yml:" in entry]
@@ -396,7 +396,8 @@ class SecurityToolingTest(unittest.TestCase):
         self.assertIn("git --config=/src/.gitleaks.toml", ci)
         self.assertIn("--gitleaks-ignore-path=/src/.gitleaksignore", ci)
         self.assertIn('--log-opts="-1 7372248d"', ci)
-        self.assertIn("--gitleaks-ignore-path=/dev/null", ci)
+        self.assertIn("rm -f /tmp/positive-control-repo/.gitleaksignore", ci)
+        self.assertIn("/tmp/positive-control-out/positive-control.json", ci)
         self.assertIn("--severity WARNING", ci)
         self.assertIn("--severity ERROR", ci)
         self.assertIn("--baseline-commit", ci)
