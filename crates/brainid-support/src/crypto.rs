@@ -1,10 +1,10 @@
-use aes::{Aes256, cipher::generic_array::GenericArray};
+use aes::Aes256;
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use cbc::cipher::block_padding::{NoPadding, Pkcs7};
-use cbc::cipher::{BlockDecryptMut, BlockEncryptMut, KeyIvInit};
+use cbc::cipher::{BlockModeDecrypt, BlockModeEncrypt, KeyIvInit};
 use chrono::{DateTime, Datelike, Utc};
 use hmac::{Hmac, Mac};
 use md5::Md5;
@@ -150,21 +150,22 @@ pub fn generate_aes_key() -> String {
     STANDARD.encode(random_bytes(32))
 }
 
-fn aes256_key(
-    base64_key: &str,
-) -> Result<GenericArray<u8, aes_gcm::aead::consts::U32>, CryptoError> {
+fn aes256_key(base64_key: &str) -> Result<[u8; 32], CryptoError> {
     let decoded = STANDARD
         .decode(base64_key)
         .map_err(|error| CryptoError::Base64(error.to_string()))?;
     if decoded.len() != 32 {
         return Err(CryptoError::KeyLength(decoded.len()));
     }
-    Ok(*GenericArray::from_slice(&decoded))
+    let mut key = [0u8; 32];
+    key.copy_from_slice(&decoded);
+    Ok(key)
 }
 
 pub fn aes_gcm_encrypt(plaintext: &str, base64_key: &str) -> Result<String, CryptoError> {
     let key = aes256_key(base64_key)?;
-    let cipher = Aes256Gcm::new(&key);
+    let cipher =
+        Aes256Gcm::new_from_slice(&key).map_err(|error| CryptoError::Key(error.to_string()))?;
     let iv = random_bytes(GCM_IV_BYTES);
     let ciphertext = cipher
         .encrypt(Nonce::from_slice(&iv), plaintext.as_bytes())
@@ -183,7 +184,8 @@ pub fn aes_gcm_decrypt(payload: &str, base64_key: &str) -> Result<String, Crypto
         return Err(CryptoError::CiphertextTooShort);
     }
     let key = aes256_key(base64_key)?;
-    let cipher = Aes256Gcm::new(&key);
+    let cipher =
+        Aes256Gcm::new_from_slice(&key).map_err(|error| CryptoError::Key(error.to_string()))?;
     let (iv, ciphertext) = decoded.split_at(GCM_IV_BYTES);
     let plaintext = cipher
         .decrypt(Nonce::from_slice(iv), ciphertext)
@@ -197,7 +199,7 @@ pub fn aes_cbc_encrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Vec<u8>, Cr
     let mut buffer = vec![0u8; data.len()];
     buffer.copy_from_slice(data);
     let encrypted = cipher
-        .encrypt_padded_mut::<NoPadding>(&mut buffer, data.len())
+        .encrypt_padded::<NoPadding>(&mut buffer, data.len())
         .map_err(|error| CryptoError::Encryption(error.to_string()))?;
     Ok(encrypted.to_vec())
 }
@@ -208,7 +210,7 @@ pub fn aes_cbc_decrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Vec<u8>, Cr
     let mut buffer = vec![0u8; data.len()];
     buffer.copy_from_slice(data);
     let decrypted = cipher
-        .decrypt_padded_mut::<NoPadding>(&mut buffer)
+        .decrypt_padded::<NoPadding>(&mut buffer)
         .map_err(|error| CryptoError::Decryption(error.to_string()))?;
     Ok(decrypted.to_vec())
 }
@@ -220,7 +222,7 @@ pub fn aes256_cbc_pkcs7_encrypt(
 ) -> Result<Vec<u8>, CryptoError> {
     let cipher = Aes256CbcEnc::new_from_slices(key, iv)
         .map_err(|error| CryptoError::Key(error.to_string()))?;
-    Ok(cipher.encrypt_padded_vec_mut::<Pkcs7>(data))
+    Ok(cipher.encrypt_padded_vec::<Pkcs7>(data))
 }
 
 pub fn aes256_cbc_pkcs7_decrypt(
@@ -231,7 +233,7 @@ pub fn aes256_cbc_pkcs7_decrypt(
     let cipher = Aes256CbcDec::new_from_slices(key, iv)
         .map_err(|error| CryptoError::Key(error.to_string()))?;
     cipher
-        .decrypt_padded_vec_mut::<Pkcs7>(data)
+        .decrypt_padded_vec::<Pkcs7>(data)
         .map_err(|error| CryptoError::Decryption(error.to_string()))
 }
 
@@ -719,7 +721,7 @@ mod tests {
         let mut padded = plaintext.to_vec();
         padded.resize(plaintext.len() + padding, padding as u8);
         let cipher = Aes256CbcEnc::new_from_slices(&key, &iv).unwrap();
-        let encrypted = cipher.encrypt_padded_vec_mut::<NoPadding>(&padded);
+        let encrypted = cipher.encrypt_padded_vec::<NoPadding>(&padded);
         let mut payload = iv.clone();
         payload.extend_from_slice(&encrypted);
         assert_eq!(
@@ -745,12 +747,12 @@ mod tests {
         let encrypted = aes256_cbc_pkcs7_encrypt(&key, &iv, plaintext).unwrap();
         let previous = Aes256CbcEnc::new_from_slices(&key, &iv)
             .unwrap()
-            .encrypt_padded_vec_mut::<Pkcs7>(plaintext);
+            .encrypt_padded_vec::<Pkcs7>(plaintext);
         assert_eq!(encrypted, previous);
         assert_eq!(encrypted.len() % 16, 0);
         let raw_decrypted = Aes256CbcDec::new_from_slices(&key, &iv)
             .unwrap()
-            .decrypt_padded_vec_mut::<Pkcs7>(&encrypted)
+            .decrypt_padded_vec::<Pkcs7>(&encrypted)
             .unwrap();
         assert_eq!(raw_decrypted, plaintext);
         assert_eq!(
