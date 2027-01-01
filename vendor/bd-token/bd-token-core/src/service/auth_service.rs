@@ -465,7 +465,7 @@ impl AuthService {
             ReplacedLoginExitMode::OldDevice => {
                 for t in targets {
                     if let Err(e) = self.logout_replaced(&TokenValue::new(t.clone())).await {
-                        tracing::warn!(token = %t, error = %e, "replace of stale token failed");
+                        tracing::warn!(error = %e, "replace of stale token failed");
                     }
                 }
                 Ok(())
@@ -488,7 +488,7 @@ impl AuthService {
             },
         };
         if result.is_ok() && self.config.is_log {
-            tracing::info!(token = %token.as_str(), "logout success");
+            tracing::info!("logout success");
         }
         result
     }
@@ -540,7 +540,7 @@ impl AuthService {
         keep_token_session: bool,
     ) -> BdTokenResult<()> {
         let token_str = token.as_str();
-        tracing::debug!(mode = ?mode, token = %token_str, "logout_internal");
+        tracing::debug!(mode = ?mode, "logout_internal");
 
         let identity = self.resolve_logout_identity(token_str).await?;
 
@@ -565,7 +565,9 @@ impl AuthService {
         }
 
         let Some(identity) = identity else {
-            tracing::debug!(token = %token_str, "logout target has no resolvable identity, skipping account-level cleanup");
+            tracing::debug!(
+                "logout target has no resolvable identity, skipping account-level cleanup"
+            );
             return Ok(());
         };
 
@@ -573,7 +575,7 @@ impl AuthService {
         let lid = identity.login_id.as_str();
 
         if let Err(e) = self.token_repo.remove_index(lt, lid, token_str).await {
-            tracing::warn!(token = %token_str, error = %e, "failed to remove token from login index");
+            tracing::warn!(error = %e, "failed to remove token from login index");
         }
 
         if let Ok(ns) = Self::account_ns(lt, lid) {
@@ -685,7 +687,7 @@ impl AuthService {
                 .logout_internal(&TokenValue::new(t.clone()), LogoutMode::Logout, keep)
                 .await
             {
-                tracing::warn!(token = %t, error = %e, "logout of one token failed during account logout");
+                tracing::warn!(error = %e, "logout of one token failed during account logout");
             }
         }
         Ok(())
@@ -716,7 +718,7 @@ impl AuthService {
                 .logout_internal(&TokenValue::new(token.clone()), LogoutMode::Logout, keep)
                 .await
             {
-                tracing::warn!(token = %token, error = %error, "logout of one token failed during device logout");
+                tracing::warn!(error = %error, "logout of one token failed during device logout");
             }
         }
         Ok(matched)
@@ -741,7 +743,7 @@ impl AuthService {
                 )
                 .await
             {
-                tracing::warn!(token = %t, error = %e, "kickout of one token failed");
+                tracing::warn!(error = %e, "kickout of one token failed");
             }
         }
 
@@ -829,7 +831,7 @@ impl AuthService {
                 LogoutMode::Replaced => self.logout_replaced(&token).await,
             };
             if let Err(e) = outcome {
-                tracing::warn!(token = %stale, error = %e, "overflow eviction failed");
+                tracing::warn!(error = %e, "overflow eviction failed");
             }
         }
 

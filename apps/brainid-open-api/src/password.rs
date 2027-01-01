@@ -45,7 +45,7 @@ pub struct Argon2PasswordEncoder;
 impl Argon2PasswordEncoder {
     pub const SALT_LENGTH: usize = 16;
     pub const HASH_LENGTH: usize = 32;
-    pub const MEMORY_COST_KIB: u32 = 16_384;
+    pub const MEMORY_COST_KIB: u32 = 19_456;
     pub const TIME_COST: u32 = 2;
     pub const PARALLELISM: u32 = 1;
 
@@ -194,9 +194,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn encodes_with_the_delegating_password_prefix_and_legacy_parameters() {
+    fn encodes_with_the_delegating_password_prefix_and_owasp_parameters() {
         let hash = Argon2PasswordEncoder::new().encode("secret").unwrap();
-        assert!(hash.starts_with("{argon2}$argon2id$v=19$m=16384,t=2,p=1$"));
+        assert!(hash.starts_with("{argon2}$argon2id$v=19$m=19456,t=2,p=1$"));
         assert!(!hash.contains("secret"));
         let second = Argon2PasswordEncoder::new().encode("secret").unwrap();
         assert_ne!(hash, second);

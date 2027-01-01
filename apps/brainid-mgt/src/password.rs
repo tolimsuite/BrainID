@@ -24,7 +24,7 @@ use brainid_support::i18n::Messages;
 use brainid_support::security::password::{DefaultPasswordWeakLib, PasswordMatcher};
 use sqlx::PgPool;
 
-pub const ARGON2_MEMORY_KIB: u32 = 1 << 14;
+pub const ARGON2_MEMORY_KIB: u32 = 19_456;
 pub const ARGON2_ITERATIONS: u32 = 2;
 pub const ARGON2_PARALLELISM: u32 = 1;
 pub const ARGON2_HASH_LENGTH: usize = 32;
@@ -59,9 +59,6 @@ impl Argon2PasswordEncoder {
     }
 
     pub fn matches(&self, raw_password: &str, encoded_password: &str) -> bool {
-        if let Some(noop) = encoded_password.strip_prefix("{noop}") {
-            return crypto::constant_time_equals(noop.as_bytes(), raw_password.as_bytes());
-        }
         let stripped = encoded_password
             .strip_prefix("{argon2}")
             .unwrap_or(encoded_password);
@@ -276,13 +273,13 @@ mod tests {
     }
 
     #[test]
-    fn encodes_argon2id_with_legacy_defaults_and_verifies() {
+    fn encodes_argon2id_with_owasp_parameters_and_verifies() {
         let encoder = Argon2PasswordEncoder;
         let encoded = encoder.encode("S3cret-passphrase").unwrap();
-        assert!(encoded.starts_with("{argon2}$argon2id$v=19$m=16384,t=2,p=1$"));
+        assert!(encoded.starts_with("{argon2}$argon2id$v=19$m=19456,t=2,p=1$"));
         assert!(encoder.matches("S3cret-passphrase", &encoded));
         assert!(!encoder.matches("wrong", &encoded));
-        assert!(encoder.matches("plain", "{noop}plain"));
+        assert!(!encoder.matches("plain", "{noop}plain"));
         assert!(!encoder.matches("plain", "{bcrypt}$2a$10$not-supported"));
         assert!(!encoder.matches("anything", "not-a-hash"));
     }

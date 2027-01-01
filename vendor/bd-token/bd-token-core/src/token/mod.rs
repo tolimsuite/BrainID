@@ -14,7 +14,7 @@ pub use generator::{TokenGenerator, generate_unique};
 pub use jwt::{JwtAlgorithm, JwtClaims, JwtManager};
 pub use validator::TokenValidator;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct TokenValue(Arc<str>);
 
 impl TokenValue {
@@ -59,9 +59,15 @@ impl From<TokenValue> for String {
     }
 }
 
+impl std::fmt::Debug for TokenValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TokenValue([redacted])")
+    }
+}
+
 impl std::fmt::Display for TokenValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        f.write_str("[redacted]")
     }
 }
 
@@ -94,7 +100,7 @@ mod arc_str_serde {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct TokenInfo {
     pub token: TokenValue,
 
@@ -122,6 +128,31 @@ pub struct TokenInfo {
 
     #[serde(default)]
     pub active_timeout_override: Option<i64>,
+}
+
+impl std::fmt::Debug for TokenInfo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TokenInfo")
+            .field("token", &"[redacted]")
+            .field("login_id", &self.login_id)
+            .field("login_type", &self.login_type)
+            .field("create_time", &self.create_time)
+            .field("last_active_time", &self.last_active_time)
+            .field("expire_time", &self.expire_time)
+            .field("device", &self.device)
+            .field(
+                "extra_data",
+                &self.extra_data.as_ref().map(|_| "[redacted]"),
+            )
+            .field("nonce", &self.nonce.as_ref().map(|_| "[redacted]"))
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| "[redacted]"),
+            )
+            .field("refresh_token_expire_time", &self.refresh_token_expire_time)
+            .field("active_timeout_override", &self.active_timeout_override)
+            .finish()
+    }
 }
 
 impl TokenInfo {
@@ -178,6 +209,27 @@ impl TokenInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn token_values_and_infos_redact_secrets_in_debug_and_display() {
+        let value = TokenValue::new("super-secret-token");
+        assert_eq!(format!("{value:?}"), "TokenValue([redacted])");
+        assert_eq!(format!("{value}"), "[redacted]");
+        let mut info = TokenInfo::new(value, "user-1");
+        info.refresh_token = Some("refresh-secret".into());
+        info.nonce = Some("nonce-secret".into());
+        info.extra_data = Some(serde_json::json!({"secret": "extra-secret"}));
+        let debug = format!("{info:?}");
+        for secret in [
+            "super-secret-token",
+            "refresh-secret",
+            "nonce-secret",
+            "extra-secret",
+        ] {
+            assert!(!debug.contains(secret), "{debug}");
+        }
+        assert!(debug.contains("[redacted]"));
+    }
 
     #[test]
     fn test_is_freeze_respects_active_timeout() {

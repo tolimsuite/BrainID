@@ -2552,7 +2552,7 @@ log-auth-jwks-parse_failed = 解析 JWKS 失败
 
 log-auth-login-success_info_update_failed = 更新登录成功信息失败
 
-log-auth-rate_limit-counter_unavailable = 登录限流计数器不可用
+log-auth-rate_limit-counter_unavailable = 登录限流计数器不可用，已改用进程内有界回退计数
 
 log-auth-database-migration_failed = 数据库迁移失败
 
@@ -2855,3 +2855,11 @@ log-open_api-password_reset-forget_password_code_failed = 发送忘记密码验�
 error-mgt-identity_source-invalid_callback = 身份源回调请求无效
 error-mgt-identity_source-rate_limit_exceeded = 身份源回调请求过于频繁
 error-mgt-identity_source-payload_too_large = 身份源回调请求体过大
+
+log-auth-password-rehash_failed = 旧密码哈希升级失败：{ $arg0 }
+log-auth-password_grant-policy_evaluation_failed = password grant 认证策略评估失败：{ $arg0 }
+log-auth-client_assertion-replay_check_failed = 客户端断言重放校验不可用：{ $arg0 }
+log-auth-trusted_proxy-invalid = 可信代理配置无效：{ $arg0 }
+log-auth-trusted_proxy-effective = 已生效的可信代理列表：{ $arg0 }
+log-auth-remember_me-legacy_disabled = 未配置记住登录签名密钥，已禁用旧版记住登录 Cookie 校验
+log-core-otp-ephemeral_hmac_key = 未配置 OTP HMAC 密钥来源，已使用进程内临时密钥（多实例部署请配置 BRAINID_DATASOURCE_PASSWORD 或 BRAINID_SECURITY_OTPHMACKKEY）

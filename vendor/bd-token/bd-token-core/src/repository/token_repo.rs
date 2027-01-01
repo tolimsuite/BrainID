@@ -249,10 +249,10 @@ impl TokenRepo {
                 Ok(None) => {
                     let _ = self.dao.list_remove(&key, &t).await;
                     pruned += 1;
-                    tracing::debug!(token = %t, "pruned orphan token from login index");
+                    tracing::debug!("pruned orphan token from login index");
                 }
                 Err(e) => {
-                    tracing::warn!(token = %t, error = %e, "index prune probe failed, keeping entry");
+                    tracing::warn!(error = %e, "index prune probe failed, keeping entry");
                     alive.push(t);
                 }
             }

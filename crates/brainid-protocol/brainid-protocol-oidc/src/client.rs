@@ -48,7 +48,7 @@ impl Default for TokenSettings {
             refresh_token_time_to_live: Duration::minutes(60),
             id_token_signature_algorithm: ID_TOKEN_SIGNING_ALGORITHM.to_string(),
             access_token_format: ACCESS_TOKEN_FORMAT_SELF_CONTAINED.to_string(),
-            reuse_refresh_tokens: true,
+            reuse_refresh_tokens: false,
         }
     }
 }
@@ -209,13 +209,19 @@ impl RegisteredClientBuilder {
         if self.registered_client.client_name.is_empty() {
             self.registered_client.client_name = self.registered_client.id.clone();
         }
-        if !self.client_settings_set
-            && self
+        let public_authentication = self
+            .registered_client
+            .client_authentication_methods
+            .contains(crate::constants::client_authentication_methods::NONE)
+            || self
                 .registered_client
-                .client_authentication_methods
-                .contains(crate::constants::client_authentication_methods::NONE)
-        {
+                .client_secret
+                .as_deref()
+                .is_none_or(|secret| secret.trim().is_empty());
+        if public_authentication {
             self.registered_client.client_settings.require_proof_key = true;
+        }
+        if !self.client_settings_set && public_authentication {
             self.registered_client
                 .client_settings
                 .require_authorization_consent = true;
@@ -287,9 +293,10 @@ pub fn registered_client_from_config(config: &OidcClientConfig) -> RegisteredCli
             .reuse_refresh_token
             .unwrap_or(defaults.reuse_refresh_tokens),
     };
+    let public_client = config.client_secret.trim().is_empty();
     let client_settings = ClientSettings {
         require_authorization_consent: config.require_auth_consent.unwrap_or(false),
-        require_proof_key: config.require_proof_key.unwrap_or(false),
+        require_proof_key: public_client || config.require_proof_key.unwrap_or(true),
         token_endpoint_authentication_signing_algorithm: config
             .token_endpoint_auth_signing_algorithm
             .clone(),
@@ -508,9 +515,67 @@ mod tests {
         );
         assert_eq!(client.token_settings.access_token_format, "reference");
         assert!(!client.token_settings.reuse_refresh_tokens);
+        assert!(client.client_settings.require_proof_key);
         assert!(client.has_grant_type(grant_types::AUTHORIZATION_CODE));
         assert!(client.has_authentication_method(methods::CLIENT_SECRET_BASIC));
         assert!(client.has_scope("openid"));
+    }
+
+    #[test]
+    fn defaults_pkce_on_and_forces_it_for_public_clients() {
+        let defaulted = OidcClientConfig {
+            client_id: "client-id".into(),
+            client_secret: "client-secret".into(),
+            client_auth_methods: vec![methods::CLIENT_SECRET_BASIC.into()],
+            ..Default::default()
+        };
+        assert!(
+            registered_client_from_config(&defaulted)
+                .client_settings
+                .require_proof_key
+        );
+
+        let confidential_opt_out = OidcClientConfig {
+            require_proof_key: Some(false),
+            ..defaulted
+        };
+        assert!(
+            !registered_client_from_config(&confidential_opt_out)
+                .client_settings
+                .require_proof_key
+        );
+
+        let public = OidcClientConfig {
+            client_id: "public-client".into(),
+            client_secret: String::new(),
+            client_auth_methods: vec![methods::NONE.into()],
+            require_proof_key: Some(false),
+            ..Default::default()
+        };
+        let client = registered_client_from_config(&public);
+        assert!(client.client_settings.require_proof_key);
+        assert!(client.has_authentication_method(methods::NONE));
+
+        let built = RegisteredClient::builder()
+            .id("public")
+            .client_id("public")
+            .client_authentication_method(methods::NONE)
+            .client_settings(ClientSettings {
+                require_proof_key: false,
+                ..Default::default()
+            })
+            .build();
+        assert!(built.client_settings.require_proof_key);
+    }
+
+    #[test]
+    fn default_token_settings_rotate_refresh_tokens() {
+        assert!(!TokenSettings::default().reuse_refresh_tokens);
+        let client = RegisteredClient::builder()
+            .id("app")
+            .client_id("app")
+            .build();
+        assert!(!client.token_settings.reuse_refresh_tokens);
     }
 
     #[test]

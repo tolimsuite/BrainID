@@ -111,6 +111,25 @@ pub fn build_test_sms_parameters(sms_type: SmsType, code_valid_time_minutes: i64
     parameters
 }
 
+fn redact_sms_record_content(content: &str) -> String {
+    match serde_json::from_str::<serde_json::Value>(content) {
+        Ok(mut value) => {
+            if let Some(object) = value.as_object_mut() {
+                for key in [VERIFY_CODE, PASSWORD] {
+                    if object.contains_key(key) {
+                        object.insert(
+                            key.to_string(),
+                            serde_json::Value::String("***".to_string()),
+                        );
+                    }
+                }
+            }
+            value.to_string()
+        }
+        Err(_) => "[redacted]".to_string(),
+    }
+}
+
 #[async_trait]
 pub trait SmsDataStore: Send + Sync {
     async fn load_sms_config(&self) -> Result<Option<SmsConfig>, CoreError>;
@@ -310,7 +329,7 @@ where
     };
     let mut record = SmsSendRecordEntity {
         phone,
-        content,
+        content: content.as_deref().map(redact_sms_record_content),
         r#type: Some(event.sms_type),
         category: Some(MessageCategory::Code),
         provider: response.provider,
@@ -693,7 +712,8 @@ mod tests {
             serde_json::from_str(record.content.as_deref().unwrap()).unwrap();
         assert_eq!(content["template_code"], "tpl-login");
         assert_eq!(content["phone"], "13800138000");
-        assert_eq!(content["verify_code"], "123456");
+        assert_eq!(content["verify_code"], "***");
+        assert!(!record.content.as_deref().unwrap().contains("123456"));
         let remark: serde_json::Value =
             serde_json::from_str(record.base.remark.as_deref().unwrap()).unwrap();
         assert_eq!(remark["success"], true);
@@ -790,5 +810,19 @@ mod tests {
         );
         let records = store.records.lock().unwrap();
         assert_eq!(records[0].content.as_deref(), Some("{\"event\":true}"));
+    }
+
+    #[test]
+    fn sms_record_content_redacts_verification_codes_and_passwords() {
+        let redacted = redact_sms_record_content(
+            r#"{"verify_code":"123456","password":"S3cret","phone":"13800138000"}"#,
+        );
+        assert!(!redacted.contains("123456"));
+        assert!(!redacted.contains("S3cret"));
+        let value: serde_json::Value = serde_json::from_str(&redacted).unwrap();
+        assert_eq!(value["verify_code"], "***");
+        assert_eq!(value["password"], "***");
+        assert_eq!(value["phone"], "13800138000");
+        assert_eq!(redact_sms_record_content("not-json"), "[redacted]");
     }
 }

@@ -2552,7 +2552,7 @@ log-auth-jwks-parse_failed = Failed to parse JWKS
 
 log-auth-login-success_info_update_failed = Failed to update successful-login information
 
-log-auth-rate_limit-counter_unavailable = Rate limit counter is unavailable
+log-auth-rate_limit-counter_unavailable = Rate limit counter is unavailable; using the bounded in-process fallback
 
 log-auth-database-migration_failed = Database migration failed
 
@@ -2855,3 +2855,11 @@ log-open_api-password_reset-forget_password_code_failed = Failed to send forget-
 error-mgt-identity_source-invalid_callback = Invalid identity source callback request
 error-mgt-identity_source-rate_limit_exceeded = Too many identity source callback requests
 error-mgt-identity_source-payload_too_large = Identity source callback payload is too large
+
+log-auth-password-rehash_failed = Failed to upgrade a legacy password hash: { $arg0 }
+log-auth-password_grant-policy_evaluation_failed = Password grant authentication policy evaluation failed: { $arg0 }
+log-auth-client_assertion-replay_check_failed = Client assertion replay protection is unavailable: { $arg0 }
+log-auth-trusted_proxy-invalid = Invalid trusted proxy configuration: { $arg0 }
+log-auth-trusted_proxy-effective = Effective trusted proxy list: { $arg0 }
+log-auth-remember_me-legacy_disabled = Legacy remember-me cookie verification is disabled because no signing key is configured
+log-core-otp-ephemeral_hmac_key = No OTP HMAC key source is configured; using an ephemeral per-process key (configure BRAINID_DATASOURCE_PASSWORD or BRAINID_SECURITY_OTPHMACKKEY for multi-instance deployments)

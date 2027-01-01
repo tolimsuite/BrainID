@@ -16,6 +16,7 @@ pub enum RememberMeTokenError {
     Expired,
     UnknownAlgorithm,
     InvalidSignature,
+    MissingKey,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,12 +47,11 @@ fn form_decode(value: &str) -> String {
         .unwrap_or(plus_decoded)
 }
 
-fn sha256_signature(expiry_millis: i64, username: &str, password: &str, key: &str) -> String {
-    crypto::sha256_hex(format!("{username}:{expiry_millis}:{password}:{key}"))
-}
-
-fn md5_signature(expiry_millis: i64, username: &str, password: &str, key: &str) -> String {
-    crypto::md5_hex(format!("{username}:{expiry_millis}:{password}:{key}").as_bytes())
+fn hmac_signature(expiry_millis: i64, username: &str, password: &str, key: &str) -> String {
+    let payload = format!("{username}:{expiry_millis}:{password}");
+    crypto::hmac_sha256(key.as_bytes(), payload.as_bytes())
+        .map(|digest| crypto::encode_hex(&digest))
+        .unwrap_or_default()
 }
 
 fn expected_signature(
@@ -62,8 +62,9 @@ fn expected_signature(
     key: &str,
 ) -> Option<String> {
     match algorithm {
-        "SHA256" => Some(sha256_signature(expiry_millis, username, password, key)),
-        "MD5" => Some(md5_signature(expiry_millis, username, password, key)),
+        "SHA256" if !key.trim().is_empty() => {
+            Some(hmac_signature(expiry_millis, username, password, key))
+        }
         _ => None,
     }
 }
@@ -81,7 +82,7 @@ pub fn create_token_value(
         validity_seconds
     };
     let expiry_millis = now_millis + 1_000 * effective_lifetime;
-    let signature = sha256_signature(expiry_millis, username, password, key);
+    let signature = hmac_signature(expiry_millis, username, password, key);
     let joined = format!(
         "{}:{}:{}:{}",
         form_encode(username),
@@ -138,6 +139,9 @@ pub fn verify_cookie_value(
 ) -> Result<RememberMeToken, RememberMeTokenError> {
     if cookie_value.is_empty() {
         return Err(RememberMeTokenError::Malformed);
+    }
+    if key.trim().is_empty() {
+        return Err(RememberMeTokenError::MissingKey);
     }
     let tokens = decode_cookie_tokens(cookie_value)?;
     if tokens.len() != 3 && tokens.len() != 4 {
@@ -233,7 +237,7 @@ mod tests {
     const PASSWORD: &str = "$argon2id$hash";
 
     #[test]
-    fn creates_legacy_shaped_base64_token_with_sha256_signature_and_no_padding() {
+    fn creates_hmac_sha256_token_and_rejects_tampering_expiry_and_unknown_algorithms() {
         let (value, expiry, _) =
             create_token_value("alice@example.com", PASSWORD, KEY, 1_000_000, 3600);
         assert_eq!(expiry, 1_000_000 + 3_600_000);
@@ -255,28 +259,33 @@ mod tests {
         assert_eq!(tokens[2], "SHA256");
         assert_eq!(
             tokens[3],
-            sha256_signature(expiry, "alice@example.com", PASSWORD, KEY)
+            hmac_signature(expiry, "alice@example.com", PASSWORD, KEY)
         );
-    }
-
-    #[test]
-    fn verifies_own_tokens_and_rejects_tampering_expiry_and_unknown_algorithms() {
-        let (value, _) = create_token_cookie_value("alice", PASSWORD, KEY, 5_000, 60);
-        let token = verify_cookie_value(&value, PASSWORD, KEY, 5_001).unwrap();
-        assert_eq!(token.username, "alice");
+        let token = verify_cookie_value(&value, PASSWORD, KEY, 1_001).unwrap();
+        assert_eq!(token.username, "alice@example.com");
         assert_eq!(token.algorithm, "SHA256");
         assert_eq!(
-            verify_cookie_value(&value, "other", KEY, 5_001),
+            verify_cookie_value(&value, "other", KEY, 1_001),
             Err(RememberMeTokenError::InvalidSignature)
         );
         assert_eq!(
-            verify_cookie_value(&value, PASSWORD, KEY, 5_000 + 60_001),
+            verify_cookie_value(&value, PASSWORD, KEY, 1_000_000 + 3_600_001),
             Err(RememberMeTokenError::Expired)
+        );
+        let legacy_suffix =
+            crypto::sha256_hex(format!("alice@example.com:{expiry}:{PASSWORD}:{KEY}"));
+        let cookie = base64::engine::general_purpose::STANDARD
+            .encode(format!("alice:{expiry}:SHA256:{legacy_suffix}"))
+            .trim_end_matches('=')
+            .to_string();
+        assert_eq!(
+            verify_cookie_value(&cookie, PASSWORD, KEY, 1_001),
+            Err(RememberMeTokenError::InvalidSignature)
         );
         let expiry = 5_000 + 60_000;
         let joined = format!(
             "alice:{expiry}:BOGUS:{}",
-            sha256_signature(expiry, "alice", PASSWORD, KEY)
+            hmac_signature(expiry, "alice", PASSWORD, KEY)
         );
         let bad = base64::engine::general_purpose::STANDARD
             .encode(joined.as_bytes())
@@ -289,9 +298,9 @@ mod tests {
     }
 
     #[test]
-    fn accepts_legacy_three_token_sha256_and_explicit_md5_cookies() {
+    fn accepts_three_token_hmac_cookies_and_rejects_md5_or_missing_keys() {
         let expiry = 5_000 + 60_000;
-        let signature = sha256_signature(expiry, "bob", PASSWORD, KEY);
+        let signature = hmac_signature(expiry, "bob", PASSWORD, KEY);
         let joined = format!("bob:{expiry}:{signature}");
         let value = base64::engine::general_purpose::STANDARD
             .encode(joined.as_bytes())
@@ -300,15 +309,21 @@ mod tests {
         let token = verify_cookie_value(&value, PASSWORD, KEY, 5_001).unwrap();
         assert_eq!(token.username, "bob");
         assert_eq!(token.algorithm, "SHA256");
+        assert_eq!(
+            verify_cookie_value(&value, PASSWORD, "", 5_001),
+            Err(RememberMeTokenError::MissingKey)
+        );
 
-        let md5 = md5_signature(expiry, "bob", PASSWORD, KEY);
+        let md5 = crypto::md5_hex(format!("bob:{expiry}:{PASSWORD}:{KEY}").as_bytes());
         let joined = format!("bob:{expiry}:MD5:{md5}");
         let value = base64::engine::general_purpose::STANDARD
             .encode(joined.as_bytes())
             .trim_end_matches('=')
             .to_string();
-        let token = verify_cookie_value(&value, PASSWORD, KEY, 5_001).unwrap();
-        assert_eq!(token.algorithm, "MD5");
+        assert_eq!(
+            verify_cookie_value(&value, PASSWORD, KEY, 5_001),
+            Err(RememberMeTokenError::UnknownAlgorithm)
+        );
     }
 
     #[test]

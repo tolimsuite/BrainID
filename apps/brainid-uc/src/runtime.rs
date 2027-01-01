@@ -674,9 +674,13 @@ mod tests {
             )
             .await
             .expect("otp sent");
-        let code = store.code().expect("verification code stored");
-        assert_eq!(code.len(), 6);
+        let stored = store.code().expect("verification code digest stored");
+        assert_eq!(stored.len(), 64);
         let calls = mail.verify_calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 1);
+        let code = calls[0].2.clone();
+        assert_eq!(code.len(), 6);
+        assert_ne!(stored, code);
         assert_eq!(
             calls,
             vec![(

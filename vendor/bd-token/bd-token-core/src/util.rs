@@ -149,11 +149,11 @@ impl StpUtil {
     }
 
     pub async fn logout(token: &TokenValue) -> BdTokenResult<()> {
-        tracing::debug!("开始执行 logout，token: {}", token);
+        tracing::debug!("开始执行 logout");
         let result = Self::try_get_manager()?.logout(token).await;
         match &result {
-            Ok(_) => tracing::debug!("logout 执行成功，token: {}", token),
-            Err(e) => tracing::debug!("logout 执行失败，token: {}, 错误: {}", token, e),
+            Ok(_) => tracing::debug!("logout 执行成功"),
+            Err(e) => tracing::debug!("logout 执行失败，错误: {}", e),
         }
         result
     }
@@ -232,12 +232,12 @@ impl StpUtil {
 
     pub async fn logout_current() -> BdTokenResult<()> {
         let token = Self::get_token_value()?;
-        tracing::debug!("成功获取 token: {}", token);
+        tracing::debug!("成功获取当前登录态");
 
         let result = Self::logout(&token).await;
         match &result {
-            Ok(_) => tracing::debug!("logout_current 执行成功，token: {}", token),
-            Err(e) => tracing::debug!("logout_current 执行失败，token: {}, 错误: {}", token, e),
+            Ok(_) => tracing::debug!("logout_current 执行成功"),
+            Err(e) => tracing::debug!("logout_current 执行失败，错误: {}", e),
         }
         result
     }

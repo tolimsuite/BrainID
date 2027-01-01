@@ -28,6 +28,9 @@ pub trait OtpPort: Send + Sync {
 pub trait PasswordEncoder: Send + Sync {
     fn matches(&self, raw_password: &str, encoded_password: &str) -> bool;
     fn encode(&self, raw_password: &str) -> Result<String, BrainIdException>;
+    fn needs_rehash(&self, _encoded_password: &str) -> bool {
+        false
+    }
 }
 
 #[async_trait]

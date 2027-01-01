@@ -98,12 +98,7 @@ pub fn implicit_success_redirect(
     {
         vars.insert(params::STATE.to_string(), state.to_string());
     }
-    let response_mode = additional
-        .get(params::RESPONSE_MODE)
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let fragment = response_mode.is_empty() || response_mode == params::FRAGMENT;
-    append_url(redirect_uri, &vars, &BTreeMap::new(), fragment)
+    append_url(redirect_uri, &vars, &BTreeMap::new(), true)
 }
 
 #[cfg(test)]
@@ -208,11 +203,10 @@ mod tests {
         let query_authentication = implicit_authentication("token", Some("query"));
         let redirect = implicit_success_redirect(&query_authentication).unwrap();
         let url = url::Url::parse(&redirect).unwrap();
-        assert!(url.fragment().is_none());
-        let query = url.query().unwrap();
-        assert!(query.contains("access_token=access-token"));
-        assert!(query.contains("token_type=Bearer"));
-        assert!(!query.contains("id_token"));
+        assert!(url.query().is_none());
+        let fragment = url.fragment().unwrap();
+        assert!(fragment.contains("access_token=access-token"));
+        assert!(!fragment.contains("id_token"));
     }
 
     #[test]

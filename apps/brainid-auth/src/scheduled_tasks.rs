@@ -22,11 +22,15 @@ pub const USER_UNLOCK_CRON: &str = "0 */1 * * * ?";
 pub const USER_EXPIRE_LOCK_CRON: &str = "0 0 0 * * ?";
 pub const PASSWORD_EXPIRE_LOCK_CRON: &str = "0 0 0 * * ?";
 pub const PASSWORD_EXPIRE_WARN_CRON: &str = "0 0 0 * * ?";
+pub const SMS_SEND_RECORD_RETENTION_CRON: &str = "0 30 2 * * ?";
 
 pub const USER_UNLOCK_LOCK_TYPE: &str = "brainid_auth::tasks::user_unlock";
 pub const USER_EXPIRE_LOCK_LOCK_TYPE: &str = "brainid_auth::tasks::user_expire_lock";
 pub const PASSWORD_EXPIRE_LOCK_LOCK_TYPE: &str = "brainid_auth::tasks::password_expire_lock";
 pub const PASSWORD_EXPIRE_WARN_LOCK_TYPE: &str = "brainid_auth::tasks::password_expire_warn";
+pub const SMS_SEND_RECORD_RETENTION_LOCK_TYPE: &str =
+    "brainid_auth::tasks::sms_send_record_retention";
+pub const SMS_SEND_RECORD_RETENTION_DAYS: i32 = 30;
 
 const USER_UNLOCK_LEASE: Duration = Duration::from_secs(50);
 const SCHEDULER_ENABLED_ENV: &str = "BRAINID_SCHEDULER_ENABLED";
@@ -291,6 +295,7 @@ pub fn core_maintenance_tasks(
     rabbitmq: Option<RabbitMqPublisherFactory>,
 ) -> Vec<ScheduledTask> {
     let settings: Arc<dyn SettingRepository> = Arc::new(PgSettingRepository::new(pool.clone()));
+    let retention_database = BlockingDatabase::new(pool.clone());
     let users: Arc<dyn SecurityTaskRepository> = Arc::new(PgSecurityTaskRepository::new(pool));
     let (mail_publisher, sms_publisher): (Arc<dyn MailPublisher>, Arc<dyn SmsPublisher>) =
         match rabbitmq {
@@ -336,6 +341,28 @@ pub fn core_maintenance_tasks(
             configured_cron(PASSWORD_EXPIRE_WARN_CRON),
             Some(ScheduledLock::new(PASSWORD_EXPIRE_WARN_LOCK_TYPE, "execute").without_exception()),
             move || password_expire_warn.execute(),
+        ),
+        ScheduledTask::new(
+            "SmsSendRecordRetentionTask",
+            configured_cron(SMS_SEND_RECORD_RETENTION_CRON),
+            Some(
+                ScheduledLock::new(SMS_SEND_RECORD_RETENTION_LOCK_TYPE, "execute")
+                    .without_exception(),
+            ),
+            move || {
+                let database = retention_database.clone();
+                let pool = database.pool.clone();
+                database.run(async move {
+                    sqlx::query(
+                        "DELETE FROM brainid_sms_send_record WHERE create_time < CURRENT_TIMESTAMP - make_interval(days => $1)",
+                    )
+                    .bind(SMS_SEND_RECORD_RETENTION_DAYS)
+                    .execute(&pool)
+                    .await
+                    .map_err(CoreError::dependency)?;
+                    Ok(())
+                })
+            },
         ),
     ]
 }
@@ -397,6 +424,7 @@ mod tests {
         let expire_cron = configured_cron(USER_EXPIRE_LOCK_CRON);
         let password_lock_cron = configured_cron(PASSWORD_EXPIRE_LOCK_CRON);
         let password_warn_cron = configured_cron(PASSWORD_EXPIRE_WARN_CRON);
+        let sms_retention_cron = configured_cron(SMS_SEND_RECORD_RETENTION_CRON);
         assert_eq!(
             named,
             vec![
@@ -404,6 +432,7 @@ mod tests {
                 ("UserExpireLockTask", expire_cron.as_str()),
                 ("PasswordExpireLockTask", password_lock_cron.as_str()),
                 ("PasswordExpireWarnTask", password_warn_cron.as_str()),
+                ("SmsSendRecordRetentionTask", sms_retention_cron.as_str()),
             ]
         );
         let unlock = tasks[0].lock().expect("unlock lock");

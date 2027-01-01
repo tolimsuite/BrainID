@@ -3,7 +3,7 @@ use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, Salt
 use argon2::{Algorithm, Argon2, Params, Version};
 use brainid_support::exception::BrainIdException;
 
-const ARGON2_MEMORY_KIB: u32 = 1 << 14;
+const ARGON2_MEMORY_KIB: u32 = 19_456;
 const ARGON2_ITERATIONS: u32 = 2;
 const ARGON2_PARALLELISM: u32 = 1;
 const ARGON2_HASH_LENGTH: usize = 32;
@@ -66,12 +66,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn argon2_hashes_use_the_legacy_security_defaults_and_round_trip() {
+    fn argon2_hashes_use_owasp_parameters_and_round_trip() {
         let encoder = DefaultPasswordEncoder;
         let encoded = encoder.encode("S3cret-passphrase").unwrap();
-        assert!(encoded.starts_with("{argon2}$argon2id$v=19$m=16384,t=2,p=1$"));
+        assert!(encoded.starts_with("{argon2}$argon2id$v=19$m=19456,t=2,p=1$"));
         assert!(encoder.matches("S3cret-passphrase", &encoded));
         assert!(!encoder.matches("wrong-password", &encoded));
+        assert!(!encoder.matches("plain", "{noop}plain"));
     }
 
     #[test]
