@@ -1,3 +1,4 @@
+export { MotionGlobalConfig } from 'motion/react';
 export * from './direction';
 export * from './provider';
 export * from './tokens';
