@@ -113,6 +113,7 @@ impl UserSessionTerminator for MgtSessionTerminator {
             username,
             notifier.as_deref(),
             &already_notified,
+            &HashSet::new(),
         )
         .await
         .map_err(|error| error.0)?;

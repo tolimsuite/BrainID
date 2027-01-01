@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
@@ -8,7 +8,10 @@ use brainid_core::error::CoreError;
 use brainid_core::security::password::manager::{
     DefaultPasswordPolicyManager, UserHistoryPasswordRepository, UserInfo, UserRepository,
 };
-use brainid_core::security::password::resolution::effective_password_policy_settings_for_optional_user;
+use brainid_core::security::password::resolution::{
+    PasswordPolicyMembership, effective_password_policy_settings_for_membership,
+    effective_password_policy_settings_for_optional_user,
+};
 use brainid_core::setting::SettingRepository;
 use brainid_core::setting::password_policy_setting_constants::{
     PASSWORD_POLICY_DEFAULT_SETTINGS, PASSWORD_POLICY_HISTORY_PASSWORD_CHECK,
@@ -129,45 +132,47 @@ fn password_policy_manager(
     )
 }
 
-pub async fn validate_password_policy(
+async fn load_history_passwords(
     pool: &PgPool,
-    user: &UserEntity,
-    password: &str,
-) -> Result<(), BrainIdException> {
-    let values =
-        effective_password_policy_settings_for_optional_user(pool, user.base.id.as_deref())
-            .await
-            .map_err(CoreError::into_brain_id_exception)?;
-    let snapshot = Arc::new(SnapshotSettings { values });
+    snapshot: &SnapshotSettings,
+    user_id: Option<&str>,
+) -> Result<Vec<String>, BrainIdException> {
     let history_enabled = parse_bool(
         &value_or_default(
-            snapshot.as_ref(),
+            snapshot,
             PASSWORD_POLICY_HISTORY_PASSWORD_CHECK,
             PASSWORD_POLICY_DEFAULT_SETTINGS,
         )
         .map_err(CoreError::into_brain_id_exception)?,
     );
-    let history_passwords = if history_enabled {
-        let count_value = value_or_default(
-            snapshot.as_ref(),
-            PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT,
-            PASSWORD_POLICY_DEFAULT_SETTINGS,
-        )
+    if !history_enabled {
+        return Ok(Vec::new());
+    }
+    let count_value = value_or_default(
+        snapshot,
+        PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT,
+        PASSWORD_POLICY_DEFAULT_SETTINGS,
+    )
+    .map_err(CoreError::into_brain_id_exception)?;
+    let count = parse_usize_setting(PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT, &count_value)
         .map_err(CoreError::into_brain_id_exception)?;
-        let count = parse_usize_setting(PASSWORD_POLICY_HISTORY_PASSWORD_CHECK_COUNT, &count_value)
-            .map_err(CoreError::into_brain_id_exception)?;
-        let rows: Vec<(String,)> = sqlx::query_as(
-            "SELECT password_ FROM brainid_user_history_password WHERE user_id = $1 AND password_ IS NOT NULL AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY update_time DESC LIMIT $2",
-        )
-        .bind(user.base.id.as_deref().unwrap_or_default())
-        .bind(count as i64)
-        .fetch_all(pool)
-        .await
-        .map_err(|error| BrainIdException::new(error.to_string()))?;
-        rows.into_iter().map(|(password,)| password).collect()
-    } else {
-        Vec::new()
-    };
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT password_ FROM brainid_user_history_password WHERE user_id = $1 AND password_ IS NOT NULL AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY update_time DESC LIMIT $2",
+    )
+    .bind(user_id.unwrap_or_default())
+    .bind(count as i64)
+    .fetch_all(pool)
+    .await
+    .map_err(|error| BrainIdException::new(error.to_string()))?;
+    Ok(rows.into_iter().map(|(password,)| password).collect())
+}
+
+fn validate_password_with_policy(
+    snapshot: Arc<SnapshotSettings>,
+    history_passwords: Vec<String>,
+    user: &UserEntity,
+    password: &str,
+) -> Result<(), BrainIdException> {
     let matcher: Arc<dyn PasswordMatcher> =
         Arc::new(|raw: &str, encoded: &str| Argon2PasswordEncoder.matches(raw, encoded));
     let manager = password_policy_manager(snapshot, history_passwords, matcher)
@@ -182,8 +187,49 @@ pub async fn validate_password_policy(
     };
     manager
         .validate_for_user(&user_info, password)
+        .map_err(CoreError::into_brain_id_exception)
+}
+
+pub async fn validate_password_policy(
+    pool: &PgPool,
+    user: &UserEntity,
+    password: &str,
+) -> Result<(), BrainIdException> {
+    let values =
+        effective_password_policy_settings_for_optional_user(pool, user.base.id.as_deref())
+            .await
+            .map_err(CoreError::into_brain_id_exception)?;
+    let snapshot = Arc::new(SnapshotSettings { values });
+    let history_passwords =
+        load_history_passwords(pool, snapshot.as_ref(), user.base.id.as_deref()).await?;
+    validate_password_with_policy(snapshot, history_passwords, user, password)
+}
+
+pub async fn validate_new_user_password_policy(
+    pool: &PgPool,
+    organization_id: Option<&str>,
+    user: &UserEntity,
+    password: &str,
+) -> Result<(), BrainIdException> {
+    let membership = PasswordPolicyMembership {
+        user_id: String::new(),
+        user_group_ids: BTreeSet::new(),
+        organization_ids: organization_id
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(|value| BTreeSet::from([value.to_string()]))
+            .unwrap_or_default(),
+        position_ids: BTreeSet::new(),
+    };
+    let values = effective_password_policy_settings_for_membership(pool, &membership)
+        .await
         .map_err(CoreError::into_brain_id_exception)?;
-    Ok(())
+    validate_password_with_policy(
+        Arc::new(SnapshotSettings { values }),
+        Vec::new(),
+        user,
+        password,
+    )
 }
 
 #[cfg(test)]
@@ -251,5 +297,99 @@ mod tests {
         assert!(encoder.matches("Legacy-passphrase", pbkdf2));
         assert!(!encoder.matches("wrong", pbkdf2));
         assert!(!encoder.matches("Legacy-passphrase", "{pbkdf2}zz"));
+    }
+
+    #[tokio::test]
+    async fn custom_organization_policy_applies_to_new_user_password_validation() {
+        let Some(url) = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())
+        else {
+            return;
+        };
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(4)
+            .connect(&url)
+            .await
+            .expect("connect to test postgres");
+
+        let suffix = uuid::Uuid::new_v4().simple().to_string();
+        let policy_id = format!("pol_{}", uuid::Uuid::new_v4().simple());
+        let subject_pk = format!("sub_{}", uuid::Uuid::new_v4().simple());
+        let org_a = format!("org_a_{suffix}");
+        let org_b = format!("org_b_{suffix}");
+        let user = UserEntity {
+            username: Some("newcomer_xyz".to_string()),
+            full_name: Some("New Person".to_string()),
+            ..Default::default()
+        };
+
+        let outcome: Result<(), String> = async {
+            sqlx::query("INSERT INTO brainid_password_policies (id_, name_, priority_, user_scope, password_least_length, is_enabled, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, 1, 'CUSTOM', 12, TRUE, 'test', CURRENT_TIMESTAMP, 'test', CURRENT_TIMESTAMP, FALSE)")
+                .bind(&policy_id)
+                .bind(format!("mgt_tp_{suffix}"))
+                .execute(&pool)
+                .await
+                .map_err(|error| format!("insert policy: {error}"))?;
+            sqlx::query("INSERT INTO brainid_password_policy_subjects (id_, policy_id, subject_type, subject_id, excluded, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, 'ORGANIZATION', $3, FALSE, 'test', CURRENT_TIMESTAMP, 'test', CURRENT_TIMESTAMP, FALSE)")
+                .bind(&subject_pk)
+                .bind(&policy_id)
+                .bind(&org_a)
+                .execute(&pool)
+                .await
+                .map_err(|error| format!("insert policy subject: {error}"))?;
+
+            let org_a_short = validate_new_user_password_policy(&pool, Some(&org_a), &user, "k7m2xq9")
+                .await
+                .expect_err("12-char CUSTOM policy must reject 7-char password for org A");
+            if org_a_short.error_code() != "password_invalid" || org_a_short.http_status() != 400 {
+                return Err(format!(
+                    "unexpected org A policy error: code={} status={} desc={}",
+                    org_a_short.error_code(),
+                    org_a_short.http_status(),
+                    org_a_short.description()
+                ));
+            }
+
+            validate_new_user_password_policy(&pool, Some(&org_b), &user, "k7m2xq9")
+                .await
+                .map_err(|error| {
+                    format!(
+                        "org B short password should follow global policy: {}",
+                        error.description()
+                    )
+                })?;
+            validate_new_user_password_policy(&pool, None, &user, "k7m2xq9")
+                .await
+                .map_err(|error| {
+                    format!(
+                        "no-org password should follow global policy: {}",
+                        error.description()
+                    )
+                })?;
+            validate_new_user_password_policy(&pool, Some(&org_a), &user, "k7m2xq9p4z8w")
+                .await
+                .map_err(|error| {
+                    format!(
+                        "org A 12-char password should pass CUSTOM policy: {}",
+                        error.description()
+                    )
+                })?;
+            Ok(())
+        }
+        .await;
+
+        sqlx::query("DELETE FROM brainid_password_policy_subjects WHERE policy_id = $1")
+            .bind(&policy_id)
+            .execute(&pool)
+            .await
+            .expect("cleanup policy subjects");
+        sqlx::query("DELETE FROM brainid_password_policies WHERE id_ = $1")
+            .bind(&policy_id)
+            .execute(&pool)
+            .await
+            .expect("cleanup policy row");
+
+        outcome.expect("custom organization password policy assertions failed");
     }
 }

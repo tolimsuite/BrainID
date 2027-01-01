@@ -228,9 +228,12 @@ async fn administrator_create(
             "error.mgt.administrator.user_not_found",
         ))));
     }
-    let role_ids =
-        admin_role_svc::resolve_initial_admin_role_ids(&state.pool, param.role_ids.as_deref())
-            .await?;
+    let role_ids = admin_role_svc::resolve_initial_admin_role_ids(
+        &state.pool,
+        param.role_ids.as_deref(),
+        identity.is_super_admin(),
+    )
+    .await?;
     let mut tx = state.pool.begin().await?;
     sqlx::query(
         "UPDATE brainid_user SET user_type = 'admin', update_by = $1, update_time = CURRENT_TIMESTAMP WHERE id_ = $2",
@@ -251,9 +254,10 @@ async fn administrator_create(
 
 async fn administrator_assign_roles(
     State(state): State<AppState>,
+    Extension(identity): Extension<AdminIdentity>,
     Json(param): Json<AdministratorAssignRolesParam>,
 ) -> ApiResult<Response> {
-    admin_role_svc::assign_admin_roles(&state.pool, &param).await?;
+    admin_role_svc::assign_admin_roles(&state.pool, &param, identity.is_super_admin()).await?;
     Ok(ok_response(true))
 }
 
@@ -637,5 +641,383 @@ mod tests {
                 .description()
                 .contains(&Messages::get0("validation.mgt.password.required"))
         );
+    }
+
+    async fn rbac_test_pool() -> Option<sqlx::PgPool> {
+        let url = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())?;
+        Some(
+            sqlx::postgres::PgPoolOptions::new()
+                .max_connections(6)
+                .connect(&url)
+                .await
+                .expect("connect to test postgres"),
+        )
+    }
+
+    async fn rbac_test_state(pool: &sqlx::PgPool) -> AppState {
+        let client = redis::Client::open("redis://127.0.0.1:6379/15").expect("redis url");
+        let redis = redis::aio::ConnectionManager::new(client)
+            .await
+            .expect("redis db15 connection manager");
+        let oidc_client =
+            crate::oidc_client::OidcClientState::production(pool.clone(), redis.clone());
+        AppState {
+            pool: pool.clone(),
+            redis,
+            rabbitmq: None,
+            audit: brainid_audit::runtime::AuditRuntime::from_env(pool.clone()),
+            identity_sources: std::sync::Arc::new(std::sync::OnceLock::new()),
+            oidc_client,
+        }
+    }
+
+    fn admin_caller(permissions: &[&str]) -> AdminIdentity {
+        AdminIdentity {
+            username: Some("mgt_rbac_test_actor".to_string()),
+            permissions: permissions
+                .iter()
+                .map(|value| (*value).to_string())
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    async fn insert_rbac_user(
+        pool: &sqlx::PgPool,
+        id: &str,
+        username: &str,
+        user_type: &str,
+    ) -> Result<(), String> {
+        sqlx::query("INSERT INTO brainid_user (id_, username_, user_type, password_, data_origin, create_by, update_by, is_deleted) VALUES ($1, $2, $3, 'test-hash', 'input', 'test', 'test', FALSE)")
+            .bind(id)
+            .bind(username)
+            .bind(user_type)
+            .execute(pool)
+            .await
+            .map_err(|error| format!("insert user: {error}"))?;
+        Ok(())
+    }
+
+    async fn insert_rbac_role(
+        pool: &sqlx::PgPool,
+        id: &str,
+        code: &str,
+        name: &str,
+    ) -> Result<(), String> {
+        sqlx::query("INSERT INTO brainid_admin_roles (id_, name_, code_, is_builtin, is_enabled, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, $3, FALSE, TRUE, 'test', CURRENT_TIMESTAMP, 'test', CURRENT_TIMESTAMP, FALSE)")
+            .bind(id)
+            .bind(name)
+            .bind(code)
+            .execute(pool)
+            .await
+            .map_err(|error| format!("insert role: {error}"))?;
+        Ok(())
+    }
+
+    async fn grant_rbac_role(
+        pool: &sqlx::PgPool,
+        user_id: &str,
+        role_id: &str,
+    ) -> Result<(), String> {
+        sqlx::query("INSERT INTO brainid_admin_user_roles (id_, user_id, role_id, create_time, update_time) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+            .bind(uuid::Uuid::new_v4().to_string())
+            .bind(user_id)
+            .bind(role_id)
+            .execute(pool)
+            .await
+            .map_err(|error| format!("grant role: {error}"))?;
+        Ok(())
+    }
+
+    async fn user_role_ids(pool: &sqlx::PgPool, user_id: &str) -> Result<Vec<String>, String> {
+        sqlx::query_scalar(
+            "SELECT role_id FROM brainid_admin_user_roles WHERE user_id = $1 ORDER BY role_id",
+        )
+        .bind(user_id)
+        .fetch_all(pool)
+        .await
+        .map_err(|error| format!("load user roles: {error}"))
+    }
+
+    async fn user_type_of(pool: &sqlx::PgPool, user_id: &str) -> Result<String, String> {
+        sqlx::query_scalar("SELECT user_type FROM brainid_user WHERE id_ = $1")
+            .bind(user_id)
+            .fetch_one(pool)
+            .await
+            .map_err(|error| format!("load user_type: {error}"))
+    }
+
+    fn check(condition: bool, message: impl Into<String>) -> Result<(), String> {
+        if condition {
+            Ok(())
+        } else {
+            Err(message.into())
+        }
+    }
+
+    #[tokio::test]
+    async fn non_super_admin_cannot_assign_or_create_super_admin_role() {
+        use brainid_core::security::admin_rbac::SUPER_ADMIN_ROLE_ID;
+
+        let Some(pool) = rbac_test_pool().await else {
+            return;
+        };
+        let state = rbac_test_state(&pool).await;
+        let non_super = admin_caller(&["security:administrator:manage"]);
+        let super_admin = admin_caller(&["*"]);
+        assert!(!non_super.is_super_admin());
+        assert!(super_admin.is_super_admin());
+
+        let unique = uuid::Uuid::new_v4().simple().to_string();
+        let role_normal_1 = format!("role_{}", uuid::Uuid::new_v4().simple());
+        let role_normal_2 = format!("role_{}", uuid::Uuid::new_v4().simple());
+        let role_ids_cleanup = vec![role_normal_1.clone(), role_normal_2.clone()];
+
+        let user_ids: Vec<String> = (0..6)
+            .map(|_| format!("user_{}", uuid::Uuid::new_v4().simple()))
+            .collect();
+        let usernames: Vec<String> = (0..6)
+            .map(|index| format!("mgt_t_{}_{}", index, &unique[..12]))
+            .collect();
+
+        let outcome: Result<(), String> = async {
+            insert_rbac_role(
+                &pool,
+                &role_normal_1,
+                &format!("mgt_tr_a_{unique}"),
+                &format!("Role A {unique}"),
+            )
+            .await?;
+            insert_rbac_role(
+                &pool,
+                &role_normal_2,
+                &format!("mgt_tr_b_{unique}"),
+                &format!("Role B {unique}"),
+            )
+            .await?;
+
+            insert_rbac_user(&pool, &user_ids[0], &usernames[0], "admin").await?;
+            grant_rbac_role(&pool, &user_ids[0], &role_normal_2).await?;
+            insert_rbac_user(&pool, &user_ids[1], &usernames[1], "admin").await?;
+            grant_rbac_role(&pool, &user_ids[1], &role_normal_2).await?;
+            insert_rbac_user(&pool, &user_ids[2], &usernames[2], "user").await?;
+            insert_rbac_user(&pool, &user_ids[3], &usernames[3], "user").await?;
+            insert_rbac_user(&pool, &user_ids[4], &usernames[4], "user").await?;
+            insert_rbac_user(&pool, &user_ids[5], &usernames[5], "user").await?;
+
+            let self_assign_err = administrator_assign_roles(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorAssignRolesParam {
+                    user_id: Some(user_ids[0].clone()),
+                    role_ids: Some(vec![SUPER_ADMIN_ROLE_ID.to_string()]),
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("non-super-admin self super-admin assignment must fail");
+            check(
+                self_assign_err.0.http_status() == 403,
+                format!(
+                    "expected 403, got {} ({})",
+                    self_assign_err.0.http_status(),
+                    self_assign_err.0.description()
+                ),
+            )?;
+            check(
+                user_role_ids(&pool, &user_ids[0]).await? == vec![role_normal_2.clone()],
+                "self roles must stay unchanged after denied assignment",
+            )?;
+
+            let other_assign = administrator_assign_roles(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorAssignRolesParam {
+                    user_id: Some(user_ids[1].clone()),
+                    role_ids: Some(vec![role_normal_1.clone(), SUPER_ADMIN_ROLE_ID.to_string()]),
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("non-super-admin mixed super-admin assignment must fail");
+            check(
+                other_assign.0.http_status() == 403,
+                "mixed super-admin assignment must return 403",
+            )?;
+            check(
+                user_role_ids(&pool, &user_ids[1]).await? == vec![role_normal_2.clone()],
+                "mixed denied assignment must not replace existing roles",
+            )?;
+
+            let direct_service_err = admin_role_svc::assign_admin_roles(
+                &pool,
+                &AdministratorAssignRolesParam {
+                    user_id: Some(user_ids[1].clone()),
+                    role_ids: Some(vec![SUPER_ADMIN_ROLE_ID.to_string()]),
+                },
+                false,
+            )
+            .await
+            .expect_err("service-level non-super-admin super-admin assignment must fail");
+            let admin_role_svc::AdminRoleError::Domain(direct_service_err) = direct_service_err
+            else {
+                return Err("expected domain error from assign_admin_roles".to_string());
+            };
+            check(
+                direct_service_err.http_status() == 403,
+                "service denial must be 403",
+            )?;
+
+            administrator_assign_roles(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorAssignRolesParam {
+                    user_id: Some(user_ids[0].clone()),
+                    role_ids: Some(vec![role_normal_1.clone()]),
+                }),
+            )
+            .await
+            .map_err(|error| format!("non-super-admin normal assignment failed: {:?}", error.0))?;
+            check(
+                user_role_ids(&pool, &user_ids[0]).await? == vec![role_normal_1.clone()],
+                "non-super-admin must be able to assign a normal role",
+            )?;
+
+            let omit_err = administrator_create(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorCreateParam {
+                    user_id: Some(user_ids[2].clone()),
+                    role_ids: None,
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("non-super-admin create without roleIds must fail");
+            check(
+                omit_err.0.error_code()
+                    == brainid_support::exception::CONSTRAINT_VIOLATION_EXCEPTION,
+                format!(
+                    "expected constraint_violation, got {}",
+                    omit_err.0.error_code()
+                ),
+            )?;
+            check(
+                omit_err.0.description()
+                    == Messages::get0("validation.mgt.administrator.role_ids.required"),
+                format!(
+                    "unexpected omitted roleIds message: {}",
+                    omit_err.0.description()
+                ),
+            )?;
+            check(
+                user_type_of(&pool, &user_ids[2]).await? == "user",
+                "omitted roleIds must not create admin",
+            )?;
+            check(
+                user_role_ids(&pool, &user_ids[2]).await?.is_empty(),
+                "omitted roleIds must not assign roles",
+            )?;
+
+            let create_super_err = administrator_create(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorCreateParam {
+                    user_id: Some(user_ids[3].clone()),
+                    role_ids: Some(vec![SUPER_ADMIN_ROLE_ID.to_string()]),
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("non-super-admin create with super-admin role must fail");
+            check(
+                create_super_err.0.http_status() == 403,
+                "explicit super-admin create must return 403",
+            )?;
+            check(
+                user_type_of(&pool, &user_ids[3]).await? == "user",
+                "denied create must not promote user to admin",
+            )?;
+            check(
+                user_role_ids(&pool, &user_ids[3]).await?.is_empty(),
+                "denied create must not grant roles",
+            )?;
+
+            administrator_create(
+                State(state.clone()),
+                Extension(non_super.clone()),
+                Json(AdministratorCreateParam {
+                    user_id: Some(user_ids[4].clone()),
+                    role_ids: Some(vec![role_normal_1.clone()]),
+                }),
+            )
+            .await
+            .map_err(|error| format!("non-super-admin normal create failed: {:?}", error.0))?;
+            check(
+                user_type_of(&pool, &user_ids[4]).await? == "admin",
+                "normal create must promote user to admin",
+            )?;
+            check(
+                user_role_ids(&pool, &user_ids[4]).await? == vec![role_normal_1.clone()],
+                "normal create must assign only the requested role",
+            )?;
+
+            administrator_create(
+                State(state.clone()),
+                Extension(super_admin.clone()),
+                Json(AdministratorCreateParam {
+                    user_id: Some(user_ids[5].clone()),
+                    role_ids: None,
+                }),
+            )
+            .await
+            .map_err(|error| format!("super-admin default create failed: {:?}", error.0))?;
+            check(
+                user_type_of(&pool, &user_ids[5]).await? == "admin",
+                "super-admin default create must create admin",
+            )?;
+            check(
+                user_role_ids(&pool, &user_ids[5]).await? == vec![SUPER_ADMIN_ROLE_ID.to_string()],
+                "super-admin omitted roleIds keeps super-admin default",
+            )?;
+
+            administrator_assign_roles(
+                State(state.clone()),
+                Extension(super_admin.clone()),
+                Json(AdministratorAssignRolesParam {
+                    user_id: Some(user_ids[0].clone()),
+                    role_ids: Some(vec![SUPER_ADMIN_ROLE_ID.to_string()]),
+                }),
+            )
+            .await
+            .map_err(|error| format!("super-admin assign super-admin failed: {:?}", error.0))?;
+            check(
+                user_role_ids(&pool, &user_ids[0]).await? == vec![SUPER_ADMIN_ROLE_ID.to_string()],
+                "super-admin must still assign super-admin role",
+            )?;
+
+            Ok(())
+        }
+        .await;
+
+        sqlx::query("DELETE FROM brainid_admin_user_roles WHERE user_id = ANY($1)")
+            .bind(&user_ids)
+            .execute(&pool)
+            .await
+            .expect("cleanup admin user roles");
+        sqlx::query("DELETE FROM brainid_user WHERE id_ = ANY($1)")
+            .bind(&user_ids)
+            .execute(&pool)
+            .await
+            .expect("cleanup rbac test users");
+        sqlx::query("DELETE FROM brainid_admin_roles WHERE id_ = ANY($1)")
+            .bind(&role_ids_cleanup)
+            .execute(&pool)
+            .await
+            .expect("cleanup rbac test roles");
+
+        outcome.expect("non-super-admin super-admin RBAC regression assertions failed");
     }
 }

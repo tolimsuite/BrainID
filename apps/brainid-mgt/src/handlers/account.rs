@@ -16,7 +16,7 @@ use brainid_core::user_group::{DynamicGroupError, GROUP_TYPE_DYNAMIC, GROUP_TYPE
 use brainid_core::web::API_PREFIX;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
-use brainid_support::repository::page::{Page, PageModel, Pagination};
+use brainid_support::repository::page::{Page, PageModel, Pagination, Sort};
 use brainid_support::util::email::is_email_validate;
 use brainid_support::util::phone::{get_phone_area_code, get_phone_number, is_phone_validate};
 use sqlx::{PgPool, Postgres, QueryBuilder, Row};
@@ -80,6 +80,25 @@ fn parse_page(query: &HashMap<String, String>) -> PageModel {
         page.page_size = value;
     }
     page
+}
+
+fn parse_login_audit_sorts(query: &HashMap<String, String>) -> Vec<Sort> {
+    let Some(sorter) = query
+        .get("sorts.sorter")
+        .map(String::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        return Vec::new();
+    };
+    let mut sort = Sort {
+        sorter: Some(sorter.to_string()),
+        ..Sort::default()
+    };
+    if let Some(asc) = query.get("sorts.asc") {
+        sort.asc = matches!(asc.trim().to_ascii_lowercase().as_str(), "true" | "1");
+    }
+    vec![sort]
 }
 
 fn validate_page(page: &PageModel) -> ApiResult<()> {
@@ -830,6 +849,10 @@ async fn delete_user_rows(
         .bind(ids.to_vec())
         .execute(&mut **tx)
         .await?;
+    sqlx::query("DELETE FROM brainid_user_idp_bind WHERE user_id = ANY($1)")
+        .bind(ids.to_vec())
+        .execute(&mut **tx)
+        .await?;
     sqlx::query("DELETE FROM brainid_app_access_policy WHERE subject_id = ANY($1)")
         .bind(ids.to_vec())
         .execute(&mut **tx)
@@ -1212,12 +1235,18 @@ async fn user_group_add_members(
     Path(id): Path<String>,
     RawQuery(raw): RawQuery,
 ) -> ApiResult<Response> {
-    let user_ids = parse_ids(raw, "userIds");
+    let mut seen = HashSet::new();
+    let user_ids: Vec<String> = parse_ids(raw, "userIds")
+        .into_iter()
+        .filter(|user_id| seen.insert(user_id.clone()))
+        .collect();
+    let actor = actor(&identity);
+    let mut tx = state.pool.begin().await?;
     let group_type = sqlx::query_scalar::<_, String>(
-        "SELECT group_type FROM brainid_user_group WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        "SELECT group_type FROM brainid_user_group WHERE id_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE) FOR UPDATE",
     )
     .bind(&id)
-    .fetch_optional(&state.pool)
+    .fetch_optional(&mut *tx)
     .await?;
     let Some(group_type) = group_type else {
         return Err(ApiError(BrainIdException::new(Messages::get0(
@@ -1229,9 +1258,33 @@ async fn user_group_add_members(
             Messages::get0("validation.mgt.user_group.dynamic_member_readonly"),
         ])));
     }
-    let actor = actor(&identity);
-    let mut tx = state.pool.begin().await?;
+    if user_ids.is_empty() {
+        tx.commit().await?;
+        return Ok(ok_response(true));
+    }
+    let existing_users: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM brainid_user WHERE id_ = ANY($1) AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(&user_ids)
+    .fetch_one(&mut *tx)
+    .await?;
+    if existing_users != i64::try_from(user_ids.len()).unwrap_or(i64::MAX) {
+        return Err(ApiError(crate::services::setting::constraint_violation(&[
+            Messages::get0("error.mgt.position.member_not_found"),
+        ])));
+    }
+    let active_member_ids: Vec<String> = sqlx::query_scalar(
+        "SELECT user_id FROM brainid_user_group_member WHERE group_id = $1 AND user_id = ANY($2) AND (is_deleted IS NULL OR is_deleted = FALSE)",
+    )
+    .bind(&id)
+    .bind(&user_ids)
+    .fetch_all(&mut *tx)
+    .await?;
+    let active_members: HashSet<String> = active_member_ids.into_iter().collect();
     for user_id in &user_ids {
+        if active_members.contains(user_id) {
+            continue;
+        }
         sqlx::query(
             "INSERT INTO brainid_user_group_member (id_, group_id, user_id, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $4, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         )
@@ -1662,6 +1715,22 @@ async fn user_group_exception_remove(
     Ok(ok_response(true))
 }
 
+async fn insert_user_history_password(
+    tx: &mut sqlx::Transaction<'_, Postgres>,
+    user_id: &str,
+    encoded_password: &str,
+    actor: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO brainid_user_history_password (id_, user_id, password_, change_time, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, $4, $4, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(user_id)
+        .bind(encoded_password)
+        .bind(actor)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
+
 async fn user_create(
     State(state): State<AppState>,
     Extension(identity): Extension<AdminIdentity>,
@@ -1768,8 +1837,9 @@ async fn user_create(
     } else {
         Some(serialize_custom_fields(&custom_fields))
     };
-    crate::password::validate_password_policy(
+    crate::password::validate_new_user_password_policy(
         &state.pool,
+        param.organization_id.as_deref(),
         &entity,
         param.password.as_deref().unwrap_or_default(),
     )
@@ -1799,6 +1869,7 @@ async fn user_create(
         .bind(entity.expand.as_deref())
         .execute(&mut *tx)
         .await?;
+    insert_user_history_password(&mut tx, &id, &encoded, &actor).await?;
     sqlx::query("INSERT INTO brainid_user_detail (id_, user_id, create_by, update_by, is_deleted, remark_, create_time, update_time) VALUES ($1, $2, $3, $3, FALSE, '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
         .bind(uuid::Uuid::new_v4().to_string())
         .bind(&id)
@@ -1864,6 +1935,15 @@ async fn user_reset_password(
             "error.mgt.common.operation_failed",
         )))
     })?;
+    if crate::password::Argon2PasswordEncoder
+        .matches(&password, user.password.as_deref().unwrap_or_default())
+    {
+        return Err(ApiError(
+            brainid_support::security::password::exception::password_invalid(Messages::get0(
+                "error.uc.password.same_as_current",
+            )),
+        ));
+    }
     crate::password::validate_password_policy(&state.pool, &user, &password).await?;
     let encoded = crate::password::Argon2PasswordEncoder.encode(&password)?;
     let actor = actor(&identity);
@@ -1874,13 +1954,7 @@ async fn user_reset_password(
         .bind(&actor)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("INSERT INTO brainid_user_history_password (id_, user_id, password_, change_time, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, $4, $4, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
-        .bind(uuid::Uuid::new_v4().to_string())
-        .bind(&id)
-        .bind(&encoded)
-        .bind(&actor)
-        .execute(&mut *tx)
-        .await?;
+    insert_user_history_password(&mut tx, &id, &encoded, &actor).await?;
     tx.commit().await?;
     crate::session_termination::terminate_auth_and_mgt_sessions(
         &state,
@@ -1888,6 +1962,37 @@ async fn user_reset_password(
     )
     .await?;
     Ok(ok_response(true))
+}
+
+async fn merge_user_mfa_and_exceptions(
+    tx: &mut sqlx::Transaction<'_, Postgres>,
+    source_id: &str,
+    target_id: &str,
+    actor: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM brainid_user_mfa_credentials WHERE user_id = $1 AND method IN (SELECT method FROM brainid_user_mfa_credentials WHERE user_id = $2)")
+        .bind(source_id)
+        .bind(target_id)
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query("UPDATE brainid_user_mfa_credentials SET user_id = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE user_id = $1")
+        .bind(source_id)
+        .bind(target_id)
+        .bind(actor)
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query("DELETE FROM brainid_user_group_exception WHERE user_id = $1 AND group_id IN (SELECT group_id FROM brainid_user_group_exception WHERE user_id = $2)")
+        .bind(source_id)
+        .bind(target_id)
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query("UPDATE brainid_user_group_exception SET user_id = $2, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE user_id = $1")
+        .bind(source_id)
+        .bind(target_id)
+        .bind(actor)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
 }
 
 async fn user_merge(
@@ -2043,6 +2148,7 @@ async fn user_merge(
         .bind(&target_id)
         .execute(&mut *tx)
         .await?;
+    merge_user_mfa_and_exceptions(&mut tx, &source_id, &target_id, &actor).await?;
     let source_detail = load_user_detail(&state.pool, &source_id).await?;
     if let Some(source_detail) = source_detail {
         let target_detail = load_user_detail(&state.pool, &target_id).await?;
@@ -2244,7 +2350,8 @@ async fn user_login_audit_list(
             Messages::get0("validation.mgt.user_id.required"),
         ])));
     };
-    let page = parse_page(&query);
+    let mut page = parse_page(&query);
+    page.sorts = parse_login_audit_sorts(&query);
     validate_page(&page)?;
     use brainid_audit::enums::EventStatus;
     use brainid_audit::event::types::EventType;
@@ -2480,9 +2587,99 @@ pub fn router() -> Router<AppState> {
 
 #[cfg(test)]
 mod tests {
-    use brainid_support::i18n::Messages;
+    use base64::Engine as _;
+    use sqlx::postgres::PgPoolOptions;
 
-    use super::{normalize_exception_user_ids, validate_exception_type};
+    use super::*;
+
+    async fn test_pool() -> Option<PgPool> {
+        let url = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())?;
+        Some(
+            PgPoolOptions::new()
+                .max_connections(6)
+                .connect(&url)
+                .await
+                .expect("connect to test postgres"),
+        )
+    }
+
+    async fn test_app_state(pool: &PgPool) -> AppState {
+        let client = redis::Client::open("redis://127.0.0.1:6379/15").expect("redis url");
+        let redis = redis::aio::ConnectionManager::new(client)
+            .await
+            .expect("redis db15 connection manager");
+        let oidc_client =
+            crate::oidc_client::OidcClientState::production(pool.clone(), redis.clone());
+        AppState {
+            pool: pool.clone(),
+            redis,
+            rabbitmq: None,
+            audit: brainid_audit::runtime::AuditRuntime::from_env(pool.clone()),
+            identity_sources: std::sync::Arc::new(std::sync::OnceLock::new()),
+            oidc_client,
+        }
+    }
+
+    fn test_admin_identity() -> AdminIdentity {
+        AdminIdentity {
+            username: Some("mgt_account_test".to_string()),
+            ..Default::default()
+        }
+    }
+
+    fn check(condition: bool, message: impl Into<String>) -> Result<(), String> {
+        if condition {
+            Ok(())
+        } else {
+            Err(message.into())
+        }
+    }
+
+    async fn insert_test_user<'e, E>(
+        executor: E,
+        id: &str,
+        username: &str,
+        password_hash: &str,
+        user_type: &str,
+    ) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = Postgres>,
+    {
+        sqlx::query("INSERT INTO brainid_user (id_, username_, user_type, password_, data_origin, create_by, update_by, is_deleted) VALUES ($1, $2, $3, $4, 'input', 'test', 'test', FALSE)")
+            .bind(id)
+            .bind(username)
+            .bind(user_type)
+            .bind(password_hash)
+            .execute(executor)
+            .await?;
+        Ok(())
+    }
+
+    async fn cleanup_users_by_name(pool: &PgPool, username: &str) {
+        let subquery = "SELECT id_ FROM brainid_user WHERE username_ = $1";
+        for sql in [
+            format!("DELETE FROM brainid_user_idp_bind WHERE user_id IN ({subquery})"),
+            format!("DELETE FROM brainid_user_history_password WHERE user_id IN ({subquery})"),
+            format!("DELETE FROM brainid_user_detail WHERE user_id IN ({subquery})"),
+            format!("DELETE FROM brainid_organization_member WHERE user_id IN ({subquery})"),
+            format!("DELETE FROM brainid_user_group_member WHERE user_id IN ({subquery})"),
+            format!("DELETE FROM brainid_user_group_exception WHERE user_id IN ({subquery})"),
+            format!("DELETE FROM brainid_user_mfa_credentials WHERE user_id IN ({subquery})"),
+        ] {
+            sqlx::query(&sql)
+                .bind(username)
+                .execute(pool)
+                .await
+                .expect("cleanup user child rows");
+        }
+        sqlx::query("DELETE FROM brainid_user WHERE username_ = $1")
+            .bind(username)
+            .execute(pool)
+            .await
+            .expect("cleanup user row");
+    }
 
     #[test]
     fn exception_type_accepts_only_include_and_exclude() {
@@ -2511,5 +2708,712 @@ mod tests {
         ]);
         assert_eq!(normalized, vec!["u1".to_string(), "u2".to_string()]);
         assert!(normalize_exception_user_ids(&[String::new(), "   ".to_string()]).is_empty());
+    }
+
+    #[tokio::test]
+    async fn hard_delete_user_rows_removes_idp_bindings_and_unblocks_rebind() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let mut tx = pool.begin().await.unwrap();
+        let u1 = format!("user_{}", uuid::Uuid::new_v4().simple());
+        let u2 = format!("user_{}", uuid::Uuid::new_v4().simple());
+        let u1_name = format!("mgt_t_{}", uuid::Uuid::new_v4().simple());
+        let u2_name = format!("mgt_t_{}", uuid::Uuid::new_v4().simple());
+        let tp1 = format!("tp_{}", uuid::Uuid::new_v4().simple());
+        let tp2 = format!("tp_{}", uuid::Uuid::new_v4().simple());
+        let tp_other = format!("tp_{}", uuid::Uuid::new_v4().simple());
+
+        let result: Result<(), String> = async {
+            insert_test_user(&mut *tx, &u1, &u1_name, "hash", "user")
+                .await
+                .map_err(|error| error.to_string())?;
+            insert_test_user(&mut *tx, &u2, &u2_name, "hash", "user")
+                .await
+                .map_err(|error| error.to_string())?;
+            for (tp_id, open_id) in [
+                (&tp1, format!("open_{}", uuid::Uuid::new_v4().simple())),
+                (&tp2, format!("open_{}", uuid::Uuid::new_v4().simple())),
+                (&tp_other, format!("open_{}", uuid::Uuid::new_v4().simple())),
+            ] {
+                sqlx::query("INSERT INTO brainid_third_party_user (id_, open_id, idp_id, idp_type, create_by, update_by, is_deleted) VALUES ($1, $2, 'idp-test', 'DINGTALK', 'test', 'test', FALSE)")
+                    .bind(tp_id)
+                    .bind(open_id)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(|error| error.to_string())?;
+            }
+            for (bind_id, user_id, tp_id, deleted) in [
+                ("b1", u1.as_str(), tp1.as_str(), false),
+                ("b2", u1.as_str(), tp2.as_str(), true),
+                ("b3", u2.as_str(), tp_other.as_str(), false),
+            ] {
+                sqlx::query("INSERT INTO brainid_user_idp_bind (id_, user_id, third_party_user_id, bind_time, create_by, update_by, is_deleted) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, 'test', 'test', $4)")
+                    .bind(format!("{bind_id}_{}", uuid::Uuid::new_v4().simple()))
+                    .bind(user_id)
+                    .bind(tp_id)
+                    .bind(deleted)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(|error| error.to_string())?;
+            }
+
+            delete_user_rows(&mut tx, std::slice::from_ref(&u1))
+                .await
+                .map_err(|error| format!("delete_user_rows failed: {error}"))?;
+
+            let bind_rows_for_u1: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM brainid_user_idp_bind WHERE user_id = $1")
+                    .bind(&u1)
+                    .fetch_one(&mut *tx)
+                    .await
+                    .map_err(|error| error.to_string())?;
+            check(bind_rows_for_u1 == 0, "all binds for deleted user must be gone")?;
+
+            for tp_id in [&tp1, &tp2] {
+                let active_count: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM brainid_user_idp_bind WHERE third_party_user_id = $1 AND COALESCE(is_deleted, false) = false",
+                )
+                .bind(tp_id)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(|error| error.to_string())?;
+                check(active_count == 0, "active bind count must be zero for rebind")?;
+
+                let found_user: Option<String> = sqlx::query_scalar(
+                    "SELECT user_id FROM brainid_user_idp_bind WHERE third_party_user_id = $1 AND COALESCE(is_deleted, false) = false LIMIT 1",
+                )
+                .bind(tp_id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(|error| error.to_string())?;
+                check(
+                    found_user.is_none(),
+                    "find_idp_bind lookup must not find bindings of hard-deleted user",
+                )?;
+            }
+
+            for (tp_id, tag) in [(&tp1, "rebind1"), (&tp2, "rebind2")] {
+                sqlx::query("INSERT INTO brainid_user_idp_bind (id_, user_id, third_party_user_id, bind_time, create_by, update_by, is_deleted) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, 'test', 'test', FALSE)")
+                    .bind(format!("{tag}_{}", uuid::Uuid::new_v4().simple()))
+                    .bind(&u2)
+                    .bind(tp_id)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(|error| format!("rebind insert failed: {error}"))?;
+            }
+
+            let tp1_owner: Option<String> = sqlx::query_scalar(
+                "SELECT user_id FROM brainid_user_idp_bind WHERE third_party_user_id = $1 AND COALESCE(is_deleted, false) = false LIMIT 1",
+            )
+            .bind(&tp1)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|error| error.to_string())?;
+            check(tp1_owner.as_deref() == Some(u2.as_str()), "rebound tp1 must belong to new user")?;
+
+            let untouched_other: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM brainid_user_idp_bind WHERE third_party_user_id = $1 AND COALESCE(is_deleted, false) = false",
+            )
+            .bind(&tp_other)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|error| error.to_string())?;
+            check(untouched_other == 1, "other users' binds must remain untouched")?;
+
+            Ok(())
+        }
+        .await;
+
+        tx.rollback().await.unwrap();
+        result.expect("hard delete idp binding regression assertions failed");
+    }
+
+    #[tokio::test]
+    async fn merge_user_mfa_and_exceptions_prefers_target_and_leaves_no_source_rows() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let mut tx = pool.begin().await.unwrap();
+        let source_id = format!("user_{}", uuid::Uuid::new_v4().simple());
+        let target_id = format!("user_{}", uuid::Uuid::new_v4().simple());
+        let source_name = format!("mgt_t_{}", uuid::Uuid::new_v4().simple());
+        let target_name = format!("mgt_t_{}", uuid::Uuid::new_v4().simple());
+        let g_overlap = format!("grp_{}", uuid::Uuid::new_v4().simple());
+        let g_tomb = format!("grp_{}", uuid::Uuid::new_v4().simple());
+        let g_only = format!("grp_{}", uuid::Uuid::new_v4().simple());
+
+        let result: Result<(), String> = async {
+            insert_test_user(&mut *tx, &source_id, &source_name, "hash", "user")
+                .await
+                .map_err(|error| error.to_string())?;
+            insert_test_user(&mut *tx, &target_id, &target_name, "hash", "user")
+                .await
+                .map_err(|error| error.to_string())?;
+
+            let mfa_rows = [
+                (&target_id, "OTP", "target-otp-secret", Some(100_i64), true, false),
+                (&source_id, "OTP", "source-otp-secret", Some(999_i64), true, false),
+                (&target_id, "EMAIL", "target-email-old-secret", None, false, true),
+                (&source_id, "EMAIL", "source-email-secret", None, true, false),
+                (&source_id, "SMS", "source-sms-secret", Some(777_i64), true, false),
+            ];
+            for (owner, method, secret, last_step, enabled, deleted) in mfa_rows {
+                sqlx::query("INSERT INTO brainid_user_mfa_credentials (id_, user_id, method, secret_, last_used_step, is_enabled, create_by, update_by, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, 'test', 'test', $7)")
+                    .bind(uuid::Uuid::new_v4().to_string())
+                    .bind(owner)
+                    .bind(method)
+                    .bind(secret)
+                    .bind(last_step)
+                    .bind(enabled)
+                    .bind(deleted)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(|error| format!("insert mfa: {error}"))?;
+            }
+
+            let exception_rows = [
+                (g_overlap.as_str(), target_id.as_str(), "include", false),
+                (g_overlap.as_str(), source_id.as_str(), "exclude", false),
+                (g_tomb.as_str(), target_id.as_str(), "include", true),
+                (g_tomb.as_str(), source_id.as_str(), "exclude", false),
+                (g_only.as_str(), source_id.as_str(), "exclude", false),
+            ];
+            for (group_id, user_id, exception_type, deleted) in exception_rows {
+                sqlx::query("INSERT INTO brainid_user_group_exception (id_, group_id, user_id, exception_type, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, $3, $4, 'test', CURRENT_TIMESTAMP, 'test', CURRENT_TIMESTAMP, $5)")
+                    .bind(uuid::Uuid::new_v4().to_string())
+                    .bind(group_id)
+                    .bind(user_id)
+                    .bind(exception_type)
+                    .bind(deleted)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(|error| format!("insert exception: {error}"))?;
+            }
+
+            merge_user_mfa_and_exceptions(&mut tx, &source_id, &target_id, "merge-actor")
+                .await
+                .map_err(|error| format!("merge helper failed: {error}"))?;
+            sqlx::query("UPDATE brainid_user SET is_deleted = TRUE WHERE id_ = $1")
+                .bind(&source_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|error| error.to_string())?;
+
+            let source_mfa_count: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM brainid_user_mfa_credentials WHERE user_id = $1",
+            )
+            .bind(&source_id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|error| error.to_string())?;
+            check(source_mfa_count == 0, "source must have zero MFA rows after merge")?;
+
+            type MfaRow = (String, Option<String>, Option<i64>, bool, bool);
+            let target_mfa: Vec<MfaRow> = sqlx::query_as(
+                "SELECT method, secret_, last_used_step, is_enabled, is_deleted FROM brainid_user_mfa_credentials WHERE user_id = $1",
+            )
+            .bind(&target_id)
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(|error| error.to_string())?;
+            check(target_mfa.len() == 3, format!("expected 3 target MFA rows, got {}", target_mfa.len()))?;
+            let mfa_map: std::collections::HashMap<_, _> = target_mfa
+                .into_iter()
+                .map(|(method, secret, step, enabled, deleted)| {
+                    (method, (secret, step, enabled, deleted))
+                })
+                .collect();
+            check(
+                mfa_map.get("OTP")
+                    == Some(&(
+                        Some("target-otp-secret".to_string()),
+                        Some(100),
+                        true,
+                        false,
+                    )),
+                "target OTP must be preserved",
+            )?;
+            check(
+                mfa_map.get("SMS")
+                    == Some(&(
+                        Some("source-sms-secret".to_string()),
+                        Some(777),
+                        true,
+                        false,
+                    )),
+                "source-only SMS must move to target with last_used_step",
+            )?;
+            check(
+                mfa_map.get("EMAIL")
+                    == Some(&(
+                        Some("target-email-old-secret".to_string()),
+                        None,
+                        false,
+                        true,
+                    )),
+                "conflicting EMAIL method must not collide with target tombstone",
+            )?;
+
+            let sms_update_by: Option<String> = sqlx::query_scalar(
+                "SELECT update_by FROM brainid_user_mfa_credentials WHERE user_id = $1 AND method = 'SMS'",
+            )
+            .bind(&target_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|error| error.to_string())?;
+            check(sms_update_by.as_deref() == Some("merge-actor"), "migrated MFA update_by must be actor")?;
+
+            let source_exception_count: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM brainid_user_group_exception WHERE user_id = $1",
+            )
+            .bind(&source_id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|error| error.to_string())?;
+            check(source_exception_count == 0, "source must have zero group exceptions")?;
+
+            let target_exceptions: Vec<(String, String, bool)> = sqlx::query_as(
+                "SELECT group_id, exception_type, is_deleted FROM brainid_user_group_exception WHERE user_id = $1",
+            )
+            .bind(&target_id)
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(|error| error.to_string())?;
+            let actual: std::collections::HashSet<(String, String, bool)> =
+                target_exceptions.into_iter().collect();
+            let expected: std::collections::HashSet<(String, String, bool)> = [
+                (g_overlap.clone(), "include".to_string(), false),
+                (g_tomb.clone(), "include".to_string(), true),
+                (g_only.clone(), "exclude".to_string(), false),
+            ]
+            .into_iter()
+            .collect();
+            check(actual == expected, format!("unexpected target exceptions: {actual:?}"))?;
+
+            Ok(())
+        }
+        .await;
+
+        tx.rollback().await.unwrap();
+        result.expect("merge MFA and group exceptions regression assertions failed");
+    }
+
+    async fn member_counts(
+        pool: &PgPool,
+        group_id: &str,
+        user_id: &str,
+    ) -> Result<(i64, i64), String> {
+        let active: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM brainid_user_group_member WHERE group_id = $1 AND user_id = $2 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        )
+        .bind(group_id)
+        .bind(user_id)
+        .fetch_one(pool)
+        .await
+        .map_err(|error| error.to_string())?;
+        let total: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM brainid_user_group_member WHERE group_id = $1 AND user_id = $2",
+        )
+        .bind(group_id)
+        .bind(user_id)
+        .fetch_one(pool)
+        .await
+        .map_err(|error| error.to_string())?;
+        Ok((active, total))
+    }
+
+    #[tokio::test]
+    async fn user_group_add_members_deduplicates_skips_active_and_validates_all_users() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let state = test_app_state(&pool).await;
+        let group_id = format!("grp_{}", uuid::Uuid::new_v4().simple());
+        let group_code = format!("mgt_tg_{}", uuid::Uuid::new_v4().simple());
+        let user_ids: Vec<String> = (0..3)
+            .map(|_| format!("user_{}", uuid::Uuid::new_v4().simple()))
+            .collect();
+        let usernames: Vec<String> = (0..3)
+            .map(|_| format!("mgt_t_{}", uuid::Uuid::new_v4().simple()))
+            .collect();
+        let missing_id = format!("user_{}", uuid::Uuid::new_v4().simple());
+
+        let outcome: Result<(), String> = async {
+            sqlx::query("INSERT INTO brainid_user_group (id_, name_, code_, create_by, update_by, is_deleted, group_type) VALUES ($1, $2, $3, 'test', 'test', FALSE, $4)")
+                .bind(&group_id)
+                .bind(&group_code)
+                .bind(&group_code)
+                .bind(GROUP_TYPE_STATIC)
+                .execute(&pool)
+                .await
+                .map_err(|error| format!("insert group: {error}"))?;
+            for index in 0..3 {
+                insert_test_user(&pool, &user_ids[index], &usernames[index], "hash", "user")
+                    .await
+                    .map_err(|error| format!("insert user: {error}"))?;
+            }
+
+            user_group_add_members(
+                State(state.clone()),
+                Extension(test_admin_identity()),
+                Path(group_id.clone()),
+                RawQuery(Some(format!("userIds={},{}", user_ids[0], user_ids[0]))),
+            )
+            .await
+            .map_err(|error| format!("duplicate ids request failed: {:?}", error.0))?;
+            check(
+                member_counts(&pool, &group_id, &user_ids[0]).await? == (1, 1),
+                "duplicate userIds in one request must insert exactly one member row",
+            )?;
+
+            user_group_add_members(
+                State(state.clone()),
+                Extension(test_admin_identity()),
+                Path(group_id.clone()),
+                RawQuery(Some(format!("userIds={},{}", user_ids[0], user_ids[1]))),
+            )
+            .await
+            .map_err(|error| format!("existing plus new request failed: {:?}", error.0))?;
+            check(
+                member_counts(&pool, &group_id, &user_ids[0]).await? == (1, 1),
+                "already active user must be skipped without duplicate rows",
+            )?;
+            check(
+                member_counts(&pool, &group_id, &user_ids[1]).await? == (1, 1),
+                "new user in mixed batch must be added",
+            )?;
+
+            sqlx::query("UPDATE brainid_user_group_member SET is_deleted = TRUE WHERE group_id = $1 AND user_id = $2")
+                .bind(&group_id)
+                .bind(&user_ids[1])
+                .execute(&pool)
+                .await
+                .map_err(|error| error.to_string())?;
+            user_group_add_members(
+                State(state.clone()),
+                Extension(test_admin_identity()),
+                Path(group_id.clone()),
+                RawQuery(Some(format!("userIds={}", user_ids[1]))),
+            )
+            .await
+            .map_err(|error| format!("re-add after tombstone failed: {:?}", error.0))?;
+            check(
+                member_counts(&pool, &group_id, &user_ids[1]).await?.0 == 1,
+                "user with deleted tombstone must be re-added as active",
+            )?;
+
+            let missing_err = user_group_add_members(
+                State(state.clone()),
+                Extension(test_admin_identity()),
+                Path(group_id.clone()),
+                RawQuery(Some(format!(
+                    "userIds={},{},{}",
+                    user_ids[0], user_ids[2], missing_id
+                ))),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("batch containing nonexistent user must fail");
+            check(
+                missing_err.0.error_code()
+                    == brainid_support::exception::CONSTRAINT_VIOLATION_EXCEPTION,
+                format!("unexpected error code: {}", missing_err.0.error_code()),
+            )?;
+            check(
+                missing_err.0.description() == Messages::get0("error.mgt.position.member_not_found"),
+                format!("unexpected member_not_found message: {}", missing_err.0.description()),
+            )?;
+            check(
+                member_counts(&pool, &group_id, &user_ids[2]).await? == (0, 0),
+                "nonexistent user in batch must prevent inserting other new users",
+            )?;
+
+            user_group_add_members(
+                State(state.clone()),
+                Extension(test_admin_identity()),
+                Path(group_id.clone()),
+                RawQuery(Some("userIds=".to_string())),
+            )
+            .await
+            .map_err(|error| format!("empty userIds failed: {:?}", error.0))?;
+            Ok(())
+        }
+        .await;
+
+        sqlx::query("DELETE FROM brainid_user_group_member WHERE group_id = $1")
+            .bind(&group_id)
+            .execute(&pool)
+            .await
+            .expect("cleanup group members");
+        for username in &usernames {
+            cleanup_users_by_name(&pool, username).await;
+        }
+        sqlx::query("DELETE FROM brainid_user_group WHERE id_ = $1")
+            .bind(&group_id)
+            .execute(&pool)
+            .await
+            .expect("cleanup user group");
+
+        outcome.expect("user_group_add_members regression assertions failed");
+    }
+
+    #[test]
+    fn login_audit_sorts_drive_event_time_direction() {
+        use brainid_audit::document::AuditDocumentFields;
+        use brainid_audit::search::{AuditQueryFactory, SortDirection};
+
+        let ascending: HashMap<String, String> = HashMap::from([
+            ("sorts.sorter".to_string(), "eventTime".to_string()),
+            ("sorts.asc".to_string(), "true".to_string()),
+        ]);
+        let page = PageModel {
+            sorts: parse_login_audit_sorts(&ascending),
+            ..PageModel::default()
+        };
+        assert_eq!(
+            page.sorts,
+            vec![Sort {
+                sorter: Some("eventTime".to_string()),
+                asc: true,
+            }]
+        );
+        let query = AuditQueryFactory::user_login_audit_query("user-1", &page).unwrap();
+        let sort = query.sort.as_ref().unwrap();
+        assert_eq!(sort.field, AuditDocumentFields::EVENT_TIME);
+        assert_eq!(sort.direction, SortDirection::Asc);
+
+        for raw in ["false", "0"] {
+            let mut descending_map = ascending.clone();
+            descending_map.insert("sorts.asc".to_string(), raw.to_string());
+            let desc_page = PageModel {
+                sorts: parse_login_audit_sorts(&descending_map),
+                ..PageModel::default()
+            };
+            let desc_query =
+                AuditQueryFactory::user_login_audit_query("user-1", &desc_page).unwrap();
+            assert_eq!(
+                desc_query.sort.as_ref().unwrap().direction,
+                SortDirection::Desc
+            );
+        }
+
+        let default_asc: HashMap<String, String> =
+            HashMap::from([("sorts.sorter".to_string(), "eventTime".to_string())]);
+        let default_page = PageModel {
+            sorts: parse_login_audit_sorts(&default_asc),
+            ..PageModel::default()
+        };
+        assert_eq!(
+            AuditQueryFactory::user_login_audit_query("user-1", &default_page)
+                .unwrap()
+                .sort
+                .unwrap()
+                .direction,
+            SortDirection::Asc
+        );
+
+        for empty_map in [
+            HashMap::new(),
+            HashMap::from([("sorts.sorter".to_string(), "   ".to_string())]),
+        ] {
+            let mut page = parse_page(&empty_map);
+            page.sorts = parse_login_audit_sorts(&empty_map);
+            assert!(page.sorts.is_empty());
+            assert_eq!(
+                AuditQueryFactory::user_login_audit_query("user-1", &page)
+                    .unwrap()
+                    .sort
+                    .unwrap()
+                    .direction,
+                SortDirection::Desc
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn user_reset_password_rejects_same_password_without_changing_stored_password() {
+        use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let state = test_app_state(&pool).await;
+        let user_id = format!("user_{}", uuid::Uuid::new_v4().simple());
+        let username = format!("mgt_t_{}", uuid::Uuid::new_v4().simple());
+        let current_password = "CurrentPass#123";
+        let original_hash = crate::password::Argon2PasswordEncoder
+            .encode(current_password)
+            .unwrap();
+
+        let outcome: Result<(), String> = async {
+            insert_test_user(&pool, &user_id, &username, &original_hash, "user")
+                .await
+                .map_err(|error| error.to_string())?;
+            let mut seed_tx = pool.begin().await.map_err(|error| error.to_string())?;
+            insert_user_history_password(&mut seed_tx, &user_id, &original_hash, "test")
+                .await
+                .map_err(|error| error.to_string())?;
+            seed_tx.commit().await.map_err(|error| error.to_string())?;
+
+            let same_err = user_reset_password(
+                State(state.clone()),
+                Extension(test_admin_identity()),
+                Json(ResetPasswordParam {
+                    id: Some(user_id.clone()),
+                    password: Some(URL_SAFE_NO_PAD.encode(current_password)),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .map(|_| ())
+            .expect_err("resetting to the current password must be rejected");
+            check(
+                same_err.0.error_code() == "password_invalid",
+                format!("expected password_invalid, got {}", same_err.0.error_code()),
+            )?;
+            check(
+                same_err.0.http_status() == 400,
+                "same password must return HTTP 400",
+            )?;
+            check(
+                same_err.0.description() == Messages::get0("error.uc.password.same_as_current"),
+                format!("unexpected description: {}", same_err.0.description()),
+            )?;
+
+            let stored_after: String =
+                sqlx::query_scalar("SELECT password_ FROM brainid_user WHERE id_ = $1")
+                    .bind(&user_id)
+                    .fetch_one(&pool)
+                    .await
+                    .map_err(|error| error.to_string())?;
+            check(
+                stored_after == original_hash,
+                "rejected reset must not change password hash",
+            )?;
+
+            let history_after: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM brainid_user_history_password WHERE user_id = $1",
+            )
+            .bind(&user_id)
+            .fetch_one(&pool)
+            .await
+            .map_err(|error| error.to_string())?;
+            check(history_after == 1, "rejected reset must not append history")?;
+
+            let new_password = "FreshPass#456";
+            user_reset_password(
+                State(state.clone()),
+                Extension(test_admin_identity()),
+                Json(ResetPasswordParam {
+                    id: Some(user_id.clone()),
+                    password: Some(URL_SAFE_NO_PAD.encode(new_password)),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .map_err(|error| format!("different password reset failed: {:?}", error.0))?;
+            let rotated_hash: String =
+                sqlx::query_scalar("SELECT password_ FROM brainid_user WHERE id_ = $1")
+                    .bind(&user_id)
+                    .fetch_one(&pool)
+                    .await
+                    .map_err(|error| error.to_string())?;
+            check(
+                crate::password::Argon2PasswordEncoder.matches(new_password, &rotated_hash),
+                "different password reset must store new password",
+            )?;
+            Ok(())
+        }
+        .await;
+
+        cleanup_users_by_name(&pool, &username).await;
+        outcome.expect("user_reset_password same-password regression assertions failed");
+    }
+
+    #[tokio::test]
+    async fn user_create_records_initial_password_history_and_rejects_immediate_reuse() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let state = test_app_state(&pool).await;
+        let username = format!("mgt_cu_{}", uuid::Uuid::new_v4().simple());
+        let organization_id = format!("org_{}", uuid::Uuid::new_v4().simple());
+        let initial_password = "InitPass#7890";
+
+        let outcome: Result<(), String> = async {
+            user_create(
+                State(state.clone()),
+                Extension(test_admin_identity()),
+                Json(UserCreateParam {
+                    organization_id: Some(organization_id.clone()),
+                    username: Some(username.clone()),
+                    password: Some(initial_password.to_string()),
+                    email: Some(format!("{username}@example.com")),
+                    full_name: Some("History Creator".to_string()),
+                    ..Default::default()
+                }),
+            )
+            .await
+            .map_err(|error| format!("user_create failed: {:?}", error.0))?;
+
+            let created_id: String = sqlx::query_scalar(
+                "SELECT id_ FROM brainid_user WHERE username_ = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+            )
+            .bind(&username)
+            .fetch_one(&pool)
+            .await
+            .map_err(|error| format!("load created user id: {error}"))?;
+            let history_hashes: Vec<String> = sqlx::query_scalar(
+                "SELECT password_ FROM brainid_user_history_password WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+            )
+            .bind(&created_id)
+            .fetch_all(&pool)
+            .await
+            .map_err(|error| error.to_string())?;
+            check(
+                history_hashes.len() == 1,
+                format!("expected 1 initial history row, got {}", history_hashes.len()),
+            )?;
+            check(
+                crate::password::Argon2PasswordEncoder.matches(initial_password, &history_hashes[0]),
+                "initial history row must hash the initial password",
+            )?;
+            let stored_hash: String =
+                sqlx::query_scalar("SELECT password_ FROM brainid_user WHERE id_ = $1")
+                    .bind(&created_id)
+                    .fetch_one(&pool)
+                    .await
+                    .map_err(|error| error.to_string())?;
+            check(
+                stored_hash == history_hashes[0],
+                "initial history hash must match stored user password hash",
+            )?;
+
+            let loaded_user = load_user(&pool, &created_id)
+                .await
+                .map_err(|error| error.to_string())?
+                .ok_or_else(|| "created user must load".to_string())?;
+            let reuse_err = crate::password::validate_password_policy(
+                &pool,
+                &loaded_user,
+                initial_password,
+            )
+            .await
+            .expect_err("validate_password_policy must reject reusing initial password");
+            check(
+                reuse_err.error_code() == "password_invalid",
+                format!("expected password_invalid, got {}", reuse_err.error_code()),
+            )?;
+            check(
+                reuse_err.description() == Messages::get0("error.support.password.history_matched"),
+                format!("expected history_matched message, got {}", reuse_err.description()),
+            )?;
+            Ok(())
+        }
+        .await;
+
+        cleanup_users_by_name(&pool, &username).await;
+        outcome.expect("user_create initial password history assertions failed");
     }
 }

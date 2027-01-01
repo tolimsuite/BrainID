@@ -712,18 +712,24 @@ async fn session_remove(
     let current_session = session_cookie_id(&headers);
     let mut redis = state.redis.clone();
     let token_store = SessionStore::from_redis(state.redis.clone());
+    let protected = crate::session_termination::current_session_protection(
+        &state,
+        &token_store,
+        current_session.as_deref(),
+    )
+    .await?;
     let mut revoked: HashSet<String> = HashSet::new();
     let mut legacy_usernames: HashSet<String> = HashSet::new();
     for raw_id in raw.split(',') {
         let session_id = raw_id.trim();
-        if session_id.is_empty() || current_session.as_deref() == Some(session_id) {
+        if session_id.is_empty() || protected.contains(session_id) {
             continue;
         }
         let terminated = crate::session_termination::terminate_bd_token_session(
             &state,
             &token_store,
             session_id,
-            current_session.as_deref(),
+            &protected,
         )
         .await?;
         if !terminated.is_empty() {
@@ -776,6 +782,7 @@ async fn session_remove(
             username,
             None,
             &HashSet::new(),
+            &protected,
         )
         .await?;
         revoked.extend(token_session_ids);
@@ -826,6 +833,12 @@ async fn session_remove_by_device(
     };
     let current_session = session_cookie_id(&headers);
     let token_store = SessionStore::from_redis(state.redis.clone());
+    let protected = crate::session_termination::current_session_protection(
+        &state,
+        &token_store,
+        current_session.as_deref(),
+    )
+    .await?;
     let mut revoked = Vec::new();
     for raw_device in device_ids.split(',') {
         let device_id = raw_device.trim();
@@ -836,7 +849,7 @@ async fn session_remove_by_device(
             &token_store,
             &user_id,
             device_id,
-            current_session.as_deref(),
+            &protected,
         )
         .await?;
         revoked.extend(ids);
@@ -904,10 +917,16 @@ async fn session_remove_all(
     .await?;
     let current_session = session_cookie_id(&headers);
     let token_store = SessionStore::from_redis(state.redis.clone());
+    let protected = crate::session_termination::current_session_protection(
+        &state,
+        &token_store,
+        current_session.as_deref(),
+    )
+    .await?;
     let mut revoked = crate::session_termination::terminate_bd_token_sessions_for_user(
         &token_store,
         &target.user_id,
-        current_session.as_deref(),
+        &protected,
     )
     .await?;
     if let Some(username) = target.username.as_deref() {
@@ -922,6 +941,22 @@ async fn session_remove_all(
     }
     crate::session_termination::notify_and_enqueue_revoked_sessions(&state, &revoked).await;
     Ok(empty_ok_response())
+}
+
+pub fn open_api_router() -> Router<AppState> {
+    Router::new()
+        .route(
+            &format!("{API_PREFIX}/session/current_user"),
+            get(current_user),
+        )
+        .route(
+            &format!("{API_PREFIX}/session/remove_by_device"),
+            delete(session_remove_by_device),
+        )
+        .route(
+            &format!("{API_PREFIX}/session/remove_all"),
+            delete(session_remove_all),
+        )
 }
 
 pub fn router() -> Router<AppState> {
