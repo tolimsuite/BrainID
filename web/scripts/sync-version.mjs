@@ -13,7 +13,7 @@ if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
 
 const requiredNodeMajor = '24';
 const dockerfile = readFileSync(join(repositoryRoot, 'Dockerfile'), 'utf8');
-const nodeImage = dockerfile.match(/^ARG NODE_IMAGE=node:(\d+)-alpine$/m);
+const nodeImage = dockerfile.match(/^ARG NODE_IMAGE=node:(\d+)-alpine(?:@sha256:[0-9a-f]{64})?$/m);
 if (!nodeImage || nodeImage[1] !== requiredNodeMajor) {
   throw new Error(`Dockerfile NODE_IMAGE must use node:${requiredNodeMajor}-alpine`);
 }

@@ -1,4 +1,4 @@
-use argon2::password_hash::{PasswordHasher, SaltString};
+use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::{Algorithm, Argon2, Params, Version};
 use async_trait::async_trait;
 use brainid_communal::entity::account::UserEntity;
@@ -51,6 +51,37 @@ impl Argon2PasswordEncoder {
 
     pub fn new() -> Self {
         Self
+    }
+
+    fn argon2() -> Argon2<'static> {
+        let params = Params::new(
+            Self::MEMORY_COST_KIB,
+            Self::TIME_COST,
+            Self::PARALLELISM,
+            Some(Self::HASH_LENGTH),
+        )
+        .expect("static Argon2 parameters are valid");
+        Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+    }
+
+    /// Verifies a stored client secret: `{argon2}`/PHC hashes, legacy bcrypt/pbkdf2 hashes, and
+    /// raw passwords are never handled here (the caller compares legacy plaintext separately).
+    pub fn matches(&self, raw_password: &str, encoded_password: &str) -> bool {
+        let stripped = encoded_password
+            .strip_prefix("{argon2}")
+            .unwrap_or(encoded_password);
+        if let Some(hash) = stripped.strip_prefix("{bcrypt}") {
+            return brainid_support::security::password::verify_bcrypt(raw_password, hash);
+        }
+        if let Some(hash) = stripped.strip_prefix("{pbkdf2}") {
+            return brainid_support::security::password::verify_pbkdf2(raw_password, hash);
+        }
+        let Ok(parsed) = PasswordHash::new(stripped) else {
+            return false;
+        };
+        Self::argon2()
+            .verify_password(raw_password.as_bytes(), &parsed)
+            .is_ok()
     }
 }
 

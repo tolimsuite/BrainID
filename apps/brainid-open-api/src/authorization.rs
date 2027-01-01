@@ -2,12 +2,11 @@ use async_trait::async_trait;
 use base64::Engine;
 use brainid_communal::entity::app::AppEntity;
 use brainid_support::i18n::Messages;
-use rand::Rng;
-use subtle::ConstantTimeEq;
 
 use crate::access_token::{ACCESS_TOKEN_EXPIRES_IN, AccessTokenStore};
 use crate::api_models::access_token::{AccessToken, GetAccessTokenRequest, GetAccessTokenResponse};
 use crate::error::ServiceResult;
+use crate::password::Argon2PasswordEncoder;
 use crate::status::OpenApiStatus;
 
 #[async_trait]
@@ -16,13 +15,29 @@ pub trait AppLookup: Send + Sync {
 }
 
 pub fn generate_access_token() -> String {
-    let mut bytes = [0u8; 96];
-    rand::rng().fill_bytes(&mut bytes);
+    let bytes = brainid_support::crypto::random_bytes(96);
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }
 
 fn is_blank(value: Option<&str>) -> bool {
     value.is_none_or(|text| text.trim().is_empty())
+}
+
+fn stored_secret_matches(stored: &str, presented: &str) -> bool {
+    let encoder = Argon2PasswordEncoder::new();
+    if let Some((hash, _)) = brainid_support::crypto::parse_client_secret_envelope(stored) {
+        return encoder.matches(presented, hash);
+    }
+    let encoded_hash = stored.starts_with("$argon2")
+        || stored.starts_with("{argon2}")
+        || stored.starts_with("{bcrypt}")
+        || stored.starts_with("{pbkdf2}");
+    if encoded_hash {
+        return encoder.matches(presented, stored);
+    }
+    let presented_digest = brainid_support::crypto::sha256(presented.as_bytes());
+    let stored_digest = brainid_support::crypto::sha256(stored.as_bytes());
+    brainid_support::crypto::constant_time_equals(&presented_digest, &stored_digest)
 }
 
 fn error_response(status: OpenApiStatus) -> GetAccessTokenResponse {
@@ -77,10 +92,7 @@ impl AuthorizationService<'_> {
         };
         let supplied_secret = request.client_secret.clone().unwrap_or_default();
         let stored_secret = app.client_secret.clone().unwrap_or_default();
-        if !bool::from(ConstantTimeEq::ct_eq(
-            supplied_secret.as_bytes(),
-            stored_secret.as_bytes(),
-        )) {
+        if !stored_secret_matches(&stored_secret, &supplied_secret) {
             tracing::error!(
                 "{}",
                 Messages::get(
@@ -262,6 +274,35 @@ mod tests {
             .unwrap();
         assert_eq!(response.code, OpenApiStatus::InvalidClientIdOrSecret.code());
         assert!(tokens.state.lock().unwrap().saved.is_empty());
+    }
+
+    #[tokio::test]
+    async fn verifies_argon2_envelope_client_secrets() {
+        use crate::password::PasswordEncoder as _;
+
+        let hash = Argon2PasswordEncoder::new()
+            .encode("client-secret")
+            .unwrap();
+        let envelope =
+            brainid_support::crypto::encode_client_secret_envelope(&hash, "v1:encrypted-copy");
+        let mut stored = app();
+        stored.client_secret = Some(envelope);
+        let apps = FakeApps { app: Some(stored) };
+        let tokens = FakeTokens::default();
+        let service = AuthorizationService {
+            apps: &apps,
+            tokens: &tokens,
+        };
+        let accepted = service
+            .get_access_token(request("client-id", "client-secret"))
+            .await
+            .unwrap();
+        assert_eq!(accepted.code, OpenApiStatus::Success.code());
+        let rejected = service
+            .get_access_token(request("client-id", "wrong-secret"))
+            .await
+            .unwrap();
+        assert_eq!(rejected.code, OpenApiStatus::InvalidClientIdOrSecret.code());
     }
 
     #[tokio::test]

@@ -93,12 +93,13 @@ fn required(messages: &mut Vec<String>, value: Option<&str>, key: &str) {
     }
 }
 
-fn check_password(
+async fn check_password(
     user: &brainid_communal::entity::account::UserEntity,
     raw: &str,
 ) -> ApiResult<()> {
-    let stored = user.password.as_deref().unwrap_or_default();
-    if !crate::password::Argon2PasswordEncoder.matches(raw, stored) {
+    let stored = user.password.clone().unwrap_or_default();
+    let raw = raw.to_string();
+    if !crate::services::account::matches_password_blocking(raw, stored).await {
         return Err(ApiError(BrainIdException::new(Messages::get0(
             "error.mgt.user.current_password_incorrect",
         ))));
@@ -150,15 +151,15 @@ async fn change_password(
     let user = current_user(&state, &identity).await?;
     let old = param.old_password.clone().unwrap_or_default();
     let new = param.new_password.clone().unwrap_or_default();
-    check_password(&user, &old)?;
-    let stored = user.password.as_deref().unwrap_or_default();
-    if crate::password::Argon2PasswordEncoder.matches(&new, stored) {
+    check_password(&user, &old).await?;
+    let stored = user.password.clone().unwrap_or_default();
+    if crate::services::account::matches_password_blocking(new.clone(), stored).await {
         return Err(ApiError(BrainIdException::new(Messages::get0(
             "error.mgt.user.new_password_must_differ",
         ))));
     }
     crate::password::validate_password_policy(&state.pool, &user, &new).await?;
-    let encoded = crate::password::Argon2PasswordEncoder.encode(&new)?;
+    let encoded = crate::services::account::encode_password_blocking(new.clone()).await?;
     let actor = actor(&identity);
     let mut tx = state.pool.begin().await?;
     sqlx::query("UPDATE brainid_user SET password_ = $2, last_update_password_time = CURRENT_TIMESTAMP, need_change_password = FALSE, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
@@ -210,7 +211,7 @@ async fn prepare_change_phone(
         )));
     }
     let user = current_user(&state, &identity).await?;
-    check_password(&user, param.password.as_deref().unwrap_or_default())?;
+    check_password(&user, param.password.as_deref().unwrap_or_default()).await?;
     let phone = param.phone.clone().unwrap_or_default();
     let otp_type = if user
         .phone
@@ -334,7 +335,7 @@ async fn prepare_change_email(
         )));
     }
     let user = current_user(&state, &identity).await?;
-    check_password(&user, param.password.as_deref().unwrap_or_default())?;
+    check_password(&user, param.password.as_deref().unwrap_or_default()).await?;
     let email = param.email.clone().unwrap_or_default();
     let otp_type = if user
         .email
@@ -720,14 +721,14 @@ async fn forget_password(
     };
     let user = crate::handlers::db::user_from_row(&row)?;
     let new_password = param.new_password.clone().unwrap_or_default();
-    let stored = user.password.as_deref().unwrap_or_default();
-    if crate::password::Argon2PasswordEncoder.matches(&new_password, stored) {
+    let stored = user.password.clone().unwrap_or_default();
+    if crate::services::account::matches_password_blocking(new_password.clone(), stored).await {
         return Err(ApiError(BrainIdException::new(Messages::get0(
             "error.mgt.user.new_password_must_differ",
         ))));
     }
     crate::password::validate_password_policy(&state.pool, &user, &new_password).await?;
-    let encoded = crate::password::Argon2PasswordEncoder.encode(&new_password)?;
+    let encoded = crate::services::account::encode_password_blocking(new_password.clone()).await?;
     let mut tx = state.pool.begin().await?;
     sqlx::query("UPDATE brainid_user SET password_ = $2, last_update_password_time = CURRENT_TIMESTAMP, need_change_password = FALSE, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
         .bind(&user_id)

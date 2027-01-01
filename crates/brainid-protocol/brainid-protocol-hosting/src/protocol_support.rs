@@ -130,6 +130,7 @@ impl AnonymousSessionLimiter {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn parse_trusted_proxy_cidrs(raw: &str) -> Vec<String> {
     raw.split(',')
         .map(str::trim)
@@ -138,16 +139,10 @@ pub(crate) fn parse_trusted_proxy_cidrs(raw: &str) -> Vec<String> {
         .collect()
 }
 
-fn trusted_proxy_cidrs() -> Vec<String> {
-    let raw = brainid_support::config::var("brainid.server.trusted-proxy-cidrs")
-        .or_else(|_| brainid_support::config::var("BRAINID_SERVER_TRUSTEDPROXYCIDRS"))
-        .unwrap_or_default();
-    parse_trusted_proxy_cidrs(&raw)
-}
-
 fn protocol_ip_resolver() -> ClientIpResolver {
-    ClientIpResolver::new(trusted_proxy_cidrs())
-        .unwrap_or_else(|_| ClientIpResolver::without_configured_proxies())
+    // Malformed configured entries are reported by the shared resolver and skipped; valid
+    // entries stay trusted and an absent configuration trusts only loopback.
+    ClientIpResolver::from_configured().0
 }
 
 pub(crate) fn protocol_client_key_with_resolver(

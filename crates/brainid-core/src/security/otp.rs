@@ -125,6 +125,17 @@ impl OtpContextHelp {
     }
 
     fn hmac_key(&self) -> Result<Vec<u8>, CoreError> {
+        match brainid_support::crypto::external_master_key() {
+            Ok(Some(secret)) => {
+                return brainid_support::crypto::hmac_sha256(
+                    secret.trim().as_bytes(),
+                    OTP_HMAC_KEY_DOMAIN,
+                )
+                .map_err(CoreError::dependency);
+            }
+            Ok(None) => {}
+            Err(error) => return Err(CoreError::dependency(error)),
+        }
         let configured = self
             .setting_repository
             .find_by_name(OTP_HMAC_SECRET_SETTING)?
