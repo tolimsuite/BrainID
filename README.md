@@ -202,7 +202,9 @@ The optional `scripts/bootstrap-db.sh` script can pre-apply the same changelogs 
 is absent); it verifies the PostgreSQL JDBC driver against its pinned SHA-256 before use. The
 script and the startup migrator take the same row in `brainid_changelog_lock_table`, so they
 cannot apply migrations concurrently. It is safe to run again and is still used by CI on fresh
-databases.
+databases. The database password is passed to Liquibase through the
+`LIQUIBASE_COMMAND_PASSWORD` environment variable (`docker run -e LIQUIBASE_COMMAND_PASSWORD`)
+rather than on the command line.
 
 On first start, `brainid-mgt` initializes the baseline data: the root organization, the three
 default app groups, the default GeoIP setting, `security.aes_secret`, and the `parsonbyte`
@@ -214,17 +216,47 @@ a fixed initial password instead.
 ### 2. Start the Docker stack
 
 The generic Compose file has no fallback secrets and will not start until the required values are
-set. Copy the example environment file and fill in the empty secret values; at minimum set
-`BRAINID_DATASOURCE_PASSWORD`, `BRAINID_RABBITMQ_PASSWORD`,
+set. Copy the example environment file, restrict its permissions, and fill in the empty secret
+values; at minimum set `BRAINID_DATASOURCE_PASSWORD`, `BRAINID_RABBITMQ_PASSWORD`,
 `BRAINID_AUTH_CLIENTS_UC_SECRET`, `BRAINID_AUTH_CLIENTS_MGT_SECRET`,
 `BRAINID_AUTH_UC_CLIENT_SECRET`, and `BRAINID_AUTH_MGT_CLIENT_SECRET`. Each client's own secret
-must match the copy registered on the Authentication Center.
+must match the copy registered on the Authentication Center. `.env.example` pins
+`BRAINID_VERSION=0.1.14-ga`; set `BRAINID_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid@sha256:<digest>`
+to pin the immutable release digest instead of a tag. Never deploy the mutable `:latest` tag.
 
 ```bash
 docker login ccr.ccs.tencentyun.com
 cp deploy/.env.example deploy/.env
+chmod 600 deploy/.env
 docker compose -f deploy/docker-compose.yml up -d
 ```
+
+For secret-file based deployments outside Compose (systemd, `docker run`, Kubernetes), every
+`NAME` setting also accepts `NAME_FILE=/path/to/file`; the file is read, trimmed and used when
+the plain environment variable is unset or empty, and an explicit non-empty environment variable
+always wins. Mount such files read-only with mode `0400` (see the commented examples in
+`deploy/.env.example`). Compose keeps the required secret variables required at interpolation
+time; `deploy/.env` itself must be `chmod 600`.
+
+The container runs with a read-only root filesystem, all Linux capabilities dropped except the
+minimum supervisord needs to drop privileges, `no-new-privileges`, and `ulimits.core=0` (no core
+dumps). Writable state is limited to tmpfs mounts (`/tmp`, `/app/run`, `/etc/nginx/conf.d`,
+`/var/lib/nginx`, `/var/log/nginx`) and the `/data` and `/app/logs` volumes. Inside the container
+supervisord runs as root only to launch processes: nginx workers run as `www-data` and the four
+Rust services run as the unprivileged `brainid` user (UID/GID 10001); `/app/bin`,
+`/app/frontends`, `/app/config`, `/usr/local/bin` and the nginx templates are root-owned and
+read-only to the services. When upgrading from an image that ran the whole container as UID
+10001, make sure the data and log volumes stay owned by the service user:
+
+```bash
+docker run --rm -v <stack>_mgt-home:/data -v <stack>_app-logs:/app/logs alpine:3 \
+  chown -R 10001:10001 /data /app/logs
+```
+
+TLS certificates for the built-in nginx TLS mode live in `deploy/certs/fullchain.pem` and
+`deploy/certs/privkey.pem`; the nginx master reads them as root before dropping workers to
+`www-data`, so the private key no longer needs to be readable by UID 10001 (use
+`chown root:root deploy/certs/privkey.pem && chmod 600 deploy/certs/privkey.pem`).
 
 `deploy/docker-compose.yml` runs only the BrainID container and expects middleware to be reachable
 from the Docker host. Its defaults point PostgreSQL, Redis, RabbitMQ, and Elasticsearch at
@@ -244,16 +276,22 @@ Browsers resolve `*.localhost` to the local machine; add hosts entries if yours 
 generic compose file serves plain HTTP on port `8080` by default. For TLS, put `fullchain.pem` and
 `privkey.pem` in `deploy/certs/`, set `BRAINID_HTTP_ONLY=false`, and set the public base URLs to the
 `https://` addresses. The 1Panel compose file is a private deployment behind an external TLS
-reverse proxy: copy `deploy/.env.example` to `deploy/.env`, fill in every empty secret, set
-`BRAINID_SERVER_TRUSTEDPROXYCIDRS`, and start it with
-`docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`. Rotate any
-credential that ever appeared in an earlier public revision. Upgrade steps and breaking-change
-notes (including mandatory logout notification onboarding and legacy RabbitMQ queue cleanup) are
-recorded in [CHANGELOG.md](CHANGELOG.md).
+reverse proxy: copy `deploy/.env.example` to `deploy/.env`, `chmod 600 deploy/.env`, fill in every
+empty secret, set `BRAINID_SERVER_TRUSTEDPROXYCIDRS`, keep or pin `BRAINID_VERSION` /
+`BRAINID_IMAGE`, and start it with
+`docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`. The 1Panel
+stack defaults session cookies to `SameSite=lax` (`BRAINID_SESSION_COOKIE_SAME_SITE`), no longer
+forces `SameSite=None`; the four hosts share the parent domain, and a third-party cross-site
+POST logout or embedded OIDC authorize flow should explicitly opt in with
+`BRAINID_SESSION_COOKIE_SAME_SITE=none`. The same upgrade chown command applies to existing
+`mgt-home` and `app-logs` volumes. Rotate any credential that ever appeared in an earlier public
+revision. Upgrade steps and breaking-change notes (including mandatory logout notification
+onboarding and legacy RabbitMQ queue cleanup) are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ### Run from source
 
-Requirements: Rust 1.95 (edition 2024), Node.js 24, Bun 1.5.0, and reachable PostgreSQL and Redis.
+Requirements: Rust 1.101.0 (pinned in `rust-toolchain.toml`, edition 2024; the minimum supported
+Rust version is 1.95), Node.js 24, Bun 1.5.0, and reachable PostgreSQL and Redis.
 RabbitMQ and Elasticsearch are needed for mail/SMS delivery, logout notifications, session
 revocation, and audit queries. Start a loopback-only development middleware stack (PostgreSQL,
 Redis, RabbitMQ and Elasticsearch) with
@@ -318,18 +356,23 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 All BrainID-specific settings use environment variables with the `BRAINID_` prefix; the standard
 runtime variables `RUST_LOG` and `TZ` apply as well. At startup each service loads defaults from
 `config/default.toml` (override the path with `BRAINID_CONFIG_FILE`); every environment variable
-overrides the matching `[env]` entry in that file. The Compose files pass the following settings
-through; `deploy/.env.example` lists the complete set. SDK configuration is documented in the
-individual `platform/oapi-sdk-*/README.md` files.
+overrides the matching `[env]` entry in that file. Every setting `NAME` can also be supplied as a
+secret file with `NAME_FILE=/path/to/file`: the file is trimmed and used when the explicit
+environment variable is unset or empty, and an explicit non-empty environment variable always
+wins (`*_FILE`). The Compose files pass the following settings through; `deploy/.env.example`
+lists the complete set. SDK configuration is documented in the individual
+`platform/oapi-sdk-*/README.md` files.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `BRAINID_DATASOURCE_URL` | `jdbc:postgresql://host.docker.internal:5432/brainid` | PostgreSQL URL; accepts `jdbc:postgresql://` or `postgres://` |
 | `BRAINID_DATASOURCE_USERNAME` / `BRAINID_DATASOURCE_PASSWORD` | `brainid` / required | PostgreSQL credentials |
-| `BRAINID_REDIS_HOST` / `BRAINID_REDIS_PORT` / `BRAINID_REDIS_PASSWORD` | `host.docker.internal` / `6379` / empty | Redis connection |
+| `BRAINID_REDIS_HOST` / `BRAINID_REDIS_PORT` / `BRAINID_REDIS_PASSWORD` | `host.docker.internal` / `6379` / empty | Redis connection; scheme, host and port are validated at startup |
 | `BRAINID_REDIS_DATABASE` | `9` | Redis database index |
-| `BRAINID_RABBITMQ_HOST` / `BRAINID_RABBITMQ_PORT` | `host.docker.internal` / `5672` | RabbitMQ broker |
+| `BRAINID_REDIS_TLS` | `false` | Connect to Redis with `rediss://` (TLS via rustls, system trust store, certificate and hostname verification) |
+| `BRAINID_RABBITMQ_HOST` / `BRAINID_RABBITMQ_PORT` | `host.docker.internal` / `5672` (TLS: `5671`) | RabbitMQ broker; scheme, host and port are validated at startup |
 | `BRAINID_RABBITMQ_USERNAME` / `BRAINID_RABBITMQ_PASSWORD` | `brainid` / required | RabbitMQ credentials |
+| `BRAINID_RABBITMQ_TLS` | `false` | Connect to RabbitMQ with `amqps://` (TLS via rustls, system trust store, certificate and hostname verification) |
 | `BRAINID_ELASTICSEARCH_URIS` | `http://host.docker.internal:9200` | Elasticsearch endpoints |
 | `BRAINID_UC_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | `*.localhost` | Public domains |
 | `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | required | Client secrets registered in the Authentication Center |
@@ -347,6 +390,13 @@ individual `platform/oapi-sdk-*/README.md` files.
 | `BRAINID_INITIAL_PASSWORD_TYPE` | empty | Initial administrator only: set to `value` to use `BRAINID_INITIAL_PASSWORD_VALUE`; otherwise a random password is written to the password file at startup |
 | `BRAINID_INITIAL_PASSWORD_VALUE` | empty | Initial administrator only: fixed password used when the type is `value` |
 | `RUST_LOG` | `info` | `tracing` filter for application logs |
+
+Deployment-only Compose variables: `BRAINID_VERSION` selects the release tag and `BRAINID_IMAGE`
+overrides the full image reference (use `@sha256:<digest>` for an immutable pin). Redis and
+RabbitMQ TLS keep certificate and hostname verification enabled and trust the operating system CA
+store; for a private CA, add it to the container/host trust store (`ca-certificates` is installed
+in the image). To keep the plaintext defaults, leave both `BRAINID_REDIS_TLS` and
+`BRAINID_RABBITMQ_TLS` unset or `false`.
 
 Operational tuning is available through `BRAINID_SECURITY_RATELIMITLOGIN` (20),
 `BRAINID_SECURITY_RATELIMITOTPSEND` (5), `BRAINID_SECURITY_RATELIMITOTPVERIFY` (30),
@@ -409,14 +459,68 @@ version mirrors it, and the Docker image tag and OpenAPI document name derive fr
 changing it, update `Cargo.toml` and run `bun run version:sync` from `web/`; CI runs
 `bun run version:check` to reject drift.
 
-Container images are built and pushed manually from a local machine; CI only creates the GitHub
-release/tag and sends the Feishu notification. After the version is on `main` and CI is green:
+Container images are built and pushed manually from a local machine; CI never logs in to or
+publishes to a container registry. The release commit must have green CI (the release workflow
+waits for the `CI` run on the same commit before creating the release). Base images, the Rust
+toolchain (`1.101.0`, pinned in `rust-toolchain.toml` and the `Dockerfile`) and scanner images are
+pinned by digest/tag; apt packages stay unpinned by design and their resolved versions are
+recorded in the SBOM. After the version is on `main` and CI is green:
 
 ```bash
 docker login ccr.ccs.tencentyun.com
 VERSION="$(cat VERSIONS)"
-docker buildx build --platform linux/amd64,linux/arm64 --push   --tag "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}"   --tag ccr.ccs.tencentyun.com/tolim/brainid:latest   --build-arg "BRAINID_VERSION=${VERSION}"   --provenance=false --sbom=false .
+REVISION="$(git rev-parse HEAD)"
+SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" docker buildx build --platform linux/amd64,linux/arm64 --push \
+  --tag "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}" \
+  --tag ccr.ccs.tencentyun.com/tolim/brainid:latest \
+  --build-arg "BRAINID_VERSION=${VERSION}" \
+  --build-arg "BRAINID_REVISION=${REVISION}" \
+  --build-arg "SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}" \
+  --provenance=false --sbom=false .
 ```
+
+`--provenance=false --sbom=false` keeps the OCI index limited to the `linux/amd64` and `linux/arm64`
+children required by `.agents/rules/release.md`; provenance and SBOM evidence are produced
+separately below and as release assets. `SOURCE_DATE_EPOCH` is available for timestamp rewriting
+when the build uses `--output type=image,push=true,rewrite-timestamp=true`.
+
+Generate the release manifest and CycloneDX SBOM, sign the OCI index digest and the manifest with
+cosign (key-based or keyless), and verify both with the local release tool:
+
+```bash
+# Key-based signing (keep the private key outside the repository, for example in a password manager).
+bash scripts/release-sign.sh all --cosign-key /secure/path/cosign.key --cosign-pubkey /secure/path/cosign.pub
+# Keyless signing uses the local OIDC identity; set COSIGN_CERTIFICATE_IDENTITY and
+# COSIGN_CERTIFICATE_OIDC_ISSUER so the script can verify the bundle.
+bash scripts/release-sign.sh all --keyless
+```
+
+Artifacts land in `out/release/<version>/` (`release-manifest.json` with the commit, tag, OCI
+index and per-platform digests, binary SHA-256 values and SBOM digest; `brainid-sbom.cdx.json`;
+the manifest signature or bundle). Attach them to the GitHub release and deploy by digest. Verify
+with:
+
+```bash
+docker buildx imagetools inspect "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}"
+cosign verify --key /secure/path/cosign.pub "ccr.ccs.tencentyun.com/tolim/brainid@sha256:<index-digest>"
+cosign verify-blob --key /secure/path/cosign.pub \
+  --signature "out/release/${VERSION}/release-manifest.sig" \
+  "out/release/${VERSION}/release-manifest.json"
+```
+
+Pin deployed images by setting `BRAINID_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid@sha256:<index-digest>`
+in `deploy/.env` (or a version tag via `BRAINID_VERSION`); the CI `e2e` job also scans the built
+image with Trivy and publishes a CycloneDX SBOM artifact.
+
+Security scanning and dependency policy are documented in
+[`.github/security/README.md`](.github/security/README.md): Semgrep (`WARNING`/`ERROR` findings
+new versus the base commit plus `.github/security/semgrep-rules`), a full-history gitleaks scan
+with a commit-qualified baseline and a positive control on the historical leak commit, Trivy
+filesystem and image scans, `cargo audit`, `cargo deny` (`deny.toml`), `bun audit`, dependency
+review, vendor/bd-token tests and clippy, and CycloneDX SBOM artifacts. The gitleaks baseline
+lists the 74 commit-qualified historical findings; never path-allowlist deployment files or real
+secret values, and rotate the historical credentials that remain in git history.
 
 Each application exposes `/actuator/health`, `/actuator/health/readiness`, and
 `/actuator/health/liveness` on its own port. The container health check probes readiness and

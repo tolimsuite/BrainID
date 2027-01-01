@@ -1,5 +1,6 @@
-deploy/docker-compose-1panel.yml
 # Test-only fixture keys and signed tokens for SDK conformance tests, never used in production.
 platform/contract-fixtures/saml-test-key.pem
 platform/contract-fixtures/vectors.json
 platform/oapi-sdk-java/src/test/resources/wrong-key.pem
+platform/oapi-sdk-java/src/test/resources/wrong-cert.pem
+platform/oapi-sdk-python/tests/test_12_saml.py

@@ -1,0 +1,50 @@
+rules:
+  - id: brainid-rust-tls-verification-disabled
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      TLS certificate or hostname verification is disabled. BrainID services must validate
+      peer certificates; use the approved TLS trust store instead of accepting invalid certs.
+    metadata:
+      category: security
+      technology: [rust]
+      confidence: HIGH
+    paths:
+      include:
+        - "*.rs"
+    pattern-regex: 'danger_accept_invalid_(?:certs|hostnames)\s*\(\s*true'
+
+  - id: brainid-rust-shell-command-interpolation
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Do not invoke a shell with interpolated input. Pass arguments as an argv array to
+      Command::new without `sh -c` / `bash -c`.
+    metadata:
+      category: security
+      technology: [rust]
+      confidence: HIGH
+    paths:
+      include:
+        - "*.rs"
+    pattern-regex: 'Command::new\(\s*"(?:/bin/)?(?:sh|bash)"\s*\)\s*\.\s*args?\s*\(\s*\[\s*"-c"'
+
+  - id: brainid-config-literal-secret-default
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      A deployment/CI configuration file assigns a literal secret value. Use an environment
+      placeholder or compose/Kubernetes secret instead; committed defaults must be empty.
+    metadata:
+      category: security
+      technology: [docker, ci]
+      confidence: HIGH
+    paths:
+      include:
+        - "deploy/*.yml"
+        - "deploy/*.yaml"
+        - ".github/workflows/*.yml"
+        - ".github/workflows/*.yaml"
+    patterns:
+      - pattern-regex: '(?m)^\s*(?:-\s*)?[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN)[A-Z0-9_]*(?:=|:\s+)(?!"?\$\{)[A-Za-z0-9_./+=-]{8,}\s*$'
+      - pattern-not-regex: '(?m)^\s*(?:-\s*)?[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN)[A-Z0-9_]*(?:=|:\s+)"?(?:brainid-e2e|e2e-uc-secret|e2e-mgt-secret|brainid\.cn|Brainid@2026)"?\s*$'

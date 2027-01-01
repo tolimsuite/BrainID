@@ -176,7 +176,8 @@ Elasticsearch 9.5。镜像发布支持 `linux/amd64` 与 `linux/arm64`。
 `liquibase` 命令行，否则使用固定 digest 的 `liquibase/liquibase` Docker 镜像）；脚本会在
 使用前按固定的 SHA-256 校验 PostgreSQL JDBC 驱动。脚本与启动迁移器使用
 `brainid_changelog_lock_table` 中的同一把锁，因此不会并发应用迁移。脚本可重复执行，CI 在
-全新的数据库上仍会使用它。
+全新的数据库上仍会使用它。数据库口令通过 `LIQUIBASE_COMMAND_PASSWORD` 环境变量
+（`docker run -e LIQUIBASE_COMMAND_PASSWORD`）传递给 Liquibase，不再出现在命令行参数中。
 
 首次启动时，`brainid-mgt` 会自动初始化基线数据：根组织、三个默认应用分组、默认 GeoIP
 设置、`security.aes_secret` 与 `parsonbyte` 管理员。初始密码随机生成并写入容器内的
@@ -185,17 +186,42 @@ Elasticsearch 9.5。镜像发布支持 `linux/amd64` 与 `linux/arm64`。
 
 ### 2. 启动 Docker 服务
 
-通用 Compose 文件不再提供回退密钥，缺少必填值时不会启动。复制示例环境文件并填写所有空白的密钥值；
+通用 Compose 文件不再提供回退密钥，缺少必填值时不会启动。复制示例环境文件、收紧文件权限并填写所有空白的密钥值；
 至少需要设置 `BRAINID_DATASOURCE_PASSWORD`、`BRAINID_RABBITMQ_PASSWORD`、
 `BRAINID_AUTH_CLIENTS_UC_SECRET`、`BRAINID_AUTH_CLIENTS_MGT_SECRET`、
 `BRAINID_AUTH_UC_CLIENT_SECRET` 与 `BRAINID_AUTH_MGT_CLIENT_SECRET`。客户端自身密钥必须与
-认证中心上登记的值一致。
+认证中心上登记的值一致。`.env.example` 固定 `BRAINID_VERSION=0.1.14-ga`；如需按不可变摘要部署，
+请设置 `BRAINID_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid@sha256:<digest>`，不要使用可变的
+`:latest` 标签。
 
 ```bash
 docker login ccr.ccs.tencentyun.com
 cp deploy/.env.example deploy/.env
+chmod 600 deploy/.env
 docker compose -f deploy/docker-compose.yml up -d
 ```
+
+在 Compose 之外（systemd、`docker run`、Kubernetes）可以使用机密文件：任何 `NAME` 设置都支持
+`NAME_FILE=/path/to/file`，当同名环境变量未设置或为空时读取文件并去除首尾空白，显式非空环境变量
+始终优先（`*_FILE`）。机密文件应以只读方式挂载并设置为 `0400` 权限（示例见 `deploy/.env.example`
+中的注释）。Compose 仍要求必填密钥变量在插值时提供，且 `deploy/.env` 必须 `chmod 600`。
+
+容器以只读根文件系统运行，丢弃除 supervisord 降权所需最小能力以外的全部 Linux capability，启用
+`no-new-privileges` 并设置 `ulimits.core=0`（禁止核心转储）。可写状态仅限 tmpfs 挂载点（`/tmp`、
+`/app/run`、`/etc/nginx/conf.d`、`/var/lib/nginx`、`/var/log/nginx`）以及 `/data`、`/app/logs`
+数据卷。容器内 supervisord 仅以 root 身份启动并分发进程：nginx worker 以 `www-data` 运行，四个
+Rust 服务以非特权 `brainid` 用户（UID/GID 10001）运行；`/app/bin`、`/app/frontends`、
+`/app/config`、`/usr/local/bin` 与 nginx 模板归 root 所有且对服务只读。从以前整容器以 UID 10001
+运行的镜像升级时，请确保数据卷与日志卷仍归服务用户所有：
+
+```bash
+docker run --rm -v <stack>_mgt-home:/data -v <stack>_app-logs:/app/logs alpine:3 \
+  chown -R 10001:10001 /data /app/logs
+```
+
+内置 nginx TLS 模式的证书位于 `deploy/certs/fullchain.pem` 与 `deploy/certs/privkey.pem`；nginx
+master 以 root 读取证书后再将 worker 降至 `www-data`，因此私钥不再需要 UID 10001 可读，建议执行
+`chown root:root deploy/certs/privkey.pem && chmod 600 deploy/certs/privkey.pem`。
 
 `deploy/docker-compose.yml` 只运行 BrainID 容器，中间件由 Docker 宿主机提供。默认把
 PostgreSQL、Redis、RabbitMQ 与 Elasticsearch 指向 `host.docker.internal`。Compose 会读取与
@@ -214,14 +240,19 @@ PostgreSQL、Redis、RabbitMQ 与 Elasticsearch 指向 `host.docker.internal`。
 默认在 `8080` 端口提供纯 HTTP 服务。启用 TLS 时，把 `fullchain.pem` 与 `privkey.pem` 放入
 `deploy/certs/`，设置 `BRAINID_HTTP_ONLY=false`，并将公开 base URL 改为 `https://` 地址。
 1Panel compose 文件是位于外部 TLS 反向代理之后的私有部署：复制 `deploy/.env.example` 为
-`deploy/.env`、填写所有空白的密钥值、设置 `BRAINID_SERVER_TRUSTEDPROXYCIDRS`，然后运行
-`docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`。任何曾出现在
-旧公开版本中的凭证都应轮换。升级步骤与破坏性变更说明（包括强制退出通知接入与旧 RabbitMQ
-队列清理）记录在 [CHANGELOG.zh.md](CHANGELOG.zh.md)。
+`deploy/.env`、执行 `chmod 600 deploy/.env`、填写所有空白的密钥值、设置
+`BRAINID_SERVER_TRUSTEDPROXYCIDRS`、保留或固定 `BRAINID_VERSION` / `BRAINID_IMAGE`，然后运行
+`docker compose --env-file deploy/.env -f deploy/docker-compose-1panel.yml up -d`。1Panel 栈的
+会话 Cookie 默认使用 `SameSite=lax`（`BRAINID_SESSION_COOKIE_SAME_SITE`），不再强制
+`SameSite=None`；四个域名共享父域，第三方跨站 POST 退出或嵌入式 OIDC authorize 流程需要显式
+设置 `BRAINID_SESSION_COOKIE_SAME_SITE=none`。已有 `mgt-home`、`app-logs` 数据卷同样适用上面的
+chown 命令。任何曾出现在旧公开版本中的凭证都应轮换。升级步骤与破坏性变更说明（包括强制退出通知
+接入与旧 RabbitMQ 队列清理）记录在 [CHANGELOG.zh.md](CHANGELOG.zh.md)。
 
 ### 从源码运行
 
-环境要求：Rust 1.95（edition 2024）、Node.js 24、Bun 1.5.0，以及可访问的 PostgreSQL 与
+环境要求：Rust 1.101.0（固定于 `rust-toolchain.toml`，edition 2024；最低支持 Rust 1.95）、
+Node.js 24、Bun 1.5.0，以及可访问的 PostgreSQL 与
 Redis。邮件 / 短信投递、退出通知、会话撤销与审计查询需要 RabbitMQ 与 Elasticsearch。本地
 开发可用 [deploy/docker-compose.local.yml](deploy/docker-compose.local.yml) 启动一套仅绑定
 `127.0.0.1` 的中间件（PostgreSQL、Redis、RabbitMQ 与 Elasticsearch）：
@@ -281,17 +312,21 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 
 所有 BrainID 专属设置都是带 `BRAINID_` 前缀的环境变量，标准运行时变量 `RUST_LOG` 与 `TZ`
 同样生效。每个服务启动时会先加载 `config/default.toml` 中的默认值（可用 `BRAINID_CONFIG_FILE`
-指定其他路径），同名环境变量优先于文件里的 `[env]` 项。Compose 文件会传递下表设置；
-`deploy/.env.example` 列出完整配置。SDK 配置见各 `platform/oapi-sdk-*/README.md`。
+指定其他路径），同名环境变量优先于文件里的 `[env]` 项。任何设置 `NAME` 也可以用机密文件
+`NAME_FILE=/path/to/file` 提供：当显式环境变量未设置或为空时读取文件并去除首尾空白，显式非空
+环境变量始终优先（`*_FILE`）。Compose 文件会传递下表设置；`deploy/.env.example` 列出完整配置。
+SDK 配置见各 `platform/oapi-sdk-*/README.md`。
 
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
 | `BRAINID_DATASOURCE_URL` | `jdbc:postgresql://host.docker.internal:5432/brainid` | PostgreSQL URL，接受 `jdbc:postgresql://` 或 `postgres://` |
 | `BRAINID_DATASOURCE_USERNAME` / `BRAINID_DATASOURCE_PASSWORD` | `brainid` / 必填 | PostgreSQL 凭证 |
-| `BRAINID_REDIS_HOST` / `BRAINID_REDIS_PORT` / `BRAINID_REDIS_PASSWORD` | `host.docker.internal` / `6379` / 空 | Redis 连接 |
+| `BRAINID_REDIS_HOST` / `BRAINID_REDIS_PORT` / `BRAINID_REDIS_PASSWORD` | `host.docker.internal` / `6379` / 空 | Redis 连接；启动时校验 scheme、主机与端口 |
 | `BRAINID_REDIS_DATABASE` | `9` | Redis 数据库编号 |
-| `BRAINID_RABBITMQ_HOST` / `BRAINID_RABBITMQ_PORT` | `host.docker.internal` / `5672` | RabbitMQ 代理 |
+| `BRAINID_REDIS_TLS` | `false` | 以 `rediss://` 连接 Redis（rustls，使用系统信任库并校验证书与主机名） |
+| `BRAINID_RABBITMQ_HOST` / `BRAINID_RABBITMQ_PORT` | `host.docker.internal` / `5672`（TLS: `5671`） | RabbitMQ 代理；启动时校验 scheme、主机与端口 |
 | `BRAINID_RABBITMQ_USERNAME` / `BRAINID_RABBITMQ_PASSWORD` | `brainid` / 必填 | RabbitMQ 凭证 |
+| `BRAINID_RABBITMQ_TLS` | `false` | 以 `amqps://` 连接 RabbitMQ（rustls，使用系统信任库并校验证书与主机名） |
 | `BRAINID_ELASTICSEARCH_URIS` | `http://host.docker.internal:9200` | Elasticsearch 地址 |
 | `BRAINID_UC_DOMAIN` / `BRAINID_MGT_DOMAIN` / `BRAINID_AUTH_DOMAIN` / `BRAINID_OPENAPI_DOMAIN` | `*.localhost` | 公开域名 |
 | `BRAINID_AUTH_CLIENTS_UC_SECRET` / `BRAINID_AUTH_CLIENTS_MGT_SECRET` | 必填 | 认证中心登记的客户端密钥 |
@@ -309,6 +344,11 @@ bun run --filter @brainid/mgt dev      # http://localhost:4300
 | `BRAINID_INITIAL_PASSWORD_TYPE` | 空 | 仅初始管理员：设为 `value` 时使用 `BRAINID_INITIAL_PASSWORD_VALUE`；否则启动时随机生成密码并写入密码文件 |
 | `BRAINID_INITIAL_PASSWORD_VALUE` | 空 | 仅初始管理员：类型为 `value` 时使用的固定初始密码 |
 | `RUST_LOG` | `info` | 应用日志的 `tracing` 过滤器 |
+
+仅部署用的 Compose 变量：`BRAINID_VERSION` 选择发布标签，`BRAINID_IMAGE` 覆盖完整镜像引用
+（建议使用 `@sha256:<digest>` 固定摘要）。Redis 与 RabbitMQ TLS 默认保持证书与主机名校验并使用
+操作系统 CA 信任库；使用私有 CA 时请将其加入容器/宿主机信任库（镜像内置 `ca-certificates`）。
+如需保持明文默认行为，不设置或将 `BRAINID_REDIS_TLS`、`BRAINID_RABBITMQ_TLS` 设为 `false`。
 
 运行期调优可使用 `BRAINID_SECURITY_RATELIMITLOGIN`（20）、`BRAINID_SECURITY_RATELIMITOTPSEND`
 （5）、`BRAINID_SECURITY_RATELIMITOTPVERIFY`（30）、`BRAINID_SCHEDULER_ENABLED` 以及
@@ -368,14 +408,61 @@ bun run test:e2e
 文档名也由它推导。修改版本后，同步 `Cargo.toml`，并在 `web/` 下执行 `bun run version:sync`；
 CI 通过 `bun run version:check` 拒绝版本漂移。
 
-容器镜像由本地手动构建并推送，CI 只负责创建 GitHub release/tag 与发送飞书通知。发布版本
-合入 `main` 且 CI 通过后：
+容器镜像由本地手动构建并推送，CI 从不登录或推送到容器镜像仓库；发布工作流会等待同一提交上的
+`CI` 运行通过后再创建 GitHub release/tag 并发送飞书通知。基础镜像、Rust 工具链（`1.101.0`，固定于
+`rust-toolchain.toml` 与 `Dockerfile`）和扫描器镜像均按 digest/tag 固定；apt 包保持不钉版本，其
+解析结果记录在 SBOM 中。发布版本合入 `main` 且 CI 通过后：
 
 ```bash
 docker login ccr.ccs.tencentyun.com
 VERSION="$(cat VERSIONS)"
-docker buildx build --platform linux/amd64,linux/arm64 --push   --tag "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}"   --tag ccr.ccs.tencentyun.com/tolim/brainid:latest   --build-arg "BRAINID_VERSION=${VERSION}"   --provenance=false --sbom=false .
+REVISION="$(git rev-parse HEAD)"
+SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" docker buildx build --platform linux/amd64,linux/arm64 --push \
+  --tag "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}" \
+  --tag ccr.ccs.tencentyun.com/tolim/brainid:latest \
+  --build-arg "BRAINID_VERSION=${VERSION}" \
+  --build-arg "BRAINID_REVISION=${REVISION}" \
+  --build-arg "SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}" \
+  --provenance=false --sbom=false .
 ```
+
+`--provenance=false --sbom=false` 保证 OCI index 只包含 `.agents/rules/release.md` 要求的
+`linux/amd64` 与 `linux/arm64` 子清单；来源证明与 SBOM 通过下文的本地工具与发布资产单独提供。
+使用 `--output type=image,push=true,rewrite-timestamp=true` 时，`SOURCE_DATE_EPOCH` 可用于重写时间戳。
+
+使用本地发布工具生成发布清单与 CycloneDX SBOM，用 cosign（密钥或 keyless）签名 OCI index 摘要与
+发布清单，并校验两者：
+
+```bash
+# 基于密钥签名（私钥不要放进仓库，例如存放在密码管理器）。
+bash scripts/release-sign.sh all --cosign-key /secure/path/cosign.key --cosign-pubkey /secure/path/cosign.pub
+# keyless 模式使用本机 OIDC 身份；设置 COSIGN_CERTIFICATE_IDENTITY 与
+# COSIGN_CERTIFICATE_OIDC_ISSUER 以便脚本校验 bundle。
+bash scripts/release-sign.sh all --keyless
+```
+
+产物位于 `out/release/<version>/`（`release-manifest.json` 包含提交、tag、OCI index 与各架构摘要、
+二进制 SHA-256 与 SBOM 摘要；`brainid-sbom.cdx.json`；清单签名或 bundle）。请将这些文件附加到
+GitHub release 并按摘要部署，校验命令：
+
+```bash
+docker buildx imagetools inspect "ccr.ccs.tencentyun.com/tolim/brainid:${VERSION}"
+cosign verify --key /secure/path/cosign.pub "ccr.ccs.tencentyun.com/tolim/brainid@sha256:<index-digest>"
+cosign verify-blob --key /secure/path/cosign.pub \
+  --signature "out/release/${VERSION}/release-manifest.sig" \
+  "out/release/${VERSION}/release-manifest.json"
+```
+
+在 `deploy/.env` 中设置
+`BRAINID_IMAGE=ccr.ccs.tencentyun.com/tolim/brainid@sha256:<index-digest>` 可按不可变摘要部署
+（或通过 `BRAINID_VERSION` 使用版本标签）；CI 的 `e2e` 任务也会用 Trivy 扫描构建出的镜像并上传
+CycloneDX SBOM 产物。扫描与依赖策略见 [`.github/security/README.md`](.github/security/README.md)：
+Semgrep（相对基线提交新增的 `WARNING`/`ERROR` 以及 `.github/security/semgrep-rules`）、带提交级
+基线并在历史泄漏提交上做阳性对照的全历史 gitleaks、Trivy 文件系统与镜像扫描、`cargo audit`、
+`cargo deny`（`deny.toml`）、`bun audit`、dependency review、vendor/bd-token 测试与 clippy，以及
+CycloneDX SBOM 产物。gitleaks 基线列出 74 条与提交绑定的历史命中；不要按路径放行部署文件或真实
+密钥值，并及时轮换仍留在 git 历史中的历史凭证。
 
 每个应用都在自己的端口暴露 `/actuator/health`、`/actuator/health/readiness` 与
 `/actuator/health/liveness`。容器健康检查探测 readiness，nginx 对 `/actuator/` 返回 404，

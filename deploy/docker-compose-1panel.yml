@@ -4,10 +4,42 @@ networks:
   1panel-network:
     external: true
 
+# Image reference: defaults to the current release version tag and is overridable with
+# BRAINID_IMAGE (for example ccr.ccs.tencentyun.com/tolim/brainid@sha256:<digest>).
+# Never deploy mutable :latest; see README.md and .agents/rules/release.md.
+x-image: &brainid-image ${BRAINID_IMAGE:-ccr.ccs.tencentyun.com/tolim/brainid:${BRAINID_VERSION:-0.1.14-ga}}
+
+# Same container hardening as deploy/docker-compose.yml: read-only root, dropped
+# capabilities with the minimum supervisord needs to drop privileges, no new privileges,
+# no core dumps and tmpfs mounts for every writable path.
+x-hardening: &brainid-hardening
+  read_only: true
+  cap_drop:
+    - ALL
+  cap_add:
+    - CHOWN
+    - DAC_OVERRIDE
+    - KILL
+    - SETGID
+    - SETUID
+  security_opt:
+    - no-new-privileges:true
+  ulimits:
+    core:
+      soft: 0
+      hard: 0
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+    - /app/run:size=1m,mode=0755
+    - /etc/nginx/conf.d:size=1m,mode=0755
+    - /var/lib/nginx:size=64m,mode=0755
+    - /var/log/nginx:size=16m,mode=0755
+
 services:
   brainid:
     container_name: brainid
-    image: ccr.ccs.tencentyun.com/tolim/brainid:latest
+    image: *brainid-image
+    <<: *brainid-hardening
     restart: unless-stopped
     init: true
     stop_grace_period: 60s
@@ -23,10 +55,12 @@ services:
       - BRAINID_REDIS_HOST=redis-brainid
       - BRAINID_REDIS_PORT=6379
       - BRAINID_REDIS_PASSWORD=${BRAINID_REDIS_PASSWORD:?BRAINID_REDIS_PASSWORD is required}
+      - BRAINID_REDIS_TLS=${BRAINID_REDIS_TLS:-false}
       - BRAINID_RABBITMQ_HOST=${BRAINID_RABBITMQ_HOST:-rabbitmq-brainid}
       - BRAINID_RABBITMQ_PORT=${BRAINID_RABBITMQ_PORT:-5672}
       - BRAINID_RABBITMQ_USERNAME=${BRAINID_RABBITMQ_USERNAME:-brainid}
       - BRAINID_RABBITMQ_PASSWORD=${BRAINID_RABBITMQ_PASSWORD:?BRAINID_RABBITMQ_PASSWORD is required}
+      - BRAINID_RABBITMQ_TLS=${BRAINID_RABBITMQ_TLS:-false}
       - BRAINID_ELASTICSEARCH_URIS=https://es.slainc.cn
       - BRAINID_ELASTICSEARCH_USERNAME=elastic
       - BRAINID_ELASTICSEARCH_PASSWORD=${BRAINID_ELASTICSEARCH_PASSWORD:?BRAINID_ELASTICSEARCH_PASSWORD is required}
@@ -36,6 +70,7 @@ services:
       - BRAINID_OPENAPI_DOMAIN=openapi.slainc.cn
       - BRAINID_AUTH_DOMAIN=sso.slainc.cn
       - BRAINID_SESSION_COOKIE_DOMAIN=.slainc.cn
+      - BRAINID_SESSION_COOKIE_SAME_SITE=${BRAINID_SESSION_COOKIE_SAME_SITE:-lax}
       - BRAINID_AUTH_REMEMBER_ME_KEY=${BRAINID_AUTH_REMEMBER_ME_KEY:-}
       - BRAINID_SERVER_UCPUBLICBASEURL=https://uc.slainc.cn
       - BRAINID_SERVER_MGTPUBLICBASEURL=https://mgt.slainc.cn

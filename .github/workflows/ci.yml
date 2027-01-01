@@ -10,6 +10,8 @@ on:
 permissions:
   contents: read
 
+# Third-party actions are pinned to full commit SHAs and maintained by Dependabot. Do not
+# replace them with floating tags or branches.
 jobs:
   rust:
     name: Rust build and tests
@@ -20,7 +22,7 @@ jobs:
       BRAINID_DATASOURCE_PASSWORD: brainid-e2e
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
           POSTGRES_DB: brainid
           POSTGRES_USER: brainid
@@ -33,7 +35,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       redis:
-        image: redis:7-alpine
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         ports:
           - 6379:6379
         options: >-
@@ -42,7 +44,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       rabbitmq:
-        image: rabbitmq:3.13-alpine
+        image: rabbitmq:3.13-alpine@sha256:d7af1c87c5f1eda13fcfca06db452bf3aeab6619fc3358b68535c0c02c4e52bc
         env:
           RABBITMQ_DEFAULT_USER: brainid
           RABBITMQ_DEFAULT_PASS: brainid-e2e
@@ -54,7 +56,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       elasticsearch:
-        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6@sha256:79b4f1de4c15e6eca824723086a51e5934406d614d410cc11be77748cafac537
         env:
           discovery.type: single-node
           xpack.security.enabled: 'false'
@@ -63,15 +65,16 @@ jobs:
           - 9200:9200
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
+          toolchain: 1.101.0
           components: rustfmt, clippy
       - name: Cache Rust build outputs
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Install Node.js 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
       - name: Check formatting
@@ -91,6 +94,27 @@ jobs:
       - name: Run the auth HTTP contract test
         run: BRAINID_HTTP_SMOKE=1 cargo test -p brainid-auth --test http_contract
 
+  vendor-bd-token:
+    name: Vendored bd-token tests and lints
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: 1.101.0
+          components: rustfmt, clippy
+      - name: Cache vendored crate build outputs
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: vendor/bd-token -> target
+      # vendor/bd-token stays an independent workspace (own toolchain, profile and lockfile).
+      - name: Lint the vendored workspace
+        run: cargo clippy --manifest-path vendor/bd-token/Cargo.toml --all-targets --locked -- -D warnings
+      - name: Test the vendored workspace
+        run: cargo test --manifest-path vendor/bd-token/Cargo.toml --locked
+
   web:
     name: Web typecheck and unit tests
     runs-on: ubuntu-latest
@@ -99,17 +123,17 @@ jobs:
         working-directory: web
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Install Node.js 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
       - name: Install Bun 1.5.0
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: '1.5.0'
       - name: Cache Bun downloads
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock') }}
@@ -119,6 +143,12 @@ jobs:
         run: |
           bun install --frozen-lockfile
           test -z "$(git status --porcelain -- packages/api-client)"
+      - name: Audit production dependencies
+        # GHSA-x8j4-g9rr-8j87 (react-router 6.30.x) has no v6 fix and Umi cannot resolve v7;
+        # it is the accepted upstream risk documented in AGENTS.md.
+        run: >-
+          bun audit --registry https://registry.npmjs.org --production
+          --audit-level=high --ignore=GHSA-x8j4-g9rr-8j87
       - name: Verify the project version is synchronized
         run: bun run version:check
       - name: Build the API client
@@ -128,25 +158,132 @@ jobs:
       - name: Run unit tests
         run: bun run test
 
+  supply-chain:
+    name: Dependency audits and license policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Audit Rust dependencies for known vulnerabilities
+        uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          # Accepted baseline with reasons in .github/security/README.md and deny.toml.
+          ignore: RUSTSEC-2023-0071,RUSTSEC-2026-0459
+      - name: Enforce cargo-deny advisories, licenses and sources
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa
+        with:
+          rust-version: 1.101.0
+          command: check
+          arguments: --all-features
+          command-arguments: advisories licenses sources
+
+  dependency-review:
+    name: Pull request dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Review new dependencies
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
+        with:
+          fail-on-severity: high
+
   security:
     name: Security scans
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
-      - name: Scan the code with Semgrep
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Full history is required for the gitleaks history gate and positive control.
+          fetch-depth: 0
+      - name: Scan for new Semgrep findings
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          baseline="${PR_BASE_SHA:-}"
+          if [ -z "$baseline" ] || ! git cat-file -e "${baseline}^{commit}" 2>/dev/null; then
+            if [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+              baseline="$PUSH_BEFORE_SHA"
+            else
+              baseline="$(git rev-parse HEAD~1)"
+            fi
+          fi
+          echo "Semgrep baseline commit: $baseline"
+          docker compose -f .github/security/docker-compose.yml run --rm semgrep \
+            semgrep scan --config p/default --config .github/security/semgrep-rules \
+            --metrics=off --severity WARNING --severity ERROR \
+            --baseline-commit="$baseline" --error
+      - name: Collect the full Semgrep report
+        if: always()
         run: |
           docker compose -f .github/security/docker-compose.yml run --rm semgrep \
-            semgrep scan --config p/default --metrics=off --severity ERROR --error
+            semgrep scan --config p/default --config .github/security/semgrep-rules \
+            --metrics=off --severity WARNING --severity ERROR \
+            --json --output /src/semgrep-report.json
       - name: Scan dependencies and configuration with Trivy
         run: |
           docker compose -f .github/security/docker-compose.yml run --rm trivy \
             fs --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
             --exit-code 1 /src
-      - name: Scan for hardcoded secrets with gitleaks
+      - name: Report the MEDIUM Trivy baseline (non-blocking)
+        run: |
+          docker compose -f .github/security/docker-compose.yml run --rm trivy \
+            fs --scanners vuln,misconfig --severity MEDIUM --ignore-unfixed \
+            --exit-code 0 --format table /src
+      - name: Generate a CycloneDX SBOM for the repository
+        run: |
+          docker compose -f .github/security/docker-compose.yml run --rm trivy \
+            fs --scanners vuln --format cyclonedx --output /src/brainid-sbom.cdx.json /src
+      - name: Scan for hardcoded secrets across git history
         run: |
           docker compose -f .github/security/docker-compose.yml run --rm gitleaks \
-            detect --source=/src --config=/src/.gitleaks.toml --no-git --redact --verbose --no-banner
+            git --config=/src/.gitleaks.toml --gitleaks-ignore-path=/src/.gitleaksignore \
+            --redact --verbose --no-banner
+      - name: Verify gitleaks detects the known historical leak (positive control)
+        run: |
+          set -euo pipefail
+          docker compose -f .github/security/docker-compose.yml run --rm gitleaks \
+            git --config=/src/.gitleaks.toml --log-opts="-1 7372248d" \
+            --gitleaks-ignore-path=/dev/null --redact --no-banner \
+            --report-format json --report-path=/src/positive-control.json --exit-code 0
+          python3 - <<'PY'
+          import json
+          import pathlib
+
+          report = json.loads(pathlib.Path("positive-control.json").read_text(encoding="utf-8"))
+          found = {
+              entry["StartLine"]
+              for entry in report
+              if entry.get("RuleID") in {"generic-api-key", "env-secret-literal"}
+              and entry.get("File") == "deploy/docker-compose-1panel.yml"
+          }
+          required = {38, 39, 40, 41}
+          missing = sorted(required - found)
+          if missing:
+              raise SystemExit(f"positive control missed leaked OIDC secret lines: {missing}")
+          print(f"positive control detected {len(report)} findings including OIDC lines {sorted(required)}")
+          PY
+          rm -f positive-control.json
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: security-reports
+          path: |
+            semgrep-report.json
+            brainid-sbom.cdx.json
+          retention-days: 14
+          if-no-files-found: ignore
 
   e2e:
     name: End-to-end smoke tests
@@ -175,7 +312,7 @@ jobs:
       BRAINID_E2E_UC_URL: http://uc.localhost:8080
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
           POSTGRES_DB: brainid
           POSTGRES_USER: brainid
@@ -188,7 +325,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       redis:
-        image: redis:7-alpine
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         ports:
           - 6379:6379
         options: >-
@@ -197,7 +334,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       rabbitmq:
-        image: rabbitmq:3.13-alpine
+        image: rabbitmq:3.13-alpine@sha256:d7af1c87c5f1eda13fcfca06db452bf3aeab6619fc3358b68535c0c02c4e52bc
         env:
           RABBITMQ_DEFAULT_USER: brainid
           RABBITMQ_DEFAULT_PASS: brainid-e2e
@@ -209,7 +346,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
       elasticsearch:
-        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6@sha256:79b4f1de4c15e6eca824723086a51e5934406d614d410cc11be77748cafac537
         env:
           discovery.type: single-node
           xpack.security.enabled: 'false'
@@ -218,17 +355,17 @@ jobs:
           - 9200:9200
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Install Node.js 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
       - name: Install Bun 1.5.0
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: '1.5.0'
       - name: Cache Bun downloads
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock') }}
@@ -238,12 +375,17 @@ jobs:
         run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
       - name: Bootstrap the database
         run: bash scripts/bootstrap-db.sh
-      - name: Resolve the project version
-        run: echo "VERSION=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' VERSIONS | head -n 1)" >> "$GITHUB_ENV"
+      - name: Resolve the project version and source date epoch
+        run: |
+          echo "VERSION=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' VERSIONS | head -n 1)" >> "$GITHUB_ENV"
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      # The release rule requires the published OCI index to contain only the amd64/arm64
+      # children, so registry provenance/SBOM attestations stay disabled here as well. An
+      # SBOM for the built image is generated with Trivy below instead.
       - name: Build the Rust deployment image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
           file: Dockerfile
@@ -252,10 +394,26 @@ jobs:
           tags: brainid-rust:e2e
           build-args: |
             BRAINID_VERSION=${{ env.VERSION }}
+            BRAINID_REVISION=${{ github.sha }}
+            SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
           cache-from: type=gha,scope=brainid-e2e
           cache-to: type=gha,mode=min,scope=brainid-e2e
           provenance: false
           sbom: false
+      - name: Export the built image for scanning
+        run: docker save brainid-rust:e2e -o .ci-image.tar
+      - name: Scan the built image with Trivy
+        run: |
+          docker compose -f .github/security/docker-compose.yml run --rm trivy \
+            image --input /src/.ci-image.tar --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+      - name: Generate a CycloneDX SBOM for the built image
+        if: always()
+        continue-on-error: true
+        run: |
+          docker compose -f .github/security/docker-compose.yml run --rm trivy \
+            image --input /src/.ci-image.tar --scanners vuln \
+            --format cyclonedx --output /src/brainid-image-sbom.cdx.json
       - name: Start the Rust stack
         env:
           BRAINID_DATASOURCE_URL: jdbc:postgresql://host.docker.internal:5432/brainid
@@ -263,6 +421,7 @@ jobs:
           BRAINID_RABBITMQ_HOST: host.docker.internal
           BRAINID_ELASTICSEARCH_URIS: http://host.docker.internal:9200
           BRAINID_RUST_IMAGE: brainid-rust:e2e
+          BRAINID_VERSION: ${{ env.VERSION }}
         run: |
           mkdir -p deploy/certs
           echo "127.0.0.1 sso.localhost mgt.localhost uc.localhost openapi.localhost" | sudo tee -a /etc/hosts
@@ -279,16 +438,21 @@ jobs:
       - name: Dump the stack logs when a step fails
         if: failure()
         run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml logs --no-color > stack.log || true
-      - name: Upload reports when a step fails
-        if: failure()
-        uses: actions/upload-artifact@v7
+      - name: Upload reports and image SBOM
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: e2e-reports
           path: |
             web/e2e/playwright-report
             web/e2e/test-results
             stack.log
+            brainid-image-sbom.cdx.json
           retention-days: 7
+          if-no-files-found: ignore
+      - name: Clean up temporary files
+        if: always()
+        run: rm -f .ci-image.tar brainid-image-sbom.cdx.json
       - name: Stop the Rust stack
         if: always()
         run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml down -v --remove-orphans

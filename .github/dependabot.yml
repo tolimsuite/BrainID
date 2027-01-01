@@ -14,6 +14,34 @@ updates:
           - minor
           - patch
 
+  # The platform SDK is an independent Cargo package with its own lockfile.
+  - package-ecosystem: cargo
+    directory: /platform/oapi-sdk-rust
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # vendor/bd-token is an independent workspace with its own toolchain and lockfile.
+  - package-ecosystem: cargo
+    directory: /vendor/bd-token
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
   - package-ecosystem: bun
     directory: /web
     schedule:
@@ -27,6 +55,34 @@ updates:
           - minor
           - patch
 
+  - package-ecosystem: pip
+    directory: /platform/oapi-sdk-python
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: gradle
+    directory: /platform/oapi-sdk-java
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Action updates are split per family so each PR is reviewed in isolation instead of
+  # updating every third-party action in a single change.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -34,9 +90,21 @@ updates:
     commit-message:
       prefix: chore
     groups:
-      actions:
+      actions-core:
         patterns:
-          - '*'
+          - 'actions/*'
+      actions-docker:
+        patterns:
+          - 'docker/*'
+      actions-rust:
+        patterns:
+          - 'dtolnay/*'
+          - 'Swatinem/*'
+          - 'rustsec/*'
+          - 'EmbarkStudios/*'
+      actions-bun:
+        patterns:
+          - 'oven-sh/*'
 
   - package-ecosystem: docker
     directory: /

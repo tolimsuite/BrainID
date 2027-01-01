@@ -1,0 +1,97 @@
+# gitleaks baseline ignore list for BrainID.
+# Every entry is a commit-qualified historical fingerprint captured from the full-history scan
+# (`gitleaks git --config .gitleaks.toml`). Commit-qualified fingerprints never suppress new
+# commits, and no path or value allowlist is used for the historical deployment secrets.
+# Positive control: `gitleaks git --log-opts="-1 7372248d" --gitleaks-ignore-path=/dev/null ...`
+# must still report the leaked compose credentials. Review this file on every release.
+
+# Historical production credentials in deploy/docker-compose-1panel.yml, introduced in commit
+# 7372248d and removed in 2abab5bf. Treat these values as leaked and rotate them; the
+# file is intentionally NOT path-allowlisted. The positive-control check in CI runs
+# gitleaks on 7372248d with this ignore file disabled and must still report them.
+# Fingerprints below only baseline that exact historical commit.
+7372248db1211d933274bf5104b6f8396e9995e6:deploy/docker-compose-1panel.yml:env-secret-literal:22
+7372248db1211d933274bf5104b6f8396e9995e6:deploy/docker-compose-1panel.yml:env-secret-literal:25
+7372248db1211d933274bf5104b6f8396e9995e6:deploy/docker-compose-1panel.yml:env-secret-literal:28
+7372248db1211d933274bf5104b6f8396e9995e6:deploy/docker-compose-1panel.yml:env-secret-literal:38
+7372248db1211d933274bf5104b6f8396e9995e6:deploy/docker-compose-1panel.yml:env-secret-literal:39
+7372248db1211d933274bf5104b6f8396e9995e6:deploy/docker-compose-1panel.yml:env-secret-literal:40
+7372248db1211d933274bf5104b6f8396e9995e6:deploy/docker-compose-1panel.yml:env-secret-literal:41
+
+# Historical inline credentials in the earlier deploy/docker-compose.yml (commit 2f7f8352),
+# later replaced by required ${VAR:?} placeholders. Exact historical fingerprints only.
+2f7f8352cc6c9b11b8340edaddb78c2f7cf3ba6b:deploy/docker-compose.yml:env-secret-literal:22
+2f7f8352cc6c9b11b8340edaddb78c2f7cf3ba6b:deploy/docker-compose.yml:env-secret-literal:25
+2f7f8352cc6c9b11b8340edaddb78c2f7cf3ba6b:deploy/docker-compose.yml:env-secret-literal:28
+2f7f8352cc6c9b11b8340edaddb78c2f7cf3ba6b:deploy/docker-compose.yml:env-secret-literal:38
+2f7f8352cc6c9b11b8340edaddb78c2f7cf3ba6b:deploy/docker-compose.yml:env-secret-literal:39
+2f7f8352cc6c9b11b8340edaddb78c2f7cf3ba6b:deploy/docker-compose.yml:env-secret-literal:40
+2f7f8352cc6c9b11b8340edaddb78c2f7cf3ba6b:deploy/docker-compose.yml:env-secret-literal:41
+
+# Legacy development defaults that were committed to deploy/.env.example or the old CI
+# workflow before credentials were removed. Exact historical fingerprints only.
+0718f22b3ef69daadcdf3035c1447e9c91c496e2:deploy/.env.example:env-secret-literal:6
+0718f22b3ef69daadcdf3035c1447e9c91c496e2:deploy/.env.example:env-secret-literal:8
+2abab5bf96effc7576faa8cc2d1e6e530594cab1:deploy/.env.example:env-secret-literal:1
+2abab5bf96effc7576faa8cc2d1e6e530594cab1:deploy/.env.example:env-secret-literal:2
+2abab5bf96effc7576faa8cc2d1e6e530594cab1:deploy/.env.example:env-secret-literal:3
+2abab5bf96effc7576faa8cc2d1e6e530594cab1:deploy/.env.example:env-secret-literal:4
+2abab5bf96effc7576faa8cc2d1e6e530594cab1:deploy/.env.example:env-secret-literal:5
+2abab5bf96effc7576faa8cc2d1e6e530594cab1:deploy/.env.example:env-secret-literal:6
+2abab5bf96effc7576faa8cc2d1e6e530594cab1:deploy/.env.example:env-secret-literal:7
+3fd1ad49aa9da366a279a8a05f058b99ae9b2d71:.github/workflows/ci.yml:env-secret-literal:87
+3fd1ad49aa9da366a279a8a05f058b99ae9b2d71:.github/workflows/ci.yml:env-secret-literal:89
+3fd1ad49aa9da366a279a8a05f058b99ae9b2d71:deploy/.env.example:env-secret-literal:17
+3fd1ad49aa9da366a279a8a05f058b99ae9b2d71:deploy/.env.example:env-secret-literal:18
+490a039a3acdee06f14aef0215c3e40f5ac7f77a:deploy/.env.example:env-secret-literal:6
+5f1ab40a2c9529c3c06ad22e69c3e006672e548f:deploy/.env.example:env-secret-literal:1
+5f1ab40a2c9529c3c06ad22e69c3e006672e548f:deploy/.env.example:env-secret-literal:2
+5f1ab40a2c9529c3c06ad22e69c3e006672e548f:deploy/.env.example:env-secret-literal:4
+5f1ab40a2c9529c3c06ad22e69c3e006672e548f:deploy/.env.example:env-secret-literal:5
+c2478ed638981206c0eddf3c8d8ace4d8e4aba46:deploy/.env.example:env-secret-literal:11
+c2478ed638981206c0eddf3c8d8ace4d8e4aba46:deploy/.env.example:env-secret-literal:12
+c2478ed638981206c0eddf3c8d8ace4d8e4aba46:deploy/.env.example:env-secret-literal:5
+c2478ed638981206c0eddf3c8d8ace4d8e4aba46:deploy/.env.example:env-secret-literal:8
+c4528f999c54e225082ef8019759613431c270f9:deploy/.env.example:env-secret-literal:4
+
+# Test-only keys, tokens and dummy credentials from legacy Java/Rust test suites and old
+# recordings that were later removed. Exact historical fingerprints only.
+037bed3003f15e3f091cc1c060633d9911ccfd63:brainid-communal/brainid-communal-protocol/brainid-communal-protocol-oauth20/src/test/resources/rsa/rfc7515-private-pkcs1.pem:private-key:1
+2cbf3fe3d4311ea5267ee8814874e177b89dd5d0:rust/app-cases/http/auth-auth-01-current-status-authenticated.toml:generic-api-key:6
+2cbf3fe3d4311ea5267ee8814874e177b89dd5d0:rust/record/auth-public.inputs.jsonl:generic-api-key:8
+2cbf3fe3d4311ea5267ee8814874e177b89dd5d0:rust/record/mgt-repo/inputs.jsonl:generic-api-key:193
+2cbf3fe3d4311ea5267ee8814874e177b89dd5d0:rust/record/mgt-repo/rust/app-cases/http/mgt-flow-71-account-create.toml:generic-api-key:5
+2cbf3fe3d4311ea5267ee8814874e177b89dd5d0:rust/record/mgt-repo/rust/app-cases/http/mgt-flow-z04-admin-reset-password.toml:generic-api-key:1
+2cbf3fe3d4311ea5267ee8814874e177b89dd5d0:rust/record/mgt-repo/rust/app-cases/http/mgt-flow-z04-admin-reset-password.toml:generic-api-key:4
+2cbf3fe3d4311ea5267ee8814874e177b89dd5d0:rust/record/mgt-repo/rust/app-cases/http/mgt-flow-z40-user-reset-password.toml:generic-api-key:5
+2cbf3fe3d4311ea5267ee8814874e177b89dd5d0:rust/scripts/e2e-scheduled-tasks.mjs:generic-api-key:135
+4d2b557eee75ca9f1c2377ec33c93a6cd489d688:brainid-communal/brainid-communal-crypto/src/main/java/cn/tolim/brainid/communal/crypto/cert/X509CertUtils.java:generic-api-key:196
+4d2b557eee75ca9f1c2377ec33c93a6cd489d688:brainid-communal/brainid-communal-crypto/src/main/java/cn/tolim/brainid/communal/crypto/cert/X509CertUtils.java:generic-api-key:220
+4d2b557eee75ca9f1c2377ec33c93a6cd489d688:brainid-communal/brainid-communal-crypto/src/main/java/cn/tolim/brainid/communal/crypto/keystore/KeyStoreUtil.java:generic-api-key:135
+4d2b557eee75ca9f1c2377ec33c93a6cd489d688:brainid-communal/brainid-communal-crypto/src/main/java/cn/tolim/brainid/communal/crypto/keystore/KeyStoreUtil.java:generic-api-key:140
+4d2b557eee75ca9f1c2377ec33c93a6cd489d688:brainid-communal/brainid-communal-crypto/src/main/java/cn/tolim/brainid/communal/crypto/rsa/RSAUtils.java:private-key:24
+4d2b557eee75ca9f1c2377ec33c93a6cd489d688:brainid-communal/brainid-communal-crypto/src/test/resources/rsa/rfc7515-private-pkcs1.pem:private-key:1
+4d2b557eee75ca9f1c2377ec33c93a6cd489d688:brainid-communal/brainid-communal-crypto/src/test/resources/rsa/rfc7515-private-pkcs8.pem:private-key:1
+747e097f6b6f10961e0b46a39e741a562a264b34:brainid-sso-mgt/src/test/java/cn/tolim/brainid/mgt/MgtApplicationTest.java:generic-api-key:2020
+82c43da9543ab74938982181daacbbfa1682a3f3:brainid-communal/brainid-communal-data/src/test/java/cn/tolim/brainid/communal/data/action/ActionExpressionTest.java:generic-api-key:19
+82c43da9543ab74938982181daacbbfa1682a3f3:brainid-communal/brainid-communal-data/src/test/java/cn/tolim/brainid/communal/data/action/ActionHttpMergeTest.java:generic-api-key:20
+82c43da9543ab74938982181daacbbfa1682a3f3:brainid-communal/brainid-communal-data/src/test/java/cn/tolim/brainid/communal/data/action/ActionHttpPayloadTest.java:generic-api-key:13
+8e8935e7530b51352776c4b5175b97b415b91f41:brainid-sso/src/test/java/cn/tolim/brainid/sso/radius/MessageAuthenticatorTest.java:generic-api-key:13
+8e8935e7530b51352776c4b5175b97b415b91f41:brainid-sso/src/test/java/cn/tolim/brainid/sso/radius/RadiusPapTest.java:generic-api-key:13
+8e8935e7530b51352776c4b5175b97b415b91f41:brainid-sso/src/test/java/cn/tolim/brainid/sso/radius/RadiusPapTest.java:generic-api-key:36
+8e8935e7530b51352776c4b5175b97b415b91f41:brainid-sso/src/test/java/cn/tolim/brainid/sso/radius/RadiusPapTest.java:generic-api-key:51
+90e72750e08c33385509e34f4cbaffa7bc2f2c12:brainid-communal/brainid-communal-protocol/brainid-communal-protocol-oauth20/src/test/java/cn/tolim/brainid/communal/protocol/oauth20/signing/ManagedSigningKeyProviderTest.java:generic-api-key:35
+b449dcd696982808ef0b5a7d2db0a836e204b4b2:brainid-support/src/main/java/cn/tolim/brainid/support/util/CertUtils.java:private-key:19
+c2406c8f6ad17a45fb27fcdbb3da76f031121df8:brainid-communal/brainid-communal-crypto/src/main/java/cn/tolim/brainid/communal/crypto/CryptoFacade.java:private-key:285
+c2406c8f6ad17a45fb27fcdbb3da76f031121df8:brainid-communal/brainid-communal-crypto/src/test/java/cn/tolim/brainid/communal/crypto/CryptoFacadeTest.java:private-key:74
+c2406c8f6ad17a45fb27fcdbb3da76f031121df8:brainid-communal/brainid-communal-crypto/src/test/java/cn/tolim/brainid/communal/crypto/CryptoFacadeTest.java:private-key:80
+e5991809fddcd8eecdb59c07111f1ae76aaecf3c:brainid-communal/brainid-communal-authentications/brainid-communal-authentication-otp/src/test/java/cn/tolim/brainid/communal/authentication/otp/algorithm/OtpKeyUriFormatTest.java:generic-api-key:9
+e5991809fddcd8eecdb59c07111f1ae76aaecf3c:brainid-communal/brainid-communal-authentications/brainid-communal-authentication-otp/src/test/java/cn/tolim/brainid/communal/authentication/otp/algorithm/TimeBasedOTPTest.java:generic-api-key:9
+e7eeda81b79f8f664e3863e83f187324ec98674e:crates/brainid-protocol/brainid-protocol-form/src/authentication.rs:generic-api-key:351
+ee3a5dab73f255a5afc4d41e6d2d37194a66f32e:brainid-mgpt/src/test/java/cn/tolim/brainid/mgpt/keys/SigningKeysApplicationServiceTest.java:private-key:68
+
+# Test-only RSA keys and dummy tokens in SDK test files. Exact historical fingerprints only.
+221619dc76c08000ac45c6c89dbb0bcf8b16155c:apps/brainid-auth/tests/http_contract.rs:generic-api-key:12
+841f49b017ea6a3ce44a933afb183cd064488596:platform/oapi-sdk-java/src/test/java/cn/tolim/brainid/oapi/sdk/crypto/PemSupportTest.java:private-key:33
+afb91479e2a6ed85a1a9dc6553ea89f9caeadd35:platform/oapi-sdk-python/tests/test_13_jwt_form.py:generic-api-key:25
+afb91479e2a6ed85a1a9dc6553ea89f9caeadd35:platform/oapi-sdk-python/tests/test_14_adapter_protocols.py:generic-api-key:40

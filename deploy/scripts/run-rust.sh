@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Never write core dumps for processes that hold session secrets and encryption keys.
+ulimit -c 0 2>/dev/null || true
+umask 027
+
 component="${1:?usage: run-rust.sh <mgt|uc|open-api|auth>}"
 
 public_scheme() {
@@ -36,6 +40,8 @@ export BRAINID_SERVER_AUTHPUBLICBASEURL
 : "${BRAINID_SERVER_AUTHINTERNALBASEURL:=http://127.0.0.1:1990}"
 export BRAINID_SERVER_AUTHINTERNALBASEURL
 
+export HOME=/data
+
 case "${component}" in
   auth)
     export PORT=1990
@@ -43,7 +49,6 @@ case "${component}" in
     ;;
   mgt)
     export PORT=1898
-    export HOME=/data
     exec /app/bin/brainid-mgt
     ;;
   uc)

@@ -32,8 +32,12 @@ These instructions apply to the entire repository.
   and contributors can run them without guessing.
 - Runtime defaults live in `config/default.toml` under an `[env]` table keyed by environment
   variable name. Each service loads them through `brainid_support::config` at startup; an
-  explicit environment variable always wins. `BRAINID_CONFIG_FILE` overrides the file path and
-  the container uses `/app/config/default.toml`.
+  explicit non-empty environment variable always wins, otherwise a non-empty `NAME_FILE` path is
+  read (trimmed) as a secret file (`*_FILE` convention), with the `config/default.toml` default
+  as the fallback. The
+  Rust toolchain is pinned to `1.101.0` in `rust-toolchain.toml`; keep CI and `Dockerfile`
+  aligned with it. `BRAINID_CONFIG_FILE` overrides the file path and the container uses
+  `/app/config/default.toml`.
 
 ## CodeGraph
 
@@ -229,29 +233,51 @@ These instructions apply to the entire repository.
   `python3 -m unittest discover -s tests` in `platform/oapi-sdk-python`,
   `./gradlew test` in `platform/oapi-sdk-java`, and `cargo test --all-features` in
   `platform/oapi-sdk-rust`.
-- Integration verification: `.github/workflows/ci.yml` has `rust`, `web`, `security`, and `e2e` jobs.
-  `rust` runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+- Integration verification: `.github/workflows/ci.yml` has `rust`, `vendor-bd-token`, `web`,
+  `supply-chain`, `dependency-review`, `security`, and `e2e` jobs. All third-party actions are
+  pinned to full commit SHAs and maintained by Dependabot. `rust` runs `cargo fmt --all --check`
+  with the pinned 1.101.0 toolchain, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`, `cargo run --locked -p openapi-client-check`, then
   `bash scripts/bootstrap-db.sh` against PostgreSQL, then
   `BRAINID_HTTP_SMOKE=1 cargo test -p brainid-auth --test http_contract`.
-  `web` runs `bun run version:check`, `bun run build:api-client`, `bun run typecheck`, and
-  `bun run test`. `e2e` bootstraps the
-  database, builds the Rust image, starts the compose stack, and runs the Playwright smoke suite.
-  `security` runs free OSS scans (Semgrep, Trivy, gitleaks) against the whole repository. Scanner
-  images are pinned in `.github/security/docker-compose.yml` and updated by Dependabot. Accepted
-  scanner findings live in `.gitleaks.toml`; add an entry there only with a concrete reason.
+  `vendor-bd-token` runs `cargo clippy` and `cargo test` with
+  `--manifest-path vendor/bd-token/Cargo.toml --locked`; keep vendor as an independent workspace
+  (never add it to the root workspace). `web` runs `bun audit --registry
+  https://registry.npmjs.org --production --audit-level=high --ignore=GHSA-x8j4-g9rr-8j87`,
+  `bun run version:check`, `bun run build:api-client`, `bun run typecheck`, and `bun run test`.
+  `supply-chain` runs `cargo audit` (via `rustsec/audit-check`) and
+  `cargo deny check advisories licenses sources` using `deny.toml`; accepted advisories and
+  severity policy are documented in `.github/security/README.md`.
+  `dependency-review` blocks new high/critical vulnerable dependencies on pull requests.
+  `e2e` bootstraps the database, builds the Rust image with `BRAINID_REVISION` and
+  `SOURCE_DATE_EPOCH`, scans it with Trivy (`HIGH`/`CRITICAL` fixed vulnerabilities block,
+  CycloneDX SBOM artifact), starts the hardened compose stack, and runs the Playwright smoke
+  suite. `security` runs Semgrep (`p/default` plus `.github/security/semgrep-rules`, `WARNING`
+  and `ERROR` findings new versus the base commit; full JSON report artifact), Trivy filesystem
+  scans (`HIGH`/`CRITICAL` block, `MEDIUM` reported and tracked by policy, CycloneDX SBOM), and
+  gitleaks in full-history `git` mode with the commit-qualified `.gitleaksignore` baseline
+  (`.gitleaks.toml` must keep `[extend] useDefault = true` and the `env-secret-literal` rule;
+  never path-allowlist deployment files or real secret values). A gitleaks positive control on
+  commit `7372248d` with `--gitleaks-ignore-path=/dev/null` must still detect the leaked
+  `deploy/docker-compose-1panel.yml` credentials. Scanner images are pinned by tag and multi-arch
+  digest in `.github/security/docker-compose.yml` and updated by Dependabot.
 - Release: changing the version in `VERSIONS` on `main`, pushing a matching `v<version>`
-  tag, or running `.github/workflows/release.yml` manually triggers the release workflow, which
-  creates the `v<version>` GitHub release with bilingual notes generated from `CHANGELOG.zh.md`
-  and `CHANGELOG.md` and sends the Feishu release card. The workflow does not run tests, log in
-  to a registry, or build/push container images; CI verification stays in
-  `.github/workflows/ci.yml`. Keep both changelog files in sync when releasing and group entries
-  under `新增功能` / `New Features`, `体验优化` / `Improvements`, `问题修复` / `Bug Fixes`, and
-  `其他变更` / `Chores`. Accumulate unreleased entries under `## [Unreleased]` at the top of both
-  files without changing `VERSIONS`; move them into the new version section on release. Never
-  push `release-v*` tags, which could trigger a redundant release
-  workflow. Container images are built and pushed manually from a local machine only; follow
-  `.agents/rules/release.md`.
+  tag, or running `.github/workflows/release.yml` manually triggers the release workflow. Its
+  `verify-ci` job waits for a successful `CI` run on the release commit, then the
+  `release` job (the only job with `contents: write`) creates the `v<version>` GitHub release
+  with bilingual notes generated from `CHANGELOG.zh.md` and `CHANGELOG.md` using
+  `--verify-tag` for tag triggers or `--target "$GITHUB_SHA"` otherwise, and a separate
+  `notify` job (read-only) sends the Feishu release card. Version values are passed through step
+  environment variables, never interpolated into shell. The workflow does not log in to a
+  registry or build/push container images; CI verification stays in `.github/workflows/ci.yml`.
+  Keep both changelog files in sync when releasing and group entries under `新增功能` /
+  `New Features`, `体验优化` / `Improvements`, `问题修复` / `Bug Fixes`, and `其他变更` /
+  `Chores`. Accumulate unreleased entries under `## [Unreleased]` at the top of both files
+  without changing `VERSIONS`; move them into the new version section on release. Never push
+  `release-v*` tags, which could trigger a redundant release workflow. Container images are
+  built and pushed manually from a local machine only, then signed with
+  `scripts/release-sign.sh` (manifest, CycloneDX SBOM, cosign image and manifest signatures and
+  verification); follow `.agents/rules/release.md`.
 
 ## API Documentation
 
@@ -437,49 +463,71 @@ These instructions apply to the entire repository.
 ## Container Deployment
 
 - The root `Dockerfile` builds the Rust deployment image: Bun builds the three SPAs, Cargo builds
-  the four Rust applications in release mode, and the runtime stage (Debian with nginx and
-  supervisord) runs as the unprivileged user `brainid` (UID/GID 10001). The image contains the
-  four `brainid-{auth,uc,mgt,open-api}` binaries and the static SPAs served by nginx. Container
-  images are published manually from a local machine, never by CI: build a multi-arch image
-  (`linux/amd64` and `linux/arm64`) for both `ccr.ccs.tencentyun.com/tolim/brainid:<version>` and
-  `:latest` as described in `.agents/rules/release.md`. The Dockerfile cross-compiles both
-  directions from an amd64 or arm64 build host.
-  For a locally built image, use the optional overlay:
+  the four Rust applications in release mode with the pinned 1.101.0 toolchain, and the runtime
+  stage (Debian with nginx and supervisord) starts as root only to drop privileges: nginx workers
+  run as `www-data`, and the four Rust services run as the unprivileged `brainid` user
+  (UID/GID 10001). `/app/bin`, `/app/frontends`, `/app/config`, `/app/run`, `/usr/local/bin` and
+  the nginx templates are root-owned and read-only to the services; only `/data` and `/app/logs`
+  are writable by `brainid`. Base images and scanner images are pinned by digest, and
+  `rust-toolchain.toml`, CI and the Dockerfile share the exact Rust version. The image contains
+  the four `brainid-{auth,uc,mgt,open-api}` binaries and the static SPAs served by nginx.
+  Container images are published manually from a local machine, never by CI: build a multi-arch
+  image (`linux/amd64` and `linux/arm64`) for
+  `ccr.ccs.tencentyun.com/tolim/brainid:<version>` and `:latest` as described in
+  `.agents/rules/release.md`, then generate the signed release manifest / SBOM with
+  `scripts/release-sign.sh` and deploy by digest. The Dockerfile cross-compiles both directions
+  from an amd64 or arm64 build host. For a locally built image, use the optional overlay:
   `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.rust.yml up -d`.
-- The container runs as the unprivileged user `brainid` (UID/GID 10001) and nginx listens on
-  `8080`/`8443`; the 1Panel compose file publishes `8080` as host `18080` behind the
-  TLS-terminating reverse proxy. Upgrading a deployment
-  created before the unprivileged image requires
-  `docker run --rm -v <stack>_mgt-home:/data -v <stack>_app-logs:/logs alpine:3 chown -R 10001:10001 /data /logs`
-  so the data and log volumes stay writable, and TLS certificates under `deploy/certs/` must be
-  readable by UID 10001 (for example `chown 10001:10001 deploy/certs/privkey.pem`).
+- The container uses a read-only root filesystem, drops all Linux capabilities except the
+  minimum supervisord needs to drop privileges (`CHOWN`, `DAC_OVERRIDE`, `KILL`, `SETGID`,
+  `SETUID`), sets `no-new-privileges:true` and `ulimits.core=0`, and mounts tmpfs over
+  `/tmp`, `/app/run`, `/etc/nginx/conf.d`, `/var/lib/nginx` and `/var/log/nginx`; nginx listens
+  on `8080`/`8443`. The 1Panel compose file publishes `8080` as host `18080` behind the
+  TLS-terminating reverse proxy. Upgrading a deployment created before the unprivileged image
+  requires
+  `docker run --rm -v <stack>_mgt-home:/data -v <stack>_app-logs:/app/logs alpine:3 chown -R 10001:10001 /data /app/logs`
+  so the data and log volumes stay writable. TLS certificates under `deploy/certs/` are read by
+  the root nginx master before workers drop to `www-data`, so the private key must be root-only
+  (`chown root:root deploy/certs/privkey.pem && chmod 600 deploy/certs/privkey.pem`) and no
+  longer needs UID 10001 access.
 - Run the application with `docker compose -f deploy/docker-compose.yml up -d` after logging in
-  to the registry with
-  `docker login ccr.ccs.tencentyun.com`. That generic compose
-  file runs only the application container and expects external middleware: PostgreSQL
+  to the registry with `docker login ccr.ccs.tencentyun.com`. That generic compose file runs only
+  the application container and expects external middleware: PostgreSQL
   (`jdbc:postgresql://host.docker.internal:5432/brainid` by default), Redis, RabbitMQ, and
   Elasticsearch defaults resolve to `host.docker.internal`, so the shipped defaults work when
   the middleware runs on the Docker host. Every setting — middleware connection settings,
   domains, OIDC client secrets, public base URLs, ports — is an environment variable; required
-  secrets have no fallback, so copy `deploy/.env.example` to `deploy/.env` and set
-  `BRAINID_DATASOURCE_PASSWORD`, `BRAINID_RABBITMQ_PASSWORD`,
+  secrets have no fallback, so copy `deploy/.env.example` to `deploy/.env`, `chmod 600
+  deploy/.env`, and set `BRAINID_DATASOURCE_PASSWORD`, `BRAINID_RABBITMQ_PASSWORD`,
   `BRAINID_AUTH_CLIENTS_UC_SECRET`, `BRAINID_AUTH_CLIENTS_MGT_SECRET`,
   `BRAINID_AUTH_UC_CLIENT_SECRET`, and `BRAINID_AUTH_MGT_CLIENT_SECRET` (the paired auth and
-  client values must match). It publishes host `8080`/`8443` and runs in plain-HTTP mode on the
-  `*.localhost` domains.
-- `deploy/docker-compose-1panel.yml` is the private 1Panel deployment: it carries the complete
-  deployment configuration inline (domains, OIDC client secrets, PostgreSQL, Redis, RabbitMQ,
-  and Elasticsearch connection settings, the https public base URLs, the `1panel-network`
-  attachment, and the host `18080` publication); it pulls the `latest` release image and runs
-  only the application container, while the middleware services are external and resolve by
-  container name on `1panel-network`.
+  client values must match). Compose images default to `BRAINID_VERSION` (the current release
+  tag) and can be pinned to an immutable digest with `BRAINID_IMAGE`; never deploy the mutable
+  `:latest` tag. Every setting `NAME` also supports a `NAME_FILE` secret file (explicit non-empty
+  `NAME` wins, the file is trimmed) for `docker run`/systemd/Kubernetes deployments; mount secret
+  files read-only with mode `0400`. It publishes host `8080`/`8443` and runs in plain-HTTP mode
+  on the `*.localhost` domains.
+- `deploy/docker-compose-1panel.yml` is the private 1Panel deployment: it carries the deployment
+  configuration inline (domains, OIDC client secrets, PostgreSQL, Redis, RabbitMQ, and
+  Elasticsearch connection settings, the https public base URLs, the `1panel-network`
+  attachment, and the host `18080` publication) using placeholders only (no inline secret
+  values), and runs only the application container; the middleware services are external and
+  resolve by container name on `1panel-network`. It selects the release image via
+  `BRAINID_VERSION` / `BRAINID_IMAGE` (no mutable `:latest`), applies the same hardening, and
+  defaults `BRAINID_SESSION_COOKIE_SAME_SITE` to `lax`.
 - TLS certificates for the four domains go in `deploy/certs/` as `fullchain.pem` and
   `privkey.pem`. The image serves TLS from them by default; `BRAINID_HTTP_ONLY=true` serves
   plain HTTP on `8080` and is the generic stack's local default and the 1Panel mode behind the
-  external TLS-terminating proxy. The generic stack defaults session cookies to `Secure=true`
-  and `SameSite=lax`; when it terminates TLS itself set `BRAINID_SESSION_COOKIE_SAME_SITE=none`
-  only if a cross-site POST must carry the session cookie, and set
-  `BRAINID_SESSION_COOKIE_DOMAIN` to the shared parent domain of the four hosts.
+  external TLS-terminating proxy. The generic and 1Panel stacks default session cookies to
+  `Secure=true` and `SameSite=lax`; when a deployment terminates TLS itself set
+  `BRAINID_SESSION_COOKIE_SAME_SITE=none` only if a cross-site POST must carry the session
+  cookie, and set `BRAINID_SESSION_COOKIE_DOMAIN` to the shared parent domain of the four hosts.
+- Middleware connections default to plaintext (`redis://`, `amqp://`) with validated scheme,
+  host and port. Set `BRAINID_REDIS_TLS=true` to connect to Redis over `rediss://` (rustls,
+  system trust store, certificate and hostname verification) and `BRAINID_RABBITMQ_TLS=true`
+  for `amqps://` with default port `5671`; the Redis crate enables `tokio-rustls-comp` and lapin
+  uses its default rustls backend. Custom private CAs must be added to the OS trust store
+  (`ca-certificates` is installed in the runtime image).
 - Each process derives its public base URL (`brainid.server.*-public-base-url`, used by OIDC
   issuers, SSO callbacks, and email links) from its domain and the TLS mode in
   `deploy/scripts/run-rust.sh`; override `BRAINID_SERVER_[AUTH|MGT|UC|OPENAPI]PUBLICBASEURL`
@@ -491,7 +539,9 @@ These instructions apply to the entire repository.
   optional `bash scripts/bootstrap-db.sh` can pre-apply the same changelogs from a checkout
   (using the `liquibase` CLI when present, otherwise the digest-pinned `liquibase/liquibase`
   Docker image, with the JDBC driver verified against its pinned SHA-256); it reads
-  `BRAINID_DATASOURCE_*` and is idempotent. The Rust migrator and the script take the same
+  `BRAINID_DATASOURCE_*` and is idempotent. The database password reaches Liquibase through
+  `LIQUIBASE_COMMAND_PASSWORD` (`docker run -e LIQUIBASE_COMMAND_PASSWORD`), never through
+  command-line arguments. The Rust migrator and the script take the same
   `brainid_changelog_lock_table` lock row as Liquibase, so they wait for each other instead of
   applying DDL concurrently. The script only manages the schema; it does not seed rows.
 - `brainid-mgt` runs the Rust system initializers in `apps/brainid-mgt/src/initializer.rs`

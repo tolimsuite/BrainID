@@ -71,16 +71,23 @@ LIQUIBASE_ARGS=(
 if [ -n "${BRAINID_DATASOURCE_USERNAME:-}" ]; then
   LIQUIBASE_ARGS+=(--username "$BRAINID_DATASOURCE_USERNAME")
 fi
-LIQUIBASE_ARGS+=(--password "${BRAINID_DATASOURCE_PASSWORD:-}")
+# Pass the database password to Liquibase through its documented command-scope environment
+# variable instead of process arguments, so it does not appear in `ps` output or container
+# command lines. For docker, `-e NAME` copies the value from our environment without exposing
+# it in the `docker run` argv.
+liquibase_password="${BRAINID_DATASOURCE_PASSWORD:-}"
 
 if command -v liquibase >/dev/null 2>&1; then
-  liquibase --search-path="$MIGRATIONS" --classpath="$PG_JDBC_JAR" \
+  LIQUIBASE_COMMAND_PASSWORD="$liquibase_password" \
+    liquibase --search-path="$MIGRATIONS" --classpath="$PG_JDBC_JAR" \
     "${LIQUIBASE_ARGS[@]}" --url="$jdbc_url" \
     update --changelog-file="$MASTER_CHANGELOG"
 else
   command -v docker >/dev/null 2>&1 || fail 'liquibase CLI or docker is required for migrations'
   docker_jdbc_url="$(printf '%s' "$jdbc_url" | sed -E 's#^(jdbc:postgresql://)([^/]*@)?(localhost|127\.0\.0\.1)([:/])#\1\2host.docker.internal\4#')"
-  docker run --rm --add-host=host.docker.internal:host-gateway \
+  LIQUIBASE_COMMAND_PASSWORD="$liquibase_password" \
+    docker run --rm --add-host=host.docker.internal:host-gateway \
+    -e LIQUIBASE_COMMAND_PASSWORD \
     -v "$MIGRATIONS:/liquibase/changelog:ro" \
     -v "$(dirname "$PG_JDBC_JAR"):/liquibase/driver:ro" \
     "${BRAINID_LIQUIBASE_IMAGE:-liquibase/liquibase:5.0.5@sha256:215960c6d9530618ebd13d89fdd350df624b99c6f553d91a8ca4656baea2df1f}" \
