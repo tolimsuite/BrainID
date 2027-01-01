@@ -7,7 +7,7 @@ These rules apply whenever an agent stages or commits changes in this repository
 - Commit only when the user explicitly asks.
 - Never push, open a pull request, change a remote ref, amend, rebase, or otherwise rewrite
   history unless the user separately asks.
-- Use the `commit` skill (`.agents/skills/commit/SKILL.md`) to execute the commit workflow.
+- Use the `tolim-commit` skill (`.agents/skills/tolim-commit/SKILL.md`) to execute the commit workflow.
 
 ## Branch Workflow
 
