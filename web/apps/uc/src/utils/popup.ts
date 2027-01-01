@@ -28,6 +28,9 @@ export function openPopup(
   window.addEventListener(
     'message',
     (event) => {
+      if (event.origin !== expectedOrigin) {
+        return;
+      }
       if (!isTrustedPopupMessage(event, popup, expectedOrigin)) {
         return;
       }
