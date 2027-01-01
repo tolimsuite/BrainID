@@ -53,10 +53,10 @@ async fn local_logout_redirects_with_full_parameters_and_clears_cookie() {
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')));
     assert!(location.query().unwrap().contains("state="));
 
-    // Session deleted and sid revoked for stateless bearer checks.
+    // Session deleted and both sid and subject revoked for stateless bearer checks.
     assert!(stores.sessions.get_session("s1").await.unwrap().is_none());
     assert!(stores.logout.revoked_sid("sid-1").await.unwrap());
-    assert!(!stores.logout.revoked_subject("user-1").await.unwrap());
+    assert!(stores.logout.revoked_subject("user-1").await.unwrap());
     let bearer = app_key().sign_rs256(bearer_claims(
         &server.base_url,
         "user-1",
@@ -130,6 +130,51 @@ async fn local_logout_without_sid_marks_subject_revoked() {
         None,
     ));
     assert!(stores.auth.verify_bearer_token(&bearer).await.is_err());
+}
+
+#[tokio::test]
+async fn local_logout_revokes_both_sid_and_subject_for_bearer_checks() {
+    let server = MockAuthServer::start().await;
+    let stores = mock_auth(&server);
+
+    save_test_session(&stores.sessions, "s-both", "user-both", Some("sid-both")).await;
+    let response = stores.auth.handle_local_logout(Some("s-both")).await;
+    assert_eq!(response.status, 302);
+    assert!(stores.logout.revoked_sid("sid-both").await.unwrap());
+    assert!(stores.logout.revoked_subject("user-both").await.unwrap());
+
+    // A bearer token for the same subject under a different sid is still rejected.
+    let same_subject_bearer = app_key().sign_rs256(bearer_claims(
+        &server.base_url,
+        "user-both",
+        Some("sid-other"),
+        None,
+    ));
+    assert!(matches!(
+        stores.auth.verify_bearer_token(&same_subject_bearer).await.unwrap_err(),
+        BrainIDError::InvalidToken(_)
+    ));
+    let check = stores
+        .auth
+        .handle_session_check(None, Some(&format!("Bearer {same_subject_bearer}")))
+        .await;
+    assert_eq!(check.status, 401);
+
+    save_test_session(&stores.sessions, "s-sid-only", "", Some("sid-only")).await;
+    let response = stores.auth.handle_local_logout(Some("s-sid-only")).await;
+    assert_eq!(response.status, 302);
+    assert!(stores.logout.revoked_sid("sid-only").await.unwrap());
+    assert!(!stores.logout.revoked_subject("").await.unwrap());
+    let sid_bearer = app_key().sign_rs256(bearer_claims(
+        &server.base_url,
+        "unrelated-subject",
+        Some("sid-only"),
+        None,
+    ));
+    assert!(matches!(
+        stores.auth.verify_bearer_token(&sid_bearer).await.unwrap_err(),
+        BrainIDError::InvalidToken(_)
+    ));
 }
 
 #[tokio::test]

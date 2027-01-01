@@ -27,20 +27,21 @@ public class FormProtocol implements Protocol {
     public AuthResult handleCallback(ProtocolContext context, Map<String, String> params) {
         Map<String, String> input = params == null ? Map.of() : params;
         Config config = context.getConfig();
-        String usernameRaw = input.get(config.getFormUsernameField());
+        String usernameField = config.getFormUsernameField();
+        String passwordField = config.getFormPasswordField();
+        String usernameRaw = input.get(usernameField);
         String username = usernameRaw == null ? null : usernameRaw.trim();
-        if (username == null || username.isEmpty()) {
+        if (username == null || username.isEmpty() || usernameField.equals(passwordField)) {
             throw new InvalidRequest("missing username");
         }
         String subjectValue = username;
         String subjectField = config.getFormSubjectField();
-        if (subjectField != null && !subjectField.isEmpty()) {
+        if (subjectField != null && !subjectField.isEmpty() && !subjectField.equals(passwordField)) {
             String candidate = input.get(subjectField);
             if (candidate != null && !candidate.trim().isEmpty()) {
                 subjectValue = candidate;
             }
         }
-        String passwordField = config.getFormPasswordField();
         Map<String, Object> claims = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : input.entrySet()) {
             if (entry.getKey() == null || entry.getKey().equals(passwordField)) {

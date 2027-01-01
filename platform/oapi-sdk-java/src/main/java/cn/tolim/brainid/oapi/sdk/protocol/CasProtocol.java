@@ -72,10 +72,7 @@ public class CasProtocol implements Protocol {
             throw new InvalidToken("CAS authentication failed");
         }
         Element userElement = directChildByLocalName(success, "user");
-        String casUser = userElement == null ? null : XmlSecurity.trimmedText(userElement);
-        if (casUser == null || casUser.isEmpty()) {
-            throw new InvalidToken("CAS response missing user");
-        }
+        String casUser = userElement == null ? "" : XmlSecurity.trimmedText(userElement);
         Map<String, String> attributes = new LinkedHashMap<>();
         Element attributesElement = directChildByLocalName(success, "attributes");
         if (attributesElement != null) {
@@ -86,6 +83,9 @@ public class CasProtocol implements Protocol {
         }
         String userId = attributes.get("userId");
         String subject = userId != null && !userId.trim().isEmpty() ? userId.trim() : casUser;
+        if (subject == null || subject.isEmpty()) {
+            throw new InvalidToken("CAS response missing user");
+        }
         String usernameAttr = attributes.get("username");
         String username = usernameAttr != null && !usernameAttr.trim().isEmpty()
                 ? usernameAttr.trim() : casUser;

@@ -5,7 +5,9 @@ use async_trait::async_trait;
 
 use crate::error::BrainIDError;
 use crate::model::PendingLogin;
-use crate::store::{ClockFn, PendingLoginStore, system_now_seconds};
+use crate::store::{
+    ClockFn, PendingLoginStore, read_clock, system_now_seconds, write_clock,
+};
 
 struct StoredPendingLogin {
     pending: PendingLogin,
@@ -16,7 +18,7 @@ struct StoredPendingLogin {
 #[derive(Clone)]
 pub struct InMemoryPendingLoginStore {
     state: Arc<Mutex<HashMap<String, StoredPendingLogin>>>,
-    clock: ClockFn,
+    clock: Arc<Mutex<ClockFn>>,
 }
 
 impl Default for InMemoryPendingLoginStore {
@@ -42,7 +44,7 @@ impl InMemoryPendingLoginStore {
     pub fn with_clock(clock: ClockFn) -> Self {
         Self {
             state: Arc::new(Mutex::new(HashMap::new())),
-            clock,
+            clock: Arc::new(Mutex::new(clock)),
         }
     }
 
@@ -55,14 +57,14 @@ impl InMemoryPendingLoginStore {
         &self,
         state_key: &str,
     ) -> Result<Option<PendingLogin>, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "pending login store")?;
         Self::purge(&mut guard, now);
         Ok(guard.get(state_key).map(|entry| entry.pending.clone()))
     }
 
     pub async fn len(&self) -> Result<usize, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "pending login store")?;
         Self::purge(&mut guard, now);
         Ok(guard.len())
@@ -75,12 +77,16 @@ impl InMemoryPendingLoginStore {
 
 #[async_trait]
 impl PendingLoginStore for InMemoryPendingLoginStore {
+    fn set_clock(&self, now_fn: ClockFn) {
+        write_clock(&self.clock, now_fn);
+    }
+
     async fn save_pending_login(
         &self,
         pending: PendingLogin,
         ttl_seconds: u64,
     ) -> Result<(), BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "pending login store")?;
         Self::purge(&mut guard, now);
         let expires_at = now.saturating_add(ttl_seconds);
@@ -95,7 +101,7 @@ impl PendingLoginStore for InMemoryPendingLoginStore {
     }
 
     async fn consume_pending_login(&self, state: &str) -> Result<Option<PendingLogin>, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "pending login store")?;
         let removed = guard.remove(state);
         Self::purge(&mut guard, now);
@@ -111,7 +117,7 @@ impl PendingLoginStore for InMemoryPendingLoginStore {
         if request_id.trim().is_empty() {
             return Ok(None);
         }
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "pending login store")?;
         Self::purge(&mut guard, now);
         let key = guard

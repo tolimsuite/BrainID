@@ -361,6 +361,15 @@ class LogoutNotificationTests(unittest.TestCase):
         response = self.post(token.encode())
         self.assertEqual(response.status, 200)
 
+    def test_empty_null_or_non_string_kid_rejected_before_jwks_fetch(self):
+        for header_extra in ({"kid": ""}, {"kid": None}, {"kid": 123}):
+            with self.subTest(header_extra=header_extra):
+                self.server.clear_requests()
+                token = make_logout_token(header_extra=header_extra)
+                response = self.post(token.encode())
+                self.assertEqual(response.status, 400)
+                self.assertEqual(self.server.requests_for("/connect/jwks"), [])
+
     def test_single_jwk_document_supported(self):
         self.server.route(
             "GET",

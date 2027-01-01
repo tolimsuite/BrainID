@@ -111,8 +111,11 @@ impl BrainIDAuth {
         })
     }
 
-    /// Override the clock (unix seconds) used by token/session/protocol time validation.
+    /// Override the clock (unix seconds) used by token/session/protocol time validation and store TTLs.
     pub fn with_clock(mut self, now_fn: ClockFn) -> Self {
+        self.session_store.set_clock(now_fn.clone());
+        self.pending_login_store.set_clock(now_fn.clone());
+        self.logout_store.set_clock(now_fn.clone());
         self.now_fn = now_fn;
         self
     }

@@ -164,6 +164,51 @@ class CasProtocolTest {
     }
 
     @Test
+    void emptyOrMissingCasUserFallsBackToUserIdAttribute() throws Exception {
+        try (TestServer server = new TestServer()) {
+            MutableClock clock = new MutableClock(TestSupport.FIXED_NOW);
+            Config config = TestSupport.configBuilder(server).protocol("cas").build();
+            Auth auth = TestSupport.auth(config, clock);
+
+            String prefix = "<cas:serviceResponse xmlns:cas=\"http://www.yale.edu/tp/cas\">"
+                    + "<cas:authenticationSuccess>";
+            String suffix = "</cas:authenticationSuccess></cas:serviceResponse>";
+            server.route("/connect/demo-app/cas/p3/serviceValidate", req -> MockResponse.text(200,
+                    prefix + "<cas:user></cas:user><cas:attributes><cas:userId>user-42</cas:userId>"
+                            + "</cas:attributes>" + suffix, "application/xml"));
+            Session emptyUser = auth.handleCallback(Map.of("ticket", "ST-empty-user")).getSession();
+            assertEquals("user-42", emptyUser.getSubject());
+            assertEquals("user-42", emptyUser.getClaims().get("sub"));
+            assertEquals("", emptyUser.getClaims().get("cas_user"));
+
+            server.route("/connect/demo-app/cas/p3/serviceValidate", req -> MockResponse.text(200,
+                    prefix + "<cas:attributes><cas:userId>user-43</cas:userId></cas:attributes>"
+                            + suffix, "application/xml"));
+            Session missingUser = auth.handleCallback(Map.of("ticket", "ST-missing-user")).getSession();
+            assertEquals("user-43", missingUser.getSubject());
+            assertEquals("", missingUser.getClaims().get("cas_user"));
+
+            server.route("/connect/demo-app/cas/p3/serviceValidate", req -> MockResponse.text(200,
+                    prefix + "<cas:user>  </cas:user><cas:attributes>"
+                            + "<cas:userId>   </cas:userId></cas:attributes>" + suffix,
+                    "application/xml"));
+            assertThrows(InvalidToken.class,
+                    () -> auth.handleCallback(Map.of("ticket", "ST-both-empty")));
+
+            server.route("/connect/demo-app/cas/p3/serviceValidate", req -> MockResponse.text(200,
+                    prefix + "<cas:user></cas:user>" + suffix, "application/xml"));
+            assertThrows(InvalidToken.class,
+                    () -> auth.handleCallback(Map.of("ticket", "ST-no-userid")));
+
+            server.route("/connect/demo-app/cas/p3/serviceValidate", req -> MockResponse.text(200,
+                    prefix + "<cas:user>cas-only</cas:user>" + suffix, "application/xml"));
+            Session fallback = auth.handleCallback(Map.of("ticket", "ST-cas-only")).getSession();
+            assertEquals("cas-only", fallback.getSubject());
+            assertEquals("cas-only", fallback.getClaims().get("username"));
+        }
+    }
+
+    @Test
     void casErrorsAreClassified() throws Exception {
         try (TestServer server = new TestServer()) {
             MutableClock clock = new MutableClock(TestSupport.FIXED_NOW);

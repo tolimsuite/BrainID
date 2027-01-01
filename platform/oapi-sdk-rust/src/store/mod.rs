@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
@@ -15,6 +15,20 @@ pub use pending::InMemoryPendingLoginStore;
 pub use session::InMemorySessionStore;
 
 pub type ClockFn = Arc<dyn Fn() -> u64 + Send + Sync>;
+
+pub(crate) fn read_clock(slot: &Mutex<ClockFn>) -> ClockFn {
+    match slot.lock() {
+        Ok(guard) => guard.clone(),
+        Err(poisoned) => poisoned.into_inner().clone(),
+    }
+}
+
+pub(crate) fn write_clock(slot: &Mutex<ClockFn>, clock: ClockFn) {
+    match slot.lock() {
+        Ok(mut guard) => *guard = clock,
+        Err(poisoned) => *poisoned.into_inner() = clock,
+    }
+}
 
 /// Current UTC unix time in seconds.
 pub fn system_now_seconds() -> u64 {
@@ -42,6 +56,8 @@ pub trait PendingLoginStore: Send + Sync {
     ) -> Result<Option<PendingLogin>, BrainIDError> {
         Ok(None)
     }
+
+    fn set_clock(&self, _now_fn: ClockFn) {}
 }
 
 #[async_trait]
@@ -51,6 +67,7 @@ pub trait SessionStore: Send + Sync {
     async fn delete_session(&self, session_id: &str) -> Result<bool, BrainIDError>;
     async fn delete_sessions_by_sid(&self, sid: &str) -> Result<usize, BrainIDError>;
     async fn delete_sessions_by_subject(&self, subject: &str) -> Result<usize, BrainIDError>;
+    fn set_clock(&self, _now_fn: ClockFn) {}
 }
 
 #[async_trait]
@@ -66,4 +83,5 @@ pub trait LogoutStore: Send + Sync {
         ttl_seconds: u64,
     ) -> Result<(), BrainIDError>;
     async fn revoked_subject(&self, subject: &str) -> Result<bool, BrainIDError>;
+    fn set_clock(&self, _now_fn: ClockFn) {}
 }

@@ -175,6 +175,51 @@ class FormProtocolTest {
     }
 
     @Test
+    void passwordFieldCannotBecomeUsernameFieldOrSessionSubject() throws Exception {
+        try (TestServer server = new TestServer()) {
+            MutableClock clock = new MutableClock(TestSupport.FIXED_NOW);
+            Config collidingUsername = TestSupport.configBuilder(server)
+                    .protocol("form")
+                    .formUsernameField("password")
+                    .formPasswordField("password")
+                    .build();
+            Auth collidingAuth = TestSupport.auth(collidingUsername, clock);
+            InvalidRequest collisionError = assertThrows(InvalidRequest.class,
+                    () -> collidingAuth.handleCallback(Map.of("password", "DoNotLeakSecret")));
+            assertFalse(collisionError.getMessage().contains("DoNotLeakSecret"));
+
+            HttpResponse routeError = collidingAuth.handleRoute(Request.builder()
+                    .method("POST")
+                    .path("/auth/callback")
+                    .contentType("application/x-www-form-urlencoded")
+                    .body("password=DoNotLeakSecret")
+                    .build());
+            assertEquals(400, routeError.getStatus());
+            assertFalse(routeError.getBodyText().contains("DoNotLeakSecret"));
+            assertEquals("invalid_request",
+                    TestSupport.jsonObject(routeError.getBodyText()).get("error"));
+
+            Config collidingSubject = TestSupport.configBuilder(server)
+                    .protocol("form")
+                    .formUsernameField("username")
+                    .formPasswordField("password")
+                    .formSubjectField("password")
+                    .build();
+            Auth subjectAuth = TestSupport.auth(collidingSubject, clock);
+            Session session = subjectAuth.handleCallback(
+                    Map.of("username", "alice", "password", "HiddenSecret")).getSession();
+            assertEquals("alice", session.getSubject());
+            assertEquals("alice", session.getClaims().get("sub"));
+            assertEquals("alice", session.getClaims().get("username"));
+            assertFalse(session.getClaims().containsKey("password"));
+            for (Object value : session.getClaims().values()) {
+                assertFalse(String.valueOf(value).contains("HiddenSecret"));
+            }
+            assertFalse(session.toString().contains("HiddenSecret"));
+        }
+    }
+
+    @Test
     void formRequestDecodesUrlEncodedValues() throws Exception {
         try (TestServer server = new TestServer()) {
             MutableClock clock = new MutableClock(TestSupport.FIXED_NOW);

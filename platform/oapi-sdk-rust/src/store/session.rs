@@ -5,7 +5,7 @@ use async_trait::async_trait;
 
 use crate::error::BrainIDError;
 use crate::model::Session;
-use crate::store::{ClockFn, SessionStore, system_now_seconds};
+use crate::store::{ClockFn, SessionStore, read_clock, system_now_seconds, write_clock};
 
 
 fn lock_state<'a, T>(
@@ -75,7 +75,7 @@ impl SessionMemoryState {
 #[derive(Clone)]
 pub struct InMemorySessionStore {
     state: Arc<Mutex<SessionMemoryState>>,
-    clock: ClockFn,
+    clock: Arc<Mutex<ClockFn>>,
 }
 
 impl Default for InMemorySessionStore {
@@ -92,12 +92,12 @@ impl InMemorySessionStore {
     pub fn with_clock(clock: ClockFn) -> Self {
         Self {
             state: Arc::new(Mutex::new(SessionMemoryState::new())),
-            clock,
+            clock: Arc::new(Mutex::new(clock)),
         }
     }
 
     pub async fn len(&self) -> Result<usize, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "session store")?;
         guard.purge_expired(now);
         Ok(guard.sessions.len())
@@ -110,8 +110,12 @@ impl InMemorySessionStore {
 
 #[async_trait]
 impl SessionStore for InMemorySessionStore {
+    fn set_clock(&self, now_fn: ClockFn) {
+        write_clock(&self.clock, now_fn);
+    }
+
     async fn save_session(&self, session: Session) -> Result<(), BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "session store")?;
         guard.purge_expired(now);
         if guard.sessions.contains_key(&session.session_id) {
@@ -135,21 +139,21 @@ impl SessionStore for InMemorySessionStore {
     }
 
     async fn get_session(&self, session_id: &str) -> Result<Option<Session>, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "session store")?;
         guard.purge_expired(now);
         Ok(guard.sessions.get(session_id).cloned())
     }
 
     async fn delete_session(&self, session_id: &str) -> Result<bool, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "session store")?;
         guard.purge_expired(now);
         Ok(guard.remove_session(session_id).is_some())
     }
 
     async fn delete_sessions_by_sid(&self, sid: &str) -> Result<usize, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "session store")?;
         guard.purge_expired(now);
         let ids: Vec<String> = guard
@@ -167,7 +171,7 @@ impl SessionStore for InMemorySessionStore {
     }
 
     async fn delete_sessions_by_subject(&self, subject: &str) -> Result<usize, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "session store")?;
         guard.purge_expired(now);
         let ids: Vec<String> = guard
