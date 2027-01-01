@@ -161,7 +161,12 @@ pub fn cached_signing_credentials(
     let mut cache = credential_cache()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if cache.len() >= MAX_CACHED_CREDENTIALS && !cache.contains_key(&key) {
+    // Another request may have parsed the same PEM pair while this thread was parsing; share
+    // that cached instance instead of replacing it so all callers keep the same Arc.
+    if let Some(existing) = cache.get(&key) {
+        return Ok(existing.clone());
+    }
+    if cache.len() >= MAX_CACHED_CREDENTIALS {
         cache.clear();
     }
     cache.insert(key, credentials.clone());
