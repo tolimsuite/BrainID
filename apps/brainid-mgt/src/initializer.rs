@@ -264,13 +264,15 @@ async fn reencrypt_json_setting_rows(pool: &PgPool, db_key: Option<&str>) -> Res
     Ok(())
 }
 
+const IDENTITY_SOURCE_REENCRYPT_SCAN_SQL: &str =
+    "SELECT id_, basic_config::text FROM brainid_identity_source WHERE basic_config IS NOT NULL";
+const IDENTITY_SOURCE_REENCRYPT_UPDATE_SQL: &str = "UPDATE brainid_identity_source SET basic_config = $2::json, update_time = CURRENT_TIMESTAMP WHERE id_ = $1";
+
 async fn reencrypt_identity_source_rows(pool: &PgPool, db_key: Option<&str>) -> Result<(), String> {
-    let rows: Vec<(String, String)> = sqlx::query_as(
-        "SELECT id_, basic_config FROM brainid_identity_source WHERE basic_config IS NOT NULL AND basic_config <> ''",
-    )
-    .fetch_all(pool)
-    .await
-    .map_err(|error| format!("scan identity sources: {error}"))?;
+    let rows: Vec<(String, String)> = sqlx::query_as(IDENTITY_SOURCE_REENCRYPT_SCAN_SQL)
+        .fetch_all(pool)
+        .await
+        .map_err(|error| format!("scan identity sources: {error}"))?;
     for (id, raw) in rows {
         let Ok(mut value) = serde_json::from_str::<Value>(&raw) else {
             continue;
@@ -281,7 +283,7 @@ async fn reencrypt_identity_source_rows(pool: &PgPool, db_key: Option<&str>) -> 
         let Ok(updated) = serde_json::to_string(&value) else {
             continue;
         };
-        sqlx::query("UPDATE brainid_identity_source SET basic_config = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")
+        sqlx::query(IDENTITY_SOURCE_REENCRYPT_UPDATE_SQL)
             .bind(&id)
             .bind(&updated)
             .execute(pool)
@@ -813,6 +815,13 @@ mod tests {
         let mut plaintext = serde_json::json!({"secret": "plain"});
         assert!(!upgrade_json_secret_fields(&mut plaintext, Some(&key), false).unwrap());
         assert_eq!(plaintext["secret"], "plain");
+    }
+
+    #[test]
+    fn identity_source_reencryption_uses_json_column_casts() {
+        assert!(IDENTITY_SOURCE_REENCRYPT_SCAN_SQL.contains("basic_config::text"));
+        assert!(!IDENTITY_SOURCE_REENCRYPT_SCAN_SQL.contains("basic_config <> ''"));
+        assert!(IDENTITY_SOURCE_REENCRYPT_UPDATE_SQL.contains("basic_config = $2::json"));
     }
 
     #[test]
