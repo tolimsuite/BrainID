@@ -475,6 +475,87 @@ async fn saml_signed_fixtures_create_sessions_and_support_logout_by_sid() {
 }
 
 #[tokio::test]
+async fn saml_subject_confirmation_in_response_to_drives_pending_validation() {
+    let root_attr = " InResponseTo=\"_req-fixture-1\"";
+    let assertion_only_xml = replace_once(ASSERTION_SIGNED_XML, root_attr, "");
+    assert_eq!(
+        assertion_only_xml
+            .matches("InResponseTo=\"_req-fixture-1\"")
+            .count(),
+        1
+    );
+
+    // Assertion InResponseTo without root InResponseTo must not take the IdP-initiated path.
+    let fixed = auth_at(fixture_config(), FIXED_NOW);
+    let error = fixed
+        .stores
+        .auth
+        .handle_callback(&saml_response_params(&encode_xml(&assertion_only_xml), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, BrainIDError::InvalidToken(_)));
+
+    let fixed = auth_at(fixture_config(), FIXED_NOW);
+    let start = fixed
+        .stores
+        .auth
+        .start_login(Some("/scd-pending-redirect"))
+        .await
+        .unwrap();
+    let mut pending = fixed
+        .stores
+        .pending
+        .peek_pending_login(&start.state)
+        .await
+        .unwrap()
+        .expect("start_login saved pending");
+    pending.request_id = FIXTURE_REQUEST_ID.to_string();
+    fixed
+        .stores
+        .pending
+        .save_pending_login(pending, 600)
+        .await
+        .unwrap();
+    let callback_params = saml_response_params(&encode_xml(&assertion_only_xml), Some(&start.state));
+    let result = fixed
+        .stores
+        .auth
+        .handle_callback(&callback_params)
+        .await
+        .expect("assertion InResponseTo matches pending");
+    assert_eq!(result.redirect_after, "/scd-pending-redirect");
+    assert!(fixed
+        .stores
+        .pending
+        .peek_pending_login(&start.state)
+        .await
+        .unwrap()
+        .is_none());
+    let replay_error = fixed
+        .stores
+        .auth
+        .handle_callback(&callback_params)
+        .await
+        .unwrap_err();
+    assert!(matches!(replay_error, BrainIDError::InvalidToken(_)));
+
+    // Both Response and SubjectConfirmationData lacking InResponseTo remain valid IdP-initiated.
+    let mut idp_xml = unsigned_base();
+    idp_xml = replace_once(&idp_xml, root_attr, "");
+    idp_xml = replace_once(&idp_xml, root_attr, "");
+    let mut idp_config = fixture_config();
+    idp_config.saml_require_signature = false;
+    let idp_fixed = auth_at(idp_config, FIXED_NOW);
+    let idp_result = idp_fixed
+        .stores
+        .auth
+        .handle_callback(&saml_response_params(&encode_xml(&idp_xml), None))
+        .await
+        .expect("IdP-initiated without any InResponseTo still allowed");
+    assert_eq!(idp_result.redirect_after, "/");
+}
+
+#[tokio::test]
 async fn saml_fixture_xml_shapes_are_as_expected() {
     assert!(SIGNED_XML.contains("<ds:Signature"));
     assert!(ASSERTION_SIGNED_XML.contains("<saml2:Assertion"));

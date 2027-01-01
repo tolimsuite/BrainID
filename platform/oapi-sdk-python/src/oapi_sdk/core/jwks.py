@@ -141,11 +141,13 @@ def verify_jwt_rs256(
     if require_typ is not None and header.get("typ") != require_typ:
         raise InvalidToken("invalid typ")
 
-    kid_raw = header.get("kid")
-    if "kid" in header and kid_raw is not None and not isinstance(kid_raw, str):
-        raise InvalidToken("invalid kid")
-    has_kid = isinstance(kid_raw, str) and kid_raw != ""
-    kid = kid_raw if has_kid else None
+    kid: Optional[str] = None
+    if "kid" in header:
+        kid_raw = header["kid"]
+        if not isinstance(kid_raw, str) or not kid_raw:
+            raise InvalidToken("invalid kid")
+        kid = kid_raw
+    has_kid = kid is not None
 
     def matches(keys: List[RsaJwk]) -> bool:
         if has_kid:

@@ -161,7 +161,7 @@ public final class JwksClient {
         String kid = null;
         if (hasKid) {
             Object kidValue = jwt.header().get("kid");
-            if (!(kidValue instanceof String kidString)) {
+            if (!(kidValue instanceof String kidString) || kidString.isEmpty()) {
                 throw new InvalidToken("invalid jwt kid");
             }
             kid = kidString;
@@ -169,17 +169,18 @@ public final class JwksClient {
         List<RsaJwk> keys = keys(jwksUri, false);
         if (hasKid) {
             List<RsaJwk> matching = matchingKid(keys, kid);
-            if (matching.isEmpty()) {
-                keys = keys(jwksUri, true);
-                matching = matchingKid(keys, kid);
-                if (matching.isEmpty()) {
-                    throw new InvalidToken("unknown signing key");
-                }
+            if (verifyAny(jwt, matching)) {
+                return;
             }
-            if (!verifyAny(jwt, matching)) {
-                throw new InvalidToken("signature verification failed");
+            List<RsaJwk> refreshed = keys(jwksUri, true);
+            List<RsaJwk> refreshedMatching = matchingKid(refreshed, kid);
+            if (refreshedMatching.isEmpty()) {
+                throw new InvalidToken("unknown signing key");
             }
-            return;
+            if (verifyAny(jwt, refreshedMatching)) {
+                return;
+            }
+            throw new InvalidToken("signature verification failed");
         }
         if (verifyAny(jwt, keys)) {
             return;

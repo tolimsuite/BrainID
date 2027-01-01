@@ -443,6 +443,50 @@ async fn router_logout_notification_and_errors() {
 }
 
 #[tokio::test]
+async fn callback_body_limit_accepts_over_one_mib_and_rejects_over_eight_mib() {
+    let server = common::MockAuthServer::start().await;
+    let stores = mock_auth(&server);
+    let app = router(stores.auth.clone());
+
+    let padding = "a".repeat(1_500_000);
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/auth/callback")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from(format!("padding={padding}")))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        response_json(response).await,
+        json!({"error": "invalid_request", "error_description": "missing code"})
+    );
+
+    let oversized = vec![b'a'; 8 * 1024 * 1024 + 1];
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/auth/callback")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from(oversized))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        response_json(response).await,
+        json!({"error": "invalid_request", "error_description": "body too large"})
+    );
+}
+
+#[tokio::test]
 async fn router_local_logout_and_session_check() {
     let server = common::MockAuthServer::start().await;
     let stores = mock_auth(&server);

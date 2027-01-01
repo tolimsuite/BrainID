@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import threading
 import urllib.error
 import urllib.parse
@@ -485,16 +486,20 @@ class SamlProtocol(LoginProtocol):
         if session_index is not None:
             claims["sid"] = session_index
 
-        # Replay protection by Response/Assertion IDs.
+        # Replay protection by Response/Assertion IDs, or response digest when Response lacks ID.
         response_id = _attr(response_root, "ID")
         assertion_id_attr = _attr(assertion_root, "ID")
         revocation_store = self.context.revocation_store
         replay_ttl = self.config.revocation_ttl_seconds
         if isinstance(response_id, str) and response_id.strip() != "":
-            if not revocation_store.mark_jti_seen(
-                f"saml:response:{response_id}", replay_ttl, now=current
-            ):
-                raise InvalidToken("replayed response")
+            response_replay_key = f"saml:response:{response_id}"
+        else:
+            digest = hashlib.sha256(decoded_bytes).hexdigest()
+            response_replay_key = f"saml:response:sha256:{digest}"
+        if not revocation_store.mark_jti_seen(
+            response_replay_key, replay_ttl, now=current
+        ):
+            raise InvalidToken("replayed response")
         if isinstance(assertion_id_attr, str) and assertion_id_attr.strip() != "":
             if not revocation_store.mark_jti_seen(
                 f"saml:assertion:{assertion_id_attr}", replay_ttl, now=current

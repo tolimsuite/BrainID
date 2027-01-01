@@ -18,6 +18,23 @@ fn assert_json_headers(response: &SdkResponse) {
     assert_eq!(response.header("cache-control"), Some("no-store"));
 }
 
+#[tokio::test]
+async fn invalid_kid_header_values_reject_before_jwks_fetch() {
+    for kid in [json!(""), Value::Null, json!(123)] {
+        let server = MockAuthServer::start().await;
+        let stores = mock_auth(&server);
+        let header = json!({"alg": "RS256", "typ": "logout+jwt", "kid": kid});
+        let claims = logout_claims(&issuer_for(&server.base_url), "jti-bad-kid", Some("user-1"), Some("sid-1"));
+        let token = logout_key().sign_jwt(header, claims);
+        let response = stores
+            .auth
+            .handle_logout_notification(jwt_request(&token))
+            .await;
+        assert_eq!(response.status, 400);
+        assert!(server.state.jwks_calls.lock().unwrap().is_empty());
+    }
+}
+
 fn jwt_request(token: &str) -> SdkRequest {
     SdkRequest::new(
         "POST",

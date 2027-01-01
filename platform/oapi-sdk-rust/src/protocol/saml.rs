@@ -353,6 +353,7 @@ struct AssertionData {
     subject: String,
     sid: Option<String>,
     claims: Map<String, Value>,
+    in_response_to: Option<String>,
 }
 
 fn validate_response_basics(
@@ -416,6 +417,7 @@ fn extract_assertion_data(
 
     let skew = config.clock_skew_seconds as i64;
     let now_i = i64::try_from(now).unwrap_or(i64::MAX);
+    let mut in_response_to = response_in_response_to.map(str::to_string);
     for confirmation in direct_children(subject_node, ASSERTION_NS, "SubjectConfirmation") {
         for data in direct_children(confirmation, ASSERTION_NS, "SubjectConfirmationData") {
             let recipient = data.attribute("Recipient").ok_or_else(|| {
@@ -436,13 +438,18 @@ fn extract_assertion_data(
                     ));
                 }
             }
-            if let (Some(data_response_to), Some(_)) =
-                (data.attribute("InResponseTo"), response_in_response_to)
+            if let Some(data_response_to) = data
+                .attribute("InResponseTo")
+                .filter(|value| !value.trim().is_empty())
             {
-                if Some(data_response_to) != response_in_response_to {
-                    return Err(BrainIDError::InvalidToken(
-                        "SAML SubjectConfirmationData InResponseTo mismatch".to_string(),
-                    ));
+                if let Some(existing) = in_response_to.as_deref() {
+                    if existing != data_response_to {
+                        return Err(BrainIDError::InvalidToken(
+                            "SAML SubjectConfirmationData InResponseTo mismatch".to_string(),
+                        ));
+                    }
+                } else {
+                    in_response_to = Some(data_response_to.to_string());
                 }
             }
         }
@@ -566,6 +573,7 @@ fn extract_assertion_data(
         subject,
         sid: session_index,
         claims,
+        in_response_to,
     })
 }
 
@@ -847,7 +855,7 @@ pub(crate) async fn handle_callback(
         .filter(|value| !value.is_empty())
         .cloned();
     let redirect_after: String;
-    if let Some(in_response_to) = response_in_response_to.as_deref() {
+    if let Some(in_response_to) = assertion_data.in_response_to.as_deref() {
         let pending = if let Some(relay) = relay_state.as_deref() {
             let pending = auth
                 .pending_login_store

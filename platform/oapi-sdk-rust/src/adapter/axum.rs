@@ -15,7 +15,7 @@ use crate::auth::{BrainIDAuth, resolve_authenticated_session};
 use crate::error::BrainIDError;
 use crate::model::{AuthResult, SdkRequest, SdkResponse};
 
-const AXIUM_BODY_LIMIT_BYTES: usize = 1024 * 1024;
+const AXIUM_BODY_LIMIT_BYTES: usize = 8 * 1024 * 1024;
 
 /// Axum adapter wrapper around the SDK router.
 #[derive(Clone)]

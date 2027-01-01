@@ -138,7 +138,7 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
 - 验签：JWKS 默认使用配置 `logout_jwks_uri`（优先显式配置）或 `{auth_internal_base_url}/connect/jwks`；
   RabbitMQ 消息带 `jwksUri` 时：若配置未显式设置 `logout_jwks_uri`，使用消息里的 `jwksUri`（不得为空）。
   JWKS 文档兼容 `{"keys":[...]}` 与单个 JWK 对象。仅接受 `kty=RSA` 的 JWK（`n`、`e` base64url 无填充）。
-  - header 有 `kid`：匹配该 `kid`；未找到则强制刷新 JWKS 重试一次；仍无 -> 校验失败。
+  - header 有 `kid`：必须为非空字符串，`kid` 为 `null`、空字符串或其他类型时直接判定为无效 token，不请求 JWKS；匹配该 `kid` 的 key 均无法验签（含未找到 `kid`）则强制刷新 JWKS 重试一次，仍失败 -> 校验失败。
   - header 无 `kid`：尝试全部 RSA key；签名不匹配则强制刷新 JWKS 重试一次。
   - 验签算法：RSASSA-PKCS1-v1_5 + SHA-256，签名输入为 `header_b64 + "." + payload_b64`。
   - JWKS 获取分页/缓存按 `jwks_cache_ttl_seconds`；网络/HTTP 失败返回可重试的服务端错误。
@@ -185,7 +185,7 @@ SDK 面向接入 BrainID 的业务系统，完整实现“统一登录 + 统一�
 
 ### 3.3 本地退出接管 `handle_local_logout(session_id/cookie)`
 
-- 读取本地会话（若存在）取得 `id_token` 与 `sid`/`subject`；删除该本地会话；若 `sid` 或 `subject` 存在，记录到吊销黑名单（`revocation_ttl_seconds`，用于无状态 JWT 立即失效）。
+- 读取本地会话（若存在）取得 `id_token` 与 `sid`/`subject`；删除该本地会话；`sid` 非空时记录 `sid` 吊销，`subject` 非空时同时记录 `subject` 吊销（两者均存在时两者都记录；TTL `revocation_ttl_seconds`，用于无状态 JWT 立即失效）。
 - 构造跳转地址 `logout_redirect_url(id_token)`：
   - `id_token` 非空：`{auth_base_url}/connect/logout?id_token_hint=<urlencoded>&client_id=<urlencoded>&post_logout_redirect_uri=<urlencoded>&state=<随机 state>`（`state` 32 位 URL 安全字符随机串）。
   - 否则：`{auth_base_url}/connect/logout`。
@@ -336,6 +336,7 @@ README 要求：安装/构建、配置项表、核心 API 示例、如何挂载�
   头 `Accept: application/xml`。网络/非 2xx -> `ServerError`；XML 解析失败或 `cas:authenticationFailure` -> `InvalidToken`。
 - 解析 `cas:serviceResponse/cas:authenticationSuccess`：`cas:user` 文本为 CAS 用户名；`cas:attributes` 下各子元素 localName -> 文本（`userId`、`username`、`email`、`phone`、`displayName`、`nickName`）；构造 claims：
   `sub` = `attributes.userId`（去空白非空）否则 CAS 用户名；`username`/`preferred_username` = `attributes.username` 否则 CAS 用户名；`name` = `displayName`；`email`、`phone`；`cas_user` = CAS 用户名；其余 attributes 平铺键值。无 `sid`。
+- 若按上述规则计算出的 `sub` 为空（`cas:user` 缺失或空白且 `attributes.userId` 缺失或空白）-> `InvalidToken`；`cas:user` 缺失时 `cas_user` 与回退用户名为 `""`。
 - 建立本地会话：`subject = claims["sub"]`，`sid=None`，`id_token=""`，`access_token=""`，`claims=claims`，`redirect_after="/"`。
 
 ### 10.2 SAML 2.0
@@ -361,7 +362,7 @@ README 要求：安装/构建、配置项表、核心 API 示例、如何挂载�
     - Response/Assertion Issuer 等于 `saml_idp_entity_id`（默认 `{auth_base_url}/connect/{app_code}/saml`）；Response `Destination` 若存在等于 `saml_acs_url`；
     - Conditions 必须存在：`NotOnOrAfter` 存在且 `now - skew < NotOnOrAfter`，`NotBefore` 若存在则 `now + skew >= NotBefore`；`AudienceRestriction/Audience` 包含 `saml_sp_entity_id`；
     - Subject NameID 非空；`SubjectConfirmationData` 若存在：`Recipient` 等于 `saml_acs_url`，`NotOnOrAfter` 若存在未过期；
-    - `InResponseTo` 若存在：必须匹配 pending `request_id` 并消费该 pending，`RelayState` 非空时须等于 pending `state`；无匹配 pending -> `InvalidToken`。`InResponseTo` 不存在（IdP-initiated）：允许；若 `RelayState` 匹配 pending `state` 则消费并取其 `redirect_after`，否则 `redirect_after="/"`。
+    - `InResponseTo` 取自 Response 根属性或 `SubjectConfirmationData/@InResponseTo` 的非空值（多处非空值必须一致，不一致 -> `InvalidToken`）：若存在，必须匹配 pending `request_id` 并消费该 pending，`RelayState` 非空时须等于 pending `state`；无匹配 pending -> `InvalidToken`。两处均无（非空）`InResponseTo`（IdP-initiated）：允许；若 `RelayState` 匹配 pending `state` 则消费并取其 `redirect_after`，否则 `redirect_after="/"`。
     - AttributeStatement 解析 `Attribute/@Name` -> 首个 `AttributeValue` 文本，存入 claims；`sub = attributes.userId`（去空白非空）否则 `attributes.username` 否则 NameID；`username/preferred_username = attributes.username` 否则 NameID；`name = displayName`、`email`、`phone`；`name_id` = NameID；`sid` = AuthnStatement `SessionIndex`（非空）。
   - 会话：`subject = claims["sub"]`，`sid = claims.get("sid")`（BrainID 的 SessionIndex 即 `hash_session_id(auth session)`），`id_token=""`，`access_token=""`，`claims=claims`，`redirect_after` 取自 pending（默认 `/`）。
 
@@ -376,7 +377,7 @@ README 要求：安装/构建、配置项表、核心 API 示例、如何挂载�
 
 ### 10.4 Form（表单协议）
 - `start_login(redirect_after)`：URL `{auth_base_url}/connect/{app_code}/login`（BrainID 将按 Form 配置自动提交表单到应用的 `login_url`，通常指向 SDK `callback_path`）；`state` 为随机串。
-- `handle_callback(params)`：要求 `params[form_username_field]` 去空白非空（否则 `InvalidRequest`）；`subject_value = params[form_subject_field]`（配置非空且值非空）否则用户名；构造 claims：复制所有表单参数但**删除 `form_password_field` 键**，并写入 `sub=subject_value`、`username=用户名`；建立会话：`subject=subject_value`、`sid=None`、`id_token=""`、`access_token=""`、`claims`、`redirect_after="/"`。严禁将密码写入会话、claims、日志或错误消息。
+- `handle_callback(params)`：要求 `form_username_field != form_password_field` 且 `params[form_username_field]` 去空白非空（否则 `InvalidRequest`）；`subject_value = params[form_subject_field]`（`form_subject_field` 配置非空、不等于 `form_password_field` 且对应值去空白非空）否则用户名；构造 claims：复制所有表单参数但**删除 `form_password_field` 键**，并写入 `sub=subject_value`、`username=用户名`；建立会话：`subject=subject_value`、`sid=None`、`id_token=""`、`access_token=""`、`claims`、`redirect_after="/"`。严禁将密码写入会话、claims、日志或错误消息。
 - 说明：Form 协议本身不向应用传递 BrainID 用户 ID，若需要按 `sub` 匹配统一退出通知，可在 `form_subject_field` 指向应用收到的用户标识字段（或依赖本地 `/logout` 与浏览器统一登出）。
 
 ### 10.5 本地退出与非 OIDC 协议

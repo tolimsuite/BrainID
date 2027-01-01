@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use async_trait::async_trait;
 
 use crate::error::BrainIDError;
-use crate::store::{ClockFn, LogoutStore, system_now_seconds};
+use crate::store::{ClockFn, LogoutStore, read_clock, system_now_seconds, write_clock};
 
 fn lock_state<'a, T>(
     mutex: &'a Mutex<T>,
@@ -43,7 +43,7 @@ impl LogoutMemoryState {
 #[derive(Clone)]
 pub struct InMemoryLogoutStore {
     state: Arc<Mutex<LogoutMemoryState>>,
-    clock: ClockFn,
+    clock: Arc<Mutex<ClockFn>>,
 }
 
 impl Default for InMemoryLogoutStore {
@@ -60,15 +60,19 @@ impl InMemoryLogoutStore {
     pub fn with_clock(clock: ClockFn) -> Self {
         Self {
             state: Arc::new(Mutex::new(LogoutMemoryState::new())),
-            clock,
+            clock: Arc::new(Mutex::new(clock)),
         }
     }
 }
 
 #[async_trait]
 impl LogoutStore for InMemoryLogoutStore {
+    fn set_clock(&self, now_fn: ClockFn) {
+        write_clock(&self.clock, now_fn);
+    }
+
     async fn mark_jti_seen(&self, jti: &str, ttl_seconds: u64) -> Result<bool, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "logout store")?;
         guard.purge_expired(now);
         if guard.jti_seen.contains_key(jti) {
@@ -81,14 +85,14 @@ impl LogoutStore for InMemoryLogoutStore {
     }
 
     async fn revoked_jti(&self, jti: &str) -> Result<bool, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "logout store")?;
         guard.purge_expired(now);
         Ok(guard.jti_seen.contains_key(jti))
     }
 
     async fn mark_revoked_sid(&self, sid: &str, ttl_seconds: u64) -> Result<(), BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "logout store")?;
         guard.purge_expired(now);
         guard
@@ -98,7 +102,7 @@ impl LogoutStore for InMemoryLogoutStore {
     }
 
     async fn revoked_sid(&self, sid: &str) -> Result<bool, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "logout store")?;
         guard.purge_expired(now);
         Ok(guard.revoked_sids.contains_key(sid))
@@ -109,7 +113,7 @@ impl LogoutStore for InMemoryLogoutStore {
         subject: &str,
         ttl_seconds: u64,
     ) -> Result<(), BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "logout store")?;
         guard.purge_expired(now);
         guard
@@ -119,7 +123,7 @@ impl LogoutStore for InMemoryLogoutStore {
     }
 
     async fn revoked_subject(&self, subject: &str) -> Result<bool, BrainIDError> {
-        let now = (self.clock)();
+        let now = (read_clock(&self.clock))();
         let mut guard = lock_state(&self.state, "logout store")?;
         guard.purge_expired(now);
         Ok(guard.revoked_subjects.contains_key(subject))

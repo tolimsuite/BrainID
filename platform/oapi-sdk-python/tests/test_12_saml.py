@@ -67,6 +67,45 @@ def decode_b64(b64_text: str) -> str:
     return base64.b64decode(b64_text).decode("utf-8")
 
 
+def sign_response_uri_empty(response_xml: str) -> str:
+    document = parse_xml(response_xml)
+    canonical = exclusive_c14n(document.documentElement)
+    digest = base64.b64encode(
+        hashlib.sha256(canonical.encode("utf-8")).digest()
+    ).decode("ascii")
+    signed_info = (
+        f'<ds:SignedInfo xmlns:ds="{DSIG_NS}">'
+        f'<ds:CanonicalizationMethod Algorithm="{EXC_C14N_URI}"></ds:CanonicalizationMethod>'
+        f'<ds:SignatureMethod Algorithm="{RSA_SHA256_URI}"></ds:SignatureMethod>'
+        '<ds:Reference URI=""><ds:Transforms>'
+        f'<ds:Transform Algorithm="{ENVELOPED_SIGNATURE_URI}"></ds:Transform>'
+        f'<ds:Transform Algorithm="{EXC_C14N_URI}"></ds:Transform>'
+        f"</ds:Transforms>"
+        f'<ds:DigestMethod Algorithm="{SHA256_DIGEST_URI}"></ds:DigestMethod>'
+        f"<ds:DigestValue>{digest}</ds:DigestValue>"
+        "</ds:Reference></ds:SignedInfo>"
+    )
+    key = parse_rsa_private_key(saml_key_pem())
+    signature = base64.b64encode(
+        rsa_sign_pkcs1v15(key, "sha256", signed_info.encode("utf-8"))
+    ).decode("ascii")
+    cert_der, _public_key = parse_certificate_der_from_text(saml_cert_pem())
+    signature_xml = (
+        f'<ds:Signature xmlns:ds="{DSIG_NS}">{signed_info}'
+        f"<ds:SignatureValue>{signature}</ds:SignatureValue>"
+        f"<ds:KeyInfo><ds:X509Data><ds:X509Certificate>"
+        f"{base64.b64encode(cert_der).decode('ascii')}"
+        "</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature>"
+    )
+    start = response_xml.find("<saml2p:Response")
+    opening_end = response_xml.find(">", start) + 1
+    return (
+        response_xml[:opening_end]
+        + signature_xml
+        + response_xml[opening_end:]
+    )
+
+
 class SamlFixtureTests(unittest.TestCase):
     def make_auth(self, **overrides):
         return BrainIDAuth(
@@ -838,6 +877,42 @@ class SamlGeneratedAndValidationTests(unittest.TestCase):
             now=NOW,
         )
         self.assertEqual(result["redirect_after"], "/uri-ok")
+
+    def test_idless_idp_initiated_response_rejects_replay_by_digest(self):
+        assertion_xml = support.build_saml_assertion_xml(
+            assertion_id="_idless-a",
+            in_response_to=None,
+            in_response_to_on_confirmation=False,
+        ).replace(' ID="_idless-a"', "", 1)
+        response_xml = build_saml_response_xml(
+            assertion_xml,
+            response_id="_idless-r",
+            response_in_response_to=False,
+        ).replace(' ID="_idless-r"', "", 1)
+        self.assertNotIn(' ID="', response_xml)
+        encoded = b64_of(sign_response_uri_empty(response_xml))
+
+        auth = self.make_auth()
+        result = auth.handle_callback({"SAMLResponse": encoded}, now=NOW)
+        self.assertEqual(result["session"].subject, "user-1")
+        self.assertEqual(result["redirect_after"], "/")
+        with self.assertRaises(InvalidToken):
+            auth.handle_callback({"SAMLResponse": encoded}, now=NOW)
+
+        other_assertion = support.build_saml_assertion_xml(
+            assertion_id="_idless-a2",
+            in_response_to=None,
+            in_response_to_on_confirmation=False,
+            session_index="sid-test-2",
+        ).replace(' ID="_idless-a2"', "", 1)
+        other_response = build_saml_response_xml(
+            other_assertion,
+            response_id="_idless-r2",
+            response_in_response_to=False,
+        ).replace(' ID="_idless-r2"', "", 1)
+        other_encoded = b64_of(sign_response_uri_empty(other_response))
+        other_result = auth.handle_callback({"SAMLResponse": other_encoded}, now=NOW)
+        self.assertEqual(other_result["session"].sid, "sid-test-2")
 
 
 class SamlMetadataTests(unittest.TestCase):

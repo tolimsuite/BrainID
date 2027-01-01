@@ -330,7 +330,8 @@ impl BrainIDAuth {
                         .logout_store
                         .mark_revoked_sid(sid, self.config.revocation_ttl_seconds)
                         .await;
-                } else if !session.subject.is_empty() {
+                }
+                if !session.subject.is_empty() {
                     let _ = self
                         .logout_store
                         .mark_revoked_subject(&session.subject, self.config.revocation_ttl_seconds)

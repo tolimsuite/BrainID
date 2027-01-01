@@ -179,3 +179,101 @@ async fn stores_are_thread_safe_under_concurrency() {
     assert_eq!(store.delete_sessions_by_sid("sid-1").await.unwrap(), 4);
     assert_eq!(store.len().await.unwrap(), 20);
 }
+
+#[tokio::test]
+async fn brainid_auth_with_clock_drives_default_memory_stores() {
+    let server = common::MockAuthServer::start().await;
+    let t0 = common::now_seconds() - 3600;
+
+    let mut session_config = server.config();
+    session_config.session_ttl_seconds = 100;
+    session_config.pending_login_ttl_seconds = 50;
+    session_config.revocation_ttl_seconds = 40;
+    let (session_cell, session_clock) = fixed_clock(t0);
+    let auth = brainid_oapi_sdk::BrainIDAuth::new(session_config)
+        .unwrap()
+        .with_clock(session_clock);
+
+    let mut item = session("s-clock", "user-clock", Some("sid-clock"), t0 + 100);
+    item.created_at = t0;
+    item.last_accessed_at = t0;
+    auth.session_store().save_session(item).await.unwrap();
+    assert!(auth.authenticate_session("s-clock").await.unwrap().is_some());
+
+    session_cell.store(t0 + 99, Ordering::SeqCst);
+    assert!(auth.authenticate_session("s-clock").await.unwrap().is_some());
+    session_cell.store(t0 + 100, Ordering::SeqCst);
+    assert!(auth.authenticate_session("s-clock").await.unwrap().is_none());
+
+    let mut pending_config = server.config();
+    pending_config.pending_login_ttl_seconds = 50;
+    let (pending_cell, pending_clock) = fixed_clock(t0);
+    let pending_auth = brainid_oapi_sdk::BrainIDAuth::new(pending_config)
+        .unwrap()
+        .with_clock(pending_clock);
+    let first_start = pending_auth.start_login(Some("/ttl")).await.unwrap();
+    pending_cell.store(t0 + 49, Ordering::SeqCst);
+    let still_valid = pending_auth
+        .pending_login_store()
+        .consume_pending_login(&first_start.state)
+        .await
+        .unwrap();
+    let valid_pending = still_valid.expect("pending valid before TTL expiry");
+    assert_eq!(valid_pending.created_at, t0);
+
+    let second_start = pending_auth.start_login(None).await.unwrap();
+    pending_cell.store(t0 + 99, Ordering::SeqCst);
+    assert!(pending_auth
+        .pending_login_store()
+        .consume_pending_login(&second_start.state)
+        .await
+        .unwrap()
+        .is_none());
+
+    let mut revocation_config = server.config();
+    revocation_config.revocation_ttl_seconds = 40;
+    let (revocation_cell, revocation_clock) = fixed_clock(t0);
+    let revocation_auth = brainid_oapi_sdk::BrainIDAuth::new(revocation_config)
+        .unwrap()
+        .with_clock(revocation_clock);
+    let mut original = session("r-orig", "sub-rev", Some("sid-rev"), t0 + 3600);
+    original.created_at = t0;
+    original.last_accessed_at = t0;
+    revocation_auth
+        .session_store()
+        .save_session(original)
+        .await
+        .unwrap();
+    let logout_response = revocation_auth.handle_local_logout(Some("r-orig")).await;
+    assert_eq!(logout_response.status, 302);
+
+    revocation_cell.store(t0 + 39, Ordering::SeqCst);
+    let mut probe = session("r-probe", "sub-rev", Some("sid-rev"), t0 + 3600);
+    probe.created_at = t0 + 39;
+    probe.last_accessed_at = t0 + 39;
+    revocation_auth
+        .session_store()
+        .save_session(probe)
+        .await
+        .unwrap();
+    assert!(revocation_auth
+        .authenticate_session("r-probe")
+        .await
+        .unwrap()
+        .is_none());
+
+    revocation_cell.store(t0 + 40, Ordering::SeqCst);
+    let mut after_expiry = session("r-after", "sub-rev", Some("sid-rev"), t0 + 3600);
+    after_expiry.created_at = t0 + 40;
+    after_expiry.last_accessed_at = t0 + 40;
+    revocation_auth
+        .session_store()
+        .save_session(after_expiry)
+        .await
+        .unwrap();
+    assert!(revocation_auth
+        .authenticate_session("r-after")
+        .await
+        .unwrap()
+        .is_some());
+}
