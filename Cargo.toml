@@ -117,7 +117,7 @@ bcrypt = "0.19"
 aes-gcm = "0.10"
 base64 = "0.23"
 hex = "0.4"
-jsonwebtoken = "10"
+jsonwebtoken = "12"
 rsa = "0.9"
 rsa-der = "0.4"
 pkcs8 = { version = "0.10", features = ["alloc"] }

@@ -220,7 +220,8 @@ impl JwtManager {
         }
 
         let header = Header::new(self.algorithm.into());
-        let encoding_key = EncodingKey::from_secret(self.secret.as_bytes());
+        let encoding_key = EncodingKey::from_secret(self.secret.as_bytes())
+            .map_err(|e| BdTokenError::InvalidToken(format!("Failed to generate JWT: {}", e)))?;
 
         encode(&header, &final_claims, &encoding_key)
             .map_err(|e| BdTokenError::InvalidToken(format!("Failed to generate JWT: {}", e)))
@@ -240,7 +241,8 @@ impl JwtManager {
             validation.set_audience(&[aud]);
         }
 
-        let decoding_key = DecodingKey::from_secret(self.secret.as_bytes());
+        let decoding_key = DecodingKey::from_secret(self.secret.as_bytes())
+            .map_err(|e| BdTokenError::InvalidToken(format!("JWT validation failed: {}", e)))?;
 
         let token_data =
             decode::<JwtClaims>(token, &decoding_key, &validation).map_err(|e| match e.kind() {
