@@ -26,7 +26,7 @@ bcrypt = { workspace = true }
 pbkdf2 = { workspace = true }
 subtle = { workspace = true }
 aes-gcm = { workspace = true }
-aes = "0.8"
+aes = "0.9"
 cbc = { version = "0.1", features = ["alloc"] }
 hex = { workspace = true }
 rsa = { workspace = true, features = ["sha2"] }
