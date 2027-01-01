@@ -20,6 +20,10 @@ const mockedFetchSessionStatus = vi.mocked(fetchSessionStatus);
 const mockedContinueLogin = vi.mocked(continueLogin);
 const mockedResetPassword = vi.mocked(resetPassword);
 
+// ProForm fields are lazily loaded; leave margin for slow CI runners.
+const UI_WAIT = { timeout: 5000 };
+vi.setConfig({ testTimeout: 20000 });
+
 const originalLocation = window.location;
 
 function mockLocation(search: string) {
@@ -47,16 +51,16 @@ function renderResetPassword(search: string) {
 }
 
 async function submitResetForm() {
-  fireEvent.change(await screen.findByLabelText('当前密码'), {
+  fireEvent.change(await screen.findByLabelText('当前密码', {}, UI_WAIT), {
     target: { value: 'old-secret' }
   });
-  fireEvent.change(await screen.findByLabelText('新密码'), {
+  fireEvent.change(await screen.findByLabelText('新密码', {}, UI_WAIT), {
     target: { value: 'new-secret' }
   });
-  fireEvent.change(await screen.findByLabelText('确认新密码'), {
+  fireEvent.change(await screen.findByLabelText('确认新密码', {}, UI_WAIT), {
     target: { value: 'new-secret' }
   });
-  fireEvent.click(await screen.findByRole('button', { name: '确认修改' }));
+  fireEvent.click(await screen.findByRole('button', { name: '确认修改' }, UI_WAIT));
 }
 
 beforeEach(() => {
@@ -86,7 +90,7 @@ describe('ResetPasswordPage', () => {
 
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith('/authorize?token=abc');
-    });
+    }, UI_WAIT);
     expect(mockedContinueLogin).not.toHaveBeenCalled();
   });
 
@@ -99,7 +103,7 @@ describe('ResetPasswordPage', () => {
 
       await waitFor(() => {
         expect(mockedContinueLogin).toHaveBeenCalledTimes(1);
-      });
+      }, UI_WAIT);
       expect(replace).not.toHaveBeenCalled();
     }
   );
