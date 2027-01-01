@@ -313,7 +313,7 @@ impl PasswordGrantAuthenticator {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct SsoUserDetails {
     pub id: String,
     pub username: String,
@@ -333,6 +333,22 @@ pub struct SsoUserDetails {
     pub email_verified: Option<bool>,
     pub phone_verified: Option<bool>,
     pub authorities: Vec<String>,
+}
+
+impl std::fmt::Debug for SsoUserDetails {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SsoUserDetails")
+            .field("id", &self.id)
+            .field("username", &self.username)
+            .field("password", &self.password.as_ref().map(|_| "[redacted]"))
+            .field("user_type", &self.user_type)
+            .field("enabled", &self.enabled)
+            .field("account_non_locked", &self.account_non_locked)
+            .field("email", &self.email)
+            .field("phone", &self.phone)
+            .finish_non_exhaustive()
+    }
 }
 
 impl SsoUserDetails {

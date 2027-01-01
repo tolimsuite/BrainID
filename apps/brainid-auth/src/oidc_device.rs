@@ -1040,12 +1040,15 @@ mod tests {
 
     async fn test_jwk_source() -> Arc<InternalJwkSource> {
         let stored = serde_json::to_string(&shared_jwk()).unwrap();
-        Arc::new(InternalJwkSource::new(
-            Arc::new(MemoryStringStore {
-                value: std::sync::Mutex::new(Some(stored)),
-            }),
-            "brainid",
-        ))
+        Arc::new(
+            InternalJwkSource::new(
+                Arc::new(MemoryStringStore {
+                    value: std::sync::Mutex::new(Some(stored)),
+                }),
+                "brainid",
+            )
+            .with_master_key(brainid_support::crypto::generate_aes_key()),
+        )
     }
 
     fn device_client() -> RegisteredClient {

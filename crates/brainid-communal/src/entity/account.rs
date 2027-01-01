@@ -67,7 +67,7 @@ pub struct UserDetailEntity {
     pub address: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UserEntity {
     #[serde(flatten)]
@@ -97,6 +97,26 @@ pub struct UserEntity {
     pub last_update_password_time: Option<NaiveDateTime>,
     #[serde(skip)]
     pub password_plain_text: Option<String>,
+}
+
+impl std::fmt::Debug for UserEntity {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("UserEntity")
+            .field("id", &self.base.id)
+            .field("username", &self.username)
+            .field("user_type", &self.user_type)
+            .field("password", &self.password.as_ref().map(|_| "[redacted]"))
+            .field(
+                "password_plain_text",
+                &self.password_plain_text.as_ref().map(|_| "[redacted]"),
+            )
+            .field("status", &self.status)
+            .field("email", &self.email)
+            .field("phone", &self.phone)
+            .field("full_name", &self.full_name)
+            .finish_non_exhaustive()
+    }
 }
 
 impl UserEntity {
@@ -305,5 +325,20 @@ mod tests {
         assert_eq!(UserEntity::USER_TYPE_FIELD_NAME, "userType");
         assert_eq!(UserGroupEntity::CODE_FIELD_NAME, "code");
         assert_eq!(UserGroupEntity::NAME_FIELD_NAME, "name");
+    }
+
+    #[test]
+    fn user_entity_debug_output_redacts_password_material() {
+        let user = UserEntity {
+            username: Some("alice".to_string()),
+            password: Some("$argon2id$hash".to_string()),
+            password_plain_text: Some("plain-secret".to_string()),
+            ..UserEntity::default()
+        };
+        let debug = format!("{user:?}");
+        assert!(debug.contains("alice"));
+        assert!(!debug.contains("$argon2id$hash"));
+        assert!(!debug.contains("plain-secret"));
+        assert!(debug.contains("[redacted]"));
     }
 }

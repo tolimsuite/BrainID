@@ -3,7 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use brainid_application_oidc::RsaJwk;
+use brainid_application_oidc::{RsaJwk, RsaPublicJwk};
 use brainid_communal::entity::authn::IdentityProviderEntity;
 use brainid_core::context::ServerProperties;
 use brainid_protocol_oidc::authorization::OAuth2Authorization;
@@ -18,12 +18,13 @@ use brainid_protocol_oidc::services::AuthorizationService;
 use brainid_support::crypto;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
+use brainid_support::security::jwt::Rs256Signer;
 use chrono::{DateTime, Duration, Utc};
-use rsa::pkcs1v15::SigningKey;
-use rsa::signature::{SignatureEncoding, Signer};
+use rsa::traits::{PrivateKeyParts, PublicKeyParts};
 use rsa::{BigUint, RsaPrivateKey, RsaPublicKey};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sha2::Sha256;
+use sqlx::PgPool;
 use tokio::sync::RwLock;
 
 use crate::models::{IdentityProviderResult, LoginConfigResult};
@@ -72,84 +73,503 @@ pub fn to_login_config(entities: &[IdentityProviderEntity]) -> LoginConfigResult
 pub trait RedisStringStore: Send + Sync {
     async fn get(&self, key: &str) -> Result<Option<String>, BrainIdException>;
     async fn set(&self, key: &str, value: &str) -> Result<(), BrainIdException>;
+    /// Atomically stores the value only when the key does not exist (Redis `SET ... NX`).
+    /// Implementations backed by in-memory stores may keep the default non-atomic fallback.
+    async fn set_if_absent(&self, key: &str, value: &str) -> Result<bool, BrainIdException> {
+        if self.get(key).await?.is_some() {
+            return Ok(false);
+        }
+        self.set(key, value).await?;
+        Ok(true)
+    }
+}
+
+pub const INTERNAL_JWK_VERSION: u32 = 2;
+
+#[derive(Clone, Serialize, Deserialize)]
+struct StoredInternalKey {
+    #[serde(default = "default_key_active")]
+    active: bool,
+    public: RsaPublicJwk,
+    private: String,
+}
+
+fn default_key_active() -> bool {
+    true
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct StoredInternalJwk {
+    v: u32,
+    #[serde(default)]
+    keys: Vec<StoredInternalKey>,
+}
+
+fn jwk_parse_error() -> BrainIdException {
+    BrainIdException::new(Messages::get0("error.auth.oidc.jwk_parse_failed"))
+}
+
+fn jwk_generate_error() -> BrainIdException {
+    BrainIdException::new(Messages::get0("error.auth.oidc.jwk_generate_failed"))
+}
+
+fn master_key_missing_error() -> BrainIdException {
+    BrainIdException::new(Messages::get0("error.support.crypto.master_key_missing"))
+}
+
+fn decryption_failed_error() -> BrainIdException {
+    BrainIdException::new(Messages::get0("error.support.crypto.decryption_failed"))
+}
+
+/// Cached signing material for one RSA key. The private key is parsed and precomputed once and
+/// shared through an `Arc`; `Debug` never prints key material.
+pub struct SigningMaterial {
+    public: RsaPublicJwk,
+    private_key: Arc<RsaPrivateKey>,
+    signer: Rs256Signer,
+}
+
+impl std::fmt::Debug for SigningMaterial {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SigningMaterial")
+            .field("kid", &self.public.kid)
+            .field("kty", &self.public.kty)
+            .field("private_key", &"<redacted>")
+            .finish()
+    }
+}
+
+impl SigningMaterial {
+    pub fn new(
+        kid: &str,
+        private_key: RsaPrivateKey,
+        public_key: RsaPublicKey,
+    ) -> Result<Self, BrainIdException> {
+        let public = RsaPublicJwk {
+            kty: "RSA".to_string(),
+            kid: kid.to_string(),
+            n: URL_SAFE_NO_PAD.encode(public_key.n().to_bytes_be()),
+            e: URL_SAFE_NO_PAD.encode(public_key.e().to_bytes_be()),
+        };
+        let signer = Rs256Signer::new(&private_key);
+        Ok(Self {
+            public,
+            private_key: Arc::new(private_key),
+            signer,
+        })
+    }
+
+    pub fn from_rsa_keys(
+        kid: &str,
+        private_key: &RsaPrivateKey,
+        public_key: &RsaPublicKey,
+    ) -> Result<Self, BrainIdException> {
+        let mut private_key = private_key.clone();
+        if private_key.dp().is_none() {
+            private_key
+                .precompute()
+                .map_err(|error| BrainIdException::new(error.to_string()))?;
+        }
+        Self::new(kid, private_key, public_key.clone())
+    }
+
+    pub fn from_jwk(jwk: &RsaJwk) -> Result<Self, BrainIdException> {
+        let private_key = private_key_from_jwk(jwk).map_err(|_| jwk_parse_error())?;
+        let public_key = public_key_from_jwk(jwk).map_err(|_| jwk_parse_error())?;
+        Self::from_rsa_keys(&jwk.kid, &private_key, &public_key)
+    }
+
+    pub fn kid(&self) -> &str {
+        &self.public.kid
+    }
+
+    pub fn public(&self) -> RsaPublicJwk {
+        self.public.clone()
+    }
+
+    pub fn private_key(&self) -> &RsaPrivateKey {
+        &self.private_key
+    }
+
+    pub fn sign_jwt(&self, header: &Value, claims: &Value) -> Result<String, BrainIdException> {
+        self.signer.sign_jwt(header, claims).map_err(|_| {
+            BrainIdException::new(Messages::get0("error.auth.oidc.logout_token_sign_failed"))
+        })
+    }
+
+    pub fn to_jwk(&self) -> Result<RsaJwk, BrainIdException> {
+        let public_key = public_key_from_public_jwk(&self.public)?;
+        RsaJwk::from_rsa_keys(&self.public.kid, &self.private_key, &public_key)
+            .ok_or_else(jwk_parse_error)
+    }
+
+    fn stored_key(&self, master_key: &str) -> Result<StoredInternalKey, BrainIdException> {
+        let jwk = self.to_jwk()?;
+        let serialized = serde_json::to_string(&jwk).map_err(|_| jwk_generate_error())?;
+        let encrypted = crypto::aes_gcm_encrypt(&serialized, master_key).map_err(|_| {
+            BrainIdException::new(Messages::get0("error.support.crypto.master_key_invalid"))
+        })?;
+        Ok(StoredInternalKey {
+            active: true,
+            public: self.public.clone(),
+            private: encrypted,
+        })
+    }
 }
 
 pub struct InternalJwkSource {
-    store: Arc<dyn RedisStringStore>,
+    store: Option<Arc<dyn RedisStringStore>>,
     cache_prefix: String,
-    signing_key: RwLock<Option<RsaJwk>>,
+    db_pool: Option<PgPool>,
+    static_key: Option<String>,
+    active: RwLock<Option<Vec<Arc<SigningMaterial>>>>,
 }
 
 impl InternalJwkSource {
     pub fn new(store: Arc<dyn RedisStringStore>, cache_prefix: impl Into<String>) -> Self {
         Self {
-            store,
+            store: Some(store),
             cache_prefix: cache_prefix.into(),
-            signing_key: RwLock::new(None),
+            db_pool: None,
+            static_key: None,
+            active: RwLock::new(None),
         }
+    }
+
+    /// Builds a source backed directly by cached signing material (used for application-scoped
+    /// OIDC certificates loaded from `brainid_app_cert`).
+    pub fn from_signing_material(material: Arc<SigningMaterial>) -> Self {
+        Self {
+            store: None,
+            cache_prefix: String::new(),
+            db_pool: None,
+            static_key: None,
+            active: RwLock::new(Some(vec![material])),
+        }
+    }
+
+    /// Supplies the database pool used to resolve the legacy `security.aes_secret` row when no
+    /// external `BRAINID_SECURITY_AESMASTERKEY` is configured.
+    pub fn with_pool(mut self, pool: PgPool) -> Self {
+        self.db_pool = Some(pool);
+        self
+    }
+
+    /// Supplies a fixed master key (tests and non-database callers). The external environment key
+    /// still takes precedence.
+    pub fn with_master_key(mut self, key: impl Into<String>) -> Self {
+        self.static_key = Some(key.into());
+        self
     }
 
     pub fn key_name(&self) -> String {
         prefixed_key(&self.cache_prefix, JWK_KEY)
     }
 
-    pub async fn signing_key(&self) -> Result<RsaJwk, BrainIdException> {
-        if let Some(key) = self.signing_key.read().await.clone() {
-            return Ok(key);
-        }
-        let mut guard = self.signing_key.write().await;
-        if let Some(key) = guard.clone() {
-            return Ok(key);
-        }
-        let key = self.load_or_create().await?;
-        *guard = Some(key.clone());
-        Ok(key)
-    }
-
-    async fn load_or_create(&self) -> Result<RsaJwk, BrainIdException> {
-        let stored = self.store.get(&self.key_name()).await?;
-        if let Some(stored) = stored.filter(|value| has_text(value)) {
-            let parsed = serde_json::from_str::<RsaJwk>(&stored).map_err(|_| {
-                BrainIdException::new(Messages::get0("error.auth.oidc.jwk_parse_failed"))
-            })?;
-            if parsed.kty != "RSA" {
+    async fn master_key(&self) -> Result<Option<String>, BrainIdException> {
+        match crypto::external_master_key() {
+            Ok(Some(key)) => return Ok(Some(key)),
+            Ok(None) => {}
+            Err(_) => {
                 return Err(BrainIdException::new(Messages::get0(
-                    "error.auth.oidc.jwk_parse_failed",
+                    "error.support.crypto.master_key_invalid",
                 )));
             }
-            return Ok(parsed);
         }
-        let (private_key, public_key) = crypto::generate_rsa_key_pair(2048).map_err(|_| {
-            BrainIdException::new(Messages::get0("error.auth.oidc.jwk_generate_failed"))
-        })?;
+        if let Some(key) = self
+            .static_key
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            return Ok(Some(key.to_string()));
+        }
+        if let Some(pool) = &self.db_pool {
+            let db_key: Option<String> = sqlx::query_scalar(
+                "SELECT value_ FROM brainid_setting WHERE name_ = 'security.aes_secret' AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY update_time DESC NULLS LAST LIMIT 1",
+            )
+            .fetch_optional(pool)
+            .await
+            .map_err(|error| BrainIdException::new(error.to_string()))?;
+            return Ok(db_key.filter(|value| !value.trim().is_empty()));
+        }
+        Ok(None)
+    }
+
+    pub async fn signing_key(&self) -> Result<RsaJwk, BrainIdException> {
+        self.signing_material().await?.to_jwk()
+    }
+
+    pub async fn signing_material(&self) -> Result<Arc<SigningMaterial>, BrainIdException> {
+        self.active_materials()
+            .await?
+            .into_iter()
+            .next()
+            .ok_or_else(jwk_parse_error)
+    }
+
+    async fn active_materials(&self) -> Result<Vec<Arc<SigningMaterial>>, BrainIdException> {
+        if let Some(active) = self.active.read().await.clone()
+            && !active.is_empty()
+        {
+            return Ok(active);
+        }
+        let mut guard = self.active.write().await;
+        if let Some(active) = guard.clone()
+            && !active.is_empty()
+        {
+            return Ok(active);
+        }
+        let active = self.load_or_create_active().await?;
+        *guard = Some(active.clone());
+        Ok(active)
+    }
+
+    /// Publishes only public JWK fields for every active key. This never decrypts or parses the
+    /// private components and is safe to call from the public `/connect/jwks` endpoint.
+    pub async fn public_jwks(&self) -> Result<Vec<RsaPublicJwk>, BrainIdException> {
+        if let Some(active) = self.active.read().await.clone()
+            && !active.is_empty()
+        {
+            return Ok(active.iter().map(|material| material.public()).collect());
+        }
+        let store = self.store.as_ref().ok_or_else(jwk_parse_error)?;
+        let stored = store
+            .get(&self.key_name())
+            .await?
+            .filter(|value| has_text(value))
+            .ok_or_else(jwk_parse_error)?;
+        public_jwks_from_stored(&stored)
+    }
+
+    /// Generates a new RSA signing key, makes it the primary kid and keeps all previously active
+    /// keys published in JWKS for verification of unexpired tokens.
+    pub async fn rotate_key(&self) -> Result<RsaPublicJwk, BrainIdException> {
+        let store = self.store.as_ref().ok_or_else(jwk_parse_error)?;
+        let master_key = self
+            .master_key()
+            .await?
+            .ok_or_else(master_key_missing_error)?;
+        let existing = match store
+            .get(&self.key_name())
+            .await?
+            .filter(|value| has_text(value))
+        {
+            Some(_) => self.active_materials().await?,
+            None => Vec::new(),
+        };
+        let (private_key, public_key) =
+            crypto::generate_rsa_key_pair(2048).map_err(|_| jwk_generate_error())?;
         let kid = uuid::Uuid::new_v4().to_string();
-        let jwk = RsaJwk::from_rsa_keys(&kid, &private_key, &public_key).ok_or_else(|| {
-            BrainIdException::new(Messages::get0("error.auth.oidc.jwk_generate_failed"))
-        })?;
-        let serialized = serde_json::to_string(&jwk).map_err(|_| {
-            BrainIdException::new(Messages::get0("error.auth.oidc.jwk_generate_failed"))
-        })?;
-        self.store.set(&self.key_name(), &serialized).await?;
-        Ok(jwk)
+        let material = Arc::new(SigningMaterial::new(&kid, private_key, public_key)?);
+        let mut materials = vec![material.clone()];
+        materials.extend(existing);
+        let keys = materials
+            .iter()
+            .map(|material| material.stored_key(&master_key))
+            .collect::<Result<Vec<_>, _>>()?;
+        let document = StoredInternalJwk {
+            v: INTERNAL_JWK_VERSION,
+            keys,
+        };
+        let serialized = serde_json::to_string(&document).map_err(|_| jwk_generate_error())?;
+        store.set(&self.key_name(), &serialized).await?;
+        *self.active.write().await = Some(materials);
+        Ok(material.public())
+    }
+
+    async fn load_or_create_active(&self) -> Result<Vec<Arc<SigningMaterial>>, BrainIdException> {
+        let store = self.store.as_ref().ok_or_else(jwk_parse_error)?;
+        let key_name = self.key_name();
+        let stored = store.get(&key_name).await?;
+        if let Some(stored) = stored.filter(|value| has_text(value)) {
+            return self.parse_or_migrate(&stored, store, &key_name).await;
+        }
+        let master_key = self
+            .master_key()
+            .await?
+            .ok_or_else(master_key_missing_error)?;
+        let (private_key, public_key) =
+            crypto::generate_rsa_key_pair(2048).map_err(|_| jwk_generate_error())?;
+        let kid = uuid::Uuid::new_v4().to_string();
+        let material = Arc::new(SigningMaterial::new(&kid, private_key, public_key)?);
+        let document = StoredInternalJwk {
+            v: INTERNAL_JWK_VERSION,
+            keys: vec![material.stored_key(&master_key)?],
+        };
+        let serialized = serde_json::to_string(&document).map_err(|_| jwk_generate_error())?;
+        if store.set_if_absent(&key_name, &serialized).await? {
+            return Ok(vec![material]);
+        }
+        let winner = store
+            .get(&key_name)
+            .await?
+            .filter(|value| has_text(value))
+            .ok_or_else(jwk_parse_error)?;
+        self.parse_or_migrate(&winner, store, &key_name).await
+    }
+
+    async fn parse_or_migrate(
+        &self,
+        stored: &str,
+        store: &Arc<dyn RedisStringStore>,
+        key_name: &str,
+    ) -> Result<Vec<Arc<SigningMaterial>>, BrainIdException> {
+        let document: Value = serde_json::from_str(stored).map_err(|_| jwk_parse_error())?;
+        let version = document
+            .as_object()
+            .and_then(|object| object.get("v"))
+            .and_then(Value::as_u64);
+        match version {
+            Some(version) if version == u64::from(INTERNAL_JWK_VERSION) => {
+                self.parse_versioned(stored).await
+            }
+            Some(_) => Err(jwk_parse_error()),
+            None => self.parse_legacy_and_migrate(stored, store, key_name).await,
+        }
+    }
+
+    async fn parse_versioned(
+        &self,
+        stored: &str,
+    ) -> Result<Vec<Arc<SigningMaterial>>, BrainIdException> {
+        let document: StoredInternalJwk =
+            serde_json::from_str(stored).map_err(|_| jwk_parse_error())?;
+        let master_key = self
+            .master_key()
+            .await?
+            .ok_or_else(master_key_missing_error)?;
+        let mut active = Vec::new();
+        for entry in document.keys.into_iter().filter(|entry| entry.active) {
+            if !entry.public.is_rsa() {
+                return Err(jwk_parse_error());
+            }
+            let plaintext = crypto::aes_gcm_decrypt(&entry.private, &master_key).map_err(
+                |error| match error {
+                    crypto::CryptoError::UnsupportedVersion => BrainIdException::new(
+                        Messages::get0("error.support.crypto.ciphertext_version_unsupported"),
+                    ),
+                    _ => decryption_failed_error(),
+                },
+            )?;
+            let jwk: RsaJwk = serde_json::from_str(&plaintext).map_err(|_| jwk_parse_error())?;
+            if !jwk.is_rsa() || jwk.kid != entry.public.kid {
+                return Err(jwk_parse_error());
+            }
+            let material = Arc::new(SigningMaterial::from_jwk(&jwk)?);
+            if material.public() != entry.public {
+                return Err(jwk_parse_error());
+            }
+            active.push(material);
+        }
+        if active.is_empty() {
+            return Err(jwk_parse_error());
+        }
+        Ok(active)
+    }
+
+    async fn parse_legacy_and_migrate(
+        &self,
+        stored: &str,
+        store: &Arc<dyn RedisStringStore>,
+        key_name: &str,
+    ) -> Result<Vec<Arc<SigningMaterial>>, BrainIdException> {
+        let jwk: RsaJwk = serde_json::from_str(stored).map_err(|_| jwk_parse_error())?;
+        if !jwk.is_rsa() {
+            return Err(jwk_parse_error());
+        }
+        let material = Arc::new(SigningMaterial::from_jwk(&jwk)?);
+        // Lazy migration: rewrite the legacy plaintext single-JWK value as an encrypted document.
+        // If no master key is available (database-only test stores without a key source), keep
+        // reading the legacy value so existing tests and upgraded deployments stay functional.
+        if let Ok(Some(master_key)) = self.master_key().await {
+            let document = StoredInternalJwk {
+                v: INTERNAL_JWK_VERSION,
+                keys: vec![material.stored_key(&master_key)?],
+            };
+            if let Ok(serialized) = serde_json::to_string(&document)
+                && let Err(error) = store.set(key_name, &serialized).await
+            {
+                tracing::warn!(
+                    %error,
+                    "{}",
+                    Messages::get0("log.auth.jwks.migration_failed")
+                );
+            }
+        }
+        Ok(vec![material])
     }
 }
 
+/// Parses the public-only JWKS view from the stored internal key document. Versioned documents
+/// expose `keys[].public`; legacy single-JWK documents expose only the public fields and ignore
+/// the private components without parsing them.
+pub fn public_jwks_from_stored(stored: &str) -> Result<Vec<RsaPublicJwk>, BrainIdException> {
+    let document: Value = serde_json::from_str(stored).map_err(|_| jwk_parse_error())?;
+    let object = document.as_object().ok_or_else(jwk_parse_error)?;
+    if object.get("v").and_then(Value::as_u64) == Some(u64::from(INTERNAL_JWK_VERSION)) {
+        let entries = object
+            .get("keys")
+            .and_then(Value::as_array)
+            .ok_or_else(jwk_parse_error)?;
+        let mut public_keys = Vec::new();
+        for entry in entries {
+            let entry = entry.as_object().ok_or_else(jwk_parse_error)?;
+            if !entry.get("active").and_then(Value::as_bool).unwrap_or(true) {
+                continue;
+            }
+            let public = entry.get("public").ok_or_else(jwk_parse_error)?;
+            let public: RsaPublicJwk =
+                serde_json::from_value(public.clone()).map_err(|_| jwk_parse_error())?;
+            if !public.is_rsa() {
+                return Err(jwk_parse_error());
+            }
+            public_keys.push(public);
+        }
+        if public_keys.is_empty() {
+            return Err(jwk_parse_error());
+        }
+        return Ok(public_keys);
+    }
+    let text = |field: &str| -> Result<String, BrainIdException> {
+        object
+            .get(field)
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(jwk_parse_error)
+    };
+    let public = RsaPublicJwk {
+        kty: text("kty")?,
+        kid: text("kid")?,
+        n: text("n")?,
+        e: text("e")?,
+    };
+    if !public.is_rsa() {
+        return Err(jwk_parse_error());
+    }
+    Ok(vec![public])
+}
+
 pub fn public_jwk_json(jwk: &RsaJwk) -> Value {
+    let public = jwk.public();
     json!({
         "keys": [{
-            "kty": jwk.kty,
-            "e": jwk.e,
-            "kid": jwk.kid,
-            "n": jwk.n,
+            "kty": public.kty,
+            "e": public.e,
+            "kid": public.kid,
+            "n": public.n,
         }]
     })
 }
 
+pub fn public_jwk_set_json(keys: &[RsaPublicJwk]) -> Value {
+    json!({ "keys": keys })
+}
+
 pub fn private_key_from_jwk(jwk: &RsaJwk) -> Result<RsaPrivateKey, BrainIdException> {
     if jwk.kty != "RSA" {
-        return Err(BrainIdException::new(Messages::get0(
-            "error.auth.oidc.jwk_parse_failed",
-        )));
+        return Err(jwk_parse_error());
     }
     let error =
         || BrainIdException::new(Messages::get0("error.auth.oidc.logout_token_sign_failed"));
@@ -162,10 +582,16 @@ pub fn private_key_from_jwk(jwk: &RsaJwk) -> Result<RsaPrivateKey, BrainIdExcept
 }
 
 pub fn public_key_from_jwk(jwk: &RsaJwk) -> Result<RsaPublicKey, BrainIdException> {
-    let error = || BrainIdException::new(Messages::get0("error.auth.oidc.jwk_parse_failed"));
+    let error = jwk_parse_error;
     let n = decode_biguint(&jwk.n).ok_or_else(error)?;
     let e = decode_biguint(&jwk.e).ok_or_else(error)?;
     RsaPublicKey::new(n, e).map_err(|_| error())
+}
+
+fn public_key_from_public_jwk(public: &RsaPublicJwk) -> Result<RsaPublicKey, BrainIdException> {
+    let n = decode_biguint(&public.n).ok_or_else(jwk_parse_error)?;
+    let e = decode_biguint(&public.e).ok_or_else(jwk_parse_error)?;
+    RsaPublicKey::new(n, e).map_err(|_| jwk_parse_error())
 }
 
 fn decode_biguint(component: &str) -> Option<BigUint> {
@@ -180,18 +606,48 @@ pub fn sign_rs256_jwt(
     header: &Value,
     claims: &Value,
 ) -> Result<String, BrainIdException> {
-    let error =
-        || BrainIdException::new(Messages::get0("error.auth.oidc.logout_token_sign_failed"));
-    let header = URL_SAFE_NO_PAD.encode(serde_json::to_vec(header).map_err(|_| error())?);
-    let claims = URL_SAFE_NO_PAD.encode(serde_json::to_vec(claims).map_err(|_| error())?);
-    let signing_input = format!("{header}.{claims}");
-    let key = private_key_from_jwk(jwk).map_err(|_| error())?;
-    let signing_key = SigningKey::<Sha256>::new(key);
-    let signature = signing_key.sign(signing_input.as_bytes()).to_bytes();
-    Ok(format!(
-        "{signing_input}.{}",
-        URL_SAFE_NO_PAD.encode(signature)
-    ))
+    let material = SigningMaterial::from_jwk(jwk).map_err(|_| {
+        BrainIdException::new(Messages::get0("error.auth.oidc.logout_token_sign_failed"))
+    })?;
+    material.sign_jwt(header, claims)
+}
+
+pub fn sign_rs256_jwt_with_material(
+    material: &SigningMaterial,
+    header: &Value,
+    claims: &Value,
+) -> Result<String, BrainIdException> {
+    material.sign_jwt(header, claims)
+}
+
+fn logout_claims(
+    issuer: &str,
+    client: &RegisteredClient,
+    authorization: &OAuth2Authorization,
+    session_hash: &str,
+    now: DateTime<Utc>,
+    kid: &str,
+) -> Result<(Value, Value), BrainIdException> {
+    let token = BackChannelLogoutToken::from_authorization(
+        issuer,
+        client,
+        authorization,
+        session_hash,
+        now,
+        Some(kid.to_string()),
+    )
+    .map_err(|_| {
+        BrainIdException::new(Messages::get0("error.auth.oidc.logout_token_sign_failed"))
+    })?;
+    let header = json!({
+        "alg": "RS256",
+        "typ": "logout+jwt",
+        "kid": kid,
+    });
+    let claims = serde_json::to_value(&token.claims).map_err(|_| {
+        BrainIdException::new(Messages::get0("error.auth.oidc.logout_token_sign_failed"))
+    })?;
+    Ok((header, claims))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -203,26 +659,30 @@ pub fn create_logout_token(
     now: DateTime<Utc>,
     jwk: &RsaJwk,
 ) -> Result<String, BrainIdException> {
-    let token = BackChannelLogoutToken::from_authorization(
+    let material = SigningMaterial::from_jwk(jwk).map_err(|_| {
+        BrainIdException::new(Messages::get0("error.auth.oidc.logout_token_sign_failed"))
+    })?;
+    create_logout_token_with_material(issuer, client, authorization, session_hash, now, &material)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn create_logout_token_with_material(
+    issuer: &str,
+    client: &RegisteredClient,
+    authorization: &OAuth2Authorization,
+    session_hash: &str,
+    now: DateTime<Utc>,
+    material: &SigningMaterial,
+) -> Result<String, BrainIdException> {
+    let (header, claims) = logout_claims(
         issuer,
         client,
         authorization,
         session_hash,
         now,
-        Some(jwk.kid.clone()),
-    )
-    .map_err(|_| {
-        BrainIdException::new(Messages::get0("error.auth.oidc.logout_token_sign_failed"))
-    })?;
-    let header = json!({
-        "alg": "RS256",
-        "typ": "logout+jwt",
-        "kid": jwk.kid,
-    });
-    let claims = serde_json::to_value(&token.claims).map_err(|_| {
-        BrainIdException::new(Messages::get0("error.auth.oidc.logout_token_sign_failed"))
-    })?;
-    sign_rs256_jwt(jwk, &header, &claims)
+        material.kid(),
+    )?;
+    material.sign_jwt(&header, &claims)
 }
 
 #[async_trait]
@@ -567,8 +1027,15 @@ impl BackChannelLogoutSender {
         session_hash: &str,
         now: DateTime<Utc>,
     ) -> Result<String, BrainIdException> {
-        let jwk = self.jwk_source.signing_key().await?;
-        create_logout_token(&self.issuer, client, authorization, session_hash, now, &jwk)
+        let material = self.jwk_source.signing_material().await?;
+        create_logout_token_with_material(
+            &self.issuer,
+            client,
+            authorization,
+            session_hash,
+            now,
+            &material,
+        )
     }
 
     pub async fn dispatch(
@@ -718,8 +1185,6 @@ mod tests {
     use brainid_protocol_oidc::services::InMemoryAuthorizationService;
     use brainid_protocol_oidc::token::OidcIdToken;
     use brainid_support::exception::BrainIdException;
-    use rsa::pkcs1v15::{Signature as RsaSignature, VerifyingKey};
-    use rsa::signature::Verifier;
     use serde_json::Value;
 
     use super::*;
@@ -744,6 +1209,15 @@ mod tests {
                 .unwrap()
                 .insert(key.to_string(), value.to_string());
             Ok(())
+        }
+        async fn set_if_absent(&self, key: &str, value: &str) -> Result<bool, BrainIdException> {
+            let mut values = self.values.lock().unwrap();
+            if values.contains_key(key) {
+                return Ok(false);
+            }
+            *self.sets.lock().unwrap() += 1;
+            values.insert(key.to_string(), value.to_string());
+            Ok(true)
         }
     }
 
@@ -832,9 +1306,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn generates_and_caches_an_internal_rsa_jwk_on_first_use() {
+    async fn generates_and_caches_an_encrypted_internal_rsa_jwk_on_first_use() {
+        let master_key = crypto::generate_aes_key();
         let store = Arc::new(FakeStringStore::default());
-        let source = InternalJwkSource::new(store.clone(), "brainid");
+        let source =
+            InternalJwkSource::new(store.clone(), "brainid").with_master_key(master_key.clone());
         let key = source.signing_key().await.unwrap();
         assert!(!key.kid.is_empty());
         let stored = store
@@ -844,8 +1320,15 @@ mod tests {
             .get("brainid:brainid:oidc:internal:jwk")
             .cloned()
             .unwrap();
-        assert!(stored.contains("\"kty\":\"RSA\""));
-        assert!(stored.contains("\"d\""));
+        let document: Value = serde_json::from_str(&stored).unwrap();
+        assert_eq!(document["v"], 2);
+        assert_eq!(document["keys"][0]["public"]["kid"], key.kid);
+        assert!(!stored.contains("\"d\":"));
+        let encrypted_private = document["keys"][0]["private"].as_str().unwrap();
+        assert!(encrypted_private.starts_with("v1:"));
+        let plaintext = crypto::aes_gcm_decrypt(encrypted_private, &master_key).unwrap();
+        let decrypted: RsaJwk = serde_json::from_str(&plaintext).unwrap();
+        assert_eq!(decrypted.kid, key.kid);
         let again = source.signing_key().await.unwrap();
         assert_eq!(again.kid, key.kid);
         assert_eq!(*store.gets.lock().unwrap(), 1);
@@ -853,7 +1336,32 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn loads_a_persisted_internal_jwk_without_writing() {
+    async fn migrates_a_legacy_plaintext_internal_jwk_on_read() {
+        let master_key = crypto::generate_aes_key();
+        let store = Arc::new(FakeStringStore::default());
+        let persisted = jwk_with_kid("persisted-key");
+        store.values.lock().unwrap().insert(
+            JWK_KEY.to_string(),
+            serde_json::to_string(&persisted).unwrap(),
+        );
+        let source = InternalJwkSource::new(store.clone(), "").with_master_key(master_key.clone());
+        assert_eq!(source.signing_key().await.unwrap().kid, "persisted-key");
+        assert_eq!(*store.sets.lock().unwrap(), 1);
+        let stored = store.values.lock().unwrap().get(JWK_KEY).cloned().unwrap();
+        assert!(!stored.contains("\"d\":"));
+        let document: Value = serde_json::from_str(&stored).unwrap();
+        assert_eq!(document["v"], 2);
+        let plaintext = crypto::aes_gcm_decrypt(
+            document["keys"][0]["private"].as_str().unwrap(),
+            &master_key,
+        )
+        .unwrap();
+        assert!(plaintext.contains("\"d\":"));
+        assert!(public_jwks_from_stored(&stored).unwrap()[0].kid == "persisted-key");
+    }
+
+    #[tokio::test]
+    async fn loads_a_legacy_internal_jwk_without_a_key_source_without_rewriting() {
         let store = Arc::new(FakeStringStore::default());
         let persisted = jwk_with_kid("persisted-key");
         store.values.lock().unwrap().insert(
@@ -863,6 +1371,42 @@ mod tests {
         let source = InternalJwkSource::new(store.clone(), "");
         assert_eq!(source.signing_key().await.unwrap().kid, "persisted-key");
         assert_eq!(*store.sets.lock().unwrap(), 0);
+        assert_eq!(source.public_jwks().await.unwrap()[0].kid, "persisted-key");
+    }
+
+    #[tokio::test]
+    async fn rotates_internal_keys_and_publishes_all_active_public_keys() {
+        let master_key = crypto::generate_aes_key();
+        let store = Arc::new(FakeStringStore::default());
+        let source = InternalJwkSource::new(store.clone(), "").with_master_key(master_key.clone());
+        let first = source.signing_key().await.unwrap();
+        let second = source.rotate_key().await.unwrap();
+        assert_ne!(first.kid, second.kid);
+        let keys = source.public_jwks().await.unwrap();
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0].kid, second.kid);
+        assert_eq!(keys[1].kid, first.kid);
+        assert_eq!(source.signing_key().await.unwrap().kid, second.kid);
+        // A fresh instance reads both active keys from the encrypted document.
+        let reloaded = InternalJwkSource::new(store, "").with_master_key(master_key);
+        let keys = reloaded.public_jwks().await.unwrap();
+        assert_eq!(keys.len(), 2);
+        assert_eq!(reloaded.signing_key().await.unwrap().kid, second.kid);
+        let stored = serde_json::to_string(&keys).unwrap();
+        assert!(!stored.contains("\"d\":"));
+    }
+
+    #[tokio::test]
+    async fn internal_key_parsing_fails_closed_when_the_master_key_is_wrong() {
+        let master_key = crypto::generate_aes_key();
+        let store = Arc::new(FakeStringStore::default());
+        let source = InternalJwkSource::new(store.clone(), "").with_master_key(master_key.clone());
+        source.signing_key().await.unwrap();
+        let stored = store.values.lock().unwrap().get(JWK_KEY).cloned().unwrap();
+        // Public JWKS parsing never needs the master key or private key.
+        assert_eq!(public_jwks_from_stored(&stored).unwrap().len(), 1);
+        let wrong = InternalJwkSource::new(store, "").with_master_key(crypto::generate_aes_key());
+        assert!(wrong.signing_key().await.is_err());
     }
 
     fn jwk_with_kid(kid: &str) -> RsaJwk {
@@ -1132,7 +1676,9 @@ mod tests {
             .lock()
             .unwrap()
             .insert(JWK_KEY.to_string(), serde_json::to_string(&jwk).unwrap());
-        let jwk_source = Arc::new(InternalJwkSource::new(private_store, ""));
+        let jwk_source = Arc::new(
+            InternalJwkSource::new(private_store, "").with_master_key(crypto::generate_aes_key()),
+        );
         let mut client = client();
         if with_uri {
             client.client_settings.back_channel_logout_uri =
@@ -1207,11 +1753,12 @@ mod tests {
                 .contains_key("http://schemas.openid.net/event/backchannel-logout")
         );
         let public = public_key_from_jwk(&fixture.jwk).unwrap();
-        let signature =
-            RsaSignature::try_from(URL_SAFE_NO_PAD.decode(parts[2]).unwrap().as_slice()).unwrap();
-        VerifyingKey::<Sha256>::new(public)
-            .verify(format!("{}.{}", parts[0], parts[1]).as_bytes(), &signature)
-            .unwrap();
+        let signature = URL_SAFE_NO_PAD.decode(parts[2]).unwrap();
+        assert!(brainid_support::security::jwt::verify_rs256_signature(
+            &public,
+            format!("{}.{}", parts[0], parts[1]).as_bytes(),
+            &signature,
+        ));
     }
 
     #[tokio::test]

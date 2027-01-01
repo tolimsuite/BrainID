@@ -11,7 +11,7 @@ const SECURITY_MODE_REQUIRED: &str = "validation.communal.mail_provider.security
 const USERNAME_REQUIRED: &str = "validation.communal.mail_provider.username.required";
 const PASSWORD_REQUIRED: &str = "validation.communal.mail_provider.password.required";
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MailProviderConfig {
     pub provider: Option<MailProvider>,
@@ -21,6 +21,21 @@ pub struct MailProviderConfig {
     pub username: Option<String>,
     pub secret: Option<String>,
     pub language: Option<Language>,
+}
+
+impl std::fmt::Debug for MailProviderConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MailProviderConfig")
+            .field("provider", &self.provider)
+            .field("smtp_url", &self.smtp_url)
+            .field("port", &self.port)
+            .field("safety_type", &self.safety_type)
+            .field("username", &self.username)
+            .field("secret", &self.secret.as_ref().map(|_| "[redacted]"))
+            .field("language", &self.language)
+            .finish()
+    }
 }
 
 impl MailProviderConfig {
@@ -150,5 +165,24 @@ mod tests {
         let config = MailProviderConfig::default();
         assert_eq!(config.language_or_default(), Language::Zh);
         assert_eq!(valid_config().language_or_default(), Language::En);
+    }
+}
+
+#[cfg(test)]
+mod redaction_tests {
+    use super::*;
+
+    #[test]
+    fn mail_provider_config_debug_output_redacts_secret() {
+        let config = MailProviderConfig {
+            provider: Some(MailProvider::Customize),
+            smtp_url: Some("smtp.example.com".to_string()),
+            secret: Some("smtp-password".to_string()),
+            ..MailProviderConfig::default()
+        };
+        let debug = format!("{config:?}");
+        assert!(debug.contains("smtp.example.com"));
+        assert!(!debug.contains("smtp-password"));
+        assert!(debug.contains("[redacted]"));
     }
 }

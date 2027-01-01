@@ -157,11 +157,8 @@ impl DatabaseSmsStore {
         .fetch_optional(&self.pool)
         .await
         .map_err(CoreError::dependency)?;
-        let Some(aes_secret) = aes_secret else {
-            return Err(CoreError::Message(
-                "security.aes_secret is not configured".to_string(),
-            ));
-        };
+        let aes_secret = brainid_support::crypto::resolve_aes_key(aes_secret.as_deref())
+            .map_err(|error| CoreError::Message(error.to_string()))?;
         brainid_support::util::aes::decrypt(&cipher, &aes_secret).map_err(CoreError::dependency)
     }
 }

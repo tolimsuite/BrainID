@@ -6,6 +6,8 @@ use brainid_support::util::cert::{encode_pem_private_key, encode_pem_public_key}
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use crate::ports::PasswordEncoder;
+
 const NANOS_PER_SECOND: i64 = 1_000_000_000;
 const AUTHORIZATION_CODE_TTL_SECONDS: i64 = 300;
 const DEVICE_CODE_TTL_SECONDS: i64 = 300;
@@ -99,6 +101,58 @@ impl FirstPartyConfig {
     }
 }
 
+async fn ensure_effective_master_key(pool: &PgPool) -> Result<String, String> {
+    if let Some(key) = crate::infra::effective_aes_key(pool)
+        .await
+        .map_err(|error| error.description().to_string())?
+    {
+        return Ok(key);
+    }
+    // Legacy deployments without an external master key store one in `brainid_setting`. Auth can
+    // start before the Admin Console initializer, so create the row here when it is missing.
+    let candidate = brainid_support::crypto::generate_aes_key();
+    sqlx::query(
+        "INSERT INTO brainid_setting (id_, name_, value_, desc_, create_by, create_time, update_by, update_time, remark_, is_deleted) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $5, CURRENT_TIMESTAMP, $6, FALSE) ON CONFLICT DO NOTHING",
+    )
+    .bind(Uuid::new_v4().to_string())
+    .bind("security.aes_secret")
+    .bind(&candidate)
+    .bind("Project aes secret")
+    .bind(SYSTEM_DEFAULT_USER_NAME)
+    .bind("This aes secret is automatically created during system initialization.")
+    .execute(pool)
+    .await
+    .map_err(|error| format!("initialize security.aes_secret: {error}"))?;
+    crate::infra::effective_aes_key(pool)
+        .await
+        .map_err(|error| error.description().to_string())?
+        .ok_or_else(|| "security.aes_secret is not configured".to_string())
+}
+
+async fn protect_client_secret(pool: &PgPool, plain: &str) -> Result<String, String> {
+    if plain.trim().is_empty() || brainid_support::crypto::is_client_secret_envelope(plain) {
+        return Ok(plain.to_string());
+    }
+    let hash = crate::password::Argon2PasswordEncoder
+        .encode(plain)
+        .map_err(|error| error.description().to_string())?;
+    let key = ensure_effective_master_key(pool).await?;
+    let encrypted = brainid_support::crypto::encrypt_at_rest(plain, Some(&key))
+        .map_err(|error| format!("client secret encryption failed: {error}"))?;
+    Ok(brainid_support::crypto::encode_client_secret_envelope(
+        &hash, &encrypted,
+    ))
+}
+
+async fn encrypt_cert_private_key(pool: &PgPool, pem: &str) -> Result<String, String> {
+    if brainid_support::crypto::is_versioned_aes_gcm(pem) {
+        return Ok(pem.to_string());
+    }
+    let key = ensure_effective_master_key(pool).await?;
+    brainid_support::crypto::encrypt_at_rest(pem, Some(&key))
+        .map_err(|error| format!("certificate private key encryption failed: {error}"))
+}
+
 fn generate_key_pems(app: &FirstPartyApp) -> Result<(String, String), String> {
     let (private_key, public_key) = generate_rsa_key_pair(2048)
         .map_err(|error| format!("{} key generation failed: {error}", app.code))?;
@@ -144,13 +198,14 @@ async fn restore_app_row(
     app_id: &str,
     config: &FirstPartyConfig,
 ) -> Result<(), String> {
+    let client_secret = protect_client_secret(pool, &app.secret).await?;
     sqlx::query(
         "UPDATE brainid_app SET name_ = $2, code_ = $3, client_id = $3, client_secret = $4, protocol_ = 'OIDC', type_ = 'standard', template_ = 'oidc', icon_ = CASE WHEN icon_ IS NULL OR btrim(icon_) = '' THEN $5 ELSE icon_ END, is_configured = TRUE, is_enabled = TRUE, authorization_type = 'all_access', require_auth_consent = FALSE, logout_notification_url = $6, update_by = $7, update_time = CURRENT_TIMESTAMP, is_deleted = FALSE WHERE id_ = $1",
     )
     .bind(app_id)
     .bind(app.name)
     .bind(app.code)
-    .bind(&app.secret)
+    .bind(&client_secret)
     .bind(DEFAULT_SYSTEM_ICON_URL)
     .bind(&config.logout_notification_url)
     .bind(SYSTEM_DEFAULT_USER_NAME)
@@ -166,7 +221,9 @@ async fn insert_app_row(
     app_id: &str,
     config: &FirstPartyConfig,
 ) -> Result<String, String> {
+    let client_secret = protect_client_secret(pool, &app.secret).await?;
     let (private_pem, public_pem) = generate_key_pems(app)?;
+    let private_pem = encrypt_cert_private_key(pool, &private_pem).await?;
     let mut transaction = pool
         .begin()
         .await
@@ -178,7 +235,7 @@ async fn insert_app_row(
     .bind(app.name)
     .bind(app.code)
     .bind(app.code)
-    .bind(&app.secret)
+    .bind(&client_secret)
     .bind(DEFAULT_SYSTEM_ICON_URL)
     .bind(&config.logout_notification_url)
     .bind(SYSTEM_DEFAULT_USER_NAME)
@@ -292,16 +349,31 @@ async fn restore_certificate(
         |value: &Option<String>| value.as_deref().is_some_and(|text| !text.trim().is_empty());
     if let Some((cert_id, private_key, public_key)) = existing {
         if has_keys(&private_key) && has_keys(&public_key) {
-            sqlx::query(
-                "UPDATE brainid_app_cert SET is_deleted = FALSE, update_by = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1",
-            )
-            .bind(&cert_id)
-            .bind(SYSTEM_DEFAULT_USER_NAME)
-            .execute(pool)
-            .await
-            .map_err(|error| format!("{} cert restore failed: {error}", app.code))?;
+            let stored_private = private_key.unwrap_or_default();
+            if brainid_support::crypto::private_key_needs_upgrade(&stored_private) {
+                let encrypted = encrypt_cert_private_key(pool, &stored_private).await?;
+                sqlx::query(
+                    "UPDATE brainid_app_cert SET private_key = $2, is_deleted = FALSE, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE id_ = $1",
+                )
+                .bind(&cert_id)
+                .bind(&encrypted)
+                .bind(SYSTEM_DEFAULT_USER_NAME)
+                .execute(pool)
+                .await
+                .map_err(|error| format!("{} cert migration failed: {error}", app.code))?;
+            } else {
+                sqlx::query(
+                    "UPDATE brainid_app_cert SET is_deleted = FALSE, update_by = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1",
+                )
+                .bind(&cert_id)
+                .bind(SYSTEM_DEFAULT_USER_NAME)
+                .execute(pool)
+                .await
+                .map_err(|error| format!("{} cert restore failed: {error}", app.code))?;
+            }
         } else {
             let (private_pem, public_pem) = generate_key_pems(app)?;
+            let private_pem = encrypt_cert_private_key(pool, &private_pem).await?;
             sqlx::query(
                 "UPDATE brainid_app_cert SET private_key = $2, public_key = $3, is_deleted = FALSE, update_by = $4, update_time = CURRENT_TIMESTAMP WHERE id_ = $1",
             )
@@ -316,6 +388,7 @@ async fn restore_certificate(
         return Ok(());
     }
     let (private_pem, public_pem) = generate_key_pems(app)?;
+    let private_pem = encrypt_cert_private_key(pool, &private_pem).await?;
     sqlx::query(
         "INSERT INTO brainid_app_cert (id_, app_id, private_key, public_key, using_type, create_by, create_time, update_by, update_time, is_deleted) VALUES ($1, $2, $3, $4, 'oidc_jwk', $5, CURRENT_TIMESTAMP, $5, CURRENT_TIMESTAMP, FALSE)",
     )

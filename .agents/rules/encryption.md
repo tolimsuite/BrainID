@@ -31,6 +31,28 @@ authentication, digital signatures, random-number generation, key generation, or
 - Do not compare secrets, tags, or digests with ordinary equality; use a constant-time
   comparison from the approved facade or the SDK's isolated crypto module.
 
+## Vendor Protocol Exceptions
+
+These legacy vendor protocols mandate algorithms that would otherwise be prohibited. Each is
+confined to the named module, routed through the approved facade where possible, and must not
+spread to other code or be replaced without a vendor protocol revision:
+
+- Tencent COS `q-sign-algorithm=sha1` uses HMAC-SHA1 over `SHA-1(httpString)` as required by the
+  COS signature specification (`crates/brainid-communal/src/storage/providers/tencent_cos.rs`).
+- Qiniu Kodo upload tokens use HMAC-SHA1 over the URL-safe base64 policy as required by the Qiniu
+  upload token specification (`crates/brainid-communal/src/storage/providers/qiniu_kodo.rs`).
+- DingTalk callbacks require AES-256-CBC with the IV taken from the first 16 bytes of the decoded
+  AES key, a 32-byte PKCS#7-style padding block and a SHA-1 message signature; padding validation
+  is strict (`crates/brainid-identity-source/brainid-identity-source-dingtalk/src/crypto.rs`).
+- Feishu/Lark encrypted events use AES-256-CBC with `SHA-256(secret)` as the key and strict PKCS#7
+  padding validation through the facade (`brainid_support::crypto::aes_cbc_decrypt_payload`).
+- The Form protocol MD5 credential encoding is deprecated: new or updated configurations must not
+  select MD5 (validation rejects it) and legacy usage emits a warning; it remains readable only for
+  existing applications.
+
+Legacy unprefixed AES-256-GCM ciphertext and legacy plaintext signing material remain readable
+only for migration; all new writes use the versioned `v1:` envelope and encrypted signing keys.
+
 ## TLS and Certificates
 
 - Configure TLS trust through the approved client library or protocol SDK; do not manage key

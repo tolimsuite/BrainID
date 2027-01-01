@@ -50,7 +50,7 @@ pub const FEISHU_AUTHORIZE_URL: &str = "https://passport.feishu.cn/suite/passpor
 pub const FEISHU_TOKEN_URL: &str = "https://passport.feishu.cn/suite/passport/oauth/token";
 pub const FEISHU_USERINFO_URL: &str = "https://passport.feishu.cn/suite/passport/oauth/userinfo";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum IdpProviderConfig {
     DingTalk {
         app_key: String,
@@ -61,6 +61,26 @@ pub enum IdpProviderConfig {
         app_id: String,
         app_secret: String,
     },
+}
+
+impl std::fmt::Debug for IdpProviderConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::DingTalk {
+                app_key, corp_id, ..
+            } => formatter
+                .debug_struct("IdpProviderConfig::DingTalk")
+                .field("app_key", app_key)
+                .field("app_secret", &"[redacted]")
+                .field("corp_id", corp_id)
+                .finish(),
+            Self::FeiShu { app_id, .. } => formatter
+                .debug_struct("IdpProviderConfig::FeiShu")
+                .field("app_id", app_id)
+                .field("app_secret", &"[redacted]")
+                .finish(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

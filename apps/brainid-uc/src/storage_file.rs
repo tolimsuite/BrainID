@@ -43,8 +43,20 @@ async fn resolve_storage(state: &AppState) -> Result<Arc<dyn Storage>, ApiError>
     .bind(AES_SECRET)
     .fetch_optional(&state.pool)
     .await?;
+    let storage_value = value.flatten();
+    let aes_secret = if storage_value
+        .as_deref()
+        .is_some_and(|value| !value.trim().is_empty())
+    {
+        Some(
+            brainid_support::crypto::resolve_aes_key(aes_secret.as_deref())
+                .map_err(|error| ApiError::from(BrainIdException::new(error.to_string())))?,
+        )
+    } else {
+        None
+    };
     Ok(storage_from_setting_value(
-        value.flatten().as_deref(),
+        storage_value.as_deref(),
         aes_secret.as_deref(),
     ))
 }

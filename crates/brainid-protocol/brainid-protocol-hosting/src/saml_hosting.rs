@@ -164,6 +164,68 @@ fn parse_saml_name_id_value_type(raw: &str) -> Option<SamlNameIdValueType> {
     })
 }
 
+/// Decrypts a certificate private key stored with the versioned envelope (or legacy plaintext)
+/// and lazily migrates legacy plaintext values to encrypted storage. Shared with JWT hosting.
+pub(crate) async fn decrypt_cert_private_key(
+    pool: &PgPool,
+    cert_id: &str,
+    stored: &str,
+) -> Result<String, ApiError> {
+    if stored.trim().is_empty() {
+        return Ok(String::new());
+    }
+    let db_key: Option<String> = sqlx::query_scalar(
+        "SELECT value_ FROM brainid_setting WHERE name_ = 'security.aes_secret' AND (is_deleted IS NULL OR is_deleted = FALSE) ORDER BY update_time DESC NULLS LAST LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| {
+        ApiError::from(brainid_support::exception::BrainIdException::new(
+            error.to_string(),
+        ))
+    })?;
+    let db_key = db_key.filter(|value| !value.trim().is_empty());
+    let master_key = match brainid_support::crypto::external_master_key() {
+        Ok(Some(key)) => Some(key),
+        Ok(None) => db_key,
+        Err(_) => {
+            return Err(ApiError::from(
+                brainid_support::exception::BrainIdException::new(Messages::get0(
+                    "error.support.crypto.master_key_invalid",
+                )),
+            ));
+        }
+    };
+    let plaintext =
+        brainid_support::crypto::decrypt_private_key_at_rest(stored, master_key.as_deref())
+            .map_err(|_| {
+                ApiError::from(brainid_support::exception::BrainIdException::new(
+                    Messages::get0("error.support.crypto.decryption_failed"),
+                ))
+            })?;
+    if brainid_support::crypto::private_key_needs_upgrade(stored)
+        && let Some(master_key) = master_key.as_deref()
+        && let Ok(encrypted) = brainid_support::crypto::encrypt_at_rest(stored, Some(master_key))
+    {
+        let updated = sqlx::query(
+            "UPDATE brainid_app_cert SET private_key = $2, update_time = CURRENT_TIMESTAMP WHERE id_ = $1 AND private_key = $3",
+        )
+        .bind(cert_id)
+        .bind(&encrypted)
+        .bind(stored)
+        .execute(pool)
+        .await;
+        if let Err(error) = updated {
+            tracing::warn!(
+                %error,
+                "{}",
+                Messages::get0("log.protocol.saml.cert_migration_failed")
+            );
+        }
+    }
+    Ok(plaintext)
+}
+
 pub async fn load_saml_config(
     pool: &PgPool,
     app_code: &str,
@@ -183,7 +245,7 @@ pub async fn load_saml_config(
     }
     let app_id: String = row.try_get("id_")?;
     let cert = sqlx::query(
-        "SELECT private_key, cert_ FROM brainid_app_cert WHERE app_id = $1 AND using_type = 'saml_signing' AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
+        "SELECT id_, private_key, cert_ FROM brainid_app_cert WHERE app_id = $1 AND using_type = 'saml_signing' AND (is_deleted IS NULL OR is_deleted = FALSE) LIMIT 1",
     )
     .bind(&app_id)
     .fetch_optional(pool)
@@ -191,6 +253,14 @@ pub async fn load_saml_config(
     let Some(cert) = cert else {
         return Err(ApiError::from(app_cert_not_exist_exception()));
     };
+    let cert_id: Option<String> = cert.try_get("id_")?;
+    let stored_private_key: Option<String> = cert.try_get("private_key")?;
+    let signing_private_key = decrypt_cert_private_key(
+        pool,
+        cert_id.as_deref().unwrap_or_default(),
+        stored_private_key.as_deref().unwrap_or_default(),
+    )
+    .await?;
     let name_id_format: Option<String> = row.try_get("name_id_format")?;
     let name_id_value_type: Option<String> = row.try_get("name_id_value_type")?;
     let assertion_ttl: Option<i64> = row.try_get("assertion_time_to_live")?;
@@ -226,7 +296,7 @@ pub async fn load_saml_config(
         require_signed_requests: row.try_get("require_signed_requests")?,
         encrypt_assertion: row.try_get("encrypt_assertion")?,
         sp_encryption_certificate: row.try_get("sp_encryption_certificate")?,
-        signing_private_key: cert.try_get("private_key")?,
+        signing_private_key: Some(signing_private_key),
         signing_certificate: cert.try_get("cert_")?,
         configured: row.try_get("is_configured")?,
     };
@@ -773,7 +843,7 @@ async fn saml_slo_inner(
             return Ok(saml_error_response(&error, &request));
         }
     };
-    let credentials = match SamlSigningCredentials::create(&config) {
+    let credentials = match SamlSigningCredentials::create_cached(&config) {
         Ok(credentials) => credentials,
         Err(error) => {
             log_saml_error("log.protocol.saml.logout_request_failed", &error);
@@ -785,7 +855,7 @@ async fn saml_slo_inner(
         "SAMLResponse",
         &response_xml,
         logout_request.relay_state.as_deref(),
-        &credentials,
+        credentials.as_ref(),
     ) {
         Ok(redirect_url) => redirect_url,
         Err(error) => {
@@ -883,7 +953,7 @@ async fn saml_slo_init_inner(
                 return Ok(saml_error_response(&error, &request));
             }
         };
-    let credentials = match SamlSigningCredentials::create(&config) {
+    let credentials = match SamlSigningCredentials::create_cached(&config) {
         Ok(credentials) => credentials,
         Err(error) => {
             log_saml_error("log.protocol.saml.logout_request_failed", &error);
@@ -895,7 +965,7 @@ async fn saml_slo_init_inner(
         "SAMLRequest",
         &request_xml,
         None,
-        &credentials,
+        credentials.as_ref(),
     ) {
         Ok(redirect_url) => redirect_url,
         Err(error) => {

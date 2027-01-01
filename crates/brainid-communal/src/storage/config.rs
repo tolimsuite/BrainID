@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::storage::enums::StorageProvider;
 use crate::storage::exception::StorageProviderException;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StorageConfigDetail {
     pub domain: Option<String>,
@@ -21,6 +21,35 @@ pub struct StorageConfigDetail {
     pub region: Option<String>,
     pub access_key: Option<String>,
     pub secret_access_key: Option<String>,
+}
+
+impl std::fmt::Debug for StorageConfigDetail {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StorageConfigDetail")
+            .field("domain", &self.domain)
+            .field("location", &self.location)
+            .field("access_key_id", &self.access_key_id)
+            .field(
+                "access_key_secret",
+                &self.access_key_secret.as_ref().map(|_| "[redacted]"),
+            )
+            .field("endpoint", &self.endpoint)
+            .field("bucket", &self.bucket)
+            .field("app_id", &self.app_id)
+            .field("secret_id", &self.secret_id)
+            .field(
+                "secret_key",
+                &self.secret_key.as_ref().map(|_| "[redacted]"),
+            )
+            .field("region", &self.region)
+            .field("access_key", &self.access_key)
+            .field(
+                "secret_access_key",
+                &self.secret_access_key.as_ref().map(|_| "[redacted]"),
+            )
+            .finish()
+    }
 }
 
 impl Default for StorageConfigDetail {
@@ -60,11 +89,21 @@ fn decrypt_secret(value: Option<String>, aes_secret: &str) -> Result<Option<Stri
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StorageConfig {
     pub provider: Option<StorageProvider>,
     pub config: Option<StorageConfigDetail>,
+}
+
+impl std::fmt::Debug for StorageConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StorageConfig")
+            .field("provider", &self.provider)
+            .field("config", &self.config)
+            .finish()
+    }
 }
 
 impl StorageConfig {
@@ -493,5 +532,25 @@ mod tests {
         ] {
             assert!(!is_valid_storage_url(url), "{url}");
         }
+    }
+
+    #[test]
+    fn storage_config_debug_output_redacts_secret_fields() {
+        let config = StorageConfig {
+            provider: None,
+            config: Some(StorageConfigDetail {
+                access_key_id: Some("key-id".to_string()),
+                access_key_secret: Some("access-secret".to_string()),
+                secret_key: Some("secret-key".to_string()),
+                secret_access_key: Some("secret-access-key".to_string()),
+                ..StorageConfigDetail::default()
+            }),
+        };
+        let debug = format!("{config:?}");
+        assert!(debug.contains("key-id"));
+        assert!(!debug.contains("access-secret"));
+        assert!(!debug.contains("secret-key"));
+        assert!(!debug.contains("secret-access-key"));
+        assert!(debug.contains("[redacted]"));
     }
 }

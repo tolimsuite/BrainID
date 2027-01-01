@@ -703,6 +703,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+ "zeroize",
 ]
 
 [[package]]
@@ -783,6 +784,7 @@ dependencies = [
  "url",
  "urlencoding",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]
@@ -1103,6 +1105,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -1253,6 +1256,7 @@ dependencies = [
  "uuid",
  "whoami",
  "x509-parser",
+ "zeroize",
 ]
 
 [[package]]

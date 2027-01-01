@@ -154,7 +154,12 @@ fn encrypt_field(
     };
     match encryption_type {
         FormEncryptType::Base64 => Ok(Some(crypto::base64(value.as_bytes()))),
-        FormEncryptType::Md5 => Ok(Some(crypto::md5_hex(value.as_bytes()))),
+        FormEncryptType::Md5 => {
+            // Deprecated legacy mode: existing applications keep working, but configuration
+            // validation rejects MD5 for new or updated applications.
+            tracing::warn!("{}", Messages::get0("log.protocol.form.md5_deprecated"));
+            Ok(Some(crypto::md5_hex(value.as_bytes())))
+        }
         FormEncryptType::Aes => {
             if value.trim().is_empty() {
                 return Ok(None);

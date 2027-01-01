@@ -43,3 +43,4 @@ phonenumber = { workspace = true }
 whoami = { workspace = true }
 local-ip-address = { workspace = true }
 fluent-bundle = { workspace = true }
+zeroize = { workspace = true }

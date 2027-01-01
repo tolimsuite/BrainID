@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -14,12 +15,12 @@ use brainid_protocol_oidc::token_generation::{
 use chrono::{Duration, Utc};
 use serde_json::{Number, Value, json};
 
-use crate::oidc::sign_rs256_jwt;
+use crate::oidc::SigningMaterial;
 
 pub const ID_TOKEN_TIME_TO_LIVE_MINUTES: i64 = 30;
 
 pub struct JwtTokenGenerator {
-    jwk: RsaJwk,
+    material: Arc<SigningMaterial>,
     issuer: String,
     customizer: TokenCustomizer,
     id_token_time_to_live: Option<Duration>,
@@ -27,8 +28,14 @@ pub struct JwtTokenGenerator {
 
 impl JwtTokenGenerator {
     pub fn new(jwk: RsaJwk, issuer: impl Into<String>) -> Self {
+        let material =
+            SigningMaterial::from_jwk(&jwk).expect("valid RSA signing JWK for token generation");
+        Self::new_with_material(Arc::new(material), issuer)
+    }
+
+    pub fn new_with_material(material: Arc<SigningMaterial>, issuer: impl Into<String>) -> Self {
         Self {
-            jwk,
+            material,
             issuer: issuer.into(),
             customizer: TokenCustomizer::new(),
             id_token_time_to_live: None,
@@ -44,10 +51,11 @@ impl JwtTokenGenerator {
     fn sign(&self, claims: &BTreeMap<String, Value>) -> Result<String, OidcError> {
         let header = json!({
             "alg": "RS256",
-            "kid": self.jwk.kid,
+            "kid": self.material.kid(),
         });
         let claims = Value::Object(claims.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
-        sign_rs256_jwt(&self.jwk, &header, &claims)
+        self.material
+            .sign_jwt(&header, &claims)
             .map_err(|error| OidcError::internal(error.description().to_string()))
     }
 

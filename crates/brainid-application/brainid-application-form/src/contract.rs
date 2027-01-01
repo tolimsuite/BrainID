@@ -62,10 +62,23 @@ impl AppFormSaveConfigParam {
             )),
             Some(FormSubmitType::Post) => {}
         }
-        if self.password_encrypt_type.is_none() {
-            violations.push(ValidationViolation::new(
+        match self.password_encrypt_type {
+            None => violations.push(ValidationViolation::new(
                 "passwordEncryptType",
                 "validation.application.form.password_encrypt_type.required",
+            )),
+            // MD5 is kept readable for legacy applications but must not be selected by new or
+            // updated configurations.
+            Some(FormEncryptType::Md5) => violations.push(ValidationViolation::new(
+                "passwordEncryptType",
+                "validation.application.form.password_encrypt_type.md5_deprecated",
+            )),
+            Some(_) => {}
+        }
+        if self.username_encrypt_type == Some(FormEncryptType::Md5) {
+            violations.push(ValidationViolation::new(
+                "usernameEncryptType",
+                "validation.application.form.username_encrypt_type.md5_deprecated",
             ));
         }
         if violations.is_empty() {
@@ -180,6 +193,24 @@ mod tests {
     }
 
     #[test]
+    fn rejects_md5_credential_encodings_for_new_and_updated_configurations() {
+        let mut param = valid_param();
+        param.password_encrypt_type = Some(FormEncryptType::Md5);
+        param.username_encrypt_type = Some(FormEncryptType::Md5);
+        let violations = param.validate().expect_err("MD5 is deprecated");
+        let fields: Vec<_> = violations.iter().map(ValidationViolation::field).collect();
+        assert_eq!(fields, vec!["passwordEncryptType", "usernameEncryptType"]);
+        assert_eq!(
+            violations[0].message_key(),
+            "validation.application.form.password_encrypt_type.md5_deprecated"
+        );
+        assert_eq!(
+            violations[1].message_key(),
+            "validation.application.form.username_encrypt_type.md5_deprecated"
+        );
+    }
+
+    #[test]
     fn rejects_blank_login_fields() {
         let mut param = valid_param();
         param.login_url = Some("   ".to_string());
@@ -207,6 +238,10 @@ mod tests {
         assert_eq!(param.submit_type, Some(FormSubmitType::Post));
         assert_eq!(param.password_encrypt_type, Some(FormEncryptType::Md5));
         assert_eq!(param.other_field.len(), 1);
-        assert!(param.validate().is_ok());
+        let violations = param.validate().expect_err("legacy MD5 cannot be saved");
+        assert_eq!(
+            violations[0].message_key(),
+            "validation.application.form.password_encrypt_type.md5_deprecated"
+        );
     }
 }

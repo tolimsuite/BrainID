@@ -1,7 +1,7 @@
 use chrono::Duration;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CasProtocolConfig {
     pub app_id: String,
@@ -16,6 +16,22 @@ pub struct CasProtocolConfig {
     #[serde(with = "brainid_application_core::duration")]
     pub pgt_time_to_live: Option<Duration>,
     pub configured: Option<bool>,
+}
+
+impl std::fmt::Debug for CasProtocolConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("CasProtocolConfig")
+            .field("app_id", &self.app_id)
+            .field("app_code", &self.app_code)
+            .field("client_id", &self.client_id)
+            .field(
+                "client_secret",
+                &(!self.client_secret.is_empty()).then_some("[redacted]"),
+            )
+            .field("configured", &self.configured)
+            .finish_non_exhaustive()
+    }
 }
 
 impl CasProtocolConfig {

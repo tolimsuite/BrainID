@@ -1,10 +1,30 @@
+use std::fmt;
+
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rsa::traits::{PrivateKeyParts, PublicKeyParts};
 use rsa::{BigUint, RsaPrivateKey, RsaPublicKey};
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize;
 
+/// Public-only RSA JWK components safe to publish on `/connect/jwks` or log.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RsaPublicJwk {
+    pub kty: String,
+    pub kid: String,
+    pub n: String,
+    pub e: String,
+}
+
+impl RsaPublicJwk {
+    pub fn is_rsa(&self) -> bool {
+        self.kty == "RSA"
+    }
+}
+
+/// Private RSA JWK. The private components are redacted from `Debug` and zeroized on drop.
+/// Serialization is retained for encrypted persistence only; never expose serialized values.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RsaJwk {
     pub kty: String,
     pub kid: String,
@@ -16,6 +36,30 @@ pub struct RsaJwk {
     pub dp: String,
     pub dq: String,
     pub qi: String,
+}
+
+impl fmt::Debug for RsaJwk {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("RsaJwk")
+            .field("kty", &self.kty)
+            .field("kid", &self.kid)
+            .field("n_bytes", &self.n.len())
+            .field("e_bytes", &self.e.len())
+            .field("private", &"<redacted>")
+            .finish()
+    }
+}
+
+impl Drop for RsaJwk {
+    fn drop(&mut self) {
+        self.d.zeroize();
+        self.p.zeroize();
+        self.q.zeroize();
+        self.dp.zeroize();
+        self.dq.zeroize();
+        self.qi.zeroize();
+    }
 }
 
 impl RsaJwk {
@@ -47,6 +91,22 @@ impl RsaJwk {
 
     pub fn is_rsa(&self) -> bool {
         self.kty == "RSA"
+    }
+
+    /// Returns the public-only JWK view without private components.
+    pub fn public(&self) -> RsaPublicJwk {
+        RsaPublicJwk {
+            kty: self.kty.clone(),
+            kid: self.kid.clone(),
+            n: self.n.clone(),
+            e: self.e.clone(),
+        }
+    }
+}
+
+impl From<&RsaJwk> for RsaPublicJwk {
+    fn from(jwk: &RsaJwk) -> Self {
+        jwk.public()
     }
 }
 
@@ -81,5 +141,25 @@ mod tests {
         assert_eq!(json["kid"], "key-1");
         let decoded: RsaJwk = serde_json::from_value(json).expect("jwk deserializes");
         assert_eq!(decoded, jwk);
+    }
+
+    #[test]
+    fn debug_output_redacts_private_components_and_public_view_omits_them() {
+        let keys = get_keys(2048).expect("keys are generated");
+        let jwk = RsaJwk::from_rsa_keys("key-1", &keys.private_key, &keys.public_key)
+            .expect("jwk is built");
+        let debug = format!("{jwk:?}");
+        assert!(debug.contains("key-1"));
+        assert!(debug.contains("<redacted>"));
+        for component in [&jwk.d, &jwk.p, &jwk.q, &jwk.dp, &jwk.dq, &jwk.qi] {
+            assert!(!debug.contains(component));
+        }
+        let public = jwk.public();
+        assert_eq!(public.kid, jwk.kid);
+        assert_eq!(public.n, jwk.n);
+        let public_json = serde_json::to_value(&public).unwrap();
+        for private_field in ["d", "p", "q", "dp", "dq", "qi"] {
+            assert!(public_json.get(private_field).is_none());
+        }
     }
 }

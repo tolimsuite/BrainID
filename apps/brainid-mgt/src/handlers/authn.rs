@@ -654,6 +654,12 @@ async fn idp_create(
             "error.mgt.identity_provider.serialize_failed",
         )))
     })?;
+    let aes_secret = crate::handlers::db::aes_secret(&state.pool).await?;
+    let config_json = crate::services::identity_source_secrets::encrypt_idp_config_json(
+        &config_json,
+        None,
+        aes_secret.as_deref(),
+    )?;
     sqlx::query(
         "INSERT INTO brainid_identity_provider (id_, name_, code_, type_, config_, category_, is_enabled, is_displayed, create_by, update_by, remark_, is_deleted, create_time, update_time) VALUES ($1, $2, $3, $4, $5::json, $6, TRUE, $7, $8, $8, $9, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
     )
@@ -710,6 +716,12 @@ async fn idp_update(
             "error.mgt.identity_provider.serialize_failed",
         )))
     })?;
+    let aes_secret = crate::handlers::db::aes_secret(&state.pool).await?;
+    let config_json = crate::services::identity_source_secrets::encrypt_idp_config_json(
+        &config_json,
+        existing.config.as_deref(),
+        aes_secret.as_deref(),
+    )?;
     let actor = actor(&identity);
     sqlx::query(
         "UPDATE brainid_identity_provider SET name_ = $1, type_ = $2, config_ = $3::json, is_displayed = COALESCE($4, is_displayed), remark_ = COALESCE($5, remark_), update_by = $6, update_time = CURRENT_TIMESTAMP WHERE id_ = $7 AND (is_deleted IS NULL OR is_deleted = FALSE)",

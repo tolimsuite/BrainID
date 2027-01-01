@@ -1,4 +1,6 @@
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -13,13 +15,17 @@ use brainid_rabbitmq::constant::LOGOUT_NOTIFICATION_ROUTING_KEY;
 use brainid_rabbitmq::message::LogoutNotificationMessage;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
+use brainid_support::security::outbound::{
+    OutboundPolicy, ValidatedOutboundUrl, validate_outbound_url,
+};
 use chrono::{DateTime, Utc};
+use reqwest::dns::{Addrs, Name as DnsName, Resolve, Resolving};
 use serde_json::json;
 use sqlx::PgPool;
 use tokio::task::JoinHandle;
 use tokio::time::MissedTickBehavior;
 
-use crate::oidc::{InternalJwkSource, sign_rs256_jwt};
+use crate::oidc::{InternalJwkSource, SigningMaterial};
 
 pub const LOGOUT_NOTIFICATION_EVENT: &str = "logout";
 pub const BACKCHANNEL_LOGOUT_EVENT_URI: &str = "http://schemas.openid.net/event/backchannel-logout";
@@ -36,17 +42,17 @@ pub fn protocol_uses_sid(protocol: Option<&str>) -> bool {
     )
 }
 
-pub fn create_logout_notification_token(
+pub fn create_logout_notification_token_with_material(
     issuer: &str,
     delivery: &ClaimedLogoutNotification,
     client_id: &str,
     now: DateTime<Utc>,
-    jwk: &RsaJwk,
+    material: &SigningMaterial,
 ) -> Result<String, BrainIdException> {
     let header = json!({
         "alg": "RS256",
         "typ": "logout+jwt",
-        "kid": jwk.kid,
+        "kid": material.kid(),
     });
     let mut claims = json!({
         "iss": issuer,
@@ -65,7 +71,20 @@ pub fn create_logout_notification_token(
             serde_json::Value::String(delivery.session_hash.clone()),
         );
     }
-    sign_rs256_jwt(jwk, &header, &claims)
+    material.sign_jwt(&header, &claims)
+}
+
+pub fn create_logout_notification_token(
+    issuer: &str,
+    delivery: &ClaimedLogoutNotification,
+    client_id: &str,
+    now: DateTime<Utc>,
+    jwk: &RsaJwk,
+) -> Result<String, BrainIdException> {
+    let material = SigningMaterial::from_jwk(jwk).map_err(|_| {
+        BrainIdException::new(Messages::get0("error.auth.oidc.logout_token_sign_failed"))
+    })?;
+    create_logout_notification_token_with_material(issuer, delivery, client_id, now, &material)
 }
 
 #[async_trait]
@@ -73,18 +92,76 @@ pub trait LogoutNotificationHttp: Send + Sync {
     async fn post_logout_notification(&self, url: &str, token: &str) -> Result<(), String>;
 }
 
+#[derive(Default)]
+struct PinnedResolver {
+    addresses: RwLock<HashMap<String, Vec<SocketAddr>>>,
+}
+
+impl PinnedResolver {
+    fn pin(&self, host: &str, addresses: &[SocketAddr]) {
+        if let Ok(mut map) = self.addresses.write() {
+            map.insert(normalize_pin_host(host), addresses.to_vec());
+        }
+    }
+
+    fn lookup(&self, host: &str) -> Vec<SocketAddr> {
+        self.addresses
+            .read()
+            .map(|map| {
+                map.get(&normalize_pin_host(host))
+                    .cloned()
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default()
+    }
+}
+
+fn normalize_pin_host(host: &str) -> String {
+    host.trim().trim_end_matches('.').to_ascii_lowercase()
+}
+
+impl Resolve for PinnedResolver {
+    fn resolve(&self, name: DnsName) -> Resolving {
+        let addresses = self.lookup(name.as_str());
+        Box::pin(async move {
+            if addresses.is_empty() {
+                return Err("outbound destination address is not pinned".into());
+            }
+            Ok(Box::new(addresses.into_iter()) as Addrs)
+        })
+    }
+}
+
 pub struct ReqwestLogoutNotificationHttp {
     client: reqwest::Client,
+    resolver: Arc<PinnedResolver>,
+    policy: OutboundPolicy,
 }
 
 impl ReqwestLogoutNotificationHttp {
     pub fn new() -> Self {
+        Self::new_with_policy(OutboundPolicy::from_env())
+    }
+
+    pub fn new_with_policy(policy: OutboundPolicy) -> Self {
+        let resolver = Arc::new(PinnedResolver::default());
         Self {
             client: reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
+                .dns_resolver(resolver.clone())
                 .build()
                 .expect("logout notification HTTP client"),
+            resolver,
+            policy,
         }
+    }
+
+    async fn validate_and_pin(&self, url: &str) -> Result<ValidatedOutboundUrl, String> {
+        let validated = validate_outbound_url(url, self.policy)
+            .await
+            .map_err(|error| error.to_string())?;
+        self.resolver.pin(&validated.host, &validated.addresses);
+        Ok(validated)
     }
 }
 
@@ -97,9 +174,10 @@ impl Default for ReqwestLogoutNotificationHttp {
 #[async_trait]
 impl LogoutNotificationHttp for ReqwestLogoutNotificationHttp {
     async fn post_logout_notification(&self, url: &str, token: &str) -> Result<(), String> {
+        let validated = self.validate_and_pin(url).await?;
         let response = self
             .client
-            .post(url)
+            .post(validated.url.as_str())
             .header(reqwest::header::CONTENT_TYPE, "application/jwt")
             .timeout(LOGOUT_NOTIFICATION_TIMEOUT)
             .body(token.to_string())
@@ -135,8 +213,8 @@ async fn send_logout_notification(
             "error.auth.logout_notification.target_unavailable",
         ));
     };
-    let jwk = jwk_source
-        .signing_key()
+    let material = jwk_source
+        .signing_material()
         .await
         .map_err(|error| error.to_string())?;
     let app_issuer = format!(
@@ -144,9 +222,14 @@ async fn send_logout_notification(
         issuer.trim_end_matches('/'),
         delivery.app_code
     );
-    let token =
-        create_logout_notification_token(&app_issuer, delivery, client_id, Utc::now(), &jwk)
-            .map_err(|error| error.to_string())?;
+    let token = create_logout_notification_token_with_material(
+        &app_issuer,
+        delivery,
+        client_id,
+        Utc::now(),
+        &material,
+    )
+    .map_err(|error| error.to_string())?;
     let http_result = http.post_logout_notification(url, &token).await;
     let mq_result = if let Some(factory) = rabbitmq {
         let jwks_uri = format!("{}/connect/jwks", issuer.trim_end_matches('/'));
@@ -367,6 +450,13 @@ mod tests {
         }
     }
 
+    fn loopback_http() -> ReqwestLogoutNotificationHttp {
+        ReqwestLogoutNotificationHttp::new_with_policy(OutboundPolicy {
+            allow_loopback: true,
+            allow_private: false,
+        })
+    }
+
     fn test_jwk() -> RsaJwk {
         let (private, public) = brainid_support::crypto::generate_rsa_key_pair(2048).unwrap();
         RsaJwk::from_rsa_keys("test-kid", &private, &public).unwrap()
@@ -380,6 +470,7 @@ mod tests {
             }),
             "brainid",
         )
+        .with_master_key(brainid_support::crypto::generate_aes_key())
     }
 
     fn delivery() -> ClaimedLogoutNotification {
@@ -603,7 +694,7 @@ mod tests {
         seed_app(&pool, "app-1", &url).await;
         prepare_outbox(&pool, "raw-session", &["app-1"]).await;
         let source = test_jwk_source(&test_jwk());
-        let http = ReqwestLogoutNotificationHttp::new();
+        let http = loopback_http();
         let issuer = "https://auth.example.com";
 
         assert_eq!(
@@ -692,7 +783,7 @@ mod tests {
         seed_app(&pool, "app-bad", &bad_url).await;
         prepare_outbox(&pool, "raw-session", &["app-ok", "app-bad"]).await;
         let source = test_jwk_source(&test_jwk());
-        let http = ReqwestLogoutNotificationHttp::new();
+        let http = loopback_http();
         let issuer = "https://auth.example.com";
 
         assert_eq!(
@@ -847,7 +938,7 @@ mod tests {
         for status in [StatusCode::FOUND, StatusCode::TEMPORARY_REDIRECT] {
             let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
             let start_url = start_redirect_server(status, sink_url.clone(), hits.clone()).await;
-            let result = ReqwestLogoutNotificationHttp::new()
+            let result = loopback_http()
                 .post_logout_notification(&start_url, "signed.logout.jwt")
                 .await;
             assert_eq!(
@@ -857,5 +948,48 @@ mod tests {
             assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
             assert!(sink_tokens.lock().unwrap().is_empty());
         }
+    }
+
+    #[tokio::test]
+    async fn default_policy_rejects_loopback_private_and_link_local_destinations() {
+        let (url, tokens, _content_types) = start_logout_server(vec![]).await;
+        let client = ReqwestLogoutNotificationHttp::new_with_policy(OutboundPolicy::secure());
+        let error = client
+            .post_logout_notification(&url, "signed.logout.jwt")
+            .await
+            .unwrap_err();
+        assert!(
+            error.contains("loopback") || error.contains("not allowed"),
+            "{error}"
+        );
+        assert!(tokens.lock().unwrap().is_empty());
+        for url in [
+            "https://10.0.0.1/hook",
+            "https://172.16.0.1/hook",
+            "https://192.168.1.10/hook",
+            "https://169.254.169.254/latest",
+            "https://100.64.0.1/hook",
+        ] {
+            let error = client
+                .post_logout_notification(url, "signed.logout.jwt")
+                .await
+                .unwrap_err();
+            assert!(
+                error.contains("not allowed"),
+                "{url} must be rejected: {error}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn pinned_resolver_rejects_unpinned_hosts_and_returns_pinned_addresses() {
+        let resolver = PinnedResolver::default();
+        let name: reqwest::dns::Name = "app.example.test".parse().unwrap();
+        assert!(Resolve::resolve(&resolver, name).await.is_err());
+        let addresses = vec!["127.0.0.1:443".parse::<SocketAddr>().unwrap()];
+        resolver.pin("APP.Example.Test.", &addresses);
+        let name: reqwest::dns::Name = "app.example.test".parse().unwrap();
+        let resolved: Vec<SocketAddr> = Resolve::resolve(&resolver, name).await.unwrap().collect();
+        assert_eq!(resolved, addresses);
     }
 }
