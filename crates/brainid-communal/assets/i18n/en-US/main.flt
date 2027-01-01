@@ -424,6 +424,10 @@ error-open_api-integration-invalid_resource = Unsupported export resource
 
 error-open_api-integration-invalid_updated_since = updatedSince is not a valid timestamp
 
+error-open_api-integration-webhook_limit_exceeded = The webhook subscription limit has been reached (at most 20 per application)
+
+error-open_api-integration-delivery_limit_exceeded = The pending webhook delivery limit has been reached; try again later
+
 error-uc-access_denied = Access denied
 
 error-uc-account-email_in_use = Email [{ $arg0 }] is already in use
@@ -2607,7 +2611,7 @@ log-mgt-dynamic_group-periodic_refresh_failed = Failed to refresh dynamic user g
 
 log-open_api-dynamic_group_refresh_failed = Failed to refresh dynamic user groups
 
-validation-mgt-app-logout_notification_url-invalid = The logout notification URL must use HTTPS (HTTP is allowed for localhost)
+validation-mgt-app-logout_notification_url-invalid = The logout notification URL must use HTTPS and a public destination (loopback requires explicit opt-in)
 
 validation-mgt-app-logout_notification_url-too_long = The logout notification URL must not exceed 500 characters
 

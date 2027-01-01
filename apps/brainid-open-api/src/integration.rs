@@ -1,4 +1,7 @@
 use std::collections::{HashMap, HashSet};
+use std::net::SocketAddr;
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
@@ -6,21 +9,26 @@ use axum::http::header;
 use axum::response::Response;
 use base64::Engine;
 use brainid_audit::event::types::EventType;
+use brainid_communal::enums::app::OpenApiScope;
 use brainid_core::context::ServerProperties;
 use brainid_core::web;
 use brainid_support::exception::BrainIdException;
 use brainid_support::i18n::Messages;
 use brainid_support::result::ApiRestResult;
+use brainid_support::security::outbound::{
+    OutboundPolicy, OutboundUrlError, ValidatedOutboundUrl, validate_outbound_url,
+};
 use chrono::{DateTime, NaiveDateTime, SecondsFormat, Utc};
 use hmac::{Hmac, Mac};
 use rand::Rng;
+use reqwest::dns::{Addrs, Name as DnsName, Resolve, Resolving};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::Sha256;
 use sqlx::{PgPool, Postgres, QueryBuilder};
-use url::Url;
 
 use crate::AppState;
+use crate::access_context::expand_allowed_organization_ids;
 use crate::principal::OpenApiPrincipal;
 
 type HmacSha256 = Hmac<Sha256>;
@@ -34,6 +42,14 @@ type WebhookRow = (
     Option<NaiveDateTime>,
 );
 type WebhookExisting = (String, String, String, String, bool, Option<NaiveDateTime>);
+type WebhookSubscriptionRow = (
+    String,
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
 type DeliveryRow = (
     String,
     String,
@@ -50,6 +66,7 @@ type DeliveryRow = (
 type AuditRow = (
     String,
     String,
+    Option<String>,
     Option<String>,
     Option<String>,
     NaiveDateTime,
@@ -97,7 +114,55 @@ const SUPPORTED_WEBHOOK_EVENTS: &[&str] = &[
     "user_group.member_removed",
 ];
 
-const EXPORT_RESOURCES: &[&str] = &["users", "organizations", "user_groups"];
+const MAX_WEBHOOK_SUBSCRIPTIONS_PER_APP: i64 = 20;
+const MAX_PENDING_DELIVERIES_PER_APP: i64 = 200;
+const MAX_DELIVERY_ATTEMPTS: i32 = 8;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ExportResource {
+    Users,
+    Organizations,
+    UserGroups,
+}
+
+impl ExportResource {
+    fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "users" => Some(Self::Users),
+            "organizations" => Some(Self::Organizations),
+            "user_groups" => Some(Self::UserGroups),
+            _ => None,
+        }
+    }
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Users => "users",
+            Self::Organizations => "organizations",
+            Self::UserGroups => "user_groups",
+        }
+    }
+
+    fn count_sql(self) -> &'static str {
+        match self {
+            Self::Users => {
+                "SELECT COUNT(*) FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND ($1::timestamp IS NULL OR update_time > $1)"
+            }
+            Self::Organizations => {
+                "SELECT COUNT(*) FROM brainid_organization WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND ($1::timestamp IS NULL OR update_time > $1)"
+            }
+            Self::UserGroups => {
+                "SELECT COUNT(*) FROM brainid_user_group WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND ($1::timestamp IS NULL OR update_time > $1)"
+            }
+        }
+    }
+}
+
+const EXPORT_RESOURCES: &[&str] = &[
+    ExportResource::Users.name(),
+    ExportResource::Organizations.name(),
+    ExportResource::UserGroups.name(),
+];
 const SCIM_USER_SCHEMA: &str = "urn:ietf:params:scim:schemas:core:2.0:User";
 const SCIM_GROUP_SCHEMA: &str = "urn:ietf:params:scim:schemas:core:2.0:Group";
 const SCIM_LIST_SCHEMA: &str = "urn:ietf:params:scim:api:messages:2.0:ListResponse";
@@ -321,28 +386,20 @@ fn normalize_event_types(input: Option<Vec<String>>) -> Result<Vec<String>, Resp
     Ok(result)
 }
 
-fn validate_webhook_url(raw: &str) -> Result<String, Response> {
+async fn validate_webhook_url(raw: &str, policy: OutboundPolicy) -> Result<String, Response> {
     let url = raw.trim();
-    let parsed = Url::parse(url)
+    validate_outbound_url(url, policy)
+        .await
         .map_err(|_| bad_request("error.open_api.integration.invalid_webhook_url"))?;
-    if !parsed.username().is_empty() || parsed.password().is_some() {
-        return Err(bad_request(
-            "error.open_api.integration.invalid_webhook_url",
-        ));
-    }
-    let allowed = match parsed.scheme() {
-        "https" => true,
-        "http" => parsed
-            .host_str()
-            .is_some_and(|host| matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]")),
-        _ => false,
-    };
-    if !allowed {
-        return Err(bad_request(
-            "error.open_api.integration.invalid_webhook_url",
-        ));
-    }
     Ok(url.to_string())
+}
+
+fn subscription_quota_reached(active: i64) -> bool {
+    active >= MAX_WEBHOOK_SUBSCRIPTIONS_PER_APP
+}
+
+fn pending_delivery_quota_reached(pending: i64) -> bool {
+    pending >= MAX_PENDING_DELIVERIES_PER_APP
 }
 
 fn validate_webhook_name(raw: Option<&str>) -> Result<String, Response> {
@@ -378,11 +435,46 @@ async fn encrypt_secret(secret: &str, state: &AppState) -> Result<String, Respon
     })
 }
 
-async fn decrypt_secret(pool: &PgPool, encrypted: &str) -> Result<String, sqlx::Error> {
-    let aes = brainid_mgt::handlers::db::aes_secret(pool)
-        .await?
-        .unwrap_or_default();
-    Ok(brainid_support::crypto::aes_gcm_decrypt(encrypted, &aes).unwrap_or_default())
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SecretDecryptError {
+    MissingMasterKey,
+    InvalidMasterKey,
+    DecryptFailed,
+    EmptySecret,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WebhookSecretError {
+    Storage,
+    Secret(SecretDecryptError),
+}
+
+fn decrypt_webhook_secret(
+    master_key: Option<&str>,
+    encrypted: &str,
+) -> Result<String, SecretDecryptError> {
+    let Some(master_key) = master_key.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Err(SecretDecryptError::MissingMasterKey);
+    };
+    let decoded = base64::engine::general_purpose::STANDARD
+        .decode(master_key)
+        .map_err(|_| SecretDecryptError::InvalidMasterKey)?;
+    if decoded.len() != 32 {
+        return Err(SecretDecryptError::InvalidMasterKey);
+    }
+    let plaintext = brainid_support::crypto::aes_gcm_decrypt(encrypted, master_key)
+        .map_err(|_| SecretDecryptError::DecryptFailed)?;
+    if plaintext.is_empty() {
+        return Err(SecretDecryptError::EmptySecret);
+    }
+    Ok(plaintext)
+}
+
+async fn decrypt_secret(pool: &PgPool, encrypted: &str) -> Result<String, WebhookSecretError> {
+    let master_key = brainid_mgt::handlers::db::aes_secret(pool)
+        .await
+        .map_err(|_| WebhookSecretError::Storage)?;
+    decrypt_webhook_secret(master_key.as_deref(), encrypted).map_err(WebhookSecretError::Secret)
 }
 
 async fn require_webhook_enabled(state: &AppState, app_id: &str) -> Result<(), Response> {
@@ -451,11 +543,32 @@ pub async fn webhook_create(
     if let Err(response) = require_webhook_enabled(&state, &app_id).await {
         return response;
     }
+    let active: i64 = match sqlx::query_scalar(
+        "SELECT COUNT(*) FROM brainid_open_api_webhook_subscription WHERE app_id = $1 AND COALESCE(is_deleted, FALSE) = FALSE",
+    )
+    .bind(&app_id)
+    .fetch_one(&state.pool)
+    .await
+    {
+        Ok(value) => value,
+        Err(error) => return db_error(error),
+    };
+    if subscription_quota_reached(active) {
+        return error_response(integration_error(
+            "error.open_api.integration.webhook_limit_exceeded",
+            400,
+        ));
+    }
     let name = match validate_webhook_name(request.name.as_deref()) {
         Ok(value) => value,
         Err(response) => return response,
     };
-    let url = match validate_webhook_url(request.url.as_deref().unwrap_or_default()) {
+    let url = match validate_webhook_url(
+        request.url.as_deref().unwrap_or_default(),
+        OutboundPolicy::from_env(),
+    )
+    .await
+    {
         Ok(value) => value,
         Err(response) => return response,
     };
@@ -540,7 +653,12 @@ pub async fn webhook_update(
         Ok(value) => value,
         Err(response) => return response,
     };
-    let url = match validate_webhook_url(request.url.as_deref().unwrap_or(&old_url)) {
+    let url = match validate_webhook_url(
+        request.url.as_deref().unwrap_or(&old_url),
+        OutboundPolicy::from_env(),
+    )
+    .await
+    {
         Ok(value) => value,
         Err(response) => return response,
     };
@@ -653,6 +771,22 @@ pub async fn webhook_test(
         Ok(true) => {}
         Ok(false) => return not_found("error.open_api.integration.webhook_not_found"),
         Err(error) => return db_error(error),
+    }
+    let pending: i64 = match sqlx::query_scalar(
+        "SELECT COUNT(*) FROM brainid_open_api_webhook_delivery WHERE app_id = $1 AND status IN ('pending', 'processing')",
+    )
+    .bind(&app_id)
+    .fetch_one(&state.pool)
+    .await
+    {
+        Ok(value) => value,
+        Err(error) => return db_error(error),
+    };
+    if pending_delivery_quota_reached(pending) {
+        return error_response(integration_error(
+            "error.open_api.integration.delivery_limit_exceeded",
+            400,
+        ));
     }
     let delivery_id = uuid::Uuid::new_v4().to_string();
     let payload = json!({
@@ -813,6 +947,160 @@ fn matches_event(types: &[String], event_type: &str) -> bool {
         .any(|value| value == "*" || value == event_type)
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct AuditTargetSet {
+    organization_ids: HashSet<String>,
+    user_ids: HashSet<String>,
+    user_detail_ids: HashSet<String>,
+    user_group_ids: HashSet<String>,
+}
+
+fn parse_audit_targets(raw: Option<&str>) -> AuditTargetSet {
+    let mut set = AuditTargetSet::default();
+    let Some(raw) = raw else {
+        return set;
+    };
+    let Ok(Value::Array(items)) = serde_json::from_str::<Value>(raw) else {
+        return set;
+    };
+    for item in items {
+        let Some(id) = item
+            .get("id")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        else {
+            continue;
+        };
+        match item.get("type").and_then(Value::as_str) {
+            Some("organization") => {
+                set.organization_ids.insert(id.to_string());
+            }
+            Some("user") => {
+                set.user_ids.insert(id.to_string());
+            }
+            Some("user_detail") => {
+                set.user_detail_ids.insert(id.to_string());
+            }
+            Some("user_group") => {
+                set.user_group_ids.insert(id.to_string());
+            }
+            _ => {}
+        }
+    }
+    set
+}
+
+fn parse_optional_json_array(raw: Option<&str>) -> Vec<String> {
+    let Some(text) = raw
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && *value != "null")
+    else {
+        return Vec::new();
+    };
+    serde_json::from_str::<Vec<String>>(text).unwrap_or_default()
+}
+
+#[derive(Debug, Clone)]
+struct WebhookSubscription {
+    id: String,
+    app_id: String,
+    event_types: Vec<String>,
+    client_id: Option<String>,
+    has_audit_read: bool,
+    allowed_org_ids: HashSet<String>,
+}
+
+impl WebhookSubscription {
+    fn from_row(row: WebhookSubscriptionRow, organizations: &[(String, Option<String>)]) -> Self {
+        let (id, app_id, event_types, client_id, scopes, selected_orgs) = row;
+        let scopes = parse_optional_json_array(scopes.as_deref());
+        let selected_orgs = parse_optional_json_array(selected_orgs.as_deref());
+        let allowed_org_ids = if selected_orgs.is_empty() {
+            HashSet::new()
+        } else {
+            expand_allowed_organization_ids(&selected_orgs, organizations)
+        };
+        Self {
+            id,
+            app_id,
+            event_types: parse_event_types(&event_types),
+            client_id,
+            has_audit_read: scopes
+                .iter()
+                .any(|scope| scope == OpenApiScope::AuditRead.code_str()),
+            allowed_org_ids,
+        }
+    }
+
+    fn allows(
+        &self,
+        webhook_type: &str,
+        actor_id: Option<&str>,
+        event_org_ids: &HashSet<String>,
+    ) -> bool {
+        if !matches_event(&self.event_types, webhook_type) {
+            return false;
+        }
+        if self.has_audit_read {
+            return true;
+        }
+        if let Some(actor_id) = actor_id
+            && (actor_id == self.app_id || self.client_id.as_deref() == Some(actor_id))
+        {
+            return true;
+        }
+        !self.allowed_org_ids.is_empty()
+            && event_org_ids
+                .iter()
+                .any(|organization| self.allowed_org_ids.contains(organization))
+    }
+}
+
+async fn event_scope_org_ids(
+    conn: &mut sqlx::PgConnection,
+    targets: &AuditTargetSet,
+) -> Result<HashSet<String>, sqlx::Error> {
+    let mut user_ids = targets.user_ids.clone();
+    if !targets.user_detail_ids.is_empty() {
+        let detail_ids: Vec<String> = targets.user_detail_ids.iter().cloned().collect();
+        let rows: Vec<(String, String)> =
+            sqlx::query_as("SELECT id_, user_id FROM brainid_user_detail WHERE id_ = ANY($1)")
+                .bind(&detail_ids)
+                .fetch_all(&mut *conn)
+                .await?;
+        for (_, user_id) in rows {
+            user_ids.insert(user_id);
+        }
+    }
+    if !targets.user_group_ids.is_empty() {
+        let group_ids: Vec<String> = targets.user_group_ids.iter().cloned().collect();
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT group_id, user_id FROM brainid_user_group_member WHERE group_id = ANY($1)",
+        )
+        .bind(&group_ids)
+        .fetch_all(&mut *conn)
+        .await?;
+        for (_, user_id) in rows {
+            user_ids.insert(user_id);
+        }
+    }
+    let mut org_ids = targets.organization_ids.clone();
+    if !user_ids.is_empty() {
+        let user_ids: Vec<String> = user_ids.into_iter().collect();
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT user_id, org_id FROM brainid_organization_member WHERE user_id = ANY($1)",
+        )
+        .bind(&user_ids)
+        .fetch_all(&mut *conn)
+        .await?;
+        for (_, org_id) in rows {
+            org_ids.insert(org_id);
+        }
+    }
+    Ok(org_ids)
+}
+
 pub async fn poll_audit_events(pool: &PgPool) -> Result<usize, sqlx::Error> {
     sqlx::query(
         "INSERT INTO brainid_open_api_webhook_cursor (name_, last_time, last_id, update_time) SELECT 'audit', COALESCE(MAX(create_time), LOCALTIMESTAMP), '', LOCALTIMESTAMP FROM brainid_audit ON CONFLICT (name_) DO NOTHING",
@@ -827,7 +1115,7 @@ pub async fn poll_audit_events(pool: &PgPool) -> Result<usize, sqlx::Error> {
     .await?;
     let codes = audited_event_codes();
     let rows: Vec<AuditRow> = sqlx::query_as(
-        "SELECT id_, event_type, event_content, target_::text, create_time FROM brainid_audit WHERE COALESCE(is_deleted, FALSE) = FALSE AND event_type = ANY($1) AND (create_time > $2 OR (create_time = $2 AND id_ > $3)) ORDER BY create_time, id_ LIMIT 200",
+        "SELECT id_, event_type, event_content, target_::text, actor_id, create_time FROM brainid_audit WHERE COALESCE(is_deleted, FALSE) = FALSE AND event_type = ANY($1) AND (create_time > $2 OR (create_time = $2 AND id_ > $3)) ORDER BY create_time, id_ LIMIT 200",
     )
     .bind(&codes)
     .bind(last_time)
@@ -838,11 +1126,20 @@ pub async fn poll_audit_events(pool: &PgPool) -> Result<usize, sqlx::Error> {
         tx.commit().await?;
         return Ok(0);
     }
-    let subscriptions: Vec<(String, String, String)> = sqlx::query_as(
-        "SELECT id_, app_id, event_types FROM brainid_open_api_webhook_subscription WHERE is_enabled = TRUE AND COALESCE(is_deleted, FALSE) = FALSE",
+    let organizations: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT id_, path_::text FROM brainid_organization WHERE (is_deleted IS NULL OR is_deleted = FALSE)",
     )
     .fetch_all(&mut *tx)
     .await?;
+    let subscription_rows: Vec<WebhookSubscriptionRow> = sqlx::query_as(
+        "SELECT s.id_, s.app_id, s.event_types, a.client_id, a.open_api_scopes::text, a.open_api_organization_ids::text FROM brainid_open_api_webhook_subscription s JOIN brainid_app a ON a.id_ = s.app_id WHERE s.is_enabled = TRUE AND COALESCE(s.is_deleted, FALSE) = FALSE AND COALESCE(a.is_deleted, FALSE) = FALSE",
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let subscriptions: Vec<WebhookSubscription> = subscription_rows
+        .into_iter()
+        .map(|row| WebhookSubscription::from_row(row, &organizations))
+        .collect();
     let configs: Vec<(String, String)> =
         sqlx::query_as("SELECT app_id, config_ FROM brainid_open_api_integration_config")
             .fetch_all(&mut *tx)
@@ -855,15 +1152,23 @@ pub async fn poll_audit_events(pool: &PgPool) -> Result<usize, sqlx::Error> {
             disabled_apps.insert(app_id);
         }
     }
+    let pending_rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT app_id, COUNT(*) FROM brainid_open_api_webhook_delivery WHERE status IN ('pending', 'processing') GROUP BY app_id",
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut pending_by_app: HashMap<String, i64> = pending_rows.into_iter().collect();
     let mut delivered = 0usize;
     let mut cursor = (last_time, last_id);
-    for (audit_id, audit_code, content, targets, create_time) in rows {
+    for (audit_id, audit_code, content, targets, actor_id, create_time) in rows {
         let Some(event) = EventType::from_code(&audit_code) else {
             continue;
         };
         let Some(webhook_type) = audit_event_mapping(event) else {
             continue;
         };
+        let target_set = parse_audit_targets(targets.as_deref());
+        let event_org_ids = event_scope_org_ids(&mut tx, &target_set).await?;
         let targets_value = targets
             .as_deref()
             .and_then(|value| serde_json::from_str::<Value>(value).ok())
@@ -879,11 +1184,18 @@ pub async fn poll_audit_events(pool: &PgPool) -> Result<usize, sqlx::Error> {
             }
         })
         .to_string();
-        for (subscription_id, app_id, event_types) in &subscriptions {
-            if disabled_apps.contains(app_id) {
+        for subscription in &subscriptions {
+            if disabled_apps.contains(&subscription.app_id) {
                 continue;
             }
-            if !matches_event(&parse_event_types(event_types), webhook_type) {
+            if !subscription.allows(webhook_type, actor_id.as_deref(), &event_org_ids) {
+                continue;
+            }
+            let pending = pending_by_app
+                .get(&subscription.app_id)
+                .copied()
+                .unwrap_or(0);
+            if pending_delivery_quota_reached(pending) {
                 continue;
             }
             let delivery_id = uuid::Uuid::new_v4().to_string();
@@ -891,12 +1203,15 @@ pub async fn poll_audit_events(pool: &PgPool) -> Result<usize, sqlx::Error> {
                 "INSERT INTO brainid_open_api_webhook_delivery (id_, subscription_id, app_id, event_type, payload, status, attempts, next_attempt_time, create_time, update_time) VALUES ($1, $2, $3, $4, $5, 'pending', 0, LOCALTIMESTAMP, LOCALTIMESTAMP, LOCALTIMESTAMP)",
             )
             .bind(&delivery_id)
-            .bind(subscription_id)
-            .bind(app_id)
+            .bind(&subscription.id)
+            .bind(&subscription.app_id)
             .bind(webhook_type)
             .bind(&payload)
             .execute(&mut *tx)
             .await?;
+            *pending_by_app
+                .entry(subscription.app_id.clone())
+                .or_insert(0) += 1;
             delivered += 1;
         }
         cursor = (create_time, audit_id);
@@ -926,17 +1241,95 @@ fn retry_backoff(attempts: i32) -> i64 {
     (30_i64 * (1_i64 << exponent)).min(3600)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DeliveryFailure {
+    SubscriptionNotFound,
+    SubscriptionDisabled,
+    SecretStorage,
+    SecretKeyMissing,
+    SecretKeyInvalid,
+    SecretDecryptFailed,
+    SecretEmpty,
+    SignatureFailed,
+    DestinationRejected,
+    DnsResolutionFailed,
+    HttpStatus(i32),
+    Timeout,
+    RequestFailed,
+}
+
+impl DeliveryFailure {
+    fn from_secret(error: SecretDecryptError) -> Self {
+        match error {
+            SecretDecryptError::MissingMasterKey => Self::SecretKeyMissing,
+            SecretDecryptError::InvalidMasterKey => Self::SecretKeyInvalid,
+            SecretDecryptError::DecryptFailed => Self::SecretDecryptFailed,
+            SecretDecryptError::EmptySecret => Self::SecretEmpty,
+        }
+    }
+
+    fn terminal(self) -> bool {
+        matches!(
+            self,
+            Self::SubscriptionNotFound
+                | Self::SubscriptionDisabled
+                | Self::SecretKeyMissing
+                | Self::SecretKeyInvalid
+                | Self::SecretDecryptFailed
+                | Self::SecretEmpty
+                | Self::SignatureFailed
+                | Self::DestinationRejected
+        )
+    }
+
+    fn category(self) -> &'static str {
+        match self {
+            Self::SubscriptionNotFound => "subscription_not_found",
+            Self::SubscriptionDisabled => "subscription_disabled",
+            Self::SecretStorage => "secret_storage_error",
+            Self::SecretKeyMissing => "secret_master_key_missing",
+            Self::SecretKeyInvalid => "secret_master_key_invalid",
+            Self::SecretDecryptFailed => "secret_decrypt_failed",
+            Self::SecretEmpty => "secret_empty",
+            Self::SignatureFailed => "signature_failed",
+            Self::DestinationRejected => "destination_rejected",
+            Self::DnsResolutionFailed => "dns_resolution_failed",
+            Self::HttpStatus(_) => "http_status",
+            Self::Timeout => "timeout",
+            Self::RequestFailed => "request_failed",
+        }
+    }
+
+    fn response_status(self) -> Option<i32> {
+        match self {
+            Self::HttpStatus(code) => Some(code),
+            _ => None,
+        }
+    }
+}
+
+fn request_failure(error: &reqwest::Error) -> DeliveryFailure {
+    if error.is_timeout() {
+        DeliveryFailure::Timeout
+    } else {
+        DeliveryFailure::RequestFailed
+    }
+}
+
 async fn mark_delivery_failed(
     pool: &PgPool,
     id: &str,
     attempts: i32,
-    response_status: Option<i32>,
-    last_error: &str,
+    failure: DeliveryFailure,
 ) -> Result<(), sqlx::Error> {
     let attempts = attempts + 1;
-    let status = if attempts >= 8 { "failed" } else { "pending" };
+    let status = if failure.terminal() || attempts >= MAX_DELIVERY_ATTEMPTS {
+        "failed"
+    } else {
+        "pending"
+    };
     let backoff = retry_backoff(attempts);
-    let error = last_error.chars().take(1000).collect::<String>();
+    let category = failure.category().chars().take(1000).collect::<String>();
     sqlx::query(
         "UPDATE brainid_open_api_webhook_delivery SET status = $2, attempts = $3, next_attempt_time = LOCALTIMESTAMP + make_interval(secs => $4::double precision), last_attempt_time = LOCALTIMESTAMP, response_status = $5, last_error = $6, update_time = LOCALTIMESTAMP WHERE id_ = $1",
     )
@@ -944,16 +1337,83 @@ async fn mark_delivery_failed(
     .bind(status)
     .bind(attempts)
     .bind(backoff as f64)
-    .bind(response_status)
-    .bind(error)
+    .bind(failure.response_status())
+    .bind(category)
     .execute(pool)
     .await?;
     Ok(())
 }
 
+#[derive(Default)]
+struct PinnedResolver {
+    addresses: RwLock<HashMap<String, Vec<SocketAddr>>>,
+}
+
+impl PinnedResolver {
+    fn pin(&self, host: &str, addresses: &[SocketAddr]) {
+        let key = normalize_pin_host(host);
+        if let Ok(mut map) = self.addresses.write() {
+            map.insert(key, addresses.to_vec());
+        }
+    }
+
+    fn lookup(&self, host: &str) -> Vec<SocketAddr> {
+        let key = normalize_pin_host(host);
+        self.addresses
+            .read()
+            .map(|map| map.get(&key).cloned().unwrap_or_default())
+            .unwrap_or_default()
+    }
+}
+
+fn normalize_pin_host(host: &str) -> String {
+    host.trim().trim_end_matches('.').to_ascii_lowercase()
+}
+
+impl Resolve for PinnedResolver {
+    fn resolve(&self, name: DnsName) -> Resolving {
+        let addresses = self.lookup(name.as_str());
+        Box::pin(async move {
+            if addresses.is_empty() {
+                return Err("outbound destination address is not pinned".into());
+            }
+            Ok(Box::new(addresses.into_iter()) as Addrs)
+        })
+    }
+}
+
+pub struct WebhookHttpClient {
+    client: reqwest::Client,
+    resolver: Arc<PinnedResolver>,
+    policy: OutboundPolicy,
+}
+
+impl WebhookHttpClient {
+    fn new(policy: OutboundPolicy) -> Self {
+        let resolver = Arc::new(PinnedResolver::default());
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::none())
+            .dns_resolver(resolver.clone())
+            .build()
+            .expect("webhook http client");
+        Self {
+            client,
+            resolver,
+            policy,
+        }
+    }
+
+    async fn validate(&self, raw: &str) -> Result<ValidatedOutboundUrl, OutboundUrlError> {
+        let validated = validate_outbound_url(raw, self.policy).await?;
+        self.resolver.pin(&validated.host, &validated.addresses);
+        Ok(validated)
+    }
+}
+
 pub async fn process_deliveries(
     pool: &PgPool,
-    http: &reqwest::Client,
+    transport: &WebhookHttpClient,
 ) -> Result<usize, sqlx::Error> {
     sqlx::query(
         "UPDATE brainid_open_api_webhook_delivery SET status = 'pending', next_attempt_time = LOCALTIMESTAMP, update_time = LOCALTIMESTAMP WHERE status = 'processing' AND update_time < LOCALTIMESTAMP - INTERVAL '5 minutes'",
@@ -974,60 +1434,105 @@ pub async fn process_deliveries(
         .fetch_optional(pool)
         .await?;
         let Some((url, encrypted, enabled, deleted)) = subscription else {
-            let _ =
-                mark_delivery_failed(pool, &delivery_id, attempts, None, "subscription not found")
-                    .await;
+            mark_delivery_failed(
+                pool,
+                &delivery_id,
+                attempts,
+                DeliveryFailure::SubscriptionNotFound,
+            )
+            .await?;
             processed += 1;
             continue;
         };
         if !enabled || deleted {
-            let _ =
-                mark_delivery_failed(pool, &delivery_id, attempts, None, "subscription disabled")
-                    .await;
+            mark_delivery_failed(
+                pool,
+                &delivery_id,
+                attempts,
+                DeliveryFailure::SubscriptionDisabled,
+            )
+            .await?;
             processed += 1;
             continue;
         }
-        let Ok(secret) = decrypt_secret(pool, &encrypted).await else {
-            let _ = mark_delivery_failed(pool, &delivery_id, attempts, None, "secret unavailable")
-                .await;
-            processed += 1;
-            continue;
+        let secret = match decrypt_secret(pool, &encrypted).await {
+            Ok(secret) => secret,
+            Err(WebhookSecretError::Storage) => {
+                mark_delivery_failed(pool, &delivery_id, attempts, DeliveryFailure::SecretStorage)
+                    .await?;
+                processed += 1;
+                continue;
+            }
+            Err(WebhookSecretError::Secret(error)) => {
+                mark_delivery_failed(
+                    pool,
+                    &delivery_id,
+                    attempts,
+                    DeliveryFailure::from_secret(error),
+                )
+                .await?;
+                processed += 1;
+                continue;
+            }
         };
-        if secret.is_empty() {
-            let _ = mark_delivery_failed(pool, &delivery_id, attempts, None, "secret unavailable")
-                .await;
-            processed += 1;
-            continue;
-        }
+        let validated = match transport.validate(&url).await {
+            Ok(value) => value,
+            Err(OutboundUrlError::DnsResolutionFailed) => {
+                mark_delivery_failed(
+                    pool,
+                    &delivery_id,
+                    attempts,
+                    DeliveryFailure::DnsResolutionFailed,
+                )
+                .await?;
+                processed += 1;
+                continue;
+            }
+            Err(_) => {
+                mark_delivery_failed(
+                    pool,
+                    &delivery_id,
+                    attempts,
+                    DeliveryFailure::DestinationRejected,
+                )
+                .await?;
+                processed += 1;
+                continue;
+            }
+        };
         let timestamp = Utc::now().timestamp();
         let Some(signature) = signature(timestamp, &payload, &secret) else {
-            let _ =
-                mark_delivery_failed(pool, &delivery_id, attempts, None, "signature unavailable")
-                    .await;
+            mark_delivery_failed(
+                pool,
+                &delivery_id,
+                attempts,
+                DeliveryFailure::SignatureFailed,
+            )
+            .await?;
             processed += 1;
             continue;
         };
-        let result = http
-            .post(&url)
+        let result = transport
+            .client
+            .post(validated.url.as_str())
             .header(header::CONTENT_TYPE, "application/json")
             .header("X-BrainID-Event", &event_type)
             .header("X-BrainID-Delivery", &delivery_id)
             .header("X-BrainID-Timestamp", timestamp.to_string())
             .header("X-BrainID-Signature", signature)
             .body(payload)
-            .timeout(std::time::Duration::from_secs(10))
+            .timeout(Duration::from_secs(10))
             .send()
             .await;
         match result {
             Ok(response) => {
                 let status = response.status();
-                let attempts = attempts + 1;
                 if status.is_success() {
                     sqlx::query(
                         "UPDATE brainid_open_api_webhook_delivery SET status = 'success', attempts = $2, last_attempt_time = LOCALTIMESTAMP, delivered_time = LOCALTIMESTAMP, response_status = $3, last_error = NULL, update_time = LOCALTIMESTAMP WHERE id_ = $1",
                     )
                     .bind(&delivery_id)
-                    .bind(attempts)
+                    .bind(attempts + 1)
                     .bind(status.as_u16() as i32)
                     .execute(pool)
                     .await?;
@@ -1035,16 +1540,14 @@ pub async fn process_deliveries(
                     mark_delivery_failed(
                         pool,
                         &delivery_id,
-                        attempts - 1,
-                        Some(status.as_u16() as i32),
-                        &format!("http status {}", status.as_u16()),
+                        attempts,
+                        DeliveryFailure::HttpStatus(status.as_u16() as i32),
                     )
                     .await?;
                 }
             }
             Err(error) => {
-                mark_delivery_failed(pool, &delivery_id, attempts, None, &error.to_string())
-                    .await?;
+                mark_delivery_failed(pool, &delivery_id, attempts, request_failure(&error)).await?;
             }
         }
         processed += 1;
@@ -1052,42 +1555,15 @@ pub async fn process_deliveries(
     Ok(processed)
 }
 
-fn is_same_webhook_origin(origin: &Url, target: &Url) -> bool {
-    origin.scheme() == target.scheme()
-        && origin.host_str() == target.host_str()
-        && origin.port_or_known_default() == target.port_or_known_default()
-}
-
-fn build_webhook_http_client() -> reqwest::Client {
-    reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(10))
-        .redirect(reqwest::redirect::Policy::custom(|attempt| {
-            if attempt.previous().len() >= 5 {
-                return attempt.stop();
-            }
-            if validate_webhook_url(attempt.url().as_str()).is_err() {
-                return attempt.stop();
-            }
-            if let Some(origin) = attempt.previous().first()
-                && !is_same_webhook_origin(origin, attempt.url())
-            {
-                return attempt.stop();
-            }
-            attempt.follow()
-        }))
-        .build()
-        .expect("webhook http client")
-}
-
 pub async fn run_worker(pool: PgPool) {
-    let http = build_webhook_http_client();
+    let transport = WebhookHttpClient::new(OutboundPolicy::from_env());
     let mut interval = tokio::time::interval(std::time::Duration::from_secs(2));
     loop {
         interval.tick().await;
         if let Err(error) = poll_audit_events(&pool).await {
             tracing::error!(%error, "{}", Messages::get0("log.open_api.integration.worker_failed"));
         }
-        if let Err(error) = process_deliveries(&pool, &http).await {
+        if let Err(error) = process_deliveries(&pool, &transport).await {
             tracing::error!(%error, "{}", Messages::get0("log.open_api.integration.worker_failed"));
         }
     }
@@ -1616,9 +2092,9 @@ pub async fn export_resource(
     if !config.export_enabled {
         return forbidden("error.open_api.integration.export_disabled");
     }
-    if !EXPORT_RESOURCES.contains(&resource.as_str()) {
+    let Some(export_kind) = ExportResource::from_name(&resource) else {
         return not_found("error.open_api.integration.invalid_resource");
-    }
+    };
     let updated_since = match parse_export_time(query.get("updatedSince")) {
         Ok(value) => value,
         Err(response) => return response,
@@ -1633,7 +2109,7 @@ pub async fn export_resource(
         .and_then(|value| value.parse::<i64>().ok())
         .filter(|value| *value >= 0)
         .unwrap_or(0);
-    let total: i64 = match sqlx::query_scalar(&format!("SELECT COUNT(*) FROM brainid_{resource} WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND ($1::timestamp IS NULL OR update_time > $1)"))
+    let total: i64 = match sqlx::query_scalar(export_kind.count_sql())
         .bind(updated_since)
         .fetch_one(&state.pool)
         .await
@@ -1641,8 +2117,8 @@ pub async fn export_resource(
         Ok(value) => value,
         Err(error) => return db_error(error),
     };
-    let items: Vec<Value> = match resource.as_str() {
-        "users" => {
+    let items: Vec<Value> = match export_kind {
+        ExportResource::Users => {
             let rows: Vec<ScimUserRow> = match sqlx::query_as(
                 "SELECT id_, username_, external_id, full_name, nick_name, email_, phone_, status_, create_time, update_time FROM brainid_user WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND ($1::timestamp IS NULL OR update_time > $1) ORDER BY update_time NULLS LAST, id_ LIMIT $2 OFFSET $3",
             )
@@ -1685,7 +2161,7 @@ pub async fn export_resource(
                 )
                 .collect()
         }
-        "organizations" => {
+        ExportResource::Organizations => {
             let rows: Vec<ExportOrganizationRow> = match sqlx::query_as(
                 "SELECT id_, name_::text, code_::text, parent_id, path_, external_id, type_, is_enabled, create_time, update_time FROM brainid_organization WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND ($1::timestamp IS NULL OR update_time > $1) ORDER BY update_time NULLS LAST, id_ LIMIT $2 OFFSET $3",
             )
@@ -1728,7 +2204,7 @@ pub async fn export_resource(
                 )
                 .collect()
         }
-        _ => {
+        ExportResource::UserGroups => {
             let rows: Vec<ScimGroupRow> = match sqlx::query_as(&format!("SELECT {GROUP_SCIM_COLUMNS} FROM brainid_user_group WHERE (is_deleted IS NULL OR is_deleted = FALSE) AND ($1::timestamp IS NULL OR update_time > $1) ORDER BY update_time NULLS LAST, id_ LIMIT $2 OFFSET $3"))
                 .bind(updated_since)
                 .bind(limit)
@@ -1788,13 +2264,72 @@ pub fn spawn_worker(pool: PgPool) {
 mod tests {
     use super::*;
 
-    #[test]
-    fn validates_webhook_destinations() {
-        assert!(validate_webhook_url("https://hooks.example.com/brainid").is_ok());
-        assert!(validate_webhook_url("http://localhost:8080/hook").is_ok());
-        assert!(validate_webhook_url("http://127.0.0.1:8080/hook").is_ok());
-        assert!(validate_webhook_url("http://hooks.example.com/brainid").is_err());
-        assert!(validate_webhook_url("https://user:pass@hooks.example.com").is_err());
+    #[tokio::test]
+    async fn validates_webhook_destinations_with_outbound_policy() {
+        let secure = OutboundPolicy::secure();
+        assert!(
+            validate_webhook_url("https://1.1.1.1/brainid", secure)
+                .await
+                .is_ok()
+        );
+        assert!(
+            validate_webhook_url("https://[2606:4700:4700::1111]/brainid", secure)
+                .await
+                .is_ok()
+        );
+        for rejected in [
+            "http://127.0.0.1:8080/hook",
+            "http://localhost:8080/hook",
+            "https://127.0.0.1:8443/hook",
+            "https://10.0.0.5/hook",
+            "https://172.16.0.1/hook",
+            "https://192.168.1.1/hook",
+            "https://100.64.0.1/hook",
+            "https://169.254.169.254/latest/meta-data",
+            "https://[::1]/hook",
+            "https://[::ffff:10.0.0.1]/hook",
+            "http://1.1.1.1/brainid",
+            "https://user:pass@1.1.1.1/brainid",
+            "ftp://1.1.1.1/brainid",
+        ] {
+            assert!(
+                validate_webhook_url(rejected, secure).await.is_err(),
+                "{rejected}"
+            );
+        }
+        let loopback = OutboundPolicy {
+            allow_loopback: true,
+            allow_private: false,
+        };
+        assert!(
+            validate_webhook_url("http://127.0.0.1:8080/hook", loopback)
+                .await
+                .is_ok()
+        );
+        assert!(
+            validate_webhook_url("http://localhost:8080/hook", loopback)
+                .await
+                .is_ok()
+        );
+        assert!(
+            validate_webhook_url("http://1.1.1.1/brainid", loopback)
+                .await
+                .is_err()
+        );
+        let private = OutboundPolicy {
+            allow_loopback: false,
+            allow_private: true,
+        };
+        assert!(
+            validate_webhook_url("https://10.0.0.5/hook", private)
+                .await
+                .is_ok()
+        );
+        assert!(
+            validate_webhook_url("https://127.0.0.1:8443/hook", private)
+                .await
+                .is_err()
+        );
     }
 
     #[test]
@@ -1839,13 +2374,324 @@ mod tests {
 
     #[test]
     fn signs_webhook_payloads() {
-        let first = signature(1700000000, "{\"type\":\"user.created\"}", "secret").unwrap();
-        let second = signature(1700000000, "{\"type\":\"user.created\"}", "secret").unwrap();
+        let payload = "{\"type\":\"user.created\"}";
+        let first = signature(1700000000, payload, "secret").unwrap();
+        let second = signature(1700000000, payload, "secret").unwrap();
         assert_eq!(first, second);
         assert!(first.starts_with("sha256="));
+        assert_ne!(
+            signature(1700000001, payload, "secret").unwrap(),
+            first,
+            "timestamp must be covered by the signature"
+        );
+        assert_ne!(
+            signature(1700000000, "{\"type\":\"user.deleted\"}", "secret").unwrap(),
+            first,
+            "payload must be covered by the signature"
+        );
+        assert_ne!(
+            signature(1700000000, payload, "other-secret").unwrap(),
+            first
+        );
     }
 
-    use std::sync::Arc;
+    #[test]
+    fn webhook_secret_decryption_reports_typed_errors_without_exposing_secrets() {
+        let key = brainid_support::crypto::generate_aes_key();
+        let other_key = brainid_support::crypto::generate_aes_key();
+        let secret = "webhook-signing-secret";
+        let encrypted = brainid_support::crypto::aes_gcm_encrypt(secret, &key).unwrap();
+
+        assert_eq!(
+            decrypt_webhook_secret(None, &encrypted).unwrap_err(),
+            SecretDecryptError::MissingMasterKey
+        );
+        assert_eq!(
+            decrypt_webhook_secret(Some("   "), &encrypted).unwrap_err(),
+            SecretDecryptError::MissingMasterKey
+        );
+        assert_eq!(
+            decrypt_webhook_secret(Some("not base64!"), &encrypted).unwrap_err(),
+            SecretDecryptError::InvalidMasterKey
+        );
+        let short_key = base64::engine::general_purpose::STANDARD.encode([0u8; 16]);
+        assert_eq!(
+            decrypt_webhook_secret(Some(&short_key), &encrypted).unwrap_err(),
+            SecretDecryptError::InvalidMasterKey
+        );
+        assert_eq!(
+            decrypt_webhook_secret(Some(&other_key), &encrypted).unwrap_err(),
+            SecretDecryptError::DecryptFailed
+        );
+        assert_eq!(
+            decrypt_webhook_secret(Some(&key), "corrupted-ciphertext").unwrap_err(),
+            SecretDecryptError::DecryptFailed
+        );
+        let empty_ciphertext = brainid_support::crypto::aes_gcm_encrypt("", &key).unwrap();
+        assert_eq!(
+            decrypt_webhook_secret(Some(&key), &empty_ciphertext).unwrap_err(),
+            SecretDecryptError::EmptySecret
+        );
+        assert_eq!(
+            decrypt_webhook_secret(Some(&key), &encrypted).unwrap(),
+            secret
+        );
+
+        for error in [
+            SecretDecryptError::MissingMasterKey,
+            SecretDecryptError::InvalidMasterKey,
+            SecretDecryptError::DecryptFailed,
+            SecretDecryptError::EmptySecret,
+        ] {
+            let category = DeliveryFailure::from_secret(error).category();
+            let text = format!("{:?}{category}", error);
+            assert!(!text.contains(secret));
+            assert!(!text.contains(&encrypted));
+            assert!(!text.contains(&key));
+            assert!(!text.contains(&other_key));
+        }
+    }
+
+    #[test]
+    fn delivery_failures_use_sanitized_categories_and_stop_retrying_on_configuration_error() {
+        for failure in [
+            DeliveryFailure::SubscriptionNotFound,
+            DeliveryFailure::SubscriptionDisabled,
+            DeliveryFailure::SecretKeyMissing,
+            DeliveryFailure::SecretKeyInvalid,
+            DeliveryFailure::SecretDecryptFailed,
+            DeliveryFailure::SecretEmpty,
+            DeliveryFailure::SignatureFailed,
+            DeliveryFailure::DestinationRejected,
+        ] {
+            assert!(failure.terminal(), "{failure:?}");
+        }
+        for failure in [
+            DeliveryFailure::SecretStorage,
+            DeliveryFailure::DnsResolutionFailed,
+            DeliveryFailure::HttpStatus(503),
+            DeliveryFailure::Timeout,
+            DeliveryFailure::RequestFailed,
+        ] {
+            assert!(!failure.terminal(), "{failure:?}");
+        }
+        assert_eq!(
+            DeliveryFailure::from_secret(SecretDecryptError::MissingMasterKey),
+            DeliveryFailure::SecretKeyMissing
+        );
+        assert_eq!(
+            DeliveryFailure::from_secret(SecretDecryptError::InvalidMasterKey),
+            DeliveryFailure::SecretKeyInvalid
+        );
+        assert_eq!(
+            DeliveryFailure::from_secret(SecretDecryptError::DecryptFailed),
+            DeliveryFailure::SecretDecryptFailed
+        );
+        assert_eq!(
+            DeliveryFailure::from_secret(SecretDecryptError::EmptySecret),
+            DeliveryFailure::SecretEmpty
+        );
+        assert_eq!(
+            DeliveryFailure::SecretKeyMissing.category(),
+            "secret_master_key_missing"
+        );
+        assert_eq!(
+            DeliveryFailure::SecretKeyInvalid.category(),
+            "secret_master_key_invalid"
+        );
+        assert_eq!(
+            DeliveryFailure::SecretDecryptFailed.category(),
+            "secret_decrypt_failed"
+        );
+        assert_eq!(
+            DeliveryFailure::DestinationRejected.category(),
+            "destination_rejected"
+        );
+        assert_eq!(
+            DeliveryFailure::HttpStatus(404).response_status(),
+            Some(404)
+        );
+        assert_eq!(DeliveryFailure::HttpStatus(404).category(), "http_status");
+        assert_eq!(DeliveryFailure::RequestFailed.response_status(), None);
+    }
+
+    #[test]
+    fn request_errors_are_reported_as_sanitized_categories() {
+        let error = reqwest::Client::new()
+            .get("not a valid url")
+            .build()
+            .unwrap_err();
+        let failure = request_failure(&error);
+        assert_eq!(failure, DeliveryFailure::RequestFailed);
+        assert_eq!(failure.category(), "request_failed");
+        assert!(!failure.category().contains("valid url"));
+    }
+
+    #[test]
+    fn parses_audit_targets_into_scoped_identifiers() {
+        let raw = r#"[
+            {"id":"org-1","name":"Root","type":"organization"},
+            {"id":"user-1","name":"alice","type":"user"},
+            {"id":"detail-1","type":"user_detail"},
+            {"id":"group-1","type":"user_group"},
+            {"id":"app-1","type":"application"},
+            {"id":"","type":"user"},
+            {"id":"missing-type"}
+        ]"#;
+        let parsed = parse_audit_targets(Some(raw));
+        assert_eq!(
+            parsed.organization_ids,
+            HashSet::from(["org-1".to_string()])
+        );
+        assert_eq!(parsed.user_ids, HashSet::from(["user-1".to_string()]));
+        assert_eq!(
+            parsed.user_detail_ids,
+            HashSet::from(["detail-1".to_string()])
+        );
+        assert_eq!(
+            parsed.user_group_ids,
+            HashSet::from(["group-1".to_string()])
+        );
+        assert_eq!(parse_audit_targets(None), AuditTargetSet::default());
+        assert_eq!(
+            parse_audit_targets(Some("not json")),
+            AuditTargetSet::default()
+        );
+    }
+
+    #[test]
+    fn webhook_subscriptions_only_receive_their_app_or_organization_events() {
+        let organizations = vec![
+            ("org-a".to_string(), Some("/root/org-a".to_string())),
+            (
+                "org-a-child".to_string(),
+                Some("/root/org-a/org-a-child".to_string()),
+            ),
+            ("org-b".to_string(), Some("/root/org-b".to_string())),
+        ];
+        let subscription = |app_id: &str,
+                            client_id: Option<&str>,
+                            scopes: Option<&str>,
+                            selected_orgs: Option<&str>,
+                            event_types: &str| {
+            WebhookSubscription::from_row(
+                (
+                    format!("sub-{app_id}"),
+                    app_id.to_string(),
+                    event_types.to_string(),
+                    client_id.map(str::to_string),
+                    scopes.map(str::to_string),
+                    selected_orgs.map(str::to_string),
+                ),
+                &organizations,
+            )
+        };
+        let app_a = subscription(
+            "app-a",
+            Some("client-a"),
+            Some(r#"["integration:read","integration:write"]"#),
+            Some(r#"["org-a"]"#),
+            r#"["user.created","user.updated"]"#,
+        );
+        let app_b = subscription(
+            "app-b",
+            Some("client-b"),
+            Some(r#"["integration:read"]"#),
+            Some(r#"["org-b"]"#),
+            r#"["*"]"#,
+        );
+        let app_admin = subscription(
+            "app-admin",
+            Some("client-admin"),
+            Some(r#"["audit:read"]"#),
+            None,
+            r#"["*"]"#,
+        );
+        let app_unscoped = subscription("app-c", Some("client-c"), None, None, r#"["*"]"#);
+
+        let own_a_event = HashSet::new();
+        assert!(app_a.allows("user.created", Some("client-a"), &own_a_event));
+        assert!(!app_b.allows("user.created", Some("client-a"), &own_a_event));
+        assert!(app_admin.allows("user.created", Some("client-a"), &own_a_event));
+        assert!(!app_unscoped.allows("user.created", Some("client-a"), &own_a_event));
+
+        assert!(!app_a.allows("user.created", Some("client-b"), &own_a_event));
+        assert!(app_b.allows("user.created", Some("client-b"), &own_a_event));
+
+        let own_a_by_id = HashSet::new();
+        assert!(app_a.allows("user.created", Some("app-a"), &own_a_by_id));
+
+        let child_org_event = HashSet::from(["org-a-child".to_string()]);
+        assert!(app_a.allows("user.created", None, &child_org_event));
+        assert!(!app_b.allows("user.created", None, &child_org_event));
+
+        let other_org_event = HashSet::from(["org-b".to_string()]);
+        assert!(!app_a.allows("user.created", None, &other_org_event));
+        assert!(app_b.allows("user.created", None, &other_org_event));
+
+        let no_targets = HashSet::new();
+        assert!(!app_a.allows("user.created", None, &no_targets));
+        assert!(!app_unscoped.allows("user.created", None, &no_targets));
+        assert!(app_admin.allows("user.created", None, &no_targets));
+
+        assert!(!app_a.allows("organization.created", Some("client-a"), &no_targets));
+        assert!(app_b.allows("organization.created", Some("client-b"), &no_targets));
+    }
+
+    #[test]
+    fn subscription_and_pending_delivery_quotas_enforce_limits() {
+        assert!(!subscription_quota_reached(
+            MAX_WEBHOOK_SUBSCRIPTIONS_PER_APP - 1
+        ));
+        assert!(subscription_quota_reached(
+            MAX_WEBHOOK_SUBSCRIPTIONS_PER_APP
+        ));
+        assert!(subscription_quota_reached(
+            MAX_WEBHOOK_SUBSCRIPTIONS_PER_APP + 5
+        ));
+        assert!(!pending_delivery_quota_reached(
+            MAX_PENDING_DELIVERIES_PER_APP - 1
+        ));
+        assert!(pending_delivery_quota_reached(
+            MAX_PENDING_DELIVERIES_PER_APP
+        ));
+        assert!(pending_delivery_quota_reached(
+            MAX_PENDING_DELIVERIES_PER_APP + 5
+        ));
+    }
+
+    #[test]
+    fn export_resource_count_queries_map_to_existing_tables() {
+        assert_eq!(
+            [
+                ExportResource::Users.name(),
+                ExportResource::Organizations.name(),
+                ExportResource::UserGroups.name(),
+            ]
+            .as_slice(),
+            EXPORT_RESOURCES
+        );
+        for (resource, table) in [
+            (ExportResource::Users, "FROM brainid_user WHERE"),
+            (
+                ExportResource::Organizations,
+                "FROM brainid_organization WHERE",
+            ),
+            (ExportResource::UserGroups, "FROM brainid_user_group WHERE"),
+        ] {
+            assert_eq!(ExportResource::from_name(resource.name()), Some(resource));
+            let sql = resource.count_sql();
+            assert!(sql.starts_with("SELECT COUNT(*) "), "{sql}");
+            assert!(sql.contains(table), "{sql}");
+            assert!(!sql.contains("brainid_users"), "{sql}");
+            assert!(!sql.contains("brainid_organizations"), "{sql}");
+            assert!(!sql.contains("brainid_user_groups"), "{sql}");
+        }
+        for invalid in ["brainid_user", "users;DROP TABLE brainid_user", "", "admin"] {
+            assert!(ExportResource::from_name(invalid).is_none(), "{invalid}");
+        }
+    }
+
     use std::sync::atomic::{AtomicUsize, Ordering};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -1971,7 +2817,7 @@ mod tests {
         let (start_addr, start_count, start_requests, start_task) =
             spawn_stub_server(move |_| redirect_response(&location)).await;
 
-        let client = build_webhook_http_client();
+        let client = WebhookHttpClient::new(OutboundPolicy::secure()).client;
         let response = tokio::time::timeout(
             std::time::Duration::from_secs(5),
             client
@@ -2015,7 +2861,7 @@ mod tests {
             spawn_stub_server(|_| redirect_response("http://169.254.169.254/latest/meta-data"))
                 .await;
 
-        let client = build_webhook_http_client();
+        let client = WebhookHttpClient::new(OutboundPolicy::secure()).client;
         let response = tokio::time::timeout(
             std::time::Duration::from_secs(2),
             client
@@ -2035,7 +2881,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn webhook_client_follows_same_origin_redirect_preserving_body_and_signature() {
+    async fn webhook_client_never_follows_same_origin_redirects() {
         let (addr, count, requests, task) = spawn_stub_server(|path| {
             if path == "/a" {
                 redirect_response("/b")
@@ -2045,25 +2891,79 @@ mod tests {
         })
         .await;
 
-        let client = build_webhook_http_client();
+        let client = WebhookHttpClient::new(OutboundPolicy::secure()).client;
         let response = client
             .post(format!("http://127.0.0.1:{}/a", addr.port()))
             .header("X-BrainID-Signature", "sha256=expected-signature")
             .body("webhook-payload")
             .send()
             .await
-            .expect("same-origin redirect should complete");
+            .expect("redirect response should be returned without following");
 
         let status = response.status();
         task.abort();
 
-        assert_eq!(status, reqwest::StatusCode::OK);
-        assert_eq!(count.load(Ordering::SeqCst), 2);
+        assert_eq!(status, reqwest::StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(
+            count.load(Ordering::SeqCst),
+            1,
+            "redirect targets must never be contacted"
+        );
         let captured = requests.lock().unwrap();
-        assert_eq!(captured.len(), 2);
+        assert_eq!(captured.len(), 1);
         assert_eq!(captured[0].0, "/a");
-        assert_eq!(captured[1].0, "/b");
-        assert_eq!(captured[1].1, "sha256=expected-signature");
-        assert_eq!(captured[1].2, "webhook-payload");
+        assert_eq!(captured[0].1, "sha256=expected-signature");
+        assert_eq!(captured[0].2, "webhook-payload");
+    }
+
+    #[tokio::test]
+    async fn webhook_resolver_fails_closed_without_pin_and_uses_pinned_address() {
+        let resolver = PinnedResolver::default();
+        let unpinned: reqwest::dns::Name = "hooks.example.test".parse().unwrap();
+        assert!(Resolve::resolve(&resolver, unpinned).await.is_err());
+
+        let pinned: SocketAddr = "127.0.0.1:8443".parse().unwrap();
+        resolver.pin("Hooks.Example.Test.", &[pinned]);
+        let name: reqwest::dns::Name = "hooks.example.test".parse().unwrap();
+        let addresses: Vec<SocketAddr> = Resolve::resolve(&resolver, name).await.unwrap().collect();
+        assert_eq!(addresses, vec![pinned]);
+    }
+
+    #[tokio::test]
+    async fn webhook_transport_rejects_internal_destinations_by_default_and_pins_opt_in() {
+        let default_transport = WebhookHttpClient::new(OutboundPolicy::secure());
+        assert_eq!(
+            default_transport
+                .validate("http://127.0.0.1:8080/hook")
+                .await
+                .unwrap_err(),
+            OutboundUrlError::LoopbackNotAllowed
+        );
+        assert_eq!(
+            default_transport
+                .validate("https://10.0.0.5/hook")
+                .await
+                .unwrap_err(),
+            OutboundUrlError::PrivateNotAllowed
+        );
+        assert_eq!(
+            default_transport
+                .validate("https://169.254.169.254/latest/meta-data")
+                .await
+                .unwrap_err(),
+            OutboundUrlError::AddressNotAllowed
+        );
+        assert!(default_transport.resolver.lookup("127.0.0.1").is_empty());
+
+        let opted_in = WebhookHttpClient::new(OutboundPolicy {
+            allow_loopback: true,
+            allow_private: false,
+        });
+        let validated = opted_in
+            .validate("http://127.0.0.1:8080/hook")
+            .await
+            .unwrap();
+        assert_eq!(validated.host, "127.0.0.1");
+        assert_eq!(opted_in.resolver.lookup("127.0.0.1"), validated.addresses);
     }
 }

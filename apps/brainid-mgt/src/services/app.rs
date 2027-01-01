@@ -152,6 +152,16 @@ pub fn merge_app_update(
 const LOGOUT_NOTIFICATION_URL_MAX_LENGTH: usize = 500;
 
 pub fn normalize_logout_notification_url(raw: &str) -> Result<Option<String>, BrainIdException> {
+    normalize_logout_notification_url_with_policy(
+        raw,
+        brainid_support::security::outbound::OutboundPolicy::from_env(),
+    )
+}
+
+fn normalize_logout_notification_url_with_policy(
+    raw: &str,
+    policy: brainid_support::security::outbound::OutboundPolicy,
+) -> Result<Option<String>, BrainIdException> {
     let value = raw.trim();
     if value.is_empty() {
         return Ok(None);
@@ -161,21 +171,9 @@ pub fn normalize_logout_notification_url(raw: &str) -> Result<Option<String>, Br
             "validation.mgt.app.logout_notification_url.too_long",
         ));
     }
-    let parsed = url::Url::parse(value).map_err(|_| {
-        logout_notification_url_violation("validation.mgt.app.logout_notification_url.invalid")
-    })?;
-    let loopback = parsed.host_str().is_some_and(|host| {
-        matches!(host, "localhost" | "127.0.0.1")
-            || host
-                .strip_suffix(".localhost")
-                .is_some_and(|label| !label.is_empty())
-    });
-    let allowed = parsed.scheme() == "https" || (parsed.scheme() == "http" && loopback);
-    if !allowed {
-        return Err(logout_notification_url_violation(
-            "validation.mgt.app.logout_notification_url.invalid",
-        ));
-    }
+    brainid_support::security::outbound::validate_outbound_url_blocking(value, policy).map_err(
+        |_| logout_notification_url_violation("validation.mgt.app.logout_notification_url.invalid"),
+    )?;
     Ok(Some(value.to_string()))
 }
 
@@ -453,43 +451,85 @@ mod tests {
         assert_eq!(param.require_auth_consent, Some(false));
     }
 
+    fn loopback_policy() -> brainid_support::security::outbound::OutboundPolicy {
+        brainid_support::security::outbound::OutboundPolicy {
+            allow_loopback: true,
+            allow_private: false,
+        }
+    }
+
+    fn private_policy() -> brainid_support::security::outbound::OutboundPolicy {
+        brainid_support::security::outbound::OutboundPolicy {
+            allow_loopback: false,
+            allow_private: true,
+        }
+    }
+
+    const PUBLIC_LOGOUT_URL: &str = "https://1.1.1.1/logout";
+
     #[test]
-    fn logout_notification_url_accepts_https_and_loopback_http() {
+    fn logout_notification_url_accepts_public_https_and_opted_in_loopback_http() {
+        let default_policy = brainid_support::security::outbound::OutboundPolicy::secure();
+        let public = format!(" {PUBLIC_LOGOUT_URL} ");
         assert_eq!(
-            normalize_logout_notification_url(" https://example.com/logout ").unwrap(),
-            Some("https://example.com/logout".to_string())
+            normalize_logout_notification_url_with_policy(&public, default_policy).unwrap(),
+            Some(PUBLIC_LOGOUT_URL.to_string())
         );
+        let loopback = loopback_policy();
         assert_eq!(
-            normalize_logout_notification_url("http://localhost:3000/logout").unwrap(),
+            normalize_logout_notification_url_with_policy("http://localhost:3000/logout", loopback)
+                .unwrap(),
             Some("http://localhost:3000/logout".to_string())
         );
         assert_eq!(
-            normalize_logout_notification_url("http://127.0.0.1/logout").unwrap(),
+            normalize_logout_notification_url_with_policy("http://127.0.0.1/logout", loopback)
+                .unwrap(),
             Some("http://127.0.0.1/logout".to_string())
         );
         assert_eq!(
-            normalize_logout_notification_url("http://mgt.localhost:8080/logout").unwrap(),
+            normalize_logout_notification_url_with_policy(
+                "http://mgt.localhost:8080/logout",
+                loopback
+            )
+            .unwrap(),
             Some("http://mgt.localhost:8080/logout".to_string())
         );
         assert_eq!(
-            normalize_logout_notification_url("http://uc.localhost/logout").unwrap(),
+            normalize_logout_notification_url_with_policy("http://uc.localhost/logout", loopback)
+                .unwrap(),
             Some("http://uc.localhost/logout".to_string())
         );
-        assert_eq!(normalize_logout_notification_url("  ").unwrap(), None);
+        assert_eq!(
+            normalize_logout_notification_url_with_policy("  ", default_policy).unwrap(),
+            None
+        );
     }
 
     #[test]
-    fn logout_notification_url_rejects_insecure_remote_and_invalid_values() {
+    fn logout_notification_url_rejects_internal_and_invalid_values_by_default() {
+        let default_policy = brainid_support::security::outbound::OutboundPolicy::secure();
         for value in [
             "http://example.com/logout",
+            "http://localhost:3000/logout",
+            "http://127.0.0.1/logout",
+            "http://mgt.localhost:8080/logout",
+            "https://127.0.0.1/logout",
+            "https://10.0.0.1/logout",
+            "https://172.16.0.1/logout",
+            "https://192.168.1.1/logout",
+            "https://169.254.169.254/latest/meta-data",
+            "https://[::1]/logout",
+            "https://[::ffff:10.0.0.1]/logout",
+            "https://user:pass@1.1.1.1/logout",
             "http://localhost.example.com/logout",
             "http://.localhost/logout",
             "ftp://example.com/logout",
             "javascript:alert(1)",
             "not a url",
         ] {
-            let error = normalize_logout_notification_url(value).unwrap_err();
-            assert_eq!(error.http_status(), 400);
+            let error =
+                normalize_logout_notification_url_with_policy(value, default_policy).unwrap_err();
+            assert_eq!(error.http_status(), 400, "{value}");
             assert_eq!(
                 error.description(),
                 &Messages::get0("validation.mgt.app.logout_notification_url.invalid")
@@ -498,13 +538,49 @@ mod tests {
     }
 
     #[test]
+    fn logout_notification_url_loopback_opt_in_does_not_allow_private_or_public_http() {
+        let loopback = loopback_policy();
+        for value in [
+            "http://example.com/logout",
+            "http://1.1.1.1/logout",
+            "https://10.0.0.1/logout",
+            "https://169.254.169.254/latest/meta-data",
+        ] {
+            assert!(
+                normalize_logout_notification_url_with_policy(value, loopback).is_err(),
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn logout_notification_url_private_opt_in_allows_private_https_only() {
+        let private = private_policy();
+        assert_eq!(
+            normalize_logout_notification_url_with_policy("https://10.0.0.5/logout", private)
+                .unwrap(),
+            Some("https://10.0.0.5/logout".to_string())
+        );
+        assert!(
+            normalize_logout_notification_url_with_policy("http://10.0.0.5/logout", private)
+                .is_err()
+        );
+        assert!(
+            normalize_logout_notification_url_with_policy("https://127.0.0.1/logout", private)
+                .is_err()
+        );
+    }
+
+    #[test]
     fn logout_notification_url_rejects_values_longer_than_500_characters() {
-        let prefix = "https://example.com/";
+        let prefix = "https://1.1.1.1/";
         let at_limit = format!("{prefix}{}", "a".repeat(500 - prefix.len()));
         assert_eq!(at_limit.chars().count(), 500);
-        assert!(normalize_logout_notification_url(&at_limit).is_ok());
+        let default_policy = brainid_support::security::outbound::OutboundPolicy::secure();
+        assert!(normalize_logout_notification_url_with_policy(&at_limit, default_policy).is_ok());
         let over_limit = format!("{at_limit}a");
-        let error = normalize_logout_notification_url(&over_limit).unwrap_err();
+        let error =
+            normalize_logout_notification_url_with_policy(&over_limit, default_policy).unwrap_err();
         assert_eq!(
             error.description(),
             &Messages::get0("validation.mgt.app.logout_notification_url.too_long")

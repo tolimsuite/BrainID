@@ -424,6 +424,10 @@ error-open_api-integration-invalid_resource = 不支持的导出资源类型
 
 error-open_api-integration-invalid_updated_since = updatedSince 时间格式不合法
 
+error-open_api-integration-webhook_limit_exceeded = Webhook 订阅数量已达上限（每个应用最多 20 个）
+
+error-open_api-integration-delivery_limit_exceeded = 待投递的 Webhook 数量已达上限，请稍后再试
+
 error-uc-access_denied = 访问被拒绝
 
 error-uc-account-email_in_use = 邮箱 [{ $arg0 }] 已被使用
@@ -2607,7 +2611,7 @@ log-mgt-dynamic_group-periodic_refresh_failed = 定时刷新动态用户组失�
 
 log-open_api-dynamic_group_refresh_failed = 动态用户组刷新失败
 
-validation-mgt-app-logout_notification_url-invalid = 退出通知 URL 必须使用 HTTPS（本地地址可使用 HTTP）
+validation-mgt-app-logout_notification_url-invalid = 退出通知 URL 必须使用 HTTPS 和公网地址（回环地址需显式开启）
 
 validation-mgt-app-logout_notification_url-too_long = 退出通知 URL 不能超过 500 个字符
 
