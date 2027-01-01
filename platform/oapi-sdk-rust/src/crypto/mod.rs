@@ -3,7 +3,12 @@ pub(crate) mod jwt;
 pub(crate) mod keys;
 pub(crate) mod xml_security;
 
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
+
+pub(crate) fn sha256_hex(value: &str) -> String {
+    hex_lower(&Sha256::digest(value.as_bytes()))
+}
 
 pub(crate) fn constant_time_equals(left: &[u8], right: &[u8]) -> bool {
     if left.len() != right.len() {

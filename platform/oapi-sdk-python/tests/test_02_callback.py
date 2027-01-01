@@ -68,6 +68,10 @@ class CallbackTests(unittest.TestCase):
         pending = self.pending_store.saved[result["state"]]
         return result["state"], pending
 
+    def _callback(self, params, **kwargs):
+        cookie = params.get("state") if isinstance(params, dict) else None
+        return self.auth.handle_callback(params, login_state_cookie=cookie, **kwargs)
+
     def _prepare_success(self, redirect_after=None, **id_token_overrides):
         state, pending = self._begin_login(redirect_after)
         id_token = make_id_token(kid="key1", now=BASE_NOW, nonce=pending.nonce, **id_token_overrides)
@@ -76,7 +80,7 @@ class CallbackTests(unittest.TestCase):
 
     def test_successful_callback_creates_session(self):
         state, pending, id_token = self._prepare_success("/dashboard?tab=1")
-        result = self.auth.handle_callback(
+        result = self._callback(
             {"code": "auth-code-1", "state": state}, now=BASE_NOW
         )
         self.assertEqual(set(result.keys()), {"session", "redirect_after"})
@@ -130,14 +134,14 @@ class CallbackTests(unittest.TestCase):
         # Pending login was consumed.
         self.auth.token_payload = token_response(make_id_token(now=BASE_NOW, nonce=pending.nonce))
         with self.assertRaises(InvalidRequest):
-            self.auth.handle_callback({"code": "auth-code-2", "state": state}, now=BASE_NOW)
+            self._callback({"code": "auth-code-2", "state": state}, now=BASE_NOW)
         self.assertEqual(len(self.server.requests_for(f"/connect/{APP_CODE}/token")), 1)
 
     def test_callback_empty_access_token_and_optional_refresh(self):
         state, pending = self._begin_login()
         id_token = make_id_token(now=BASE_NOW, nonce=pending.nonce)
         self.token_payload = {"id_token": id_token, "access_token": "", "expires_in": 100}
-        result = self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+        result = self._callback({"code": "c", "state": state}, now=BASE_NOW)
         session = result["session"]
         self.assertEqual(session.access_token, "")
         self.assertIsNone(session.refresh_token)
@@ -147,12 +151,12 @@ class CallbackTests(unittest.TestCase):
         state, pending = self._begin_login()
         id_token = make_id_token(now=BASE_NOW, nonce=pending.nonce, aud=["other", CLIENT_ID])
         self.token_payload = token_response(id_token)
-        result = self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+        result = self._callback({"code": "c", "state": state}, now=BASE_NOW)
         self.assertEqual(result["session"].subject, "user-1")
 
     def test_callback_error_parameter(self):
         with self.assertRaises(InvalidRequest) as ctx:
-            self.auth.handle_callback(
+            self._callback(
                 {"error": "access_denied", "error_description": "user cancelled"}, now=BASE_NOW
             )
         self.assertIn("access_denied", str(ctx.exception))
@@ -168,23 +172,23 @@ class CallbackTests(unittest.TestCase):
         for params in cases:
             with self.subTest(params=params):
                 with self.assertRaises(InvalidRequest):
-                    self.auth.handle_callback(params, now=BASE_NOW)
+                    self._callback(params, now=BASE_NOW)
 
     def test_callback_unknown_state(self):
         with self.assertRaises(InvalidRequest):
-            self.auth.handle_callback({"code": "x", "state": "does-not-exist"}, now=BASE_NOW)
+            self._callback({"code": "x", "state": "does-not-exist"}, now=BASE_NOW)
         self.assertEqual(self.server.requests_for(f"/connect/{APP_CODE}/token"), [])
 
     def test_callback_repeated_state(self):
         state, _pending, _id_token = self._prepare_success()
-        self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+        self._callback({"code": "c", "state": state}, now=BASE_NOW)
         with self.assertRaises(InvalidRequest):
-            self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+            self._callback({"code": "c", "state": state}, now=BASE_NOW)
 
     def test_callback_expired_pending_state(self):
         state, _pending = self._begin_login()
         with self.assertRaises(InvalidRequest):
-            self.auth.handle_callback(
+            self._callback(
                 {"code": "c", "state": state},
                 now=BASE_NOW + self.config.pending_login_ttl_seconds,
             )
@@ -194,14 +198,14 @@ class CallbackTests(unittest.TestCase):
         id_token = make_id_token(now=BASE_NOW, nonce="wrong-nonce")
         self.token_payload = token_response(id_token)
         with self.assertRaises(InvalidToken):
-            self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+            self._callback({"code": "c", "state": state}, now=BASE_NOW)
 
     def test_callback_missing_nonce(self):
         state, pending = self._begin_login()
         id_token = make_id_token(now=BASE_NOW, nonce=DROP)
         self.token_payload = token_response(id_token)
         with self.assertRaises(InvalidToken):
-            self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+            self._callback({"code": "c", "state": state}, now=BASE_NOW)
 
     def test_callback_audience_mismatch(self):
         for aud in ("other-client", ["other-client"], ["other", "another"]):
@@ -211,7 +215,7 @@ class CallbackTests(unittest.TestCase):
                 id_token = make_id_token(now=BASE_NOW, nonce=pending.nonce, aud=aud)
                 self.token_payload = token_response(id_token)
                 with self.assertRaises(InvalidToken):
-                    self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+                    self._callback({"code": "c", "state": state}, now=BASE_NOW)
 
     def test_callback_token_time_failures(self):
         cases = [
@@ -230,7 +234,7 @@ class CallbackTests(unittest.TestCase):
                 )
                 self.token_payload = token_response(id_token)
                 with self.assertRaises(InvalidToken):
-                    self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+                    self._callback({"code": "c", "state": state}, now=BASE_NOW)
 
     def test_callback_token_iat_within_skew_is_accepted(self):
         state, pending = self._begin_login()
@@ -241,7 +245,7 @@ class CallbackTests(unittest.TestCase):
             exp=BASE_NOW + 300,
         )
         self.token_payload = token_response(id_token)
-        result = self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+        result = self._callback({"code": "c", "state": state}, now=BASE_NOW)
         self.assertIsNotNone(result["session"])
 
     def test_callback_wrong_issuer_or_subject(self):
@@ -251,7 +255,7 @@ class CallbackTests(unittest.TestCase):
                 id_token = make_id_token(now=BASE_NOW, nonce=pending.nonce, **overrides)
                 self.token_payload = token_response(id_token)
                 with self.assertRaises(InvalidToken):
-                    self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+                    self._callback({"code": "c", "state": state}, now=BASE_NOW)
 
     def test_callback_issuer_trailing_slash_accepted(self):
         state, pending = self._begin_login()
@@ -259,7 +263,7 @@ class CallbackTests(unittest.TestCase):
             now=BASE_NOW, nonce=pending.nonce, iss=self.config.issuer + "/"
         )
         self.token_payload = token_response(id_token)
-        result = self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+        result = self._callback({"code": "c", "state": state}, now=BASE_NOW)
         self.assertEqual(result["session"].subject, "user-1")
 
     def test_callback_bad_signature_and_jwks_refresh(self):
@@ -268,7 +272,7 @@ class CallbackTests(unittest.TestCase):
         id_token = make_id_token(key=KEY2, kid="key1", now=BASE_NOW, nonce=pending.nonce)
         self.token_payload = token_response(id_token)
         with self.assertRaises(InvalidToken):
-            self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+            self._callback({"code": "c", "state": state}, now=BASE_NOW)
         jwks_requests = self.server.requests_for(f"/connect/{APP_CODE}/jwks")
         self.assertEqual(len(jwks_requests), 2)
 
@@ -281,7 +285,7 @@ class CallbackTests(unittest.TestCase):
                 )
                 self.token_payload = token_response(id_token)
                 with self.assertRaises(InvalidToken):
-                    self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+                    self._callback({"code": "c", "state": state}, now=BASE_NOW)
 
     def test_callback_token_exchange_non_2xx_error(self):
         state, _pending = self._begin_login()
@@ -291,7 +295,7 @@ class CallbackTests(unittest.TestCase):
             "error_description": "code expired",
         }
         with self.assertRaises(TokenExchangeError) as ctx:
-            self.auth.handle_callback({"code": "secret-code", "state": state}, now=BASE_NOW)
+            self._callback({"code": "secret-code", "state": state}, now=BASE_NOW)
         exc = ctx.exception
         self.assertEqual(exc.status_code, 400)
         self.assertEqual(exc.error, "invalid_grant")
@@ -306,7 +310,7 @@ class CallbackTests(unittest.TestCase):
         self.token_status = 502
         self.token_payload = "<html>bad gateway</html>"
         with self.assertRaises(TokenExchangeError) as ctx:
-            self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+            self._callback({"code": "c", "state": state}, now=BASE_NOW)
         self.assertEqual(ctx.exception.status_code, 502)
         self.assertEqual(ctx.exception.error, "http_error")
         self.assertNotIn(CLIENT_SECRET, str(ctx.exception))
@@ -315,7 +319,7 @@ class CallbackTests(unittest.TestCase):
         state, _pending = self._begin_login()
         self.token_payload = b"{not-json"
         with self.assertRaises(TokenExchangeError) as ctx:
-            self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+            self._callback({"code": "c", "state": state}, now=BASE_NOW)
         self.assertEqual(ctx.exception.status_code, 200)
         self.assertEqual(ctx.exception.error, "invalid_response")
 
@@ -330,14 +334,14 @@ class CallbackTests(unittest.TestCase):
                 state, _pending = self._begin_login()
                 self.token_payload = payload
                 with self.assertRaises(TokenExchangeError):
-                    self.auth.handle_callback({"code": "c", "state": state}, now=BASE_NOW)
+                    self._callback({"code": "c", "state": state}, now=BASE_NOW)
 
     def test_callback_token_endpoint_network_failure(self):
         config = make_config(self.server, auth_internal_base_url="http://127.0.0.1:1")
         auth = BrainIDAuth(config, pending_login_store=PeekPendingStore(), clock=self.clock)
         result = auth.start_login(now=BASE_NOW)
         with self.assertRaises(TokenExchangeError) as ctx:
-            auth.handle_callback({"code": "c", "state": result["state"]}, now=BASE_NOW)
+            auth.handle_callback({"code": "c", "state": result["state"]}, now=BASE_NOW, login_state_cookie=result["state"])
         self.assertIsNone(ctx.exception.status_code)
         self.assertEqual(ctx.exception.error, "network_error")
         self.assertNotIn(CLIENT_SECRET, str(ctx.exception))

@@ -25,6 +25,12 @@ class PendingLoginStore(ABC):
         """Optional lookup/consume by protocol request id (used by SAML)."""
         return None
 
+    def consume_by_state_cookie_hash(
+        self, cookie_hash: str, now: Optional[float] = None
+    ) -> Optional[PendingLogin]:
+        """Atomically consume the pending login bound to a browser state cookie hash."""
+        return None
+
 
 class SessionStore(ABC):
     """Stores local application sessions indexed by id, sid and subject."""

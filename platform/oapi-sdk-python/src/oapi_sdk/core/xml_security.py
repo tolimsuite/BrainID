@@ -186,6 +186,45 @@ def _lookup_namespace(node: Any, prefix: Optional[str]) -> Optional[str]:
     return None
 
 
+MAX_XML_DEPTH = 64
+MAX_XML_NODES = 20000
+
+
+def _contains_unsafe_xml_declaration(data: bytes) -> bool:
+    """Reject DOCTYPE/ENTITY declarations before handing input to expat."""
+    candidates = [data]
+    if data.startswith(b"\xff\xfe") or data.startswith(b"\xfe\xff"):
+        try:
+            candidates.append(data.decode("utf-16").encode("ascii", "ignore"))
+        except (UnicodeDecodeError, UnicodeError):
+            return True
+    elif data.startswith(b"\xef\xbb\xbf"):
+        candidates.append(data[3:])
+    for candidate in candidates:
+        lowered = candidate.lower()
+        if b"<!doctype" in lowered or b"<!entity" in lowered:
+            return True
+    return False
+
+
+def _check_xml_limits(document: Any) -> None:
+    root = document.documentElement
+    if root is None or root.nodeType != Node.ELEMENT_NODE:
+        raise XmlSignatureError(XmlSignatureError.MALFORMED)
+    count = 0
+    stack = [(root, 1)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > MAX_XML_DEPTH:
+            raise XmlSignatureError(XmlSignatureError.MALFORMED)
+        count += 1
+        if count > MAX_XML_NODES:
+            raise XmlSignatureError(XmlSignatureError.MALFORMED)
+        for child in node.childNodes:
+            if child.nodeType == Node.ELEMENT_NODE:
+                stack.append((child, depth + 1))
+
+
 def parse_xml(xml: str) -> Any:
     if isinstance(xml, bytes):
         data = xml
@@ -193,10 +232,14 @@ def parse_xml(xml: str) -> Any:
         data = xml.encode("utf-8")
     else:
         raise XmlSignatureError(XmlSignatureError.MALFORMED)
+    if _contains_unsafe_xml_declaration(data):
+        raise XmlSignatureError(XmlSignatureError.MALFORMED)
     try:
-        return minidom.parseString(data)
+        document = minidom.parseString(data)
     except Exception:
         raise XmlSignatureError(XmlSignatureError.MALFORMED) from None
+    _check_xml_limits(document)
+    return document
 
 
 def _write_canonical(
@@ -206,7 +249,10 @@ def _write_canonical(
     inclusive_prefixes: Sequence[str],
     with_comments: bool,
     output: List[str],
+    depth: int = 0,
 ) -> None:
+    if depth > MAX_XML_DEPTH:
+        raise XmlSignatureError(XmlSignatureError.MALFORMED)
     if skip_node is not None and node is skip_node:
         return
     if node.nodeType != Node.ELEMENT_NODE:
@@ -283,6 +329,7 @@ def _write_canonical(
                 inclusive_prefixes,
                 with_comments,
                 output,
+                depth + 1,
             )
         elif child.nodeType in (Node.TEXT_NODE, Node.CDATA_SECTION_NODE):
             escape_text(child.data or "", output)

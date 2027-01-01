@@ -551,7 +551,10 @@ def call_wsgi(
     status_code = int(captured["status"].split(" ", 1)[0])
     header_dict = {}
     for key, value in captured["headers"]:
-        header_dict[key.lower()] = value
+        lower = key.lower()
+        if lower == "set-cookie" and lower in header_dict:
+            continue
+        header_dict[lower] = value
     response = SimpleResponse(status_code, header_dict, response_body)
     response.environ = environ
     return response
@@ -611,7 +614,10 @@ def asgi_request(
                 for key, value in message.get("headers", []):
                     k = key.decode("latin-1") if isinstance(key, bytes) else str(key)
                     v = value.decode("latin-1") if isinstance(value, bytes) else str(value)
-                    header_dict[k.lower()] = v
+                    lower = k.lower()
+                    if lower == "set-cookie" and lower in header_dict:
+                        continue
+                    header_dict[lower] = v
             elif message["type"] == "http.response.body":
                 payload += message.get("body", b"") or b""
         response = SimpleResponse(status_code, header_dict, payload)
@@ -629,11 +635,21 @@ def http_request_without_redirects(url: str, method: str = "GET", headers: dict 
         with opener.open(request, timeout=5) as response:
             return SimpleResponse(
                 response.status,
-                dict(response.headers.items()),
+                _first_headers(response.headers),
                 response.read(),
             )
     except urllib.error.HTTPError as exc:
-        return SimpleResponse(exc.code, dict(exc.headers.items()), exc.read())
+        return SimpleResponse(exc.code, _first_headers(exc.headers), exc.read())
+
+
+def _first_headers(message) -> dict:
+    result = {}
+    for key, value in message.items():
+        lower = key.lower()
+        if lower == "set-cookie" and lower in result:
+            continue
+        result[lower] = value
+    return result
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):

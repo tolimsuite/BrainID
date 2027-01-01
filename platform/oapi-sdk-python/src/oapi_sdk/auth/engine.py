@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import hmac
 import json
 import secrets
 import time
@@ -39,12 +40,14 @@ from ..models import (
     LogoutOutcome,
     Session,
 )
+from ..models.models import session_subject_aliases
 from ..protocol import (
     LoginProtocol,
     ProtocolContext,
     create_protocol,
     verify_oidc_id_token,
 )
+from ..protocol.base import pending_cookie_hash
 from ..store import (
     MemoryPendingLoginStore,
     MemoryRevocationStore,
@@ -114,12 +117,21 @@ class BrainIDAuth:
         return self.protocol.start_login(redirect_after, now=now)
 
     def handle_callback(
-        self, params: Any, now: Optional[float] = None
+        self,
+        params: Any,
+        now: Optional[float] = None,
+        *,
+        login_state_cookie: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Handle a login callback using the configured protocol."""
         if isinstance(params, HttpRequest):
             from ..core.http import parse_callback_params
 
+            if login_state_cookie is None:
+                cookie_header = get_header(params.headers, "Cookie")
+                login_state_cookie = parse_cookie_header(cookie_header).get(
+                    self.config.login_state_cookie_name
+                )
             content_type = (
                 params.content_type
                 or get_header(params.headers, "Content-Type", "")
@@ -132,7 +144,9 @@ class BrainIDAuth:
             params = parse_callback_params(
                 params.query, body if method == "POST" else b"", content_type
             )
-        return self.protocol.handle_callback(params, now=now)
+        return self.protocol.handle_callback(
+            params, now=now, login_state_cookie=login_state_cookie
+        )
 
     def verify_id_token(
         self,
@@ -164,11 +178,10 @@ class BrainIDAuth:
         if session.sid and self.revocation_store.is_revoked_sid(session.sid, now=current):
             self.session_store.delete(session_id, now=current)
             return None
-        if session.subject and self.revocation_store.is_revoked_subject(
-            session.subject, now=current
-        ):
-            self.session_store.delete(session_id, now=current)
-            return None
+        for alias in session_subject_aliases(session):
+            if self.revocation_store.is_revoked_subject(alias, now=current):
+                self.session_store.delete(session_id, now=current)
+                return None
         if self.config.introspection_enabled:
             if not session.access_token:
                 self.session_store.delete(session_id, now=current)
@@ -297,7 +310,7 @@ class BrainIDAuth:
         if self.config.logout_jwks_uri_explicit:
             jwks_uri = self.config.logout_jwks_uri
         elif isinstance(jwks_uri_override, str) and jwks_uri_override.strip() != "":
-            jwks_uri = jwks_uri_override.strip()
+            jwks_uri = _validate_jwks_uri_override(jwks_uri_override)
         else:
             jwks_uri = self.config.logout_jwks_uri
 
@@ -384,6 +397,13 @@ class BrainIDAuth:
         if sid_valid:
             deleted = self.session_store.delete_sessions_by_sid(sid_raw, now=current)
             self.revocation_store.mark_revoked_sid(sid_raw, ttl, now=current)
+            # A sid that matches no local session means the protocol did not bind local
+            # sessions to the central sid (CAS/JWT/Form): fall back to the subject.
+            if deleted == 0 and sub_valid:
+                deleted += self.session_store.delete_sessions_by_subject(
+                    sub_raw, now=current
+                )
+                self.revocation_store.mark_revoked_subject(sub_raw, ttl, now=current)
         else:
             deleted = self.session_store.delete_sessions_by_subject(sub_raw, now=current)
             self.revocation_store.mark_revoked_subject(sub_raw, ttl, now=current)
@@ -605,6 +625,23 @@ class BrainIDAuth:
             header += "; Secure"
         return header
 
+    def build_state_cookie_header(self, state: str) -> str:
+        header = (
+            f"{self.config.login_state_cookie_name}={state}; Path=/; "
+            f"Max-Age={self.config.pending_login_ttl_seconds}; HttpOnly; SameSite=Lax"
+        )
+        if self.config.cookie_secure:
+            header += "; Secure"
+        return header
+
+    def _clear_state_cookie_header(self) -> str:
+        header = (
+            f"{self.config.login_state_cookie_name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
+        )
+        if self.config.cookie_secure:
+            header += "; Secure"
+        return header
+
     def handle_local_logout(
         self,
         session_id: Optional[str] = None,
@@ -789,12 +826,22 @@ class BrainIDAuth:
             return LogoutMessageResult(handled=False, ignored_reason="app_id_mismatch")
 
         jwks_uri = data.get("jwksUri")
-        override = (
-            jwks_uri.strip()
-            if isinstance(jwks_uri, str) and jwks_uri.strip() != ""
-            else None
-        )
-        outcome = self.process_logout_token(token.strip(), jwks_uri_override=override, now=now)
+        override = None
+        if isinstance(jwks_uri, str) and jwks_uri.strip() != "":
+            if self.config.logout_jwks_uri_explicit:
+                # Explicit configuration always wins; the message value is ignored.
+                override = jwks_uri
+            else:
+                try:
+                    override = _validate_jwks_uri_override(jwks_uri)
+                except InvalidRequest as exc:
+                    raise InvalidMessage(str(exc)) from None
+        try:
+            outcome = self.process_logout_token(
+                token.strip(), jwks_uri_override=override, now=now
+            )
+        except InvalidRequest as exc:
+            raise InvalidMessage(str(exc)) from None
         return LogoutMessageResult(
             handled=True,
             outcome=outcome,
@@ -809,3 +856,33 @@ class BrainIDAuth:
         from ..rabbitmq import start_rabbitmq_consumer
 
         return start_rabbitmq_consumer(self, **kwargs)
+
+
+def _is_loopback_host(host: str) -> bool:
+    normalized = host.strip().strip("[]").lower()
+    return (
+        normalized == "localhost"
+        or normalized == "127.0.0.1"
+        or normalized == "::1"
+        or normalized.endswith(".localhost")
+    )
+
+
+def _validate_jwks_uri_override(raw: str) -> str:
+    """Validate a message-supplied jwks_uri override (absolute http(s) URL with host;
+    plain HTTP only for loopback development hosts)."""
+    candidate = raw.strip()
+    parts = urllib.parse.urlsplit(candidate)
+    scheme = (parts.scheme or "").lower()
+    host = (parts.hostname or "").lower()
+    if (
+        not parts.netloc
+        or not host
+        or parts.username is not None
+        or parts.password is not None
+        or scheme not in ("http", "https")
+    ):
+        raise InvalidRequest("invalid jwks_uri")
+    if scheme == "http" and not _is_loopback_host(host):
+        raise InvalidRequest("invalid jwks_uri")
+    return candidate.rstrip("/")

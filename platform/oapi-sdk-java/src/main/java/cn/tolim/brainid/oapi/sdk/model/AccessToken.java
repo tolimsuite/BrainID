@@ -23,4 +23,11 @@ public final class AccessToken {
     public long getExpiresAtUnix() {
         return expiresAtUnix;
     }
+
+    /** Never prints the raw token value. */
+    @Override
+    public String toString() {
+        return "AccessToken{accessToken='<redacted>', expiresIn=" + expiresIn
+                + ", expiresAtUnix=" + expiresAtUnix + "}";
+    }
 }

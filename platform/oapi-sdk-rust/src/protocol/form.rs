@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use serde_json::{Map, Value};
 
-use crate::auth::BrainIDAuth;
+use crate::auth::{BrainIDAuth, new_pending_login, pending_cookie_hash};
 use crate::crypto::random_url_token;
 use crate::error::BrainIDError;
 use crate::model::{CallbackResult, LoginStart};
@@ -14,6 +14,17 @@ pub(crate) async fn start_login(
     _redirect_after: Option<&str>,
 ) -> Result<LoginStart, BrainIDError> {
     let state = random_url_token();
+    let pending = new_pending_login(
+        state.clone(),
+        String::new(),
+        String::new(),
+        "/".to_string(),
+        auth.now(),
+        String::new(),
+    );
+    auth.pending_login_store
+        .save_pending_login(pending, auth.config.pending_login_ttl_seconds)
+        .await?;
     let url = format!(
         "{}/connect/{}/login",
         auth.config.auth_base_url.trim_end_matches('/'),
@@ -26,6 +37,7 @@ pub(crate) async fn start_login(
 pub(crate) async fn handle_callback(
     auth: &BrainIDAuth,
     params: &HashMap<String, String>,
+    login_state_cookie: Option<&str>,
 ) -> Result<CallbackResult, BrainIDError> {
     let config = &auth.config;
     let username_field = config.form_username_field();
@@ -36,6 +48,17 @@ pub(crate) async fn handle_callback(
             "invalid form field configuration".to_string(),
         ));
     }
+
+    let cookie_hash = pending_cookie_hash(login_state_cookie).ok_or_else(|| {
+        BrainIDError::InvalidRequest("missing login state cookie".to_string())
+    })?;
+    let pending = auth
+        .pending_login_store
+        .consume_pending_login_by_state_cookie_hash(&cookie_hash)
+        .await?
+        .ok_or_else(|| {
+            BrainIDError::InvalidRequest("missing or expired login state".to_string())
+        })?;
 
     let username = params
         .get(&username_field)
@@ -67,6 +90,11 @@ pub(crate) async fn handle_callback(
     claims.insert("sub".to_string(), Value::String(subject_value.clone()));
     claims.insert("username".to_string(), Value::String(username));
 
+    let redirect_after = if pending.redirect_after.is_empty() {
+        "/".to_string()
+    } else {
+        pending.redirect_after
+    };
     save_protocol_session(
         auth,
         subject_value,
@@ -75,7 +103,7 @@ pub(crate) async fn handle_callback(
         String::new(),
         None,
         claims,
-        "/".to_string(),
+        redirect_after,
     )
     .await
 }

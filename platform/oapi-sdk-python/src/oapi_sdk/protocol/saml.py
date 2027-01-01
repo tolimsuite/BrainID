@@ -39,8 +39,7 @@ from ..core.xml_security import (
     validate_xml_signature_for_element,
 )
 from ..errors import ConfigError, InvalidRequest, InvalidToken, ServerError
-from ..models import PendingLogin
-from .base import LoginProtocol, ProtocolContext
+from .base import LoginProtocol, ProtocolContext, verify_pending_state_cookie
 
 SAML_PROTOCOL_NS = "urn:oasis:names:tc:SAML:2.0:protocol"
 SAML_ASSERTION_NS = "urn:oasis:names:tc:SAML:2.0:assertion"
@@ -158,16 +157,11 @@ class SamlProtocol(LoginProtocol):
         request_id = "_" + str(uuid.uuid4())
         state = generate_state()
         safe_redirect = sanitize_redirect_after(redirect_after)
-        pending = PendingLogin(
+        self._save_pending(
             state=state,
-            nonce="",
-            code_verifier="",
             redirect_after=safe_redirect,
-            created_at=current,
+            current=current,
             request_id=request_id,
-        )
-        self.context.pending_login_store.save(
-            pending, config.pending_login_ttl_seconds, now=current
         )
 
         xml = self._build_authn_request_xml(request_id, current)
@@ -196,7 +190,11 @@ class SamlProtocol(LoginProtocol):
     # SAMLResponse callback handling
     # ------------------------------------------------------------------
     def handle_callback(
-        self, params: Dict[str, Any], now: Optional[float] = None
+        self,
+        params: Dict[str, Any],
+        now: Optional[float] = None,
+        *,
+        login_state_cookie: Optional[str] = None,
     ) -> Dict[str, Any]:
         params_map = parse_query_dict(params)
         saml_response_raw = params_map.get("SAMLResponse")
@@ -422,12 +420,23 @@ class SamlProtocol(LoginProtocol):
                 raise InvalidToken("unknown InResponseTo")
             if relay_state is not None and relay_state != pending.state:
                 raise InvalidToken("invalid RelayState")
+            verify_pending_state_cookie(pending, login_state_cookie)
             redirect_after = pending.redirect_after or "/"
         else:
+            # IdP-initiated (unsolicited) responses are rejected unless explicitly enabled.
             if relay_state is not None:
                 pending = pending_store.consume(relay_state, now=current)
                 if pending is not None:
+                    verify_pending_state_cookie(pending, login_state_cookie)
                     redirect_after = pending.redirect_after or "/"
+                elif getattr(self.config, "saml_allow_unsolicited", False):
+                    redirect_after = "/"
+                else:
+                    raise InvalidToken("unsolicited SAML response not allowed")
+            elif getattr(self.config, "saml_allow_unsolicited", False):
+                redirect_after = "/"
+            else:
+                raise InvalidToken("unsolicited SAML response not allowed")
 
         # --- Attribute parsing ---
         attributes: Dict[str, str] = {}

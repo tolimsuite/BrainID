@@ -168,7 +168,15 @@ public class Auth {
     }
 
     public AuthResult handleCallback(Map<String, String> params) {
-        return protocol.handleCallback(protocolContext, params);
+        return handleCallback(params, null);
+    }
+
+    /**
+     * Handles a login callback using the configured protocol and the raw value of the
+     * browser-bound login state cookie ({@code login_state_cookie_name}).
+     */
+    public AuthResult handleCallback(Map<String, String> params, String loginStateCookie) {
+        return protocol.handleCallback(protocolContext, params, loginStateCookie);
     }
 
     /** Verifies an OIDC ID token (RS256, iss, aud, sub, exp, iat, nonce) and returns its claims. */
@@ -206,10 +214,11 @@ public class Auth {
                 deleteSessionQuietly(sessionId);
                 return null;
             }
-            if (session.getSubject() != null && !session.getSubject().isEmpty()
-                    && revocationStore.revokedSubject(session.getSubject())) {
-                deleteSessionQuietly(sessionId);
-                return null;
+            for (String alias : session.subjectAliases()) {
+                if (revocationStore.revokedSubject(alias)) {
+                    deleteSessionQuietly(sessionId);
+                    return null;
+                }
             }
         } catch (StorageError e) {
             throw e;
@@ -681,6 +690,13 @@ public class Auth {
             if (sid != null) {
                 int deleted = sessionStore.deleteBySid(sid);
                 revocationStore.markRevokedSid(sid, config.getRevocationTtlSeconds());
+                // A sid that matches no local session means the protocol did not bind local
+                // sessions to the central sid (CAS/JWT/Form): fall back to the subject.
+                if (deleted == 0 && subject != null) {
+                    deleted += sessionStore.deleteBySubject(subject);
+                    revocationStore.markRevokedSubject(
+                            subject, config.getRevocationTtlSeconds());
+                }
                 return LogoutTokenOutcome.ok(deleted);
             }
             int deleted = sessionStore.deleteBySubject(subject);
@@ -702,9 +718,12 @@ public class Auth {
             try {
                 URI uri = new URI(candidate);
                 String scheme = uri.getScheme();
+                String host = uri.getHost();
                 if (!uri.isAbsolute() || scheme == null
                         || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))
-                        || uri.getHost() == null || uri.getHost().isEmpty()) {
+                        || host == null || host.isEmpty()
+                        || uri.getRawUserInfo() != null
+                        || (scheme.equalsIgnoreCase("http") && !isLoopbackHost(host))) {
                     throw new InvalidRequest("invalid jwks_uri");
                 }
             } catch (URISyntaxException e) {
@@ -713,6 +732,21 @@ public class Auth {
             return candidate;
         }
         return config.getLogoutJwksUri();
+    }
+
+    private static boolean isLoopbackHost(String host) {
+        String normalized = host.trim();
+        if (normalized.startsWith("[")) {
+            normalized = normalized.substring(1);
+        }
+        if (normalized.endsWith("]")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        normalized = normalized.toLowerCase(Locale.ROOT);
+        return normalized.equals("localhost")
+                || normalized.equals("127.0.0.1")
+                || normalized.equals("::1")
+                || normalized.endsWith(".localhost");
     }
 
     public String computeTestProof(String jti) {
@@ -936,6 +970,20 @@ public class Auth {
                 .build();
     }
 
+    /** Set-Cookie header for the browser-bound pending login state cookie. */
+    public String stateCookieHeader(String state) {
+        return config.getLoginStateCookieName() + "=" + state + "; Path=/; Max-Age="
+                + config.getPendingLoginTtlSeconds() + "; HttpOnly; SameSite=Lax"
+                + (config.isCookieSecure() ? "; Secure" : "");
+    }
+
+    /** Set-Cookie header clearing the pending login state cookie. */
+    public String clearStateCookieHeader() {
+        return config.getLoginStateCookieName()
+                + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
+                + (config.isCookieSecure() ? "; Secure" : "");
+    }
+
     public String logoutRedirectUrl(String idToken) {
         String base = config.getEndSessionEndpoint();
         if (config.getProtocol() != cn.tolim.brainid.oapi.sdk.config.ProtocolType.OIDC
@@ -1032,6 +1080,7 @@ public class Auth {
                 LoginStartResult start = startLogin(request.getQueryParam("redirect_after"));
                 return HttpResponse.builder(302)
                         .header("Location", start.getUrl())
+                        .header("Set-Cookie", stateCookieHeader(start.getState()))
                         .header("Cache-Control", "no-store")
                         .build();
             } catch (RuntimeException e) {
@@ -1085,7 +1134,9 @@ public class Auth {
                     }
                 }
             }
-            AuthResult result = handleCallback(params);
+            String loginStateCookie = extractCookie(
+                    request.getCookieHeader(), config.getLoginStateCookieName());
+            AuthResult result = handleCallback(params, loginStateCookie);
             Session session = result.getSession();
             String cookie = config.getSessionCookieName() + "=" + session.getSessionId()
                     + "; Path=/; Max-Age=" + config.getSessionTtlSeconds()
@@ -1094,6 +1145,7 @@ public class Auth {
             return HttpResponse.builder(302)
                     .header("Location", result.getRedirectAfter())
                     .header("Set-Cookie", cookie)
+                    .header("Set-Cookie", clearStateCookieHeader())
                     .header("Cache-Control", "no-store")
                     .build();
         } catch (ServerError | StorageError e) {

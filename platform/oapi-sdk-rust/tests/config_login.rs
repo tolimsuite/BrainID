@@ -363,6 +363,7 @@ async fn pending_login_store_ttl_and_atomic_consume() {
         redirect_after: "/".to_string(),
         created_at: 1000,
         request_id: String::new(),
+        state_cookie_hash: String::new(),
     };
     store.save_pending_login(pending.clone(), 10).await.unwrap();
     clock.store(1009, Ordering::SeqCst);

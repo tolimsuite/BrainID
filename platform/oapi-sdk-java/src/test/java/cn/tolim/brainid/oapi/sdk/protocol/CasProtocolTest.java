@@ -30,6 +30,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class CasProtocolTest {
+    private static AuthResult callback(Auth auth, Map<String, String> params) {
+        return auth.handleCallback(params, auth.startLogin().getState());
+    }
+
     private static final String SUCCESS_XML = """
             <?xml version="1.0" encoding="UTF-8"?>
             <cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">
@@ -85,7 +89,7 @@ class CasProtocolTest {
             MutableClock clock = new MutableClock(TestSupport.FIXED_NOW);
             Config config = TestSupport.configBuilder(server).protocol("cas").build();
             Auth auth = TestSupport.auth(config, clock);
-            AuthResult result = auth.handleCallback(Map.of("ticket", "ST-12345"));
+            AuthResult result = callback(auth, Map.of("ticket", "ST-12345"));
             Session session = result.getSession();
             assertEquals("/", result.getRedirectAfter());
             assertEquals("user-123", session.getSubject());
@@ -153,7 +157,7 @@ class CasProtocolTest {
             MutableClock clock = new MutableClock(TestSupport.FIXED_NOW);
             Config config = TestSupport.configBuilder(server).protocol("cas").build();
             Auth auth = TestSupport.auth(config, clock);
-            Session session = auth.handleCallback(Map.of("ticket", "ST-1")).getSession();
+            Session session = callback(auth, Map.of("ticket", "ST-1")).getSession();
             assertEquals("plain-user", session.getSubject());
             assertEquals("plain-user", session.getClaims().get("sub"));
             assertEquals("plain-user", session.getClaims().get("username"));
@@ -176,7 +180,7 @@ class CasProtocolTest {
             server.route("/connect/demo-app/cas/p3/serviceValidate", req -> MockResponse.text(200,
                     prefix + "<cas:user></cas:user><cas:attributes><cas:userId>user-42</cas:userId>"
                             + "</cas:attributes>" + suffix, "application/xml"));
-            Session emptyUser = auth.handleCallback(Map.of("ticket", "ST-empty-user")).getSession();
+            Session emptyUser = callback(auth, Map.of("ticket", "ST-empty-user")).getSession();
             assertEquals("user-42", emptyUser.getSubject());
             assertEquals("user-42", emptyUser.getClaims().get("sub"));
             assertEquals("", emptyUser.getClaims().get("cas_user"));
@@ -184,7 +188,7 @@ class CasProtocolTest {
             server.route("/connect/demo-app/cas/p3/serviceValidate", req -> MockResponse.text(200,
                     prefix + "<cas:attributes><cas:userId>user-43</cas:userId></cas:attributes>"
                             + suffix, "application/xml"));
-            Session missingUser = auth.handleCallback(Map.of("ticket", "ST-missing-user")).getSession();
+            Session missingUser = callback(auth, Map.of("ticket", "ST-missing-user")).getSession();
             assertEquals("user-43", missingUser.getSubject());
             assertEquals("", missingUser.getClaims().get("cas_user"));
 
@@ -193,16 +197,16 @@ class CasProtocolTest {
                             + "<cas:userId>   </cas:userId></cas:attributes>" + suffix,
                     "application/xml"));
             assertThrows(InvalidToken.class,
-                    () -> auth.handleCallback(Map.of("ticket", "ST-both-empty")));
+                    () -> callback(auth, Map.of("ticket", "ST-both-empty")));
 
             server.route("/connect/demo-app/cas/p3/serviceValidate", req -> MockResponse.text(200,
                     prefix + "<cas:user></cas:user>" + suffix, "application/xml"));
             assertThrows(InvalidToken.class,
-                    () -> auth.handleCallback(Map.of("ticket", "ST-no-userid")));
+                    () -> callback(auth, Map.of("ticket", "ST-no-userid")));
 
             server.route("/connect/demo-app/cas/p3/serviceValidate", req -> MockResponse.text(200,
                     prefix + "<cas:user>cas-only</cas:user>" + suffix, "application/xml"));
-            Session fallback = auth.handleCallback(Map.of("ticket", "ST-cas-only")).getSession();
+            Session fallback = callback(auth, Map.of("ticket", "ST-cas-only")).getSession();
             assertEquals("cas-only", fallback.getSubject());
             assertEquals("cas-only", fallback.getClaims().get("username"));
         }
@@ -214,45 +218,45 @@ class CasProtocolTest {
             MutableClock clock = new MutableClock(TestSupport.FIXED_NOW);
             Config config = TestSupport.configBuilder(server).protocol("cas").build();
             Auth auth = TestSupport.auth(config, clock);
-            assertThrows(InvalidRequest.class, () -> auth.handleCallback(Map.of()));
-            assertThrows(InvalidRequest.class, () -> auth.handleCallback(Map.of("ticket", "  ")));
+            assertThrows(InvalidRequest.class, () -> callback(auth, Map.of()));
+            assertThrows(InvalidRequest.class, () -> callback(auth, Map.of("ticket", "  ")));
 
             server.route("/connect/demo-app/cas/p3/serviceValidate", req -> MockResponse.text(200,
                     "<cas:serviceResponse xmlns:cas=\"http://www.yale.edu/tp/cas\">"
                             + "<cas:authenticationFailure code=\"INVALID_TICKET\">bad ticket"
                             + "</cas:authenticationFailure></cas:serviceResponse>",
                     "application/xml"));
-            assertThrows(InvalidToken.class, () -> auth.handleCallback(Map.of("ticket", "ST-bad")));
+            assertThrows(InvalidToken.class, () -> callback(auth, Map.of("ticket", "ST-bad")));
 
             server.route("/connect/demo-app/cas/p3/serviceValidate",
                     req -> MockResponse.text(200, "<broken", "application/xml"));
-            assertThrows(InvalidToken.class, () -> auth.handleCallback(Map.of("ticket", "ST-bad")));
+            assertThrows(InvalidToken.class, () -> callback(auth, Map.of("ticket", "ST-bad")));
 
             server.route("/connect/demo-app/cas/p3/serviceValidate",
                     req -> MockResponse.text(200, "<!DOCTYPE x [<!ENTITY e SYSTEM \"file:///etc/passwd\">]>"
                             + "<cas:serviceResponse xmlns:cas=\"http://www.yale.edu/tp/cas\">"
                             + "<cas:authenticationSuccess><cas:user>&e;</cas:user>"
                             + "</cas:authenticationSuccess></cas:serviceResponse>", "application/xml"));
-            assertThrows(InvalidToken.class, () -> auth.handleCallback(Map.of("ticket", "ST-xxe")));
+            assertThrows(InvalidToken.class, () -> callback(auth, Map.of("ticket", "ST-xxe")));
 
             server.route("/connect/demo-app/cas/p3/serviceValidate",
                     req -> MockResponse.text(200,
                             "<cas:serviceResponse xmlns:cas=\"http://www.yale.edu/tp/cas\">"
                                     + "<cas:authenticationSuccess></cas:authenticationSuccess>"
                                     + "</cas:serviceResponse>", "application/xml"));
-            assertThrows(InvalidToken.class, () -> auth.handleCallback(Map.of("ticket", "ST-empty")));
+            assertThrows(InvalidToken.class, () -> callback(auth, Map.of("ticket", "ST-empty")));
 
             server.route("/connect/demo-app/cas/p3/serviceValidate",
                     req -> MockResponse.text(200, "not xml", "text/plain"));
-            assertThrows(InvalidToken.class, () -> auth.handleCallback(Map.of("ticket", "ST-text")));
+            assertThrows(InvalidToken.class, () -> callback(auth, Map.of("ticket", "ST-text")));
 
             server.route("/connect/demo-app/cas/p3/serviceValidate",
                     req -> MockResponse.text(500, "server error", "text/plain"));
-            assertThrows(ServerError.class, () -> auth.handleCallback(Map.of("ticket", "ST-500")));
+            assertThrows(ServerError.class, () -> callback(auth, Map.of("ticket", "ST-500")));
 
             Config unreachable = TestSupport.configBuilder("http://127.0.0.1:1").protocol("cas").build();
             Auth unreachableAuth = TestSupport.auth(unreachable, clock);
-            assertThrows(ServerError.class, () -> unreachableAuth.handleCallback(Map.of("ticket", "ST-net")));
+            assertThrows(ServerError.class, () -> callback(unreachableAuth, Map.of("ticket", "ST-net")));
         }
     }
 

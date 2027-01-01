@@ -11,5 +11,14 @@ public interface Protocol {
 
     LoginStartResult startLogin(ProtocolContext context, String redirectAfter);
 
-    AuthResult handleCallback(ProtocolContext context, Map<String, String> params);
+    default AuthResult handleCallback(ProtocolContext context, Map<String, String> params) {
+        return handleCallback(context, params, null);
+    }
+
+    /**
+     * Handles a protocol callback with the raw value of the browser-bound login state cookie
+     * (may be {@code null} for protocols/callbacks that opted into unsolicited responses).
+     */
+    AuthResult handleCallback(ProtocolContext context, Map<String, String> params,
+                              String loginStateCookie);
 }

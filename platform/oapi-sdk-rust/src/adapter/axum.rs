@@ -66,6 +66,7 @@ async fn login_handler(State(auth): State<Arc<BrainIDAuth>>, req: Request) -> Re
         Ok(start) => {
             let mut response = SdkResponse::new(302);
             response.set_header("Location", &start.url);
+            response.set_header("Set-Cookie", &auth.state_cookie_header(&start.state));
             response.set_header("Cache-Control", "no-store");
             sdk_response_to_axum(response)
         }
@@ -78,6 +79,10 @@ async fn callback_handler(State(auth): State<Arc<BrainIDAuth>>, req: Request) ->
     if method != Method::GET && method != Method::POST {
         return method_not_allowed("GET, POST");
     }
+    let cookie_header = cookie_header(req.headers());
+    let login_state_cookie = cookie_header.as_deref().and_then(|header| {
+        crate::auth::extract_cookie_value(header, &auth.config().login_state_cookie_name())
+    });
     let mut params = query_map(req.uri().query());
     if method == Method::POST {
         let (parts, body) = req.into_parts();
@@ -105,7 +110,10 @@ async fn callback_handler(State(auth): State<Arc<BrainIDAuth>>, req: Request) ->
             }
         }
     }
-    match auth.handle_callback(&params).await {
+    match auth
+        .handle_callback_with_state(&params, login_state_cookie.as_deref())
+        .await
+    {
         Ok(result) => {
             let location =
                 if result.redirect_after.starts_with('/') && !result.redirect_after.starts_with("//")
@@ -120,6 +128,7 @@ async fn callback_handler(State(auth): State<Arc<BrainIDAuth>>, req: Request) ->
                 "Set-Cookie",
                 &auth.session_cookie_header(&result.session.session_id),
             );
+            response.add_header("Set-Cookie", &auth.clear_state_cookie_header());
             response.set_header("Cache-Control", "no-store");
             sdk_response_to_axum(response)
         }

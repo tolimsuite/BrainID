@@ -30,7 +30,9 @@ public class Properties {
     private String samlSpEncryptionPrivateKey;
     private String samlNameIdFormat;
     private Boolean samlRequireSignature;
+    private Boolean samlAllowUnsolicited;
     private String jwtPublicKey;
+    private Boolean jwtAllowUnsolicited;
     private String formUsernameField;
     private String formPasswordField;
     private String formSubjectField;
@@ -40,6 +42,7 @@ public class Properties {
     private String logoutNotificationPath;
     private String sessionCheckPath;
     private String sessionCookieName;
+    private String loginStateCookieName;
     private Long sessionTtlSeconds;
     private Long pendingLoginTtlSeconds;
     private Long clockSkewSeconds;
@@ -75,6 +78,7 @@ public class Properties {
                 .logoutNotificationPath(logoutNotificationPath)
                 .sessionCheckPath(sessionCheckPath)
                 .sessionCookieName(sessionCookieName)
+                .loginStateCookieName(loginStateCookieName)
                 .logoutJwksUri(logoutJwksUri)
                 .openapiBaseUrl(openapiBaseUrl)
                 .rabbitmqUrl(rabbitmqUrl)
@@ -144,8 +148,14 @@ public class Properties {
         if (samlRequireSignature != null) {
             builder.samlRequireSignature(samlRequireSignature);
         }
+        if (samlAllowUnsolicited != null) {
+            builder.samlAllowUnsolicited(samlAllowUnsolicited);
+        }
         if (jwtPublicKey != null) {
             builder.jwtPublicKey(jwtPublicKey);
+        }
+        if (jwtAllowUnsolicited != null) {
+            builder.jwtAllowUnsolicited(jwtAllowUnsolicited);
         }
         if (formUsernameField != null) {
             builder.formUsernameField(formUsernameField);
@@ -525,5 +535,29 @@ public class Properties {
 
     public void setProtectedPrefixes(List<String> protectedPrefixes) {
         this.protectedPrefixes = protectedPrefixes;
+    }
+
+    public String getLoginStateCookieName() {
+        return loginStateCookieName;
+    }
+
+    public void setLoginStateCookieName(String loginStateCookieName) {
+        this.loginStateCookieName = loginStateCookieName;
+    }
+
+    public Boolean getSamlAllowUnsolicited() {
+        return samlAllowUnsolicited;
+    }
+
+    public void setSamlAllowUnsolicited(Boolean samlAllowUnsolicited) {
+        this.samlAllowUnsolicited = samlAllowUnsolicited;
+    }
+
+    public Boolean getJwtAllowUnsolicited() {
+        return jwtAllowUnsolicited;
+    }
+
+    public void setJwtAllowUnsolicited(Boolean jwtAllowUnsolicited) {
+        this.jwtAllowUnsolicited = jwtAllowUnsolicited;
     }
 }

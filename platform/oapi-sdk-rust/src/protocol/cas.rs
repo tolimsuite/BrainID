@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 
 use reqwest::header::ACCEPT;
-use roxmltree::{Document, Node};
+use roxmltree::Node;
 use serde_json::{Map, Value};
 use url::form_urlencoded;
 
-use crate::auth::BrainIDAuth;
+use crate::auth::{BrainIDAuth, new_pending_login, pending_cookie_hash};
 use crate::crypto::random_url_token;
+use crate::crypto::xml_security::parse_xml_document;
 use crate::error::BrainIDError;
 use crate::model::{CallbackResult, LoginStart};
 use crate::protocol::save_protocol_session;
@@ -17,6 +18,17 @@ pub(crate) async fn start_login(
     _redirect_after: Option<&str>,
 ) -> Result<LoginStart, BrainIDError> {
     let state = random_url_token();
+    let pending = new_pending_login(
+        state.clone(),
+        String::new(),
+        String::new(),
+        "/".to_string(),
+        auth.now(),
+        String::new(),
+    );
+    auth.pending_login_store
+        .save_pending_login(pending, auth.config.pending_login_ttl_seconds)
+        .await?;
     let service = auth.config.cas_service_url();
     let query = {
         let mut serializer = form_urlencoded::Serializer::new(String::new());
@@ -36,12 +48,28 @@ pub(crate) async fn start_login(
 pub(crate) async fn handle_callback(
     auth: &BrainIDAuth,
     params: &HashMap<String, String>,
+    login_state_cookie: Option<&str>,
 ) -> Result<CallbackResult, BrainIDError> {
     let ticket = params
         .get("ticket")
         .map(|value| value.trim())
         .filter(|value| !value.is_empty())
         .ok_or_else(|| BrainIDError::InvalidRequest("missing ticket".to_string()))?;
+    let cookie_hash = pending_cookie_hash(login_state_cookie).ok_or_else(|| {
+        BrainIDError::InvalidRequest("missing login state cookie".to_string())
+    })?;
+    let pending = auth
+        .pending_login_store
+        .consume_pending_login_by_state_cookie_hash(&cookie_hash)
+        .await?
+        .ok_or_else(|| {
+            BrainIDError::InvalidRequest("missing or expired login state".to_string())
+        })?;
+    let redirect_after = if pending.redirect_after.is_empty() {
+        "/".to_string()
+    } else {
+        pending.redirect_after
+    };
     let service = auth.config.cas_service_url();
     let query = {
         let mut serializer = form_urlencoded::Serializer::new(String::new());
@@ -78,7 +106,7 @@ pub(crate) async fn handle_callback(
         String::new(),
         None,
         claims,
-        "/".to_string(),
+        redirect_after,
     )
     .await
 }
@@ -91,7 +119,7 @@ fn element_text(node: Node<'_, '_>) -> String {
 }
 
 fn parse_cas_success(xml: &str) -> Result<(String, Map<String, Value>), BrainIDError> {
-    let document = Document::parse(xml)
+    let document = parse_xml_document(xml)
         .map_err(|_| BrainIDError::InvalidToken("invalid CAS response XML".to_string()))?;
     let root = document.root_element();
     if root.tag_name().name() != "serviceResponse" {

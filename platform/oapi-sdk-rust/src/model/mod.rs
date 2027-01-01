@@ -9,3 +9,4 @@ pub use openapi::{AccessToken, OpenApiAuth, QueryParams};
 pub use session::{
     AuthResult, AuthVia, CallbackResult, LoginStart, PendingLogin, Session,
 };
+pub(crate) use session::subject_aliases;

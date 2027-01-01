@@ -9,6 +9,7 @@ from ..core.http import (
     get_header,
     json_response,
     parse_callback_params,
+    parse_cookie_header,
     parse_query_dict,
 )
 from ..errors import (
@@ -55,13 +56,14 @@ class BrainIDRouter:
             status=302,
             headers={
                 "Location": result["url"],
+                "Set-Cookie": self.auth.build_state_cookie_header(result["state"]),
                 "Cache-Control": "no-store",
             },
             body=b"",
         )
 
     def _callback(
-        self, method: str, query: Any, body: bytes, content_type: str
+        self, method: str, query: Any, body: bytes, content_type: str, headers: Any = None
     ) -> HttpResponse:
         if method not in ("GET", "POST"):
             return _method_not_allowed("GET, POST")
@@ -74,8 +76,13 @@ class BrainIDRouter:
                 400,
                 {"error": "invalid_request", "error_description": "invalid form body"},
             )
+        login_state_cookie = parse_cookie_header(get_header(headers, "Cookie")).get(
+            self.config.login_state_cookie_name
+        )
         try:
-            result = self.auth.handle_callback(params)
+            result = self.auth.handle_callback(
+                params, login_state_cookie=login_state_cookie
+            )
         except (InvalidRequest, InvalidToken, TokenExchangeError, InvalidMessage) as exc:
             return json_response(
                 400,
@@ -95,6 +102,7 @@ class BrainIDRouter:
                 "Cache-Control": "no-store",
                 "Set-Cookie": self.auth.build_session_cookie_header(session.session_id),
             },
+            cookies=[self.auth._clear_state_cookie_header()],
             body=b"",
         )
 
@@ -118,7 +126,7 @@ class BrainIDRouter:
         if path == self.config.login_path:
             return self._login(method, query)
         if path == self.config.callback_path:
-            return self._callback(method, query, body, content_type)
+            return self._callback(method, query, body, content_type, headers)
         if path == self.config.logout_notification_path:
             notification_request = HttpRequest(
                 method=method,

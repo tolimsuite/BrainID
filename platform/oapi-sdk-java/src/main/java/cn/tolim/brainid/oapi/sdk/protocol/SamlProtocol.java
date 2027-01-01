@@ -74,7 +74,8 @@ public class SamlProtocol implements Protocol {
                 safeRedirect,
                 now,
                 now + config.getPendingLoginTtlSeconds(),
-                requestId);
+                requestId,
+                Crypto.sha256Hex(state));
         context.savePending(pending);
         String xml = buildAuthnRequest(config, requestId, now);
         byte[] deflated = rawDeflate(xml.getBytes(StandardCharsets.UTF_8));
@@ -146,7 +147,8 @@ public class SamlProtocol implements Protocol {
     }
 
     @Override
-    public AuthResult handleCallback(ProtocolContext context, Map<String, String> params) {
+    public AuthResult handleCallback(ProtocolContext context, Map<String, String> params,
+                                     String loginStateCookie) {
         Config config = context.getConfig();
         Map<String, String> input = params == null ? Map.of() : params;
         String samlResponse = input.get("SAMLResponse");
@@ -233,7 +235,8 @@ public class SamlProtocol implements Protocol {
         }
 
         ValidatedAssertion validated = validateAssertion(config, responseRoot, assertion, input, context);
-        redirectAfterFromPending(context, validated.inResponseTo, input.get("RelayState"), validated);
+        redirectAfterFromPending(
+                context, validated.inResponseTo, input.get("RelayState"), validated, loginStateCookie);
         markSeen(context, "saml:response:" + validated.responseId);
         markSeen(context, "saml:assertion:" + validated.assertionId);
         Session session = context.createAndSaveSession(
@@ -262,7 +265,8 @@ public class SamlProtocol implements Protocol {
     }
 
     private void redirectAfterFromPending(ProtocolContext context, String inResponseTo,
-                                          String relayState, ValidatedAssertion validated) {
+                                          String relayState, ValidatedAssertion validated,
+                                          String loginStateCookie) {
         String redirect = "/";
         boolean relayNonEmpty = relayState != null && !relayState.isEmpty();
         if (inResponseTo != null) {
@@ -276,15 +280,29 @@ public class SamlProtocol implements Protocol {
             if (relayNonEmpty && !relayState.equals(pending.getState())) {
                 throw new InvalidToken("SAML RelayState mismatch");
             }
+            ProtocolSupport.verifyPendingStateCookie(pending, loginStateCookie);
             if (pending.getRedirectAfter() != null && !pending.getRedirectAfter().isEmpty()) {
                 redirect = pending.getRedirectAfter();
             }
         } else if (relayNonEmpty) {
             PendingLogin pending = context.consumePending(relayState);
-            if (pending != null && pending.getExpiresAt() > context.now()
-                    && pending.getRedirectAfter() != null && !pending.getRedirectAfter().isEmpty()) {
-                redirect = pending.getRedirectAfter();
+            if (pending != null) {
+                if (pending.getExpiresAt() <= context.now()) {
+                    throw new InvalidToken("expired SAML RelayState");
+                }
+                ProtocolSupport.verifyPendingStateCookie(pending, loginStateCookie);
+                if (pending.getRedirectAfter() != null && !pending.getRedirectAfter().isEmpty()) {
+                    redirect = pending.getRedirectAfter();
+                }
+            } else if (context.getConfig().isSamlAllowUnsolicited()) {
+                redirect = "/";
+            } else {
+                throw new InvalidToken("unsolicited SAML response not allowed");
             }
+        } else if (context.getConfig().isSamlAllowUnsolicited()) {
+            redirect = "/";
+        } else {
+            throw new InvalidToken("unsolicited SAML response not allowed");
         }
         validated.redirectAfter = redirect;
     }

@@ -220,14 +220,17 @@ class ProtocolStartLoginTests(unittest.TestCase):
         )
         params = urllib.parse.parse_qs(parsed.query)
         self.assertEqual(params["target_url"], ["/dash?x=1"])
+        self.assertTrue(params["nonce"][0])
         self.assertRegex(result["state"], r"^[A-Za-z0-9_-]{20,}$")
 
         for raw in (None, "", "https://evil.example.com", "//evil.example.com", "relative"):
             with self.subTest(raw=raw):
                 plain = auth.start_login(raw)
                 parsed2 = urllib.parse.urlsplit(plain["url"])
-                self.assertEqual(parsed2.query, "")
                 self.assertEqual(parsed2.path, "/connect/demo-app/login")
+                query2 = urllib.parse.parse_qs(parsed2.query)
+                self.assertNotIn("target_url", query2)
+                self.assertTrue(query2["nonce"][0])
 
     def test_form_start_login_url(self):
         config = BrainIDConfig(

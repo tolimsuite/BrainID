@@ -6,6 +6,7 @@ import cn.tolim.brainid.oapi.sdk.crypto.Crypto;
 import cn.tolim.brainid.oapi.sdk.error.InvalidRequest;
 import cn.tolim.brainid.oapi.sdk.model.AuthResult;
 import cn.tolim.brainid.oapi.sdk.model.LoginStartResult;
+import cn.tolim.brainid.oapi.sdk.model.PendingLogin;
 import cn.tolim.brainid.oapi.sdk.model.Session;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -20,13 +21,29 @@ public class FormProtocol implements Protocol {
     @Override
     public LoginStartResult startLogin(ProtocolContext context, String redirectAfter) {
         Config config = context.getConfig();
-        return new LoginStartResult(config.getUnifiedLoginEndpoint(), Crypto.randomToken(32));
+        String state = Crypto.randomToken(32);
+        long now = context.now();
+        context.savePending(new PendingLogin(
+                state, null, null, "/", now, now + config.getPendingLoginTtlSeconds(),
+                null, Crypto.sha256Hex(state)));
+        return new LoginStartResult(config.getUnifiedLoginEndpoint(), state);
     }
 
     @Override
-    public AuthResult handleCallback(ProtocolContext context, Map<String, String> params) {
+    public AuthResult handleCallback(ProtocolContext context, Map<String, String> params,
+                                     String loginStateCookie) {
         Map<String, String> input = params == null ? Map.of() : params;
         Config config = context.getConfig();
+        String cookieHash = ProtocolSupport.pendingCookieHash(loginStateCookie);
+        if (cookieHash == null) {
+            throw new InvalidRequest("missing login state cookie");
+        }
+        PendingLogin pending = context.consumePendingByStateCookieHash(cookieHash);
+        if (pending == null || pending.getExpiresAt() <= context.now()) {
+            throw new InvalidRequest("missing or expired login state");
+        }
+        String redirectAfter = pending.getRedirectAfter() == null || pending.getRedirectAfter().isEmpty()
+                ? "/" : pending.getRedirectAfter();
         String usernameField = config.getFormUsernameField();
         String passwordField = config.getFormPasswordField();
         String usernameRaw = input.get(usernameField);
@@ -53,6 +70,6 @@ public class FormProtocol implements Protocol {
         claims.put("sub", subjectValue);
         claims.put("username", username);
         Session session = context.createAndSaveSession(subjectValue, null, "", "", null, claims);
-        return new AuthResult(session, "/");
+        return new AuthResult(session, redirectAfter);
     }
 }

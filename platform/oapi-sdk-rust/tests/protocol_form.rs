@@ -36,12 +36,12 @@ async fn form_start_login_and_callback_excludes_password() {
 
     let result = stores
         .auth
-        .handle_callback(&params(&[
+        .handle_callback_with_state(&params(&[
             ("username", "alice"),
             ("password", "super-secret-password"),
             ("email", "alice@example.com"),
             ("dept", "engineering"),
-        ]))
+        ]), Some(&start.state))
         .await
         .unwrap();
     let session = &result.session;
@@ -70,9 +70,13 @@ async fn form_start_login_and_callback_excludes_password() {
     assert_eq!(check.json_body().unwrap()["subject"], json!("alice"));
 
     // Email is optional extra form data; claims only need username/password rules.
+    let start = stores.auth.start_login(None).await.unwrap();
     let result = stores
         .auth
-        .handle_callback(&params(&[("username", "bob"), ("password", "pw")]))
+        .handle_callback_with_state(
+            &params(&[("username", "bob"), ("password", "pw")]),
+            Some(&start.state),
+        )
         .await
         .unwrap();
     assert_eq!(result.session.subject, "bob");
@@ -89,14 +93,18 @@ async fn form_callback_custom_fields_and_subject_field() {
     config.form_subject_field = "uid".to_string();
     let stores = common::build_auth(config);
 
+    let start = stores.auth.start_login(None).await.unwrap();
     let result = stores
         .auth
-        .handle_callback(&params(&[
-            ("user", "  bob  "),
-            ("passcode", "custom-secret"),
-            ("uid", "  u-999  "),
-            ("role", "admin"),
-        ]))
+        .handle_callback_with_state(
+            &params(&[
+                ("user", "  bob  "),
+                ("passcode", "custom-secret"),
+                ("uid", "  u-999  "),
+                ("role", "admin"),
+            ]),
+            Some(&start.state),
+        )
         .await
         .unwrap();
     let session = &result.session;
@@ -111,22 +119,30 @@ async fn form_callback_custom_fields_and_subject_field() {
     assert!(!serialized.contains("passcode"));
 
     // Empty subject field value falls back to username.
+    let start = stores.auth.start_login(None).await.unwrap();
     let result = stores
         .auth
-        .handle_callback(&params(&[
-            ("user", "carol"),
-            ("passcode", "pw"),
-            ("uid", "   "),
-        ]))
+        .handle_callback_with_state(
+            &params(&[
+                ("user", "carol"),
+                ("passcode", "pw"),
+                ("uid", "   "),
+            ]),
+            Some(&start.state),
+        )
         .await
         .unwrap();
     assert_eq!(result.session.subject, "carol");
     assert_eq!(result.session.claims.get("sub"), Some(&json!("carol")));
 
     // Missing custom username field is an InvalidRequest and never leaks password.
+    let start = stores.auth.start_login(None).await.unwrap();
     let error = stores
         .auth
-        .handle_callback(&params(&[("passcode", "top-secret")]))
+        .handle_callback_with_state(
+            &params(&[("passcode", "top-secret")]),
+            Some(&start.state),
+        )
         .await
         .unwrap_err();
     assert!(matches!(error, BrainIDError::InvalidRequest(_)));
@@ -150,9 +166,13 @@ async fn form_missing_username_and_session_logout_flow() {
     }
     assert_eq!(stores.sessions.len().await.unwrap(), 0);
 
+    let start = stores.auth.start_login(None).await.unwrap();
     let result = stores
         .auth
-        .handle_callback(&params(&[("username", "dave"), ("password", "pw")]))
+        .handle_callback_with_state(
+            &params(&[("username", "dave"), ("password", "pw")]),
+            Some(&start.state),
+        )
         .await
         .unwrap();
     let cookie = format!("brainid_session={}", result.session.session_id);
@@ -172,9 +192,13 @@ async fn form_missing_username_and_session_logout_flow() {
     assert_eq!(check.status, 401);
 
     // Logout notification by subject removes Form session as well.
+    let start = stores.auth.start_login(None).await.unwrap();
     let result = stores
         .auth
-        .handle_callback(&params(&[("username", "erin"), ("password", "pw")]))
+        .handle_callback_with_state(
+            &params(&[("username", "erin"), ("password", "pw")]),
+            Some(&start.state),
+        )
         .await
         .unwrap();
     let cookie = format!("brainid_session={}", result.session.session_id);

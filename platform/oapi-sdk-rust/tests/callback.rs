@@ -57,7 +57,7 @@ async fn handle_callback_success_creates_session() {
     let before = now_seconds();
     let result = stores
         .auth
-        .handle_callback(&callback_params("code-123", &start.state))
+        .handle_callback_with_state(&callback_params("code-123", &start.state), Some(&start.state))
         .await
         .unwrap();
     let after = now_seconds();
@@ -129,7 +129,7 @@ async fn handle_callback_success_creates_session() {
     // Pending login was consumed: replaying the state fails.
     let replay = stores
         .auth
-        .handle_callback(&callback_params("code-123", &start.state))
+        .handle_callback_with_state(&callback_params("code-123", &start.state), Some(&start.state))
         .await
         .unwrap_err();
     assert!(matches!(replay, BrainIDError::InvalidRequest(_)));
@@ -148,7 +148,7 @@ async fn handle_callback_defaults_and_empty_access_token() {
     }));
     let result = stores
         .auth
-        .handle_callback(&callback_params("code-2", &state))
+        .handle_callback_with_state(&callback_params("code-2", &state), Some(&state))
         .await
         .unwrap();
     assert_eq!(result.redirect_after, "/");
@@ -202,7 +202,7 @@ async fn handle_callback_rejects_invalid_parameters_and_token_responses() {
     }));
     let error = stores
         .auth
-        .handle_callback(&callback_params("code", &state))
+        .handle_callback_with_state(&callback_params("code", &state), Some(&state))
         .await
         .unwrap_err();
     match error {
@@ -230,7 +230,7 @@ async fn handle_callback_rejects_invalid_parameters_and_token_responses() {
         assert!(matches!(
             stores
                 .auth
-                .handle_callback(&callback_params("code", &state))
+                .handle_callback_with_state(&callback_params("code", &state), Some(&state))
                 .await
                 .unwrap_err(),
             BrainIDError::TokenExchangeError(_)
@@ -244,7 +244,7 @@ async fn handle_callback_rejects_invalid_parameters_and_token_responses() {
     assert!(matches!(
         stores
             .auth
-            .handle_callback(&callback_params("code", &state))
+            .handle_callback_with_state(&callback_params("code", &state), Some(&state))
             .await
             .unwrap_err(),
         BrainIDError::TokenExchangeError(_)
@@ -268,7 +268,7 @@ async fn run_id_token_case(
     }));
     stores
         .auth
-        .handle_callback(&callback_params("code", &state))
+        .handle_callback_with_state(&callback_params("code", &state), Some(&state))
         .await
         .map(|_| ())
 }
@@ -326,7 +326,7 @@ async fn handle_callback_rejects_invalid_id_tokens() {
     server.state.set_token_body(json!({"id_token": token}));
     let error = stores
         .auth
-        .handle_callback(&callback_params("code", &state))
+        .handle_callback_with_state(&callback_params("code", &state), Some(&state))
         .await
         .unwrap_err();
     assert!(matches!(error, BrainIDError::InvalidToken(_)));
@@ -344,7 +344,7 @@ async fn jwks_cache_refreshes_on_kid_rotation_and_supports_single_jwk() {
     server.state.set_token_body(json!({"id_token": token}));
     stores
         .auth
-        .handle_callback(&callback_params("code-1", &state))
+        .handle_callback_with_state(&callback_params("code-1", &state), Some(&state))
         .await
         .unwrap();
     assert_eq!(server.state.jwks_calls("/connect/demo/jwks"), 1);
@@ -364,7 +364,7 @@ async fn jwks_cache_refreshes_on_kid_rotation_and_supports_single_jwk() {
     server.state.set_token_body(json!({"id_token": token}));
     let result = stores
         .auth
-        .handle_callback(&callback_params("code-2", &state))
+        .handle_callback_with_state(&callback_params("code-2", &state), Some(&state))
         .await
         .unwrap();
     assert_eq!(result.session.subject, "user-2");

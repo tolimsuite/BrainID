@@ -106,6 +106,7 @@ auth = BrainIDAuth(config)
 | `logout_notification_path` | 否 | `/logout/connect/back-channel/{app_code}` | 退出通知接收路径 |
 | `session_check_path` | 否 | `/auth/session-check` | L2 会话检查路径 |
 | `session_cookie_name` | 否 | `brainid_session` | 本地会话 Cookie 名 |
+| `login_state_cookie_name` | 否 | `brainid_login_state` | 浏览器绑定登录状态 Cookie 名（HttpOnly、SameSite=Lax，值为 `start_login` 的 `state`） |
 | `session_ttl_seconds` | 否 | `18000` | 本地会话有效期（秒，绝对过期） |
 | `pending_login_ttl_seconds` | 否 | `600` | 登录 state / SAML RequestID 有效期（秒） |
 | `clock_skew_seconds` | 否 | `60` | JWT/SAML 时间校验容忍偏差（秒） |
@@ -114,7 +115,9 @@ auth = BrainIDAuth(config)
 | `http_timeout_seconds` | 否 | `10` | 服务端 HTTP 调用超时（秒） |
 | `cookie_secure` | 否 | `auth_base_url` 以 `https://` 开头则为 `True` | 会话 Cookie 是否带 `Secure` |
 | `introspection_enabled` | 否 | `False` | 本地会话/Bearer 校验是否强制调用 introspect |
-| `logout_jwks_uri` | 否 | 空（派生为 `{auth_internal_base_url}/connect/jwks`） | 显式覆盖退出通知验签 JWKS 地址 |
+| `logout_jwks_uri` | 否 | 空（派生为 `{auth_internal_base_url}/connect/jwks`） | 显式覆盖退出通知验签 JWKS 地址；配置后忽略 RabbitMQ 消息中的 `jwksUri` |
+| `saml_allow_unsolicited` | 否 | `False` | 是否接受无 `InResponseTo`/pending 的 IdP-initiated SAMLResponse |
+| `jwt_allow_unsolicited` | 否 | `False` | 是否接受未匹配本 SDK 发起 pending 登录的 JWT 回调 |
 | `openapi_base_url` | 否 | `{auth_base_url}/apis/brainid.tolim.cn/v1` | Open API 基址 |
 | `rabbitmq_url` | 否 | 空 | 配置后启用 RabbitMQ 退出通知消费者 |
 | `rabbitmq_exchange` | 否 | `brainid.events` | topic exchange |
@@ -144,8 +147,8 @@ auth = BrainIDAuth(config)
 
 标准授权码 + PKCE（S256）：
 
-- `start_login(redirect_after)` 生成 `state`/`nonce`/`code_verifier`，保存 pending login（TTL、一次性消费），返回 `{authorization_endpoint}?response_type=code&client_id=...&redirect_uri=...&scope=...&state=...&nonce=...&code_challenge=...&code_challenge_method=S256`。
-- `handle_callback(params)` 校验 `error`/`code`/`state`，消费 pending，调用 token endpoint（Basic 认证 + `code_verifier`），使用 `app_jwks_uri` 验签 `id_token`（`iss`/`aud`/`sub`/`exp`/`iat`/`nonce`），建立本地会话（`subject=sub`，`sid=sid` 可选）。
+- `start_login(redirect_after)` 生成 `state`/`nonce`/`code_verifier`，保存绑定浏览器状态 Cookie 的 pending login（`state_cookie_hash=SHA256_hex(state)`，TTL、一次性消费），返回 `{authorization_endpoint}?response_type=code&client_id=...&redirect_uri=...&scope=...&state=...&nonce=...&code_challenge=...&code_challenge_method=S256`；框架适配器在登录响应设置 `Set-Cookie: brainid_login_state=<state>; Path=/; Max-Age=600; HttpOnly; SameSite=Lax`。
+- `handle_callback(params, login_state_cookie=...)` 校验 `error`/`code`/`state`，消费 pending 并校验状态 Cookie（缺失/不匹配 -> `InvalidRequest`，跨浏览器回调被拒），调用 token endpoint（Basic 认证 + `code_verifier`），使用 `app_jwks_uri` 验签 `id_token`（`iss`/`aud`/`sub`/`exp`/`iat`/`nonce`），建立本地会话（`subject=sub`，`sid=sid` 可选）。
 - `verify_id_token(id_token, expected_nonce, now=None)` 可用于单独校验。
 
 ```python
@@ -188,7 +191,8 @@ outcome = auth.handle_callback({"ticket": request_ticket})
   - 要求 `SAMLResponse` 非空，标准 base64 解码（上限 2 MiB）、UTF-8 XML。
   - **EncryptedAssertion**：需配置 `saml_sp_encryption_private_key`；按 BrainID 格式 `EncryptedData/CipherData/CipherValue = IV(16) || AES-256-CBC(PKCS7)`，`EncryptedKey/CipherValue` 为 RSA-OAEP(SHA-1) 加密的 32 字节 AES 密钥；解密后得到 Assertion XML 继续校验。明文与加密断言同时存在或解析失败 -> `InvalidToken`。
   - **XML 签名**：IdP 证书取 `saml_idp_certificate`（PEM 或裸 base64 DER），为空则 GET `saml_idp_metadata_url` 并缓存 `jwks_cache_ttl_seconds`，解析 `md:EntityDescriptor`（`entityID` 存在时须等于 `saml_idp_entity_id`）与 `ds:X509Certificate`。获取失败 -> `ServerError`，证书缺失/无效 -> `InvalidToken`。验签移植 BrainID `xml_security.rs` 语义：签名可位于 Response 或 Assertion，支持 Reference URI `""` 或 `#ID`、独占 C14N、EnvelopedSignature + Exclusive C14N transforms、Digest SHA-256/384/512、Signature RSA-SHA256/384/512；拒绝篡改、坏签名、重复 ID、签名包装。`saml_require_signature=True` 时未签名 -> `InvalidToken`。
-  - **断言校验**：StatusCode 必须为 `Success`；Response/Assertion Issuer 等于 `saml_idp_entity_id`；Response Destination 若存在等于 `saml_acs_url`；Conditions 必须存在且 `NotOnOrAfter` 未过期（`now - skew < NotOnOrAfter`）、`NotBefore` 若存在未生效则拒绝、AudienceRestriction/Audience 包含 `saml_sp_entity_id`；NameID 非空；SubjectConfirmationData 若存在则 Recipient 等于 `saml_acs_url`、NotOnOrAfter 未过期；`InResponseTo` 若存在必须匹配 pending `request_id` 并消费（`RelayState` 非空时须等于 pending `state`），无匹配 -> `InvalidToken`；`InResponseTo` 不存在（IdP-initiated）允许，`RelayState` 匹配 pending `state` 时消费并取 `redirect_after`，否则 `/`。
+  - **XML 安全**：解析响应/断言/元数据前拒绝 `<!DOCTYPE`/`<!ENTITY`，限制节点数 20,000 与嵌套深度 64；规范化递归深度 ≤64。
+  - **断言校验**：StatusCode 必须为 `Success`；Response/Assertion Issuer 等于 `saml_idp_entity_id`；Response Destination 若存在等于 `saml_acs_url`；Conditions 必须存在且 `NotOnOrAfter` 未过期（`now - skew < NotOnOrAfter`）、`NotBefore` 若存在未生效则拒绝、AudienceRestriction/Audience 包含 `saml_sp_entity_id`；NameID 非空；SubjectConfirmationData 若存在则 Recipient 等于 `saml_acs_url`、NotOnOrAfter 未过期；`InResponseTo` 若存在必须匹配 pending `request_id` 并消费（`RelayState` 非空时须等于 pending `state`），无匹配 -> `InvalidToken`；`InResponseTo` 不存在（IdP-initiated）仅在 `saml_allow_unsolicited=True` 时允许，`RelayState` 匹配 pending `state` 时校验状态 Cookie、消费并取 `redirect_after`，否则 `/`。
   - **Claims**：AttributeStatement 首个 AttributeValue 文本平铺进 claims；`sub = userId` 否则 `username` 否则 NameID；`username/preferred_username = username` 否则 NameID；`name=displayName`、`email`、`phone`、`name_id=NameID`；`sid = AuthnStatement SessionIndex`（非空）。
   - **会话**：`subject=claims["sub"]`、`sid=claims.get("sid")`、`id_token=""`、`access_token=""`、`claims`、`redirect_after` 取自 pending（默认 `/`）。Response/Assertion ID 还会记入吊销表防重放。
 
@@ -334,7 +338,7 @@ ok = verify_test_proof(proof, jti, client_secret)  # 常量时间比较
 
 接口方法：
 
-- `PendingLoginStore`: `save(pending, ttl_seconds, now=None)`、`consume(state, now=None)`（原子 get+delete）、`consume_by_request_id(request_id, now=None)`（SAML InResponseTo 匹配）
+- `PendingLoginStore`: `save(pending, ttl_seconds, now=None)`、`consume(state, now=None)`（原子 get+delete）、`consume_by_request_id(request_id, now=None)`（SAML InResponseTo 匹配）、`consume_by_state_cookie_hash(cookie_hash, now=None)`（CAS/JWT/Form 按状态 Cookie 哈希定位 pending）
 - `SessionStore`: `save`、`get`、`delete`、`delete_sessions_by_sid`、`delete_sessions_by_subject`
 - `RevocationStore`: `mark_revoked_sid`/`is_revoked_sid`（别名 `revoked_sid`）、`mark_revoked_subject`/`is_revoked_subject`（别名 `revoked_subject`）、`mark_jti_seen`/`is_revoked_jti`（别名 `revoked_jti`）、`mark_revoked_jti`
 
@@ -481,7 +485,7 @@ result = auth.handle_logout_message(payload_bytes_or_str_or_dict, now=None)
 - JSON 无效或缺少非空 `token`：抛出 `InvalidMessage`（永久错误）；
 - `clientId` 缺失或不等于 `client_id`：忽略，返回 `handled=False, ignored_reason="client_id_mismatch"`，不处理 token；
 - 配置了 `app_id` 且消息 `appId` 存在且不等于 `app_id`：忽略，`ignored_reason="app_id_mismatch"`；
-- 否则调用退出 token 校验流程（`jwksUri` 仅在未显式配置 `logout_jwks_uri` 时作为覆盖地址），返回 `LogoutMessageResult`，包含 `handled`、`outcome`、`deleted_sessions`、`duplicate`、`test`、`proof`、`kind`、`ignored_reason`。
+- 否则调用退出 token 校验流程（`jwksUri` 仅在未显式配置 `logout_jwks_uri` 时作为覆盖地址，且必须是带 host 的绝对 http/https URL；明文 http 仅允许回环主机；`data:`/`file:`/相对地址/非回环 http 作为永久消息错误 `InvalidMessage` 拒绝），返回 `LogoutMessageResult`，包含 `handled`、`outcome`、`deleted_sessions`、`duplicate`、`test`、`proof`、`kind`、`ignored_reason`。
 
 消费者 ack/nack 策略：忽略、成功、永久校验失败（非法消息 / 非法 token）返回 `ack`，避免毒消息循环；可重试的服务端/传输失败（如 JWKS 拉取失败 `ServerError`）返回 `nack` 并 `requeue=True`。
 
@@ -560,6 +564,8 @@ created = client.request("POST", "/items", json_body={"name": "示例"},
 
 - 所有验签拒绝均为 fail closed；JWKS/metadata 不可用返回 500 `server_error`，token/断言本身非法返回 400 `invalid_request`。
 - 生产环境请使用 HTTPS（`cookie_secure=True` 自动启用），确保 `redirect_uri` / `saml_acs_url` / `cas_service_url` / `post_logout_redirect_uri` 与 BrainID 应用登记完全一致。
+- 登录回调必须携带浏览器绑定状态 Cookie（`login_state_cookie_name`，HttpOnly + SameSite=Lax）；`handle_callback` 直接调用时需传入 `login_state_cookie`。`Session`/`PendingLogin`/`AccessToken` 的 `repr` 对 token、code_verifier 与状态哈希做脱敏。
+- RabbitMQ 可选依赖固定为 `pika>=1.3.0,<2`（见 `constraints.txt`），可重复安装锁定在 `requirements-rabbitmq.txt`（`pika==1.5.2` 含 SHA-256 哈希）。
 - `start_login(redirect_after=...)` 仅接受安全站内相对路径（单个 `/` 开头且不以 `//` 开头、不含 scheme），否则回退 `/`。
 - 会话 Cookie 使用 `HttpOnly; SameSite=Lax`；本地退出立即清除 Cookie 并把 `sid`/`sub` 记入吊销黑名单。
 - Form 协议密码字段不会进入 claims/session/日志/错误消息；请勿在业务日志中打印 `Session` 内的 token 字段。

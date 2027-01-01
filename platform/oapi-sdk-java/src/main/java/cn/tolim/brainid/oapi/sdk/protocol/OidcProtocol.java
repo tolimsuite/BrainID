@@ -43,7 +43,9 @@ public class OidcProtocol implements Protocol {
                 codeVerifier,
                 safeRedirect,
                 now,
-                now + config.getPendingLoginTtlSeconds());
+                now + config.getPendingLoginTtlSeconds(),
+                null,
+                Crypto.sha256Hex(state));
         context.savePending(pending);
         Map<String, String> params = new LinkedHashMap<>();
         params.put("response_type", "code");
@@ -59,7 +61,8 @@ public class OidcProtocol implements Protocol {
     }
 
     @Override
-    public AuthResult handleCallback(ProtocolContext context, Map<String, String> params) {
+    public AuthResult handleCallback(ProtocolContext context, Map<String, String> params,
+                                     String loginStateCookie) {
         Config config = context.getConfig();
         Map<String, String> input = params == null ? Collections.emptyMap() : params;
         if (input.containsKey("error") && input.get("error") != null) {
@@ -83,6 +86,7 @@ public class OidcProtocol implements Protocol {
         if (pending.getExpiresAt() <= context.now()) {
             throw new InvalidRequest("expired state");
         }
+        ProtocolSupport.verifyPendingStateCookie(pending, loginStateCookie);
         Map<String, String> form = new LinkedHashMap<>();
         form.put("grant_type", "authorization_code");
         form.put("code", code);

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 //! BrainID OIDC / SAML / CAS / JWT / Form SDK for Rust.
 //!
 //! Core capabilities: unified login for five protocols (OIDC authorization

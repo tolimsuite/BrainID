@@ -120,6 +120,7 @@ gradle test
 | `samlSpPrivateKey` | `saml_sp_private_key` / `brainid.saml-sp-private-key` | 否 | 空 | SP RSA 私钥 PEM（PKCS#1/PKCS#8）；配置后对 Redirect AuthnRequest 签名 |
 | `samlSpEncryptionPrivateKey` | `saml_sp_encryption_private_key` / `brainid.saml-sp-encryption-private-key` | 否 | 空 | SP RSA 私钥 PEM；用于解密 `EncryptedAssertion` |
 | `samlNameIdFormat` | `saml_name_id_format` / `brainid.saml-name-id-format` | 否 | `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified` | NameIDPolicy Format |
+| `samlAllowUnsolicited` | `saml_allow_unsolicited` / `brainid.saml-allow-unsolicited` | 否 | `false` | 是否接受 IdP-initiated（无 InResponseTo/pending）SAMLResponse |
 | `samlRequireSignature` | `saml_require_signature` / `brainid.saml-require-signature` | 否 | `true` | 是否强制要求 SAMLResponse/Assertion 有效 XML 签名 |
 | `jwtPublicKey` | `jwt_public_key` / `brainid.jwt-public-key` | 条件 | 空 | JWT 应用签名公钥（PEM 公钥/证书或 RSA JWK JSON）；`protocol=jwt` 时必填 |
 | `formUsernameField` | `form_username_field` / `brainid.form-username-field` | 否 | `username` | Form 用户名字段名 |
@@ -131,6 +132,7 @@ gradle test
 | `logoutNotificationPath` | `logout_notification_path` / `brainid.logout-notification-path` | 否 | `/logout/connect/back-channel/{appCode}` | 退出通知接收路径（支持 `{app_code}` 占位符） |
 | `sessionCheckPath` | `session_check_path` / `brainid.session-check-path` | 否 | `/auth/session-check` | L2 会话检查路径 |
 | `sessionCookieName` | `session_cookie_name` / `brainid.session-cookie-name` | 否 | `brainid_session` | 本地会话 Cookie 名 |
+| `loginStateCookieName` | `login_state_cookie_name` / `brainid.login-state-cookie-name` | 否 | `brainid_login_state` | 浏览器绑定登录状态 Cookie 名（HttpOnly、SameSite=Lax） |
 | `sessionTtlSeconds` | `session_ttl_seconds` / `brainid.session-ttl-seconds` | 否 | `18000` | 本地会话绝对有效期 |
 | `pendingLoginTtlSeconds` | `pending_login_ttl_seconds` / `brainid.pending-login-ttl-seconds` | 否 | `600` | 登录 state/pending 有效期 |
 | `clockSkewSeconds` | `clock_skew_seconds` / `brainid.clock-skew-seconds` | 否 | `60` | 时间校验容忍偏差 |
@@ -139,7 +141,8 @@ gradle test
 | `httpTimeoutSeconds` | `http_timeout_seconds` / `brainid.http-timeout-seconds` | 否 | `10` | 服务端 HTTP 调用超时 |
 | `cookieSecure` | `cookie_secure` / `brainid.cookie-secure` | 否 | `authBaseUrl` 为 https 时 true | 会话 Cookie 是否带 `Secure` |
 | `introspectionEnabled` | `introspection_enabled` / `brainid.introspection-enabled` | 否 | `false` | 本地会话/Bearer 校验是否强制 introspect |
-| `logoutJwksUri` | `logout_jwks_uri` / `brainid.logout-jwks-uri` | 否 | `{auth_internal_base_url}/connect/jwks` | 显式覆盖退出通知验签 JWKS 地址 |
+| `logoutJwksUri` | `logout_jwks_uri` / `brainid.logout-jwks-uri` | 否 | `{auth_internal_base_url}/connect/jwks` | 显式覆盖退出通知验签 JWKS 地址；配置后忽略消息 `jwksUri` |
+| `jwtAllowUnsolicited` | `jwt_allow_unsolicited` / `brainid.jwt-allow-unsolicited` | 否 | `false` | 是否接受未匹配 pending 的 JWT 回调 |
 | `openapiBaseUrl` | `openapi_base_url` / `brainid.openapi-base-url` | 否 | `{auth_base_url}/apis/brainid.tolim.cn/v1` | Open API 基址 |
 | `rabbitmqUrl` | `rabbitmq_url` / `brainid.rabbitmq-url` | 否 | 空 | 配置后启用 RabbitMQ 消费者（`amqp://` / `amqps://`） |
 | `rabbitmqExchange` | `rabbitmq_exchange` / `brainid.rabbitmq-exchange` | 否 | `brainid.events` | topic exchange |
@@ -392,7 +395,7 @@ brainid:
 ### 退出通知校验
 
 - 仅接受 `alg=RS256`、`typ=logout+jwt` 三段式 JWT；`iss` 去尾 `/` 等于 issuer、`aud` 包含 `client_id`、`iat` 未超未来偏差、可选 `exp` 未过期、`jti` 非空、禁止 `nonce`、`events` 包含 backchannel-logout 对象、`sub`/`sid` 至少一个非空字符串
-- JWKS 默认 `{auth_internal_base_url}/connect/jwks`，可显式 `logout_jwks_uri` 覆盖；消息 `jwksUri` 仅在未显式配置时生效；支持 `{"keys":[...]}` 与单个 JWK，仅 RSA；kid 未命中/no-kid 验签失败强制刷新重试一次
+- JWKS 默认 `{auth_internal_base_url}/connect/jwks`，可显式 `logout_jwks_uri` 覆盖；消息 `jwksUri` 仅在未显式配置时生效，且必须是带 host 的绝对 http/https URL（明文 http 仅限回环主机，拒绝 `data:`/`file:`/相对地址）；支持 `{"keys":[...]}` 与单个 JWK，仅 RSA；kid 未命中/no-kid 验签失败强制刷新重试一次
 - 按 `sid` 退出仅删除并吊销该 `sid`（不吊销 `sub`）；仅 `sub` 时删除该用户全部本地会话并吊销 `sub`；重复 `jti` 返回 `{"ok":true,"duplicate":true}`；未知 `sid` 但 token 合法返回 200
 
 ### 无状态 JWT 吊销限制与 introspect 建议

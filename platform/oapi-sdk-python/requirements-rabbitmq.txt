@@ -1,0 +1,5 @@
+# Hashed lock for the optional [rabbitmq] extra (pika is pure Python, no runtime deps).
+# Install with: python3 -m pip install -r requirements-rabbitmq.txt
+pika==1.5.2 \
+    --hash=sha256:5957406437e5d8d25ff4d214b155bbb2d619e8ba203becbd3f1a842226f4d6d0 \
+    --hash=sha256:cd4741ed98af317cb56f10907ddfe9f2e21c6ce9fdf8724b12f72920f3bf4ffc

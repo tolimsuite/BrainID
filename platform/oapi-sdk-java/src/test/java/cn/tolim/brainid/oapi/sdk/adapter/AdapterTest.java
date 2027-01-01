@@ -183,6 +183,11 @@ class AdapterTest {
                 assertEquals(TestSupport.CLIENT_ID, loginQuery.get("client_id"));
                 assertEquals("/dash?a=1&b=2", fixture.pendingCapture.last.getRedirectAfter());
                 String state = loginQuery.get("state");
+                String loginStateCookie = login.headers().firstValue("Set-Cookie").orElseThrow();
+                assertTrue(loginStateCookie.startsWith("brainid_login_state=" + state));
+                assertTrue(loginStateCookie.contains("HttpOnly"));
+                assertTrue(loginStateCookie.contains("SameSite=Lax"));
+                assertTrue(loginStateCookie.contains("Max-Age=600"));
 
                 // Callback failure -> 400 JSON.
                 HttpResponse<String> badCallback = send(req(appBase
@@ -201,14 +206,27 @@ class AdapterTest {
                 assertTrue(String.valueOf(TestSupport.jsonObject(errorCallback.body()).get("error_description"))
                         .contains("access_denied"));
 
-                // Start a new login and complete callback successfully.
+                // Start a new login; a cross-browser callback without the state cookie is rejected.
                 HttpResponse<String> login2 = send(req(appBase + "/auth/login?redirect_after=%2Fwelcome")
                         .GET().build());
                 Map<String, String> login2Query = UrlCodec.parseForm(
                         URI.create(login2.headers().firstValue("Location").orElseThrow()).getRawQuery());
                 String state2 = login2Query.get("state");
-                HttpResponse<String> callback = send(req(appBase
+                String stateCookie2 = login2.headers().firstValue("Set-Cookie").orElseThrow();
+                HttpResponse<String> crossBrowser = send(req(appBase
                         + "/auth/callback?code=adapter-code&state=" + UrlCodec.encode(state2)).GET().build());
+                assertEquals(400, crossBrowser.statusCode());
+
+                // A fresh login with the matching state cookie succeeds.
+                HttpResponse<String> login2b = send(req(appBase + "/auth/login?redirect_after=%2Fwelcome")
+                        .GET().build());
+                Map<String, String> login2bQuery = UrlCodec.parseForm(
+                        URI.create(login2b.headers().firstValue("Location").orElseThrow()).getRawQuery());
+                String state2b = login2bQuery.get("state");
+                String stateCookie2b = login2b.headers().firstValue("Set-Cookie").orElseThrow();
+                HttpResponse<String> callback = send(req(appBase
+                        + "/auth/callback?code=adapter-code&state=" + UrlCodec.encode(state2b))
+                        .header("Cookie", stateCookie2b).GET().build());
                 assertEquals(302, callback.statusCode());
                 assertEquals("/welcome", callback.headers().firstValue("Location").orElse(null));
                 assertEquals("no-store", callback.headers().firstValue("Cache-Control").orElse(null));
@@ -216,6 +234,10 @@ class AdapterTest {
                 assertTrue(setCookie.startsWith("brainid_session="));
                 assertTrue(setCookie.contains("; Path=/; Max-Age=18000; HttpOnly; SameSite=Lax"));
                 assertFalse(setCookie.contains("Secure"));
+                assertTrue(callback.headers().allValues("Set-Cookie").stream()
+                        .anyMatch(value -> value.startsWith("brainid_login_state=;")));
+                assertNotNull(stateCookie2);
+                assertTrue(stateCookie2.startsWith("brainid_login_state="));
                 String sessionId = sessionIdFromSetCookie(setCookie);
 
                 // Session check via cookie.
@@ -238,10 +260,12 @@ class AdapterTest {
                         .GET().build());
                 Map<String, String> login3Query = UrlCodec.parseForm(
                         URI.create(login3.headers().firstValue("Location").orElseThrow()).getRawQuery());
+                String state3 = login3Query.get("state");
                 HttpResponse<String> postCallback = send(req(appBase + "/auth/callback")
                         .header("Content-Type", "application/x-www-form-urlencoded")
+                        .header("Cookie", "brainid_login_state=" + state3)
                         .POST(HttpRequest.BodyPublishers.ofString(
-                                "code=posted-code&state=" + UrlCodec.encode(login3Query.get("state"))))
+                                "code=posted-code&state=" + UrlCodec.encode(state3)))
                         .build());
                 assertEquals(302, postCallback.statusCode());
                 assertEquals("/posted", postCallback.headers().firstValue("Location").orElse(null));
@@ -350,8 +374,10 @@ class AdapterTest {
             app.start();
             try {
                 String appBase = "http://127.0.0.1:" + app.getAddress().getPort();
+                String formState = auth.startLogin().getState();
                 HttpResponse<String> callback = send(req(appBase + "/auth/callback")
                         .header("Content-Type", "application/x-www-form-urlencoded")
+                        .header("Cookie", "brainid_login_state=" + formState)
                         .POST(HttpRequest.BodyPublishers.ofString(
                                 "username=formuser&password=formsecret&dept=ops"))
                         .build());
@@ -378,6 +404,8 @@ class AdapterTest {
             post.method = "POST";
             post.uri = "/auth/callback";
             post.requestHeaders.put("Content-Type", List.of("application/x-www-form-urlencoded"));
+            post.requestHeaders.put("Cookie",
+                    List.of("brainid_login_state=" + auth.startLogin().getState()));
             post.body = "username=servletuser&password=servletsecret&dept=eng"
                     .getBytes(StandardCharsets.UTF_8);
             filter.doFilter(post.request(), post.response(), (req, res) -> post.chainCalled = true);
@@ -605,10 +633,13 @@ class AdapterTest {
 
             // Callback route sets cookie and redirects.
             String state = fixture.pendingCapture.last.getState();
+            assertEquals("brainid_login_state=" + state,
+                    login.responseHeader("Set-Cookie").split(";", 2)[0]);
             MockedServlet callback = new MockedServlet();
             callback.method = "GET";
             callback.uri = "/auth/callback";
             callback.queryString = "code=servlet-code&state=" + UrlCodec.encode(state);
+            callback.requestHeaders.put("Cookie", List.of("brainid_login_state=" + state));
             filter.doFilter(callback.request(), callback.response(), (req, res) -> callback.chainCalled = true);
             assertEquals(302, callback.status);
             assertFalse(callback.chainCalled);

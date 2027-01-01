@@ -248,13 +248,17 @@ class SamlProtocolTest {
         return signEnveloped(document, assertion);
     }
 
+    private static AuthResult samlCallback(Auth auth, Map<String, String> params) {
+        return auth.handleCallback(params, params.get("RelayState"));
+    }
+
     private static AuthResult callbackXml(Auth auth, String xml, String relayState) {
         Map<String, String> params = new LinkedHashMap<>();
         params.put("SAMLResponse", Base64.getEncoder().encodeToString(xml.getBytes(StandardCharsets.UTF_8)));
         if (relayState != null) {
             params.put("RelayState", relayState);
         }
-        return auth.handleCallback(params);
+        return samlCallback(auth, params);
     }
 
     @Test
@@ -266,7 +270,7 @@ class SamlProtocolTest {
             MutableClock clock = new MutableClock(CLOCK);
             Auth auth = auth(config, clock);
             seedPending(auth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/after-saml");
-            AuthResult result = auth.handleCallback(Map.of(
+            AuthResult result = samlCallback(auth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "relay-fixture-1"));
             assertFixtureSession(result, "/after-saml");
             assertNull(auth.getPendingLoginStore().consume("relay-fixture-1"));
@@ -274,7 +278,7 @@ class SamlProtocolTest {
 
             // Assertion-only signature fixture (same session store/revocation store).
             seedPending(auth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/assertion-sig");
-            AuthResult assertionResult = auth.handleCallback(Map.of(
+            AuthResult assertionResult = samlCallback(auth, Map.of(
                     "SAMLResponse", assertionSignedB64, "RelayState", "relay-fixture-1"));
             assertFixtureSession(assertionResult, "/assertion-sig");
 
@@ -312,7 +316,7 @@ class SamlProtocolTest {
                     builder.samlSpEncryptionPrivateKey(keyPem));
             Auth auth = auth(config, clock);
             seedPending(auth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/encrypted");
-            AuthResult result = auth.handleCallback(Map.of(
+            AuthResult result = samlCallback(auth, Map.of(
                     "SAMLResponse", encryptedB64, "RelayState", "relay-fixture-1"));
             assertFixtureSession(result, "/encrypted");
 
@@ -320,7 +324,7 @@ class SamlProtocolTest {
             Config withoutKey = fixtureConfig(server, null);
             Auth authNoKey = auth(withoutKey, clock);
             seedPending(authNoKey, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/x");
-            assertThrows(InvalidToken.class, () -> authNoKey.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(authNoKey, Map.of(
                     "SAMLResponse", encryptedB64, "RelayState", "relay-fixture-1")));
 
             // Wrong SP encryption private key.
@@ -328,7 +332,7 @@ class SamlProtocolTest {
                     builder.samlSpEncryptionPrivateKey(wrongKeyPem));
             Auth authWrongKey = auth(wrongKey, clock);
             seedPending(authWrongKey, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/x");
-            assertThrows(InvalidToken.class, () -> authWrongKey.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(authWrongKey, Map.of(
                     "SAMLResponse", encryptedB64, "RelayState", "relay-fixture-1")));
 
             // Tampered ciphertext.
@@ -430,7 +434,7 @@ class SamlProtocolTest {
             String tampered = signedXml.replace("Alice Example", "Mallory Example");
             Auth auth = auth(config, clock);
             seedPending(auth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/x");
-            assertThrows(InvalidToken.class, () -> auth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(auth, Map.of(
                     "SAMLResponse", Base64.getEncoder().encodeToString(tampered.getBytes(StandardCharsets.UTF_8)),
                     "RelayState", "relay-fixture-1")));
 
@@ -439,7 +443,7 @@ class SamlProtocolTest {
                     builder.samlIdpCertificate(wrongCertPem));
             Auth wrongCertAuth = auth(wrongCert, clock);
             seedPending(wrongCertAuth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/x");
-            assertThrows(InvalidToken.class, () -> wrongCertAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(wrongCertAuth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "relay-fixture-1")));
 
             // Invalid configured certificate.
@@ -447,7 +451,7 @@ class SamlProtocolTest {
                     builder.samlIdpCertificate("not-a-certificate"));
             Auth invalidCertAuth = auth(invalidCert, clock);
             seedPending(invalidCertAuth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/x");
-            assertThrows(InvalidToken.class, () -> invalidCertAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(invalidCertAuth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "relay-fixture-1")));
 
             // Missing signature when required -> InvalidToken.
@@ -520,17 +524,17 @@ class SamlProtocolTest {
 
             // Missing SAMLResponse / malformed base64 / malformed XML / non-Response root / oversized.
             Auth auth4 = auth(config, clock);
-            assertThrows(InvalidRequest.class, () -> auth4.handleCallback(Map.of()));
-            assertThrows(InvalidRequest.class, () -> auth4.handleCallback(Map.of("SAMLResponse", "   ")));
-            assertThrows(InvalidToken.class, () -> auth4.handleCallback(Map.of("SAMLResponse", "!!!!")));
-            assertThrows(InvalidToken.class, () -> auth4.handleCallback(Map.of(
+            assertThrows(InvalidRequest.class, () -> samlCallback(auth4, Map.of()));
+            assertThrows(InvalidRequest.class, () -> samlCallback(auth4, Map.of("SAMLResponse", "   ")));
+            assertThrows(InvalidToken.class, () -> samlCallback(auth4, Map.of("SAMLResponse", "!!!!")));
+            assertThrows(InvalidToken.class, () -> samlCallback(auth4, Map.of(
                     "SAMLResponse", Base64.getEncoder().encodeToString("<broken".getBytes(StandardCharsets.UTF_8)))));
-            assertThrows(InvalidToken.class, () -> auth4.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(auth4, Map.of(
                     "SAMLResponse", Base64.getEncoder().encodeToString(
                             "<Response xmlns=\"urn:oasis:names:tc:SAML:2.0:protocol\"/>"
                                     .getBytes(StandardCharsets.UTF_8)))));
             byte[] huge = new byte[2 * 1024 * 1024 + 1];
-            assertThrows(InvalidToken.class, () -> auth4.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(auth4, Map.of(
                     "SAMLResponse", Base64.getEncoder().encodeToString(huge))));
         }
     }
@@ -625,14 +629,14 @@ class SamlProtocolTest {
             Auth expiredAuth = auth(config, expiredClock);
             seedPending(expiredAuth, expiredClock.getSeconds(), "relay-fixture-1",
                     "_req-fixture-1", "/x");
-            assertThrows(InvalidToken.class, () -> expiredAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(expiredAuth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "relay-fixture-1")));
 
             MutableClock earlyClock = new MutableClock(TestSupport.SAML_FIXTURE_ISSUE_NOW - 120);
             Auth earlyAuth = auth(config, earlyClock);
             seedPending(earlyAuth, earlyClock.getSeconds(), "relay-fixture-1",
                     "_req-fixture-1", "/x");
-            assertThrows(InvalidToken.class, () -> earlyAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(earlyAuth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "relay-fixture-1")));
         }
     }
@@ -646,13 +650,13 @@ class SamlProtocolTest {
             // RelayState mismatch consumes the pending matched by InResponseTo and fails.
             Auth relayAuth = auth(config, clock);
             seedPending(relayAuth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/relay");
-            assertThrows(InvalidToken.class, () -> relayAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(relayAuth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "wrong-relay")));
             assertNull(relayAuth.getPendingLoginStore().consumeByRequestId("_req-fixture-1"));
 
             // Missing pending for InResponseTo.
             Auth noPendingAuth = auth(config, clock);
-            assertThrows(InvalidToken.class, () -> noPendingAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(noPendingAuth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "relay-fixture-1")));
 
             // Expired pending.
@@ -660,7 +664,7 @@ class SamlProtocolTest {
             expiredPendingAuth.getPendingLoginStore().save(new PendingLogin(
                     "relay-fixture-1", null, null, "/x",
                     clock.getSeconds() - 601, clock.getSeconds() - 1, "_req-fixture-1"));
-            assertThrows(InvalidToken.class, () -> expiredPendingAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(expiredPendingAuth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "relay-fixture-1")));
 
             // IdP-initiated (no InResponseTo) with matching RelayState consumes pending and uses redirect_after.
@@ -675,21 +679,30 @@ class SamlProtocolTest {
             assertFixtureSession(idpResult, "/idp-target");
             assertNull(idpAuth.getPendingLoginStore().consume("relay-fixture-1"));
 
-            // IdP-initiated with unknown RelayState still succeeds with default redirect "/".
-            Auth idpUnknownAuth = auth(config, clock);
+            // IdP-initiated responses without a pending login are rejected unless opted in.
+            Auth strictIdpAuth = auth(config, clock);
+            assertThrows(InvalidToken.class,
+                    () -> callbackXml(strictIdpAuth, idpInitiatedXml, null));
+            Auth strictUnknownAuth = auth(config, clock);
+            assertThrows(InvalidToken.class,
+                    () -> callbackXml(strictUnknownAuth, idpInitiatedXml, "unknown-relay"));
+
+            Config idpConfig = fixtureConfig(server, b -> b.samlAllowUnsolicited(true));
+            // IdP-initiated with unknown RelayState succeeds when opted in, default redirect "/".
+            Auth idpUnknownAuth = auth(idpConfig, clock);
             AuthResult unknownRelay = callbackXml(idpUnknownAuth, idpInitiatedXml, "unknown-relay");
             assertFixtureSession(unknownRelay, "/");
-            Auth idpNoRelayAuth = auth(config, clock);
+            Auth idpNoRelayAuth = auth(idpConfig, clock);
             AuthResult noRelay = callbackXml(idpNoRelayAuth, idpInitiatedXml, null);
             assertFixtureSession(noRelay, "/");
 
             // Valid replay of the same response ID is rejected even when a fresh pending is seeded.
             Auth replayAuth = auth(config, clock);
             seedPending(replayAuth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/first");
-            assertFixtureSession(replayAuth.handleCallback(Map.of(
+            assertFixtureSession(samlCallback(replayAuth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "relay-fixture-1")), "/first");
             seedPending(replayAuth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/second");
-            assertThrows(InvalidToken.class, () -> replayAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(replayAuth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "relay-fixture-1")));
         }
     }
@@ -710,13 +723,13 @@ class SamlProtocolTest {
                     .build();
             Auth auth = auth(config, clock);
             seedPending(auth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/meta-1");
-            assertFixtureSession(auth.handleCallback(Map.of(
+            assertFixtureSession(samlCallback(auth, Map.of(
                     "SAMLResponse", signedB64, "RelayState", "relay-fixture-1")), "/meta-1");
             assertEquals(1, metadataRequests.get());
 
             // Second response within cache TTL uses cached metadata certificate.
             seedPending(auth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/meta-2");
-            assertFixtureSession(auth.handleCallback(Map.of(
+            assertFixtureSession(samlCallback(auth, Map.of(
                     "SAMLResponse", assertionSignedB64, "RelayState", "relay-fixture-1")), "/meta-2");
             assertEquals(1, metadataRequests.get());
 
@@ -737,7 +750,7 @@ class SamlProtocolTest {
             Config mismatchConfig = TestSupport.samlFixtureConfigBuilder(server).build();
             Auth mismatchAuth = auth(mismatchConfig, clock);
             seedPending(mismatchAuth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/x");
-            assertThrows(InvalidToken.class, () -> mismatchAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(mismatchAuth, Map.of(
                     "SAMLResponse", assertionSignedB64, "RelayState", "relay-fixture-1")));
 
             // Missing certificate.
@@ -746,14 +759,14 @@ class SamlProtocolTest {
                     + "</md:EntityDescriptor>");
             Auth missingCertAuth = auth(TestSupport.samlFixtureConfigBuilder(server).build(), clock);
             seedPending(missingCertAuth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/x");
-            assertThrows(InvalidToken.class, () -> missingCertAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(missingCertAuth, Map.of(
                     "SAMLResponse", assertionSignedB64, "RelayState", "relay-fixture-1")));
 
             // Invalid certificate content.
             metadataBody.set(metadataXml(TestSupport.SAML_IDP_ENTITY_ID, "not-a-certificate"));
             Auth badCertAuth = auth(TestSupport.samlFixtureConfigBuilder(server).build(), clock);
             seedPending(badCertAuth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/x");
-            assertThrows(InvalidToken.class, () -> badCertAuth.handleCallback(Map.of(
+            assertThrows(InvalidToken.class, () -> samlCallback(badCertAuth, Map.of(
                     "SAMLResponse", assertionSignedB64, "RelayState", "relay-fixture-1")));
 
             // HTTP error -> ServerError.
@@ -762,7 +775,7 @@ class SamlProtocolTest {
                     req -> MockResponse.text(503, "down", "text/plain"));
             Auth httpErrorAuth = auth(TestSupport.samlFixtureConfigBuilder(server).build(), clock);
             seedPending(httpErrorAuth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/x");
-            assertThrows(ServerError.class, () -> httpErrorAuth.handleCallback(Map.of(
+            assertThrows(ServerError.class, () -> samlCallback(httpErrorAuth, Map.of(
                     "SAMLResponse", assertionSignedB64, "RelayState", "relay-fixture-1")));
 
             // Network error -> ServerError.
@@ -771,7 +784,7 @@ class SamlProtocolTest {
                     .build();
             Auth networkAuth = auth(networkConfig, clock);
             seedPending(networkAuth, clock.getSeconds(), "relay-fixture-1", "_req-fixture-1", "/x");
-            assertThrows(ServerError.class, () -> networkAuth.handleCallback(Map.of(
+            assertThrows(ServerError.class, () -> samlCallback(networkAuth, Map.of(
                     "SAMLResponse", assertionSignedB64, "RelayState", "relay-fixture-1")));
         }
     }

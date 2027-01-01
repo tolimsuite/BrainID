@@ -1,7 +1,10 @@
 package cn.tolim.brainid.oapi.sdk.protocol;
 
+import cn.tolim.brainid.oapi.sdk.crypto.Crypto;
 import cn.tolim.brainid.oapi.sdk.crypto.Json;
+import cn.tolim.brainid.oapi.sdk.error.InvalidRequest;
 import cn.tolim.brainid.oapi.sdk.error.InvalidToken;
+import cn.tolim.brainid.oapi.sdk.model.PendingLogin;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -76,6 +79,28 @@ public final class ProtocolSupport {
             return Json.asDouble(value);
         }
         return null;
+    }
+
+    public static String pendingCookieHash(String cookieValue) {
+        if (cookieValue == null) {
+            return null;
+        }
+        String value = cookieValue.trim();
+        if (value.isEmpty()) {
+            return null;
+        }
+        return Crypto.sha256Hex(value);
+    }
+
+    /** Require the browser login state cookie to match the pending login binding. */
+    public static void verifyPendingStateCookie(PendingLogin pending, String loginStateCookie) {
+        String actual = pendingCookieHash(loginStateCookie);
+        if (actual == null) {
+            throw new InvalidRequest("missing login state cookie");
+        }
+        if (!Crypto.constantTimeEquals(actual, pending.expectedStateCookieHash())) {
+            throw new InvalidRequest("login state cookie mismatch");
+        }
     }
 
     public static String baseContentType(String contentType) {

@@ -3,42 +3,61 @@ use std::collections::HashMap;
 use serde_json::Value;
 use url::form_urlencoded;
 
-use crate::auth::{BrainIDAuth, is_safe_redirect_after, sanitize_redirect_after};
+use crate::auth::{
+    BrainIDAuth, new_pending_login, pending_cookie_hash, sanitize_redirect_after,
+};
 use crate::crypto::jwt::{parse_jwt, verify_jwt_with_key};
-use crate::crypto::random_url_token;
+use crate::crypto::{constant_time_equals, random_url_token};
 use crate::error::BrainIDError;
 use crate::model::{CallbackResult, LoginStart};
 use crate::protocol::{audience_contains, claim_number, save_protocol_session};
 
 /// Build the JWT protocol unified login URL.
+///
+/// The URL always carries a random `nonce` that BrainID echoes in the signed
+/// `id_token`; the pending login is bound to the browser state cookie.
 pub(crate) async fn start_login(
     auth: &BrainIDAuth,
     redirect_after: Option<&str>,
 ) -> Result<LoginStart, BrainIDError> {
     let state = random_url_token();
+    let nonce = random_url_token();
     let base = format!(
         "{}/connect/{}/login",
         auth.config.auth_base_url.trim_end_matches('/'),
         auth.config.app_code
     );
-    let url = match redirect_after.filter(|value| is_safe_redirect_after(value)) {
-        Some(target) => {
-            let query = {
-                let mut serializer = form_urlencoded::Serializer::new(String::new());
-                serializer.append_pair("target_url", target);
-                serializer.finish()
-            };
-            format!("{base}?{query}")
+    let pending = new_pending_login(
+        state.clone(),
+        nonce.clone(),
+        String::new(),
+        sanitize_redirect_after(redirect_after),
+        auth.now(),
+        String::new(),
+    );
+    auth.pending_login_store
+        .save_pending_login(pending, auth.config.pending_login_ttl_seconds)
+        .await?;
+    let query = {
+        let mut serializer = form_urlencoded::Serializer::new(String::new());
+        serializer.append_pair("nonce", &nonce);
+        if let Some(target) = redirect_after.filter(|value| crate::auth::is_safe_redirect_after(value))
+        {
+            serializer.append_pair("target_url", target);
         }
-        None => base,
+        serializer.finish()
     };
-    Ok(LoginStart { url, state })
+    Ok(LoginStart {
+        url: format!("{base}?{query}"),
+        state,
+    })
 }
 
 /// Verify the JWT protocol `id_token` and establish a local session.
 pub(crate) async fn handle_callback(
     auth: &BrainIDAuth,
     params: &HashMap<String, String>,
+    login_state_cookie: Option<&str>,
 ) -> Result<CallbackResult, BrainIDError> {
     let token = params
         .get("id_token")
@@ -89,12 +108,66 @@ pub(crate) async fn handle_callback(
             ));
         }
     }
+    let jti = claims
+        .get("jti")
+        .and_then(Value::as_str)
+        .filter(|jti| !jti.trim().is_empty())
+        .ok_or_else(|| BrainIDError::InvalidToken("missing jti".to_string()))?;
+
+    // A state cookie must match the pending login started by this SDK. Callbacks without
+    // a matching pending login (IdP/portal-initiated) are rejected unless explicitly enabled.
+    let pending = match pending_cookie_hash(login_state_cookie) {
+        Some(cookie_hash) => auth
+            .pending_login_store
+            .consume_pending_login_by_state_cookie_hash(&cookie_hash)
+            .await?,
+        None => None,
+    };
+    let redirect_after;
+    if let Some(pending) = pending.as_ref() {
+        let nonce = claims
+            .get("nonce")
+            .and_then(Value::as_str)
+            .ok_or_else(|| BrainIDError::InvalidToken("missing nonce".to_string()))?;
+        if !constant_time_equals(nonce.as_bytes(), pending.nonce.as_bytes()) {
+            return Err(BrainIDError::InvalidToken("nonce mismatch".to_string()));
+        }
+        let requested = sanitize_redirect_after(params.get("target_url").map(String::as_str));
+        redirect_after = if requested != "/" {
+            requested
+        } else if pending.redirect_after.is_empty() {
+            "/".to_string()
+        } else {
+            pending.redirect_after.clone()
+        };
+    } else if config.jwt_allow_unsolicited() {
+        if claims.contains_key("nonce") {
+            return Err(BrainIDError::InvalidToken(
+                "nonce is not allowed in unsolicited id_token".to_string(),
+            ));
+        }
+        redirect_after = sanitize_redirect_after(params.get("target_url").map(String::as_str));
+    } else {
+        return Err(BrainIDError::InvalidRequest(
+            "missing or expired login state".to_string(),
+        ));
+    }
+
+    let newly_seen = auth
+        .logout_store
+        .mark_jti_seen(jti, config.revocation_ttl_seconds)
+        .await?;
+    if !newly_seen {
+        return Err(BrainIDError::InvalidToken(
+            "replayed id_token".to_string(),
+        ));
+    }
+
     let sid = claims
         .get("sid")
         .and_then(Value::as_str)
         .filter(|sid| !sid.trim().is_empty())
         .map(str::to_string);
-    let redirect_after = sanitize_redirect_after(params.get("target_url").map(String::as_str));
     save_protocol_session(
         auth,
         subject,

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use async_trait::async_trait;
 
 use crate::error::BrainIDError;
-use crate::model::Session;
+use crate::model::{subject_aliases, Session};
 use crate::store::{ClockFn, SessionStore, read_clock, system_now_seconds, write_clock};
 
 
@@ -45,15 +45,16 @@ impl SessionMemoryState {
                 self.by_sid.remove(sid);
             }
         }
-        let subject = session.subject.clone();
-        let empty = if let Some(ids) = self.by_subject.get_mut(&subject) {
-            ids.remove(session_id);
-            ids.is_empty()
-        } else {
-            false
-        };
-        if empty {
-            self.by_subject.remove(&subject);
+        for subject in subject_aliases(&session) {
+            let empty = if let Some(ids) = self.by_subject.get_mut(&subject) {
+                ids.remove(session_id);
+                ids.is_empty()
+            } else {
+                false
+            };
+            if empty {
+                self.by_subject.remove(&subject);
+            }
         }
         Some(session)
     }
@@ -129,11 +130,13 @@ impl SessionStore for InMemorySessionStore {
                 .or_default()
                 .insert(session_id.clone());
         }
-        guard
-            .by_subject
-            .entry(session.subject.clone())
-            .or_default()
-            .insert(session_id.clone());
+        for subject in subject_aliases(&session) {
+            guard
+                .by_subject
+                .entry(subject)
+                .or_default()
+                .insert(session_id.clone());
+        }
         guard.sessions.insert(session_id, session);
         Ok(())
     }

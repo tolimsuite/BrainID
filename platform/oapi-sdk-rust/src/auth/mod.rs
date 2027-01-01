@@ -19,14 +19,16 @@ mod logout;
 mod session;
 
 pub use login::sanitize_redirect_after;
-pub(crate) use login::{basic_auth_header, is_safe_redirect_after};
+pub(crate) use login::{
+    basic_auth_header, is_safe_redirect_after, new_pending_login, pending_cookie_hash,
+    verify_pending_state_cookie,
+};
 pub use logout::{
     bearer_token_from_header, compute_test_proof, extract_cookie_value, verify_test_proof,
 };
 pub use session::resolve_authenticated_session;
 
 pub(crate) type SamlMetadataCache = Arc<Mutex<HashMap<String, (u64, Vec<u8>)>>>;
-pub(crate) type SamlReplayCache = Arc<Mutex<HashMap<String, u64>>>;
 
 /// Core BrainID authentication / logout client.
 pub struct BrainIDAuth {
@@ -39,7 +41,6 @@ pub struct BrainIDAuth {
     pub(crate) now_fn: ClockFn,
     pub(crate) jwt_public_key: Option<RsaPublicKey>,
     pub(crate) saml_metadata_cache: SamlMetadataCache,
-    pub(crate) saml_replay_cache: SamlReplayCache,
 }
 
 fn prepare_config(config: BrainIDConfig) -> Result<(BrainIDConfig, Option<RsaPublicKey>), BrainIDError> {
@@ -83,7 +84,6 @@ impl BrainIDAuth {
             now_fn: Arc::new(system_now_seconds),
             jwt_public_key,
             saml_metadata_cache: Arc::new(Mutex::new(HashMap::new())),
-            saml_replay_cache: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 
@@ -107,7 +107,6 @@ impl BrainIDAuth {
             now_fn: Arc::new(system_now_seconds),
             jwt_public_key,
             saml_metadata_cache: Arc::new(Mutex::new(HashMap::new())),
-            saml_replay_cache: Arc::new(Mutex::new(HashMap::new())),
         })
     }
 

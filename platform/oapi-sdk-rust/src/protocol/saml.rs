@@ -12,17 +12,19 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::auth::{BrainIDAuth, sanitize_redirect_after};
+use crate::auth::{
+    BrainIDAuth, new_pending_login, sanitize_redirect_after, verify_pending_state_cookie,
+};
 use crate::crypto::keys::{
     aes256_cbc_pkcs7_decrypt, decode_base64_loose, load_certificate_der, load_private_key_pem,
     rsa_oaep_sha1_decrypt, sign_rsa_sha256,
 };
 use crate::crypto::random_url_token;
 use crate::crypto::xml_security::{
-    DSIG_NS, validate_xml_signature, validate_xml_signature_for_element,
+    DSIG_NS, parse_xml_document, validate_xml_signature, validate_xml_signature_for_element,
 };
 use crate::error::BrainIDError;
-use crate::model::{CallbackResult, LoginStart, PendingLogin};
+use crate::model::{CallbackResult, LoginStart};
 use crate::protocol::save_protocol_session;
 
 const PROTOCOL_NS: &str = "urn:oasis:names:tc:SAML:2.0:protocol";
@@ -119,14 +121,14 @@ pub(crate) async fn start_login(
     let state = random_url_token();
     let redirect_after = sanitize_redirect_after(redirect_after);
     let now = auth.now();
-    let pending = PendingLogin {
-        state: state.clone(),
-        nonce: String::new(),
-        code_verifier: String::new(),
+    let pending = new_pending_login(
+        state.clone(),
+        String::new(),
+        String::new(),
         redirect_after,
-        created_at: now,
-        request_id: request_id.clone(),
-    };
+        now,
+        request_id.clone(),
+    );
     auth.pending_login_store
         .save_pending_login(pending, auth.config.pending_login_ttl_seconds)
         .await?;
@@ -231,7 +233,7 @@ fn parse_metadata_certificate(
     xml: &str,
     expected_entity_id: &str,
 ) -> Result<Vec<u8>, BrainIDError> {
-    let document = Document::parse(xml)
+    let document = parse_xml_document(xml)
         .map_err(|_| BrainIDError::InvalidToken("invalid SAML metadata XML".to_string()))?;
     let descriptors: Vec<Node<'_, '_>> = document
         .descendants()
@@ -652,7 +654,7 @@ fn validate_decrypted_assertion_signatures(
     assertion_xml: &str,
     cert_der: &[u8],
 ) -> Result<bool, BrainIDError> {
-    let document = Document::parse(assertion_xml)
+    let document = parse_xml_document(assertion_xml)
         .map_err(|_| BrainIDError::InvalidToken("invalid decrypted SAML assertion XML".to_string()))?;
     let root = document.root_element();
     if root.tag_name().name() != "Assertion"
@@ -683,30 +685,24 @@ fn validate_decrypted_assertion_signatures(
     }
 }
 
-fn check_and_mark_replay(
+async fn check_and_mark_replay(
     auth: &BrainIDAuth,
     response_key: &str,
     assertion_id: Option<&str>,
-    now: u64,
 ) -> Result<(), BrainIDError> {
-    let mut cache = auth.saml_replay_cache.lock().map_err(|_| {
-        BrainIDError::StorageError("SAML replay cache lock poisoned".to_string())
-    })?;
-    cache.retain(|_, expires_at| *expires_at > now);
-    let mut keys = vec![format!("response:{response_key}")];
-    if let Some(assertion_id) = assertion_id.filter(|value| !value.is_empty()) {
-        keys.push(format!("assertion:{assertion_id}"));
+    let ttl = auth.config.revocation_ttl_seconds;
+    if !auth.logout_store.mark_jti_seen(response_key, ttl).await? {
+        return Err(BrainIDError::InvalidToken(
+            "replayed SAML response".to_string(),
+        ));
     }
-    for key in &keys {
-        if cache.contains_key(key) {
+    if let Some(assertion_id) = assertion_id.filter(|value| !value.is_empty()) {
+        let key = format!("saml:assertion:{assertion_id}");
+        if !auth.logout_store.mark_jti_seen(&key, ttl).await? {
             return Err(BrainIDError::InvalidToken(
-                "replayed SAML response".to_string(),
+                "replayed SAML assertion".to_string(),
             ));
         }
-    }
-    let expires_at = now.saturating_add(auth.config.revocation_ttl_seconds.max(300));
-    for key in keys {
-        cache.insert(key, expires_at);
     }
     Ok(())
 }
@@ -715,6 +711,7 @@ fn check_and_mark_replay(
 pub(crate) async fn handle_callback(
     auth: &BrainIDAuth,
     params: &HashMap<String, String>,
+    login_state_cookie: Option<&str>,
 ) -> Result<CallbackResult, BrainIDError> {
     let response_b64 = params
         .get("SAMLResponse")
@@ -735,7 +732,7 @@ pub(crate) async fn handle_callback(
     }
     let xml = String::from_utf8(decoded)
         .map_err(|_| BrainIDError::InvalidToken("invalid SAMLResponse encoding".to_string()))?;
-    let document = Document::parse(&xml)
+    let document = parse_xml_document(&xml)
         .map_err(|_| BrainIDError::InvalidToken("invalid SAMLResponse XML".to_string()))?;
     let root = document.root_element();
     if root.tag_name().name() != "Response"
@@ -827,7 +824,7 @@ pub(crate) async fn handle_callback(
     } else {
         let encrypted = encrypted_assertions[0];
         let assertion_xml = decrypt_encrypted_assertion(auth, encrypted)?;
-        let assertion_document = Document::parse(&assertion_xml).map_err(|_| {
+        let assertion_document = parse_xml_document(&assertion_xml).map_err(|_| {
             BrainIDError::InvalidToken("invalid decrypted SAML assertion XML".to_string())
         })?;
         let assertion_root = assertion_document.root_element();
@@ -878,32 +875,49 @@ pub(crate) async fn handle_callback(
                     BrainIDError::InvalidToken("SAML InResponseTo mismatch".to_string())
                 })?
         };
+        verify_pending_state_cookie(&pending, login_state_cookie)?;
         redirect_after = if pending.redirect_after.is_empty() {
             "/".to_string()
         } else {
             pending.redirect_after
         };
     } else {
-        let mut redirect = "/".to_string();
+        // IdP-initiated (unsolicited) SAML responses are rejected unless explicitly enabled.
         if let Some(relay) = relay_state.as_deref() {
             if let Some(pending) = auth.pending_login_store.consume_pending_login(relay).await? {
-                if !pending.redirect_after.is_empty() {
-                    redirect = pending.redirect_after;
-                }
+                verify_pending_state_cookie(&pending, login_state_cookie)?;
+                redirect_after = if pending.redirect_after.is_empty() {
+                    "/".to_string()
+                } else {
+                    pending.redirect_after
+                };
+            } else if auth.config.saml_allow_unsolicited() {
+                redirect_after = "/".to_string();
+            } else {
+                return Err(BrainIDError::InvalidToken(
+                    "unsolicited SAML response not allowed".to_string(),
+                ));
             }
+        } else if auth.config.saml_allow_unsolicited() {
+            redirect_after = "/".to_string();
+        } else {
+            return Err(BrainIDError::InvalidToken(
+                "unsolicited SAML response not allowed".to_string(),
+            ));
         }
-        redirect_after = redirect;
     }
 
-    let response_key = root
+    let response_key = match root
         .attribute("ID")
         .filter(|value| !value.trim().is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| {
+    {
+        Some(id) => format!("saml:response:{id}"),
+        None => {
             let digest = Sha256::digest(xml.as_bytes());
-            crate::crypto::hex_lower(&digest)
-        });
-    check_and_mark_replay(auth, &response_key, assertion_id.as_deref(), now)?;
+            format!("saml:response:sha256:{}", crate::crypto::hex_lower(&digest))
+        }
+    };
+    check_and_mark_replay(auth, &response_key, assertion_id.as_deref()).await?;
 
     save_protocol_session(
         auth,

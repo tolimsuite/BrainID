@@ -171,7 +171,9 @@ class BrainIDConfig:
         saml_sp_encryption_private_key: Optional[str] = None,
         saml_name_id_format: Optional[str] = None,
         saml_require_signature: Optional[bool] = None,
+        saml_allow_unsolicited: Optional[bool] = None,
         jwt_public_key: Optional[str] = None,
+        jwt_allow_unsolicited: Optional[bool] = None,
         form_username_field: Optional[str] = None,
         form_password_field: Optional[str] = None,
         form_subject_field: Optional[str] = None,
@@ -181,6 +183,7 @@ class BrainIDConfig:
         logout_notification_path: Optional[str] = None,
         session_check_path: Optional[str] = None,
         session_cookie_name: Optional[str] = None,
+        login_state_cookie_name: Optional[str] = None,
         session_ttl_seconds: Optional[int] = None,
         pending_login_ttl_seconds: Optional[int] = None,
         clock_skew_seconds: Optional[int] = None,
@@ -267,6 +270,9 @@ class BrainIDConfig:
         self.saml_require_signature = _require_bool(
             saml_require_signature, "saml_require_signature", default=True
         )
+        self.saml_allow_unsolicited = _require_bool(
+            saml_allow_unsolicited, "saml_allow_unsolicited", default=False
+        )
 
         self._jwt_public_key = ""
         if jwt_public_key is not None:
@@ -284,6 +290,9 @@ class BrainIDConfig:
                 self._jwt_public_key = raw_key
         if self.protocol == ProtocolType.JWT and self._jwt_public_key.strip() == "":
             raise ConfigError("missing required config: jwt_public_key")
+        self.jwt_allow_unsolicited = _require_bool(
+            jwt_allow_unsolicited, "jwt_allow_unsolicited", default=False
+        )
 
         self.form_username_field = _require_str(
             form_username_field if form_username_field is not None else "username",
@@ -310,6 +319,9 @@ class BrainIDConfig:
         )
         self.session_check_path = _normalize_path(session_check_path, "session_check_path", "/auth/session-check")
         self.session_cookie_name = _require_str(session_cookie_name or "brainid_session", "session_cookie_name")
+        self.login_state_cookie_name = _require_str(
+            login_state_cookie_name or "brainid_login_state", "login_state_cookie_name"
+        )
 
         self.session_ttl_seconds = _require_int(
             session_ttl_seconds, "session_ttl_seconds", default=18000
@@ -410,7 +422,9 @@ class BrainIDConfig:
             "saml_sp_encryption_private_key",
             "saml_name_id_format",
             "saml_require_signature",
+            "saml_allow_unsolicited",
             "jwt_public_key",
+            "jwt_allow_unsolicited",
             "form_username_field",
             "form_password_field",
             "form_subject_field",
@@ -420,6 +434,7 @@ class BrainIDConfig:
             "logout_notification_path",
             "session_check_path",
             "session_cookie_name",
+            "login_state_cookie_name",
             "session_ttl_seconds",
             "pending_login_ttl_seconds",
             "clock_skew_seconds",

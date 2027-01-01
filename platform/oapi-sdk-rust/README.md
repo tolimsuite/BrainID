@@ -72,7 +72,9 @@ brainid-oapi-sdk = { path = "...", default-features = false }
 | `saml_sp_encryption_private_key` | 否 | 空 | SP RSA 私钥（PEM）；配置后支持解密 `EncryptedAssertion` |
 | `saml_name_id_format` | 否 | `urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified` | SAML NameIDPolicy Format |
 | `saml_require_signature` | 否 | `true` | 是否强制要求 SAMLResponse/Assertion 带有效 XML 签名 |
+| `saml_allow_unsolicited` | 否 | `false` | 是否接受无 `InResponseTo`/pending 的 IdP-initiated SAMLResponse |
 | `jwt_public_key` | 否 | 空 | JWT 协议应用公钥（PEM 公钥 / PEM 证书 / RSA JWK JSON）；`protocol=jwt` 时必填 |
+| `jwt_allow_unsolicited` | 否 | `false` | 是否接受未匹配 pending 的 JWT 协议回调 |
 | `form_username_field` | 否 | `username` | Form 协议用户名字段名 |
 | `form_password_field` | 否 | `password` | Form 协议密码字段名（禁止写入会话/claims/日志） |
 | `form_subject_field` | 否 | 空（取用户名字段） | Form 协议本地会话 subject 字段名 |
@@ -82,6 +84,7 @@ brainid-oapi-sdk = { path = "...", default-features = false }
 | `logout_notification_path` | 否 | `/logout/connect/back-channel/{app_code}` | 退出通知接收路径 |
 | `session_check_path` | 否 | `/auth/session-check` | L2 会话检查路径 |
 | `session_cookie_name` | 否 | `brainid_session` | 本地会话 Cookie 名 |
+| `login_state_cookie_name` | 否 | `brainid_login_state` | 浏览器绑定登录状态 Cookie 名（HttpOnly、SameSite=Lax） |
 | `session_ttl_seconds` | 否 | `18000` | 本地会话有效期（自创建起绝对过期） |
 | `pending_login_ttl_seconds` | 否 | `600` | 登录 state / pending 有效期 |
 | `clock_skew_seconds` | 否 | `60` | JWT / SAML 时间校验容忍偏差 |
@@ -90,7 +93,7 @@ brainid-oapi-sdk = { path = "...", default-features = false }
 | `http_timeout_seconds` | 否 | `10` | 服务端 HTTP 调用超时 |
 | `cookie_secure` | 否 | `auth_base_url` 为 https 时 true | 会话 Cookie 是否带 `Secure` |
 | `introspection_enabled` | 否 | `false` | 本地会话 / Bearer 校验是否强制调用 introspect |
-| `logout_jwks_uri` | 否 | 空（默认 `{auth_internal_base_url}/connect/jwks`） | 显式覆盖退出通知验签 JWKS 地址 |
+| `logout_jwks_uri` | 否 | 空（默认 `{auth_internal_base_url}/connect/jwks`） | 显式覆盖退出通知验签 JWKS 地址；配置后忽略 RabbitMQ 消息中的 `jwksUri` |
 | `openapi_base_url` | 否 | `{auth_base_url}/apis/brainid.tolim.cn/v1` | Open API 基址 |
 | `rabbitmq_url` | 否 | 空 | 配置后启用 RabbitMQ 退出通知消费者 |
 | `rabbitmq_exchange` | 否 | `brainid.events` | durable topic exchange |
@@ -242,6 +245,7 @@ params.insert("target_url".into(), "/after".into());
 let result = auth.handle_callback(&params).await?;
 ```
 
+- 登录入口 URL 始终携带随机 `nonce` 查询参数（`target_url` 仅安全相对路径时附加），pending 绑定浏览器状态 Cookie。
 - 回调从 query 或 POST 表单读取 `id_token`（空 -> `InvalidRequest`），用 `jwt_public_key` 做 RS256
   验签，校验 `iss = {auth_base_url}/connect/{app_code}/jwt/sso`、`aud` 包含 `app_code`、`sub` 非空、
   `exp` 未过期、`iat`（若存在）不在未来；`sid` 可选；会话 `id_token=token`、`access_token=""`、
@@ -383,7 +387,7 @@ async fn start(auth: Arc<BrainIDAuth>) {
 - 纯处理函数 `auth.handle_logout_message(payload)`：非法 JSON/缺少非空 `token` -> `InvalidMessage`；
   `clientId` 缺失或不等于配置 -> `Ignored { reason: "client_id_mismatch" }`；配置了 `app_id` 且消息
   `appId` 存在且不等 -> `Ignored { reason: "app_id_mismatch" }`；否则校验退出 token（`jwksUri` 仅在
-  未显式配置 `logout_jwks_uri` 时生效，空值报错）。`LogoutOutcome` 提供 `handled()`、
+  未显式配置 `logout_jwks_uri` 时生效；覆盖地址必须是带 host 的绝对 http/https URL，明文 http 仅允许回环主机，`data:`/`file:`/相对地址/非回环 http 会在抓取前被拒；空值视为未提供并回退默认地址）。`LogoutOutcome` 提供 `handled()`、
   `ignored_reason()`、`deleted_sessions()`、`is_duplicate()`、`is_test_challenge()`、`proof()`。
 - 手动 ack：成功/忽略/永久校验失败（`InvalidMessage`、`InvalidToken`、`InvalidRequest` 等）ack；
   `ServerError`/`StorageError` nack 重新入队。

@@ -120,6 +120,7 @@ async fn seed_pending(
         redirect_after: redirect_after.to_string(),
         created_at: now,
         request_id: request_id.to_string(),
+        state_cookie_hash: String::new(),
     };
     stores
         .pending
@@ -338,7 +339,7 @@ async fn assert_fixture_success(fixed: &FixedAuth, b64: &str, relay: &str) -> br
     let result = fixed
         .stores
         .auth
-        .handle_callback(&saml_response_params(b64, Some(relay)))
+        .handle_callback_with_state(&saml_response_params(b64, Some(relay)), Some(relay))
         .await
         .unwrap();
     assert_eq!(result.redirect_after, "/saml-after");
@@ -406,7 +407,7 @@ async fn saml_signed_fixtures_create_sessions_and_support_logout_by_sid() {
     let replay = fixed
         .stores
         .auth
-        .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+        .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
         .await
         .unwrap_err();
     assert!(matches!(replay, BrainIDError::InvalidToken(_)));
@@ -520,7 +521,7 @@ async fn saml_subject_confirmation_in_response_to_drives_pending_validation() {
     let result = fixed
         .stores
         .auth
-        .handle_callback(&callback_params)
+        .handle_callback_with_state(&callback_params, Some(&start.state))
         .await
         .expect("assertion InResponseTo matches pending");
     assert_eq!(result.redirect_after, "/scd-pending-redirect");
@@ -534,7 +535,7 @@ async fn saml_subject_confirmation_in_response_to_drives_pending_validation() {
     let replay_error = fixed
         .stores
         .auth
-        .handle_callback(&callback_params)
+        .handle_callback_with_state(&callback_params, Some(&start.state))
         .await
         .unwrap_err();
     assert!(matches!(replay_error, BrainIDError::InvalidToken(_)));
@@ -545,13 +546,25 @@ async fn saml_subject_confirmation_in_response_to_drives_pending_validation() {
     idp_xml = replace_once(&idp_xml, root_attr, "");
     let mut idp_config = fixture_config();
     idp_config.saml_require_signature = false;
+    let strict_fixed = auth_at(idp_config.clone(), FIXED_NOW);
+    let strict_error = strict_fixed
+        .stores
+        .auth
+        .handle_callback(&saml_response_params(&encode_xml(&idp_xml), None))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(strict_error, BrainIDError::InvalidToken(_)),
+        "unsolicited SAML responses must be rejected unless opted in"
+    );
+    idp_config.saml_allow_unsolicited = true;
     let idp_fixed = auth_at(idp_config, FIXED_NOW);
     let idp_result = idp_fixed
         .stores
         .auth
         .handle_callback(&saml_response_params(&encode_xml(&idp_xml), None))
         .await
-        .expect("IdP-initiated without any InResponseTo still allowed");
+        .expect("IdP-initiated without any InResponseTo allowed when opted in");
     assert_eq!(idp_result.redirect_after, "/");
 }
 
@@ -579,7 +592,7 @@ async fn saml_signed_fixture_time_skew_and_missing_relay_state() {
     let error = expired
         .stores
         .auth
-        .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+        .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
         .await
         .unwrap_err();
     assert!(matches!(error, BrainIDError::InvalidToken(_)));
@@ -597,7 +610,7 @@ async fn saml_signed_fixture_time_skew_and_missing_relay_state() {
     assert!(valid
         .stores
         .auth
-        .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+        .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
         .await
         .is_ok());
 
@@ -614,7 +627,7 @@ async fn saml_signed_fixture_time_skew_and_missing_relay_state() {
     let result = no_relay
         .stores
         .auth
-        .handle_callback(&saml_response_params(SIGNED_B64, None))
+        .handle_callback_with_state(&saml_response_params(SIGNED_B64, None), Some("some-state"))
         .await
         .unwrap();
     assert_eq!(result.redirect_after, "/no-relay-after");
@@ -642,7 +655,7 @@ async fn saml_signed_fixture_time_skew_and_missing_relay_state() {
     let error = wrong_relay
         .stores
         .auth
-        .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+        .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
         .await
         .unwrap_err();
     assert!(matches!(error, BrainIDError::InvalidToken(_)));
@@ -660,7 +673,7 @@ async fn saml_signed_fixture_time_skew_and_missing_relay_state() {
     let error = mismatched
         .stores
         .auth
-        .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+        .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
         .await
         .unwrap_err();
     assert!(matches!(error, BrainIDError::InvalidToken(_)));
@@ -675,10 +688,10 @@ async fn saml_xml_signature_rejections_and_encryption_errors() {
     let error = fixed
         .stores
         .auth
-        .handle_callback(&saml_response_params(
-            &encode_xml(&tampered),
+        .handle_callback_with_state(
+            &saml_response_params(&encode_xml(&tampered), Some(FIXTURE_RELAY_STATE)),
             Some(FIXTURE_RELAY_STATE),
-        ))
+        )
         .await
         .unwrap_err();
     assert!(matches!(error, BrainIDError::InvalidToken(_)));
@@ -691,7 +704,7 @@ async fn saml_xml_signature_rejections_and_encryption_errors() {
     let error = wrong_cert
         .stores
         .auth
-        .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+        .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
         .await
         .unwrap_err();
     assert!(matches!(error, BrainIDError::InvalidToken(_)));
@@ -714,10 +727,10 @@ async fn saml_xml_signature_rejections_and_encryption_errors() {
         fixed
             .stores
             .auth
-            .handle_callback(&saml_response_params(
+            .handle_callback_with_state(&saml_response_params(
                 &encode_xml(&duplicate),
                 Some(FIXTURE_RELAY_STATE)
-            ))
+            ), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::InvalidToken(_)
@@ -735,10 +748,10 @@ async fn saml_xml_signature_rejections_and_encryption_errors() {
         fixed
             .stores
             .auth
-            .handle_callback(&saml_response_params(
+            .handle_callback_with_state(&saml_response_params(
                 &encode_xml(&wrapped),
                 Some(FIXTURE_RELAY_STATE)
-            ))
+            ), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::InvalidToken(_)
@@ -756,10 +769,10 @@ async fn saml_xml_signature_rejections_and_encryption_errors() {
         fixed
             .stores
             .auth
-            .handle_callback(&saml_response_params(
+            .handle_callback_with_state(&saml_response_params(
                 &encode_xml(&extra_sig),
                 Some(FIXTURE_RELAY_STATE)
-            ))
+            ), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::InvalidToken(_)
@@ -777,10 +790,10 @@ async fn saml_xml_signature_rejections_and_encryption_errors() {
         fixed
             .stores
             .auth
-            .handle_callback(&saml_response_params(
+            .handle_callback_with_state(&saml_response_params(
                 &encode_xml(&both),
                 Some(FIXTURE_RELAY_STATE)
-            ))
+            ), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::InvalidToken(_)
@@ -795,7 +808,7 @@ async fn saml_xml_signature_rejections_and_encryption_errors() {
         no_key
             .stores
             .auth
-            .handle_callback(&saml_response_params(ENCRYPTED_B64, Some(FIXTURE_RELAY_STATE)))
+            .handle_callback_with_state(&saml_response_params(ENCRYPTED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::InvalidToken(_)
@@ -812,7 +825,7 @@ async fn saml_xml_signature_rejections_and_encryption_errors() {
         wrong_key_auth
             .stores
             .auth
-            .handle_callback(&saml_response_params(ENCRYPTED_B64, Some(FIXTURE_RELAY_STATE)))
+            .handle_callback_with_state(&saml_response_params(ENCRYPTED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::InvalidToken(_)
@@ -834,10 +847,10 @@ async fn expect_unsigned_xml(xml: &str, require_signature: bool) -> Result<(), B
     fixed
         .stores
         .auth
-        .handle_callback(&saml_response_params(
-            &encode_xml(xml),
+        .handle_callback_with_state(
+            &saml_response_params(&encode_xml(xml), Some(FIXTURE_RELAY_STATE)),
             Some(FIXTURE_RELAY_STATE),
-        ))
+        )
         .await
         .map(|result| {
             assert_eq!(result.session.subject, "user-1");
@@ -1031,6 +1044,18 @@ async fn saml_idp_initiated_and_pending_relay_state() {
     let mut config = fixture_config();
     config.saml_require_signature = false;
 
+    // IdP-initiated responses are rejected unless explicitly opted in.
+    let strict = auth_at(config.clone(), FIXED_NOW);
+    let strict_error = strict
+        .stores
+        .auth
+        .handle_callback(&saml_response_params(&encode_xml(&base), None))
+        .await
+        .unwrap_err();
+    assert!(matches!(strict_error, BrainIDError::InvalidToken(_)));
+
+    config.saml_allow_unsolicited = true;
+
     // IdP-initiated without RelayState -> redirect "/".
     let fixed = auth_at(config.clone(), FIXED_NOW);
     let result = fixed
@@ -1047,7 +1072,7 @@ async fn saml_idp_initiated_and_pending_relay_state() {
     let result = fixed
         .stores
         .auth
-        .handle_callback(&saml_response_params(&encode_xml(&base), Some("idp-relay")))
+        .handle_callback_with_state(&saml_response_params(&encode_xml(&base), Some("idp-relay")), Some("idp-relay"))
         .await
         .unwrap();
     assert_eq!(result.redirect_after, "/idp-after");
@@ -1061,7 +1086,7 @@ async fn saml_idp_initiated_and_pending_relay_state() {
     let result = fixed
         .stores
         .auth
-        .handle_callback(&saml_response_params(&encode_xml(&base), Some("unknown-relay")))
+        .handle_callback_with_state(&saml_response_params(&encode_xml(&base), Some("unknown-relay")), Some("unknown-relay"))
         .await
         .unwrap();
     assert_eq!(result.redirect_after, "/");
@@ -1113,7 +1138,7 @@ async fn saml_metadata_fetch_cache_errors_and_certificate_resolution() {
     seed_pending(&stores, FIXTURE_RELAY_STATE, FIXTURE_REQUEST_ID, "/m1", FIXED_NOW).await;
     let result = stores
         .auth
-        .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+        .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
         .await
         .unwrap();
     assert_eq!(result.session.subject, "user-1");
@@ -1124,10 +1149,10 @@ async fn saml_metadata_fetch_cache_errors_and_certificate_resolution() {
     seed_pending(&stores, FIXTURE_RELAY_STATE, FIXTURE_REQUEST_ID, "/m2", FIXED_NOW).await;
     let result = stores
         .auth
-        .handle_callback(&saml_response_params(
-            ASSERTION_SIGNED_B64,
+        .handle_callback_with_state(
+            &saml_response_params(ASSERTION_SIGNED_B64, Some(FIXTURE_RELAY_STATE)),
             Some(FIXTURE_RELAY_STATE),
-        ))
+        )
         .await
         .unwrap();
     assert_eq!(result.session.subject, "user-1");
@@ -1145,7 +1170,7 @@ async fn saml_metadata_fetch_cache_errors_and_certificate_resolution() {
     .await;
     let result = stores
         .auth
-        .handle_callback(&saml_response_params(ENCRYPTED_B64, Some(FIXTURE_RELAY_STATE)))
+        .handle_callback_with_state(&saml_response_params(ENCRYPTED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
         .await
         .unwrap();
     assert_eq!(result.session.subject, "user-1");
@@ -1164,7 +1189,7 @@ async fn saml_metadata_fetch_cache_errors_and_certificate_resolution() {
         failing
             .stores
             .auth
-            .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+            .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::ServerError(_)
@@ -1186,7 +1211,7 @@ async fn saml_metadata_fetch_cache_errors_and_certificate_resolution() {
         mismatched
             .stores
             .auth
-            .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+            .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::InvalidToken(_)
@@ -1208,7 +1233,7 @@ async fn saml_metadata_fetch_cache_errors_and_certificate_resolution() {
         missing_cert
             .stores
             .auth
-            .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+            .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::InvalidToken(_)
@@ -1227,7 +1252,7 @@ async fn saml_metadata_fetch_cache_errors_and_certificate_resolution() {
         empty_cert
             .stores
             .auth
-            .handle_callback(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)))
+            .handle_callback_with_state(&saml_response_params(SIGNED_B64, Some(FIXTURE_RELAY_STATE)), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::InvalidToken(_)
@@ -1274,10 +1299,10 @@ async fn saml_default_idp_entity_includes_brainid_saml_suffix() {
     let result = fixed
         .stores
         .auth
-        .handle_callback(&saml_response_params(
-            &encode_xml(&xml),
+        .handle_callback_with_state(
+            &saml_response_params(&encode_xml(&xml), Some(FIXTURE_RELAY_STATE)),
             Some(FIXTURE_RELAY_STATE),
-        ))
+        )
         .await
         .unwrap();
     assert_eq!(result.session.subject, "user-1");
@@ -1294,10 +1319,10 @@ async fn saml_default_idp_entity_includes_brainid_saml_suffix() {
         strict
             .stores
             .auth
-            .handle_callback(&saml_response_params(
+            .handle_callback_with_state(&saml_response_params(
                 &encode_xml(&unsigned_base()),
                 Some(FIXTURE_RELAY_STATE)
-            ))
+            ), Some(FIXTURE_RELAY_STATE))
             .await
             .unwrap_err(),
         BrainIDError::InvalidToken(_)
