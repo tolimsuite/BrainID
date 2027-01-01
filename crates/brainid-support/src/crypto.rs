@@ -9,7 +9,6 @@ use chrono::{DateTime, Datelike, Utc};
 use hmac::{Hmac, Mac};
 use md5::Md5;
 use p256::ecdsa::signature::hazmat::PrehashVerifier as _;
-use p384::ecdsa::signature::hazmat::PrehashVerifier as _;
 use pkcs8::{DecodePrivateKey, DecodePublicKey, EncodePrivateKey, EncodePublicKey};
 use rand::Rng;
 use rsa::pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey};
