@@ -1,0 +1,4 @@
+# Intentional root master process: supervisord starts as root only to drop privileges for the
+# four BrainID services and to let the nginx master read root-only TLS certificates; service
+# processes run as brainid (UID 10001) and nginx workers run as www-data.
+DS-0002

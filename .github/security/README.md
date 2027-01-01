@@ -38,11 +38,12 @@ current.
   - Test-only JWT/SAML fixtures under `platform/contract-fixtures/` and SDK test directories
     are fixture data, never production credentials.
 - **LOW / INFO**: reviewed during dependency updates; not release blockers.
-- Intentional inline Semgrep suppressions must carry a `nosemgrep` comment explaining the
-  reason in the source. The only accepted suppression is
-  `dockerfile.security.missing-user.missing-user` on the final `CMD` of `Dockerfile`:
-  supervisord starts as root only to drop privileges for the four services and to let the nginx
-  master read the root-only TLS key; workers run as `www-data` and services as `brainid`.
+- Intentional scanner suppressions must carry a justification in the source or ignore file.
+  The only accepted suppressions are for the intentional root master process in `Dockerfile`:
+  the inline `# nosemgrep: dockerfile.security.missing-user.missing-user` comment on the final
+  `CMD` and the `DS-0002` entry in [`.trivyignore`](../../.trivyignore). Supervisord starts as
+  root only to drop privileges for the four services and to let the nginx master read the
+  root-only TLS key; workers run as `www-data` and services as `brainid`.
 
 ## gitleaks baseline and positive control
 
