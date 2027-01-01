@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use brainid_support::i18n::Messages;
 use brainid_support::result::ApiRestResult;
@@ -16,6 +16,58 @@ pub const ALLOWED_UPLOAD_CONTENT_TYPES: [&str; 4] = [
 pub const MAX_UPLOAD_FILE_SIZE: usize = 50 * 1024 * 1024;
 pub const MAX_UPLOAD_FILE_SIZE_MEGABYTES: u64 = 50;
 pub const MAX_UPLOAD_BODY_LIMIT: usize = MAX_UPLOAD_FILE_SIZE + 1024 * 1024;
+pub const DEFAULT_UPLOAD_CONCURRENCY: usize = 4;
+pub const MAX_UPLOAD_CONCURRENCY: usize = 32;
+const UPLOAD_CONCURRENCY_ENV: &str = "BRAINID_STORAGE_UPLOAD_CONCURRENCY";
+
+static UPLOAD_SEMAPHORE: OnceLock<Arc<tokio::sync::Semaphore>> = OnceLock::new();
+
+/// Parses the upload concurrency override, falling back to the default for zero,
+/// negative, or non-numeric values and clamping to a bounded range.
+pub fn parse_upload_concurrency(raw: Option<&str>) -> usize {
+    raw.map(str::trim)
+        .filter(|value| !value.is_empty())
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .map(|value| value.min(MAX_UPLOAD_CONCURRENCY))
+        .unwrap_or(DEFAULT_UPLOAD_CONCURRENCY)
+}
+
+fn upload_semaphore() -> &'static Arc<tokio::sync::Semaphore> {
+    UPLOAD_SEMAPHORE.get_or_init(|| {
+        let raw = brainid_support::config::var(UPLOAD_CONCURRENCY_ENV).ok();
+        let invalid = raw.as_deref().map(str::trim).is_some_and(|value| {
+            !value.is_empty() && parse_upload_concurrency(Some(value)).to_string() != value
+        });
+        if invalid {
+            tracing::warn!(
+                setting = UPLOAD_CONCURRENCY_ENV,
+                "{}",
+                Messages::get(
+                    "log.support.request.config_invalid",
+                    &[
+                        UPLOAD_CONCURRENCY_ENV.to_string(),
+                        DEFAULT_UPLOAD_CONCURRENCY.to_string()
+                    ]
+                )
+            );
+        }
+        Arc::new(tokio::sync::Semaphore::new(parse_upload_concurrency(
+            raw.as_deref(),
+        )))
+    })
+}
+
+async fn acquire_upload_permit()
+-> Result<tokio::sync::OwnedSemaphorePermit, StorageProviderException> {
+    upload_semaphore()
+        .clone()
+        .acquire_owned()
+        .await
+        .map_err(|_| {
+            StorageProviderException::new(Messages::get0("error.communal.storage.upload_failed"))
+        })
+}
 
 pub struct StorageFileController {
     storage: Arc<dyn Storage>,
@@ -35,7 +87,22 @@ impl StorageFileController {
         validate_upload_content_type(content_type)?;
         let decoded = decode_original_filename(original_filename);
         let file_name = sanitize_upload_filename(&decoded);
+        let _permit = acquire_upload_permit().await?;
         self.storage.upload(&file_name, data).await
+    }
+
+    /// Uploads an owned buffer through providers that support zero-copy bodies.
+    pub async fn upload_file_owned(
+        &self,
+        original_filename: &str,
+        content_type: Option<&str>,
+        data: Vec<u8>,
+    ) -> Result<String, StorageProviderException> {
+        validate_upload_content_type(content_type)?;
+        let decoded = decode_original_filename(original_filename);
+        let file_name = sanitize_upload_filename(&decoded);
+        let _permit = acquire_upload_permit().await?;
+        self.storage.upload_owned(&file_name, data).await
     }
 
     pub async fn get_url(&self, path: &str) -> Result<String, StorageProviderException> {
@@ -168,6 +235,7 @@ mod tests {
     #[derive(Default)]
     struct RecordingStorage {
         uploads: std::sync::Mutex<Vec<(String, Vec<u8>)>>,
+        owned_uploads: std::sync::Mutex<Vec<(String, Vec<u8>)>>,
         downloads: std::sync::Mutex<Vec<String>>,
     }
 
@@ -182,6 +250,18 @@ mod tests {
                 .lock()
                 .unwrap()
                 .push((file_name.to_string(), data.to_vec()));
+            Ok("https://cdn.example.com/uploaded.png".to_string())
+        }
+
+        async fn upload_owned(
+            &self,
+            file_name: &str,
+            data: Vec<u8>,
+        ) -> Result<String, StorageProviderException> {
+            self.owned_uploads
+                .lock()
+                .unwrap()
+                .push((file_name.to_string(), data));
             Ok("https://cdn.example.com/uploaded.png".to_string())
         }
 
@@ -211,6 +291,54 @@ mod tests {
             assert_eq!(uploads[0].0, "logo.png");
             assert_eq!(uploads[0].1, b"image-data");
         }
+    }
+
+    #[tokio::test]
+    async fn owned_uploads_pass_the_buffer_through_without_the_borrowed_path() {
+        let (storage, controller) = setup();
+        let url = controller
+            .upload_file_owned("logo.png", Some("image/png"), b"owned-data".to_vec())
+            .await
+            .unwrap();
+        assert_eq!(url, "https://cdn.example.com/uploaded.png");
+        assert!(storage.uploads.lock().unwrap().is_empty());
+        let owned = storage.owned_uploads.lock().unwrap();
+        assert_eq!(owned.len(), 1);
+        assert_eq!(owned[0].0, "logo.png");
+        assert_eq!(owned[0].1, b"owned-data");
+    }
+
+    #[tokio::test]
+    async fn owned_uploads_validate_the_content_type_before_reading_the_provider() {
+        let (storage, controller) = setup();
+        let error = controller
+            .upload_file_owned("notes.txt", Some("text/plain"), b"data".to_vec())
+            .await
+            .unwrap_err();
+        assert_eq!(error.http_status(), 400);
+        assert!(storage.owned_uploads.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn upload_concurrency_setting_is_bounded_and_rejects_invalid_values() {
+        assert_eq!(parse_upload_concurrency(None), DEFAULT_UPLOAD_CONCURRENCY);
+        assert_eq!(
+            parse_upload_concurrency(Some("")),
+            DEFAULT_UPLOAD_CONCURRENCY
+        );
+        assert_eq!(parse_upload_concurrency(Some(" 6 ")), 6);
+        assert_eq!(
+            parse_upload_concurrency(Some("0")),
+            DEFAULT_UPLOAD_CONCURRENCY
+        );
+        assert_eq!(
+            parse_upload_concurrency(Some("NaN")),
+            DEFAULT_UPLOAD_CONCURRENCY
+        );
+        assert_eq!(
+            parse_upload_concurrency(Some("999")),
+            MAX_UPLOAD_CONCURRENCY
+        );
     }
 
     #[tokio::test]

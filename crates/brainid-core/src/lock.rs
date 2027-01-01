@@ -17,7 +17,9 @@ pub const DEFAULT_LOCK_CACHE_PREFIX: &str = "brainid";
 pub const DEFAULT_LEASE: Duration = Duration::from_secs(30);
 pub const DEFAULT_LEASE_SECONDS: u64 = 1800;
 
-pub const LOCK_BODY_LIMIT: usize = 2 * 1024 * 1024;
+// Locked endpoints carry ordinary JSON forms; cap the body read at 1 MiB so a
+// single request cannot force multi-megabyte buffering before the Redis lock.
+pub const LOCK_BODY_LIMIT: usize = 1024 * 1024;
 
 const RELEASE_SCRIPT: &str = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 const RENEW_SCRIPT: &str = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) else return 0 end";
@@ -259,9 +261,19 @@ pub fn lock_key_for_request(
 }
 
 pub fn args_json(spec: &HttpLockSpec, actual_path: &str, raw_query: &str, body: &[u8]) -> String {
-    let pairs: Vec<(String, String)> = url::form_urlencoded::parse(raw_query.as_bytes())
-        .into_owned()
-        .collect();
+    let needs_query = spec.args.iter().any(|arg| {
+        matches!(
+            arg,
+            LockArg::Query(_) | LockArg::QueryArray(_) | LockArg::QueryObject(_)
+        )
+    });
+    let pairs: Vec<(String, String)> = if needs_query {
+        url::form_urlencoded::parse(raw_query.as_bytes())
+            .into_owned()
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut values = Vec::with_capacity(spec.args.len());
     for arg in spec.args {
         let value = match arg {
@@ -504,6 +516,20 @@ mod tests {
                 b""
             ),
             "[\"id-1\"]"
+        );
+    }
+
+    #[test]
+    fn body_only_lock_specs_ignore_query_parameters_and_stay_bounded() {
+        let body_spec = &SPECS[0];
+        assert_eq!(
+            args_json(
+                body_spec,
+                body_spec.path,
+                "ignored=1&also_ignored=2",
+                br#"{"a":1}"#
+            ),
+            r#"[{"a":1}]"#
         );
     }
 

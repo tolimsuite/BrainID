@@ -2897,3 +2897,7 @@ log-auth-trusted_proxy-invalid = Invalid trusted proxy configuration: { $arg0 }
 log-auth-trusted_proxy-effective = Effective trusted proxy list: { $arg0 }
 log-auth-remember_me-legacy_disabled = Legacy remember-me cookie verification is disabled because no signing key is configured
 log-core-otp-ephemeral_hmac_key = No OTP HMAC key source is configured; using an ephemeral per-process key (configure BRAINID_DATASOURCE_PASSWORD or BRAINID_SECURITY_OTPHMACKKEY for multi-instance deployments)
+log-support-request-config_invalid = Invalid value for { $arg0 }; using default { $arg1 }
+log-support-worker-panicked = Background worker { $arg0 } panicked; restarting
+log-support-worker-cancelled = Background worker { $arg0 } was cancelled; restarting
+log-support-worker-exited = Background worker { $arg0 } exited

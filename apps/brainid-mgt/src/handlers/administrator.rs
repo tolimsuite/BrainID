@@ -552,14 +552,14 @@ async fn administrator_reset_password(
         &identity.permissions,
     )
     .await?;
-    let stored = entity.password.as_deref().unwrap_or_default();
-    if crate::password::Argon2PasswordEncoder.matches(&plain, stored) {
+    let stored = entity.password.clone().unwrap_or_default();
+    if crate::services::account::matches_password_blocking(plain.clone(), stored).await {
         return Err(ApiError(BrainIdException::new(Messages::get0(
             "error.mgt.user.new_password_must_differ",
         ))));
     }
     crate::password::validate_password_policy(&state.pool, &entity, &plain).await?;
-    let encoded = crate::password::Argon2PasswordEncoder.encode(&plain)?;
+    let encoded = crate::services::account::encode_password_blocking(plain).await?;
     let actor = actor(&identity);
     let mut tx = state.pool.begin().await?;
     sqlx::query("UPDATE brainid_user SET password_ = $2, last_update_password_time = CURRENT_TIMESTAMP, need_change_password = FALSE, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")

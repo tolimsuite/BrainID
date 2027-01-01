@@ -22,19 +22,38 @@ pub fn strip_nulls(value: Value) -> Value {
     }
 }
 
-pub fn ok_response<T: Serialize>(data: T) -> axum::response::Response {
-    let value = if serde_json::to_value(&data).ok() == Some(Value::Bool(false)) {
-        serde_json::to_value(ApiRestResult::ok(data).message(DEFAULT_EXCEPTION))
+fn envelope_response(value: Value, message: Option<&str>) -> axum::response::Response {
+    let cleaned = strip_nulls(value);
+    let mut result = if cleaned.is_null() {
+        ApiRestResult::<Value>::ok_empty()
     } else {
-        serde_json::to_value(ApiRestResult::ok(data))
+        ApiRestResult::ok(cleaned)
+    };
+    if let Some(message) = message {
+        result = result.message(message);
     }
-    .unwrap_or(Value::Null);
-    web::json_response(&strip_nulls(value))
+    web::json_response(&result)
+}
+
+pub fn ok_response<T: Serialize>(data: T) -> axum::response::Response {
+    let value = match serde_json::to_value(&data) {
+        Ok(value) => value,
+        // Matches the previous fallback when the data itself cannot be serialized.
+        Err(_) => return web::json_response(&Value::Null),
+    };
+    if value == Value::Bool(false) {
+        envelope_response(value, Some(DEFAULT_EXCEPTION))
+    } else {
+        envelope_response(value, None)
+    }
 }
 
 pub fn ok_factory_response<T: Serialize>(data: T) -> axum::response::Response {
-    let value = serde_json::to_value(ApiRestResult::ok(data)).unwrap_or(Value::Null);
-    web::json_response(&strip_nulls(value))
+    let value = match serde_json::to_value(&data) {
+        Ok(value) => value,
+        Err(_) => return web::json_response(&Value::Null),
+    };
+    envelope_response(value, None)
 }
 
 pub fn page_response<T: Serialize>(page: Page<T>) -> axum::response::Response {
@@ -45,16 +64,14 @@ pub fn page_response<T: Serialize>(page: Page<T>) -> axum::response::Response {
 }
 
 pub fn empty_ok_response() -> axum::response::Response {
-    let value = serde_json::to_value(ApiRestResult::<Value>::ok_empty()).unwrap_or(Value::Null);
-    web::json_response(&strip_nulls(value))
+    web::json_response(&ApiRestResult::<Value>::ok_empty())
 }
 
 pub fn error_response(error: &BrainIdException) -> axum::response::Response {
     let status =
         StatusCode::from_u16(error.http_status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let body = ApiRestResult::<Value>::from_exception(error);
-    let value = serde_json::to_value(&body).unwrap_or(Value::Null);
-    let mut response = web::json_response(&strip_nulls(value));
+    let mut response = web::json_response(&body);
     *response.status_mut() = status;
     response.extensions_mut().insert(error.clone());
     response
@@ -100,6 +117,33 @@ mod tests {
             .unwrap();
         let json: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(json["message"], "操作成功");
+    }
+
+    #[tokio::test]
+    async fn ok_response_strips_nested_nulls_and_omits_a_null_result() {
+        #[derive(Serialize)]
+        struct Data {
+            name: &'static str,
+            description: Option<&'static str>,
+        }
+        let response = ok_response(Data {
+            name: "alice",
+            description: None,
+        });
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let json: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json["success"], true);
+        assert_eq!(json["result"], json!({ "name": "alice" }));
+        assert!(json["result"].get("description").is_none());
+
+        let response = ok_response(Value::Null);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let json: Value = serde_json::from_slice(&bytes).unwrap();
+        assert!(json.get("result").is_none());
     }
 
     #[tokio::test]

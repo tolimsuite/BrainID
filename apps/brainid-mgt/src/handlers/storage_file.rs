@@ -9,8 +9,10 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use brainid_communal::storage::controller::{
     MAX_UPLOAD_BODY_LIMIT, MAX_UPLOAD_FILE_SIZE, StorageFileController, upload_size_exceeded_body,
+    validate_upload_content_type,
 };
-use brainid_communal::storage::{Storage, StorageProviderException, storage_from_setting_value};
+use brainid_communal::storage::factory::cached_storage_from_setting_value;
+use brainid_communal::storage::{Storage, StorageProviderException};
 use brainid_core::setting::storage_provider_setting_constants::STORAGE_PROVIDER_KEY;
 use brainid_core::web;
 use brainid_support::exception::BrainIdException;
@@ -36,7 +38,7 @@ async fn resolve_storage(state: &AppState) -> Result<Arc<dyn Storage>, ApiError>
     .fetch_optional(&state.pool)
     .await?;
     let aes_secret = crate::handlers::db::aes_secret(&state.pool).await?;
-    Ok(storage_from_setting_value(
+    Ok(cached_storage_from_setting_value(
         value.flatten().as_deref(),
         aes_secret.as_deref(),
     ))
@@ -81,6 +83,10 @@ async fn handle_upload(storage: Arc<dyn Storage>, request: Request) -> Response 
         }
         let file_name = field.file_name().unwrap_or_default().to_string();
         let content_type = field.content_type().map(str::to_string);
+        // Reject disallowed media types before reading the file into memory.
+        if let Err(error) = validate_upload_content_type(content_type.as_deref()) {
+            return storage_error_response(error);
+        }
         let mut data = Vec::new();
         loop {
             match field.chunk().await {
@@ -102,7 +108,7 @@ async fn handle_upload(storage: Arc<dyn Storage>, request: Request) -> Response 
     };
     let controller = StorageFileController::new(storage);
     match controller
-        .upload_file(&file_name, content_type.as_deref(), &data)
+        .upload_file_owned(&file_name, content_type.as_deref(), data)
         .await
     {
         Ok(url) => web::json_response(&ApiRestResult::ok(url)),

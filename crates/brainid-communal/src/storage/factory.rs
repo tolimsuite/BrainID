@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use brainid_support::i18n::Messages;
 
@@ -31,6 +31,52 @@ impl StorageFactory {
         };
         Ok(storage)
     }
+}
+
+const MAX_CACHED_STORAGES: usize = 4;
+type CachedStorage = (String, Arc<dyn Storage>);
+static STORAGE_CACHE: OnceLock<Mutex<Vec<CachedStorage>>> = OnceLock::new();
+
+fn storage_cache() -> &'static Mutex<Vec<CachedStorage>> {
+    STORAGE_CACHE.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Hashes the settings pair so the cache never retains raw storage secrets.
+pub fn storage_cache_key(value: Option<&str>, aes_secret: Option<&str>) -> String {
+    brainid_support::crypto::sha256_hex(format!(
+        "{}\u{0}{}",
+        value.unwrap_or_default(),
+        aes_secret.unwrap_or_default()
+    ))
+}
+
+/// Returns a cached provider (and its `reqwest::Client`) while the storage settings
+/// pair is unchanged. Changing either setting yields a new key and rebuilds.
+pub fn cached_storage_from_setting_value(
+    value: Option<&str>,
+    aes_secret: Option<&str>,
+) -> Arc<dyn Storage> {
+    let key = storage_cache_key(value, aes_secret);
+    {
+        let cache = storage_cache()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some((_, storage)) = cache.iter().find(|(cached_key, _)| *cached_key == key) {
+            return storage.clone();
+        }
+    }
+    let storage = storage_from_setting_value(value, aes_secret);
+    let mut cache = storage_cache()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(existing) = cache.iter().find(|(cached_key, _)| *cached_key == key) {
+        return existing.1.clone();
+    }
+    if cache.len() >= MAX_CACHED_STORAGES {
+        cache.remove(0);
+    }
+    cache.push((key, storage.clone()));
+    storage
 }
 
 pub fn storage_from_setting_value(
@@ -141,6 +187,47 @@ mod tests {
         assert_eq!(
             error.description(),
             Messages::get0("error.communal.storage.not_configured")
+        );
+    }
+
+    #[tokio::test]
+    async fn cached_storage_reuses_the_provider_for_unchanged_settings() {
+        let config = valid_config(StorageProvider::Minio);
+        let value = serde_json::to_string(&config).unwrap();
+        let first = cached_storage_from_setting_value(Some(&value), None);
+        let second = cached_storage_from_setting_value(Some(&value), None);
+        assert!(Arc::ptr_eq(&first, &second));
+        let changed = valid_config(StorageProvider::S3);
+        let third = cached_storage_from_setting_value(
+            Some(&serde_json::to_string(&changed).unwrap()),
+            None,
+        );
+        assert!(!Arc::ptr_eq(&first, &third));
+        let rotated = cached_storage_from_setting_value(Some(&value), Some("rotated-secret"));
+        assert!(!Arc::ptr_eq(&first, &rotated));
+        let cache = storage_cache()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        assert!(cache.len() <= MAX_CACHED_STORAGES);
+        assert!(
+            cache
+                .iter()
+                .all(|(key, _)| key.len() == 64 && !key.contains("secret"))
+        );
+    }
+
+    #[test]
+    fn storage_cache_key_hashes_settings_and_secrets() {
+        let key = storage_cache_key(Some("{\"provider\":\"s3\"}"), Some("aes-secret"));
+        assert_eq!(key.len(), 64);
+        assert!(!key.contains("aes-secret"));
+        assert_ne!(
+            key,
+            storage_cache_key(Some("{\"provider\":\"s3\"}"), Some("other-secret"))
+        );
+        assert_ne!(
+            key,
+            storage_cache_key(Some("{\"provider\":\"minio\"}"), Some("aes-secret"))
         );
     }
 

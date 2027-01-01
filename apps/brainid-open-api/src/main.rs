@@ -107,11 +107,10 @@ async fn build_state() -> AppState {
     }
 }
 
-fn spawn_dynamic_group_refresh(pool: PgPool) {
-    let worker_pool = pool.clone();
+fn spawn_pending_group_refresh(pool: PgPool) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         loop {
-            match brainid_core::user_group::process_pending_refresh(&worker_pool).await {
+            match brainid_core::user_group::process_pending_refresh(&pool).await {
                 Ok(true) => continue,
                 Ok(false) => {
                     tokio::time::sleep(Duration::from_millis(500)).await;
@@ -128,7 +127,10 @@ fn spawn_dynamic_group_refresh(pool: PgPool) {
                 }
             }
         }
-    });
+    })
+}
+
+fn spawn_periodic_group_refresh(pool: PgPool) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(60));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -145,7 +147,19 @@ fn spawn_dynamic_group_refresh(pool: PgPool) {
                 );
             }
         }
-    });
+    })
+}
+
+fn spawn_dynamic_group_refresh(pool: PgPool) {
+    let pending_pool = pool.clone();
+    let _pending = brainid_core::request_guard::supervise_worker(
+        "open-api-dynamic-group-pending",
+        move || spawn_pending_group_refresh(pending_pool.clone()),
+    );
+    let _periodic = brainid_core::request_guard::supervise_worker(
+        "open-api-dynamic-group-periodic",
+        move || spawn_periodic_group_refresh(pool.clone()),
+    );
 }
 
 #[tokio::main]
@@ -181,6 +195,19 @@ async fn main() {
     brainid_open_api::integration::spawn_worker(state.pool.clone());
     let audit = state.audit.clone();
     let app = brainid_open_api::router(state);
+    let app = brainid_core::request_guard::apply_request_guard(
+        app,
+        brainid_core::request_guard::RequestGuardConfig::new(
+            256,
+            brainid_communal::storage::MAX_UPLOAD_BODY_LIMIT,
+            &[
+                "/storage/upload",
+                "/storage/get",
+                "/integration/export/",
+                "/integration/scim/v2/",
+            ],
+        ),
+    );
     let port = config::listen_port(1988);
     let address = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = tokio::net::TcpListener::bind(address)

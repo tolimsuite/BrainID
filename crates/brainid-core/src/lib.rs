@@ -10,6 +10,7 @@ pub mod logout_notification;
 pub mod message;
 pub mod migrations;
 pub mod openapi_tags;
+pub mod request_guard;
 pub mod security;
 pub mod setting;
 pub mod system_config;

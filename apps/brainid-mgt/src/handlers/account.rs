@@ -1847,8 +1847,8 @@ async fn user_create(
             "error.mgt.account.username_exists",
         ))));
     }
-    let encoded = crate::password::Argon2PasswordEncoder
-        .encode(param.password.as_deref().unwrap_or_default())?;
+    let raw_password = param.password.clone().unwrap_or_default();
+    let encoded = crate::services::account::encode_password_blocking(raw_password.clone()).await?;
     let now = chrono::Local::now().naive_local();
     let mut entity = svc::user_create_entity(&param, encoded.clone(), now)?;
     let definitions = load_custom_field_definitions(&state.pool, CustomFieldScope::User).await?;
@@ -1864,7 +1864,7 @@ async fn user_create(
         &state.pool,
         param.organization_id.as_deref(),
         &entity,
-        param.password.as_deref().unwrap_or_default(),
+        &raw_password,
     )
     .await?;
     let id = uuid::Uuid::new_v4().to_string();
@@ -1963,8 +1963,11 @@ async fn user_reset_password(
             "error.mgt.common.operation_failed",
         )))
     })?;
-    if crate::password::Argon2PasswordEncoder
-        .matches(&password, user.password.as_deref().unwrap_or_default())
+    if crate::services::account::matches_password_blocking(
+        password.clone(),
+        user.password.clone().unwrap_or_default(),
+    )
+    .await
     {
         return Err(ApiError(
             brainid_support::security::password::exception::password_invalid(Messages::get0(
@@ -1973,7 +1976,7 @@ async fn user_reset_password(
         ));
     }
     crate::password::validate_password_policy(&state.pool, &user, &password).await?;
-    let encoded = crate::password::Argon2PasswordEncoder.encode(&password)?;
+    let encoded = crate::services::account::encode_password_blocking(password).await?;
     let actor = actor(&identity);
     let mut tx = state.pool.begin().await?;
     sqlx::query("UPDATE brainid_user SET password_ = $2, last_update_password_time = CURRENT_TIMESTAMP, update_by = $3, update_time = CURRENT_TIMESTAMP WHERE id_ = $1")

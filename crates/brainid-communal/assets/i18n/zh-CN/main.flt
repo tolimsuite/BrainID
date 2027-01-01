@@ -2897,3 +2897,7 @@ log-auth-trusted_proxy-invalid = 可信代理配置无效：{ $arg0 }
 log-auth-trusted_proxy-effective = 已生效的可信代理列表：{ $arg0 }
 log-auth-remember_me-legacy_disabled = 未配置记住登录签名密钥，已禁用旧版记住登录 Cookie 校验
 log-core-otp-ephemeral_hmac_key = 未配置 OTP HMAC 密钥来源，已使用进程内临时密钥（多实例部署请配置 BRAINID_DATASOURCE_PASSWORD 或 BRAINID_SECURITY_OTPHMACKKEY）
+log-support-request-config_invalid = { $arg0 } 的值无效，已使用默认值 { $arg1 }
+log-support-worker-panicked = 后台任务 { $arg0 } 发生 panic，正在重启
+log-support-worker-cancelled = 后台任务 { $arg0 } 被取消，正在重启
+log-support-worker-exited = 后台任务 { $arg0 } 已退出

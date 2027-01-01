@@ -24,6 +24,8 @@ use brainid_support::i18n::Messages;
 use brainid_support::security::password::{DefaultPasswordWeakLib, PasswordMatcher};
 use sqlx::PgPool;
 
+use crate::services::account::run_password_hash_cpu;
+
 pub const ARGON2_MEMORY_KIB: u32 = 19_456;
 pub const ARGON2_ITERATIONS: u32 = 2;
 pub const ARGON2_PARALLELISM: u32 = 1;
@@ -164,27 +166,30 @@ async fn load_history_passwords(
     Ok(rows.into_iter().map(|(password,)| password).collect())
 }
 
-fn validate_password_with_policy(
+async fn validate_password_with_policy(
     snapshot: Arc<SnapshotSettings>,
     history_passwords: Vec<String>,
-    user: &UserEntity,
-    password: &str,
+    user: UserEntity,
+    password: String,
 ) -> Result<(), BrainIdException> {
-    let matcher: Arc<dyn PasswordMatcher> =
-        Arc::new(|raw: &str, encoded: &str| Argon2PasswordEncoder.matches(raw, encoded));
-    let manager = password_policy_manager(snapshot, history_passwords, matcher)
-        .map_err(CoreError::into_brain_id_exception)?;
-    let user_info = UserInfo {
-        id: user.base.id.clone(),
-        username: user.username.clone().unwrap_or_default(),
-        full_name: user.full_name.clone().unwrap_or_default(),
-        nick_name: user.nick_name.clone().unwrap_or_default(),
-        phone: user.phone.clone().unwrap_or_default(),
-        email: user.email.clone().unwrap_or_default(),
-    };
-    manager
-        .validate_for_user(&user_info, password)
-        .map_err(CoreError::into_brain_id_exception)
+    run_password_hash_cpu(move || {
+        let matcher: Arc<dyn PasswordMatcher> =
+            Arc::new(|raw: &str, encoded: &str| Argon2PasswordEncoder.matches(raw, encoded));
+        let manager = password_policy_manager(snapshot, history_passwords, matcher)
+            .map_err(CoreError::into_brain_id_exception)?;
+        let user_info = UserInfo {
+            id: user.base.id.clone(),
+            username: user.username.clone().unwrap_or_default(),
+            full_name: user.full_name.clone().unwrap_or_default(),
+            nick_name: user.nick_name.clone().unwrap_or_default(),
+            phone: user.phone.clone().unwrap_or_default(),
+            email: user.email.clone().unwrap_or_default(),
+        };
+        manager
+            .validate_for_user(&user_info, &password)
+            .map_err(CoreError::into_brain_id_exception)
+    })
+    .await?
 }
 
 pub async fn validate_password_policy(
@@ -199,7 +204,13 @@ pub async fn validate_password_policy(
     let snapshot = Arc::new(SnapshotSettings { values });
     let history_passwords =
         load_history_passwords(pool, snapshot.as_ref(), user.base.id.as_deref()).await?;
-    validate_password_with_policy(snapshot, history_passwords, user, password)
+    validate_password_with_policy(
+        snapshot,
+        history_passwords,
+        user.clone(),
+        password.to_string(),
+    )
+    .await
 }
 
 pub async fn validate_new_user_password_policy(
@@ -224,9 +235,10 @@ pub async fn validate_new_user_password_policy(
     validate_password_with_policy(
         Arc::new(SnapshotSettings { values }),
         Vec::new(),
-        user,
-        password,
+        user.clone(),
+        password.to_string(),
     )
+    .await
 }
 
 #[cfg(test)]

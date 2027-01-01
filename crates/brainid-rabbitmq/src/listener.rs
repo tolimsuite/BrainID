@@ -46,10 +46,7 @@ impl ConfigRefreshRegistry {
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
-        let mut state = self
-            .state
-            .lock()
-            .expect("config refresh registry lock poisoned");
+        let mut state = self.lock_state();
         let index = state.callbacks.len();
         state.callbacks.push(callback);
         for bean_name in bean_names {
@@ -58,13 +55,18 @@ impl ConfigRefreshRegistry {
     }
 
     pub fn register_all(&self, callback: ConfigRefreshCallback) {
-        let mut state = self
-            .state
-            .lock()
-            .expect("config refresh registry lock poisoned");
+        let mut state = self.lock_state();
         let index = state.callbacks.len();
         state.callbacks.push(callback);
         state.all.push(index);
+    }
+
+    fn lock_state(&self) -> std::sync::MutexGuard<'_, ConfigRefreshRegistryState> {
+        // The registry only holds callbacks/index maps; a poisoned lock can be
+        // recovered without violating invariants instead of crashing the consumer.
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
@@ -72,10 +74,7 @@ impl ConfigRefreshListenerRunner for ConfigRefreshRegistry {
     fn refresh(&self, bean_name: &str) -> Result<(), RabbitMqError> {
         tracing::info!("{}", Messages::get0("log.support.config.refresh"));
         let callbacks = {
-            let state = self
-                .state
-                .lock()
-                .expect("config refresh registry lock poisoned");
+            let state = self.lock_state();
             let mut indices = if bean_name == REFRESH_ALL {
                 let mut indices = state.all.clone();
                 for list in state.named.values() {
@@ -413,6 +412,32 @@ mod tests {
 
         registry.refresh("unknownBean").unwrap();
         assert!(calls.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn refresh_registry_recovers_from_a_poisoned_lock() {
+        let registry = std::sync::Arc::new(ConfigRefreshRegistry::new());
+        let poisoned = registry.clone();
+        let _ = std::thread::spawn(move || {
+            let _guard = poisoned
+                .state
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            panic!("poison config refresh registry lock");
+        })
+        .join();
+        assert!(registry.state.is_poisoned());
+        let called = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = called.clone();
+        registry.register(
+            "mail",
+            std::sync::Arc::new(move || {
+                flag.store(true, std::sync::atomic::Ordering::SeqCst);
+                Ok(())
+            }),
+        );
+        registry.refresh("mail").unwrap();
+        assert!(called.load(std::sync::atomic::Ordering::SeqCst));
     }
 
     #[test]

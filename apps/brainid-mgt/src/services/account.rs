@@ -1,3 +1,5 @@
+use std::sync::{Arc, OnceLock};
+
 use brainid_communal::entity::account::row::UserRow;
 use brainid_communal::entity::account::{
     OrganizationEntity, OrganizationMemberEntity, UserDetailEntity, UserEntity, UserGroupEntity,
@@ -11,14 +13,61 @@ use brainid_support::i18n::Messages;
 use brainid_support::security::userdetails::UserType;
 use brainid_support::util::phone::{get_phone_area_code, get_phone_number};
 use chrono::{NaiveDate, NaiveDateTime};
+use tokio::sync::Semaphore;
 
 use crate::models::account::{
     OrganizationChildResult, OrganizationCreateParam, OrganizationResult, OrganizationRootResult,
     OrganizationUpdateParam, SearchOrganizationTreeResult, UserCreateParam, UserGroupListResult,
     UserGroupMemberListResult, UserListResult, UserResult, UserUpdateParam,
 };
+use crate::password::Argon2PasswordEncoder;
 
 pub const DEFAULT_EXPIRE_DATE: (i32, u32, u32) = (2116, 12, 31);
+
+const MAX_PASSWORD_HASH_CONCURRENCY: usize = 16;
+static PASSWORD_HASH_SEMAPHORE: OnceLock<Arc<Semaphore>> = OnceLock::new();
+
+fn password_hash_concurrency_limit() -> usize {
+    std::thread::available_parallelism()
+        .map(|count| count.get().saturating_mul(2))
+        .unwrap_or(2)
+        .clamp(2, MAX_PASSWORD_HASH_CONCURRENCY)
+}
+
+fn password_hash_semaphore() -> &'static Arc<Semaphore> {
+    PASSWORD_HASH_SEMAPHORE
+        .get_or_init(|| Arc::new(Semaphore::new(password_hash_concurrency_limit())))
+}
+
+/// Runs CPU-heavy password hashing/verification on the blocking pool, bounded by
+/// a process-wide semaphore so concurrent Argon2 calls cannot exhaust Tokio workers.
+pub async fn run_password_hash_cpu<F, T>(operation: F) -> Result<T, BrainIdException>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    let permit = password_hash_semaphore()
+        .clone()
+        .acquire_owned()
+        .await
+        .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.common.operation_failed")))?;
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        operation()
+    })
+    .await
+    .map_err(|_| BrainIdException::new(Messages::get0("error.mgt.common.operation_failed")))
+}
+
+pub async fn encode_password_blocking(raw_password: String) -> Result<String, BrainIdException> {
+    run_password_hash_cpu(move || Argon2PasswordEncoder.encode(&raw_password)).await?
+}
+
+pub async fn matches_password_blocking(raw_password: String, encoded_password: String) -> bool {
+    run_password_hash_cpu(move || Argon2PasswordEncoder.matches(&raw_password, &encoded_password))
+        .await
+        .unwrap_or(false)
+}
 
 fn non_empty(value: Option<&str>) -> bool {
     value.is_some_and(|text| !text.is_empty())
@@ -984,5 +1033,27 @@ mod tests {
         let result = user_group_list_result(&disabled, "failed", Some("boom"));
         assert_eq!(result.refresh_status, "idle");
         assert_eq!(result.refresh_error, None);
+    }
+
+    #[test]
+    fn password_hash_concurrency_is_bounded() {
+        let limit = password_hash_concurrency_limit();
+        assert!((2..=MAX_PASSWORD_HASH_CONCURRENCY).contains(&limit));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn password_hashing_runs_off_the_async_worker_thread() {
+        let caller = std::thread::current().id();
+        let observed = run_password_hash_cpu(move || std::thread::current().id())
+            .await
+            .unwrap();
+        assert_ne!(observed, caller);
+        let encoded = encode_password_blocking("Correct-passphrase-9".to_string())
+            .await
+            .unwrap();
+        assert!(
+            matches_password_blocking("Correct-passphrase-9".to_string(), encoded.clone()).await
+        );
+        assert!(!matches_password_blocking("wrong-passphrase".to_string(), encoded).await);
     }
 }

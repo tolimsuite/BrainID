@@ -125,6 +125,8 @@ const RATE_LIMIT_WINDOW_SECONDS: u64 = 60;
 const RATE_LIMIT_FALLBACK_MAX_ENTRIES: usize = 10_000;
 const TOKEN_GRANT_PREFIX_LIMIT: usize = 4 * 1024;
 const LOGOUT_CSRF_BODY_LIMIT: usize = 128 * 1024;
+// Must stay aligned with the storage upload body ceiling (1 MiB file + form overhead).
+const AUTH_REQUEST_BODY_LIMIT: usize = 10 * 1024 * 1024;
 
 #[derive(Clone)]
 struct AppState {
@@ -2301,23 +2303,6 @@ async fn rate_limit_middleware(
     }
 }
 
-fn trusted_proxy_cidrs() -> Vec<String> {
-    let raw = brainid_support::config::var("brainid.server.trusted-proxy-cidrs")
-        .or_else(|_| brainid_support::config::var("BRAINID_SERVER_TRUSTEDPROXYCIDRS"))
-        .unwrap_or_default();
-    raw.split(',')
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-        .collect()
-}
-
-fn build_client_ip_resolver(
-    cidrs: Vec<String>,
-) -> Result<ClientIpResolver, brainid_support::security::web::ProxyAddressError> {
-    ClientIpResolver::new(cidrs)
-}
-
 async fn build_state() -> AppState {
     let ds = DataSourceConfig::from_env();
     let pool = PgPoolOptions::new().max_connections(5).connect_lazy_with(
@@ -2434,30 +2419,31 @@ async fn build_state() -> AppState {
             .spawn_consumers(handler)
             .expect("rabbitmq consumers");
     }
-    let trusted_proxies = trusted_proxy_cidrs();
-    let client_ip = match build_client_ip_resolver(trusted_proxies.clone()) {
-        Ok(resolver) => {
-            tracing::info!(
-                "{}",
-                Messages::get(
-                    "log.auth.trusted_proxy.effective",
-                    &[format!("127.0.0.1,::1,{}", trusted_proxies.join(","))]
-                )
-            );
-            resolver
-        }
-        Err(error) => {
-            tracing::error!(
-                %error,
-                "{}",
-                Messages::get(
-                    "log.auth.trusted_proxy.invalid",
-                    &[error.to_string()]
-                )
-            );
-            std::process::exit(1);
-        }
-    };
+    let (client_ip, invalid_trusted_proxies) = ClientIpResolver::from_configured();
+    if !invalid_trusted_proxies.is_empty() {
+        let message = brainid_support::security::web::ProxyAddressError::InvalidProxyAddress(
+            invalid_trusted_proxies.join(","),
+        )
+        .to_string();
+        tracing::error!(
+            error = %message,
+            "{}",
+            Messages::get(
+                "log.auth.trusted_proxy.invalid",
+                std::slice::from_ref(&message),
+            )
+        );
+        std::process::exit(1);
+    }
+    let trusted_proxies =
+        brainid_support::security::web::client_ip::configured_trusted_proxy_cidrs();
+    tracing::info!(
+        "{}",
+        Messages::get(
+            "log.auth.trusted_proxy.effective",
+            &[format!("127.0.0.1,::1,{}", trusted_proxies.join(","))]
+        )
+    );
     let server = ServerProperties::from_env();
     let auth_base = resolve_auth_public_base_url(&server);
     let clients: Arc<dyn RegisteredClientRepository> =
@@ -2713,13 +2699,19 @@ async fn main() {
     brainid_core::web::init(web::WebOptions::for_app("auth"));
     let state = build_state().await;
     let audit = state.audit.clone();
+    let logout_pool = state.pool.clone();
+    let logout_issuer = state.oidc.issuer.clone();
+    let logout_jwk = state.oidc.jwk_source.clone();
+    let logout_rabbitmq = state.rabbitmq.clone();
     let _logout_notification_worker =
-        brainid_auth::logout_notification::spawn_logout_notification_worker(
-            state.pool.clone(),
-            state.oidc.issuer.clone(),
-            state.oidc.jwk_source.clone(),
-            state.rabbitmq.clone(),
-        );
+        brainid_core::request_guard::supervise_worker("logout-notification", move || {
+            brainid_auth::logout_notification::spawn_logout_notification_worker(
+                logout_pool.clone(),
+                logout_issuer.clone(),
+                logout_jwk.clone(),
+                logout_rabbitmq.clone(),
+            )
+        });
     let _scheduled_tasks = brainid_auth::scheduled_tasks::spawn_core_maintenance_tasks(
         state.pool.clone(),
         state.redis.clone(),
@@ -2878,6 +2870,14 @@ async fn main() {
             content_security_policy_middleware,
         ))
         .with_state(state);
+    let app = brainid_core::request_guard::apply_request_guard(
+        app,
+        brainid_core::request_guard::RequestGuardConfig::new(
+            512,
+            AUTH_REQUEST_BODY_LIMIT,
+            &["/storage/upload", "/storage/get"],
+        ),
+    );
     let port = config::listen_port(1990);
     let address = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = tokio::net::TcpListener::bind(address)
@@ -3350,14 +3350,19 @@ mod tests {
     }
 
     #[test]
-    fn builds_the_client_ip_resolver_and_rejects_invalid_trusted_proxy_cidrs() {
-        let resolver = build_client_ip_resolver(vec!["10.0.0.0/8".to_string()]).unwrap();
+    fn shared_client_ip_resolver_uses_configured_cidrs_and_reports_invalid_entries() {
+        let (resolver, invalid) = ClientIpResolver::from_proxy_entries(["10.0.0.0/8"]);
+        assert!(invalid.is_empty());
         assert_eq!(
             resolver.resolve("127.0.0.1", &["203.0.113.10, 10.2.3.4"]),
             "203.0.113.10"
         );
-        let error = build_client_ip_resolver(vec!["not-a-cidr".to_string()]).unwrap_err();
-        assert!(error.to_string().contains("not-a-cidr"));
+        let (resolver, invalid) = ClientIpResolver::from_proxy_entries(["not-a-cidr"]);
+        assert_eq!(invalid, vec!["not-a-cidr".to_string()]);
+        assert_eq!(
+            resolver.resolve("198.51.100.20", &["203.0.113.10"]),
+            "198.51.100.20"
+        );
     }
 
     #[test]

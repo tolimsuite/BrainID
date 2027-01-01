@@ -89,20 +89,56 @@ const FILTER_PREFIXES: [&str; 2] = ["mozilla/5.0", "mozilla/4"];
 
 const DATA: &[u8] = include_bytes!("../assets/browscap/browscap-6001008.tsv.z");
 
-struct Capability {
-    browser: &'static str,
-    browser_type: &'static str,
-    browser_major_version: &'static str,
-    platform: &'static str,
-    platform_version: &'static str,
-    device_type: &'static str,
+#[cfg(test)]
+const EXPECTED_CAPABILITIES: usize = 85_582;
+const EXPECTED_RULES: usize = 446_408;
+
+/// Byte span into the owned decompressed ruleset text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Span {
+    start: u32,
+    len: u32,
 }
 
+impl Span {
+    const fn empty() -> Self {
+        Self { start: 0, len: 0 }
+    }
+
+    const fn new(start: u32, len: u32) -> Self {
+        Self { start, len }
+    }
+
+    const fn is_empty(self) -> bool {
+        self.len == 0
+    }
+
+    fn get(self, text: &str) -> &str {
+        let start = self.start as usize;
+        let end = start.saturating_add(self.len as usize);
+        text.get(start..end).unwrap_or("")
+    }
+}
+
+struct Capability {
+    browser: Span,
+    browser_type: Span,
+    browser_major_version: Span,
+    platform: Span,
+    platform_version: Span,
+    device_type: Span,
+}
+
+/// A browscap rule stored as spans into [`Ruleset::text`] and the shared suffix
+/// table. This keeps the decompressed TSV owned by the `OnceLock` instead of
+/// leaking it with `Box::leak`, and avoids hundreds of thousands of small
+/// `Box<[&str]>` allocations.
 struct Rule {
-    pattern: &'static str,
-    prefix: Option<&'static str>,
-    postfix: Option<&'static str>,
-    suffixes: Box<[&'static str]>,
+    pattern: Span,
+    prefix: Span,
+    postfix: Span,
+    suffixes_start: u32,
+    suffixes_count: u32,
     requires: u128,
     capability: u32,
     size: u32,
@@ -110,8 +146,10 @@ struct Rule {
 }
 
 struct Ruleset {
+    text: Box<str>,
     rules: Vec<Rule>,
     capabilities: Vec<Capability>,
+    suffixes: Vec<Span>,
 }
 
 fn ruleset() -> &'static Ruleset {
@@ -120,47 +158,73 @@ fn ruleset() -> &'static Ruleset {
 }
 
 fn load_ruleset() -> Ruleset {
-    let mut text = String::new();
+    let mut raw_text = String::new();
     ZlibDecoder::new(DATA)
-        .read_to_string(&mut text)
+        .read_to_string(&mut raw_text)
         .expect("bundled browscap ruleset is valid zlib text");
-    let text: &'static str = Box::leak(text.into_boxed_str());
-    let mut lines = text.lines();
-    let capability_count: usize = lines
-        .next()
-        .expect("browscap ruleset header")
+    let text: Box<str> = raw_text.into_boxed_str();
+    let mut lines = text.split_inclusive('\n');
+    let mut offset = 0usize;
+
+    let header_line = lines.next().expect("browscap ruleset header");
+    let capability_count: usize = strip_line_ending(header_line)
         .parse()
         .expect("browscap capability count");
+    offset += header_line.len();
+
     let mut capabilities = Vec::with_capacity(capability_count);
     for _ in 0..capability_count {
-        let line = lines.next().expect("browscap capability line");
-        let fields: Vec<&'static str> = line.split('\u{1f}').collect();
+        let raw_line = lines.next().expect("browscap capability line");
+        let line_start = offset;
+        offset += raw_line.len();
+        let line = strip_line_ending(raw_line);
+        let mut spans = [Span::empty(); 6];
+        let mut cursor = 0usize;
+        let mut fields = line.split('\u{1f}');
+        for span in &mut spans {
+            let Some(field) = fields.next() else {
+                break;
+            };
+            *span = Span::new((line_start + cursor) as u32, field.len() as u32);
+            cursor += field.len() + 1;
+        }
         capabilities.push(Capability {
-            browser: fields[0],
-            browser_type: fields[1],
-            browser_major_version: fields[2],
-            platform: fields[3],
-            platform_version: fields[4],
-            device_type: fields[5],
+            browser: spans[0],
+            browser_type: spans[1],
+            browser_major_version: spans[2],
+            platform: spans[3],
+            platform_version: spans[4],
+            device_type: spans[5],
         });
     }
-    let mut rules = Vec::with_capacity(446_408);
-    for line in lines {
-        let mut fields = line.split('\u{1f}');
-        let capability: u32 = fields
-            .next()
-            .expect("browscap rule capability")
+
+    let mut rules = Vec::with_capacity(EXPECTED_RULES);
+    let mut suffixes: Vec<Span> = Vec::new();
+    for raw_line in lines {
+        let line_start = offset;
+        offset += raw_line.len();
+        let line = strip_line_ending(raw_line);
+        if line.is_empty() {
+            continue;
+        }
+        let first_separator = line.find('\u{1f}').expect("browscap rule capability");
+        let capability: u32 = line[..first_separator]
             .parse()
             .expect("browscap rule capability id");
-        let requires = u128::from_str_radix(fields.next().expect("browscap rule mask"), 16)
-            .expect("browscap rule mask");
-        let pattern = fields.next().expect("browscap rule pattern");
-        let (prefix, postfix, suffixes, wildcard) = split_pattern(pattern);
+        let rest = &line[first_separator + 1..];
+        let second_separator = rest.find('\u{1f}').expect("browscap rule mask");
+        let requires =
+            u128::from_str_radix(&rest[..second_separator], 16).expect("browscap rule mask");
+        let pattern_start = first_separator + 1 + second_separator + 1;
+        let pattern = &line[pattern_start..];
+        let (prefix, postfix, wildcard, suffix_count) =
+            split_pattern(pattern, (line_start + pattern_start) as u32, &mut suffixes);
         rules.push(Rule {
-            pattern,
+            pattern: Span::new((line_start + pattern_start) as u32, pattern.len() as u32),
             prefix,
             postfix,
-            suffixes,
+            suffixes_start: (suffixes.len() - suffix_count as usize) as u32,
+            suffixes_count: suffix_count,
             requires,
             capability,
             size: pattern.len() as u32,
@@ -171,39 +235,63 @@ fn load_ruleset() -> Ruleset {
         right
             .size
             .cmp(&left.size)
-            .then_with(|| left.pattern.cmp(right.pattern))
+            .then_with(|| left.pattern.get(&text).cmp(right.pattern.get(&text)))
     });
     Ruleset {
+        text,
         rules,
         capabilities,
+        suffixes,
     }
 }
 
-fn split_pattern(
-    pattern: &'static str,
-) -> (
-    Option<&'static str>,
-    Option<&'static str>,
-    Box<[&'static str]>,
-    bool,
-) {
-    let segments: Vec<&'static str> = pattern.split('*').collect();
-    if segments.len() == 1 {
-        return (Some(segments[0]), None, Box::new([]), false);
-    }
-    let prefix = if segments[0].is_empty() {
-        None
-    } else {
-        Some(segments[0])
+fn strip_line_ending(line: &str) -> &str {
+    let line = line.strip_suffix('\n').unwrap_or(line);
+    line.strip_suffix('\r').unwrap_or(line)
+}
+
+fn split_pattern(pattern: &str, base: u32, suffixes: &mut Vec<Span>) -> (Span, Span, bool, u32) {
+    let mut stars = pattern
+        .match_indices('*')
+        .map(|(index, _)| index)
+        .peekable();
+    let Some(first_star) = stars.next() else {
+        return (
+            Span::new(base, pattern.len() as u32),
+            Span::empty(),
+            false,
+            0,
+        );
     };
-    let last = segments[segments.len() - 1];
-    let postfix = if last.is_empty() { None } else { Some(last) };
-    let suffixes: Box<[&'static str]> = segments[1..segments.len() - 1]
-        .iter()
-        .copied()
-        .filter(|part| !part.is_empty())
-        .collect();
-    (prefix, postfix, suffixes, true)
+    let prefix = if first_star == 0 {
+        Span::empty()
+    } else {
+        Span::new(base, first_star as u32)
+    };
+    let mut previous_star = first_star;
+    let mut suffix_count = 0u32;
+    let last_segment_start = loop {
+        if let Some(next_star) = stars.next() {
+            let segment_start = previous_star + 1;
+            let segment_len = next_star - segment_start;
+            if segment_len > 0 {
+                suffixes.push(Span::new(base + segment_start as u32, segment_len as u32));
+                suffix_count += 1;
+            }
+            previous_star = next_star;
+        } else {
+            break previous_star + 1;
+        }
+    };
+    let postfix = if last_segment_start >= pattern.len() {
+        Span::empty()
+    } else {
+        Span::new(
+            base + last_segment_start as u32,
+            (pattern.len() - last_segment_start) as u32,
+        )
+    };
+    (prefix, postfix, true, suffix_count)
 }
 
 fn unknown_agent() -> UserAgent {
@@ -231,15 +319,20 @@ pub fn parse(header: Option<&str>) -> UserAgent {
         if rule.requires & !present != 0 {
             continue;
         }
-        if rule.matches(&value) {
+        if rule.matches(&ruleset.text, &ruleset.suffixes, &value) {
             let capability = &ruleset.capabilities[rule.capability as usize];
             return UserAgent {
-                device_type: Some(capability.device_type.to_string()),
-                platform: Some(capability.platform.to_string()),
-                platform_version: Some(capability.platform_version.to_string()),
-                browser: Some(capability.browser.to_string()),
-                browser_type: Some(capability.browser_type.to_string()),
-                browser_major_version: Some(capability.browser_major_version.to_string()),
+                device_type: Some(capability.device_type.get(&ruleset.text).to_string()),
+                platform: Some(capability.platform.get(&ruleset.text).to_string()),
+                platform_version: Some(capability.platform_version.get(&ruleset.text).to_string()),
+                browser: Some(capability.browser.get(&ruleset.text).to_string()),
+                browser_type: Some(capability.browser_type.get(&ruleset.text).to_string()),
+                browser_major_version: Some(
+                    capability
+                        .browser_major_version
+                        .get(&ruleset.text)
+                        .to_string(),
+                ),
             };
         }
     }
@@ -288,40 +381,40 @@ fn literal_matches_at(haystack: &[u8], at: usize, literal: &[u8]) -> bool {
 }
 
 impl Rule {
-    fn matches(&self, value: &str) -> bool {
+    fn matches(&self, text: &str, suffixes: &[Span], value: &str) -> bool {
         let bytes = value.as_bytes();
-        let start: isize;
-        if let Some(prefix) = self.prefix {
-            let literal = prefix.as_bytes();
+        let start: isize = if !self.prefix.is_empty() {
+            let literal = self.prefix.get(text).as_bytes();
             if !literal_matches_at(bytes, 0, literal) {
                 return false;
             }
-            start = literal.len() as isize;
+            literal.len() as isize
         } else {
-            start = 0;
-        }
-        let end: isize;
-        if let Some(postfix) = self.postfix {
-            let literal = postfix.as_bytes();
+            0
+        };
+        let end: isize = if !self.postfix.is_empty() {
+            let literal = self.postfix.get(text).as_bytes();
             let Some(at) = bytes.len().checked_sub(literal.len()) else {
                 return false;
             };
             if !literal_matches_at(bytes, at, literal) {
                 return false;
             }
-            end = bytes.len() as isize - 1 - literal.len() as isize;
+            bytes.len() as isize - 1 - literal.len() as isize
         } else {
-            end = bytes.len() as isize - 1;
-        }
+            bytes.len() as isize - 1
+        };
         if !self.wildcard {
             return start == end + 1;
         }
-        if self.suffixes.is_empty() {
+        if self.suffixes_count == 0 {
             return start <= end + 1;
         }
         let mut from = start;
-        for suffix in &self.suffixes {
-            let literal = suffix.as_bytes();
+        let suffix_start = self.suffixes_start as usize;
+        let suffix_end = suffix_start.saturating_add(self.suffixes_count as usize);
+        for suffix in &suffixes[suffix_start..suffix_end] {
+            let literal = suffix.get(text).as_bytes();
             let Some(index) = first_index(bytes, literal, from) else {
                 return false;
             };
@@ -403,6 +496,37 @@ mod tests {
             "Unknown",
             "Unknown",
         );
+    }
+
+    #[test]
+    fn ruleset_is_owned_compact_and_keeps_the_expected_shape() {
+        let ruleset = ruleset();
+        assert_eq!(ruleset.capabilities.len(), EXPECTED_CAPABILITIES);
+        assert_eq!(ruleset.rules.len(), EXPECTED_RULES);
+        assert!(ruleset.text.len() < 64 * 1024 * 1024);
+        assert!(
+            std::mem::size_of::<Rule>() <= 64,
+            "Rule grew to {} bytes",
+            std::mem::size_of::<Rule>()
+        );
+        let estimated_bytes = ruleset.text.len()
+            + ruleset.rules.len() * std::mem::size_of::<Rule>()
+            + ruleset.capabilities.len() * std::mem::size_of::<Capability>()
+            + ruleset.suffixes.len() * std::mem::size_of::<Span>();
+        assert!(
+            estimated_bytes < 120 * 1024 * 1024,
+            "ruleset memory budget exceeded: {estimated_bytes} bytes"
+        );
+        for rule in ruleset.rules.iter().take(64) {
+            let pattern = rule.pattern.get(&ruleset.text);
+            assert!(!pattern.is_empty());
+            assert_eq!(pattern.len(), rule.size as usize);
+            let suffix_start = rule.suffixes_start as usize;
+            for span in &ruleset.suffixes[suffix_start..suffix_start + rule.suffixes_count as usize]
+            {
+                assert!(!span.get(&ruleset.text).is_empty());
+            }
+        }
     }
 
     #[test]
