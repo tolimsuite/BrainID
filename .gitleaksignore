@@ -95,3 +95,9 @@ ee3a5dab73f255a5afc4d41e6d2d37194a66f32e:brainid-mgpt/src/test/java/cn/tolim/bra
 841f49b017ea6a3ce44a933afb183cd064488596:platform/oapi-sdk-java/src/test/java/cn/tolim/brainid/oapi/sdk/crypto/PemSupportTest.java:private-key:33
 afb91479e2a6ed85a1a9dc6553ea89f9caeadd35:platform/oapi-sdk-python/tests/test_13_jwt_form.py:generic-api-key:25
 afb91479e2a6ed85a1a9dc6553ea89f9caeadd35:platform/oapi-sdk-python/tests/test_14_adapter_protocols.py:generic-api-key:40
+
+# False-positive generic-api-key on a Python import line in the SDK hardening test introduced by
+# wave 1 SDK test import line (rewritten commit c45c7968); the line now carries an
+# inline gitleaks:allow marker.
+c45c796895df033c9ca0c95f61d277b45b8c8d12:platform/oapi-sdk-python/tests/test_15_hardening.py:generic-api-key:36
+e8c6056e5125b17f5a3a96ab6adab9a2bfeda733:platform/oapi-sdk-python/tests/test_15_hardening.py:generic-api-key:36

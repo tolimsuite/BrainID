@@ -252,28 +252,36 @@ jobs:
       - name: Verify gitleaks detects the known historical leak (positive control)
         run: |
           set -euo pipefail
-          docker compose -f .github/security/docker-compose.yml run --rm gitleaks \
+          # gitleaks auto-loads the repository .gitleaksignore and cannot be told to bypass it
+          # with a flag, so run the positive control in a temporary copy without that baseline.
+          rm -rf /tmp/positive-control-repo /tmp/positive-control-out
+          cp -a "$GITHUB_WORKSPACE" /tmp/positive-control-repo
+          rm -f /tmp/positive-control-repo/.gitleaksignore
+          mkdir -p /tmp/positive-control-out
+          docker run --rm -w /src \
+            -v /tmp/positive-control-repo:/src \
+            -v /tmp/positive-control-out:/out \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
             git --config=/src/.gitleaks.toml --log-opts="-1 7372248d" \
-            --gitleaks-ignore-path=/dev/null --redact --no-banner \
-            --report-format json --report-path=/src/positive-control.json --exit-code 0
+            --redact --no-banner --report-format json \
+            --report-path=/out/positive-control.json --exit-code 0
           python3 - <<'PY'
           import json
           import pathlib
 
-          report = json.loads(pathlib.Path("positive-control.json").read_text(encoding="utf-8"))
+          report = json.loads(pathlib.Path("/tmp/positive-control-out/positive-control.json").read_text(encoding="utf-8"))
           found = {
               entry["StartLine"]
               for entry in report
               if entry.get("RuleID") in {"generic-api-key", "env-secret-literal"}
               and entry.get("File") == "deploy/docker-compose-1panel.yml"
           }
-          required = {38, 39, 40, 41}
+          required = {22, 25, 28, 38, 39, 40, 41}
           missing = sorted(required - found)
           if missing:
-              raise SystemExit(f"positive control missed leaked OIDC secret lines: {missing}")
-          print(f"positive control detected {len(report)} findings including OIDC lines {sorted(required)}")
+              raise SystemExit(f"positive control missed leaked credential lines: {missing}")
+          print(f"positive control detected {len(report)} findings including leaked lines {sorted(required)}")
           PY
-          rm -f positive-control.json
       - name: Upload security reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -33,7 +33,7 @@ from oapi_sdk import (
     Session,
 )
 from oapi_sdk.core.crypto import b64url_encode
-from oapi_sdk.core.rsa import parse_rsa_private_key, rsa_sign_pkcs1v15
+from oapi_sdk.core.rsa import parse_rsa_private_key, rsa_sign_pkcs1v15  # gitleaks:allow
 from oapi_sdk.core.xml_security import MAX_XML_DEPTH, XmlSignatureError, parse_xml
 from oapi_sdk.errors import InvalidMessage, InvalidRequest, InvalidToken
 
