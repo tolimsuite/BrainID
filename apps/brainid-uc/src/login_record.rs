@@ -21,7 +21,7 @@ use crate::AppState;
 use crate::error::{ApiError, FieldViolation};
 use crate::session::authenticate;
 
-const LOGIN_RECORD_EVENT_FILTER: &str = "au.actor_id = $1 AND (au.is_deleted IS NULL OR au.is_deleted = FALSE) AND au.event_type IN ('brainid:event:login:uc', 'brainid:event:login:portal', 'brainid:event:login:mgt', 'brainid:event:app:sso') AND NOT (au.event_type IN ('brainid:event:login:uc', 'brainid:event:login:portal') AND au.actor_auth_type = 'oidc')";
+const LOGIN_RECORD_EVENT_FILTER: &str = "au.actor_id = $1 AND (au.is_deleted IS NULL OR au.is_deleted = FALSE) AND au.event_type IN ('brainid:event:login:uc', 'brainid:event:login:portal', 'brainid:event:login:mgt', 'brainid:event:app:sso') AND NOT (au.event_type IN ('brainid:event:login:uc', 'brainid:event:login:portal') AND COALESCE(au.actor_auth_type, '') = 'oidc' AND EXISTS (SELECT 1 FROM brainid_audit primary_login WHERE primary_login.actor_id = au.actor_id AND primary_login.event_type IN ('brainid:event:login:uc', 'brainid:event:login:portal') AND COALESCE(primary_login.actor_auth_type, '') <> 'oidc' AND primary_login.event_status = au.event_status AND (primary_login.is_deleted IS NULL OR primary_login.is_deleted = FALSE) AND primary_login.id_ <> au.id_ AND primary_login.event_time BETWEEN au.event_time - INTERVAL '5 seconds' AND au.event_time + INTERVAL '5 seconds')) AND NOT (au.event_type IN ('brainid:event:login:uc', 'brainid:event:login:portal') AND COALESCE(au.actor_auth_type, '') <> 'oidc' AND EXISTS (SELECT 1 FROM brainid_audit mgt_login WHERE mgt_login.actor_id = au.actor_id AND mgt_login.event_type = 'brainid:event:login:mgt' AND mgt_login.event_status = au.event_status AND (mgt_login.is_deleted IS NULL OR mgt_login.is_deleted = FALSE) AND mgt_login.event_time BETWEEN au.event_time - INTERVAL '2 seconds' AND au.event_time + INTERVAL '15 seconds'))";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -450,17 +450,19 @@ mod tests {
     }
 
     #[test]
-    fn login_record_filter_includes_legacy_portal_and_excludes_uc_oidc_callback_duplicates() {
+    fn login_record_filter_keeps_sso_logins_and_deduplicates_only_paired_rows() {
         let filter = LOGIN_RECORD_EVENT_FILTER;
         assert!(filter.contains("'brainid:event:login:uc'"));
         assert!(filter.contains("'brainid:event:login:portal'"));
         assert!(filter.contains("'brainid:event:login:mgt'"));
         assert!(filter.contains("'brainid:event:app:sso'"));
+        assert!(filter.contains("COALESCE(au.actor_auth_type, '') = 'oidc'"));
+        assert!(filter.contains("primary_login.event_status = au.event_status"));
+        assert!(filter.contains("mgt_login.event_type = 'brainid:event:login:mgt'"));
+        assert!(filter.contains("mgt_login.event_status = au.event_status"));
         assert!(filter.contains("au.actor_id = $1"));
         assert!(filter.contains("(au.is_deleted IS NULL OR au.is_deleted = FALSE)"));
-        assert!(filter.contains(
-            "NOT (au.event_type IN ('brainid:event:login:uc', 'brainid:event:login:portal') AND au.actor_auth_type = 'oidc')"
-        ));
+        assert!(!filter.contains("AND au.actor_auth_type = 'oidc')"));
     }
 
     struct FakeStore {

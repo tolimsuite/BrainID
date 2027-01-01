@@ -701,30 +701,44 @@ pub async fn current_user_handler(
     ))))
 }
 
-pub async fn session_list_handler(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-) -> Result<Response, Response> {
-    let auth = authenticate(&state, &headers).await?;
+pub async fn session_list_for_user(
+    state: &AppState,
+    user_id: &str,
+    current_session_id: &str,
+) -> Result<Vec<OnlineSessionResult>, ApiError> {
     let token_store = SessionStore::from_redis(state.redis.clone());
     let sessions = token_store
         .list_active_sessions(&SessionFilter {
-            user_id: Some(auth.user.id.clone()),
+            user_id: Some(user_id.to_string()),
             ..SessionFilter::default()
         })
         .await
-        .map_err(|error| ApiError::from(error).into_response())?;
+        .map_err(ApiError::from)?;
     let mut expire_times = HashMap::new();
     for session in &sessions {
         if let Some(expire_time) = token_store
             .active_session_expire_time(&session.session_id)
             .await
-            .map_err(|error| ApiError::from(error).into_response())?
+            .map_err(ApiError::from)?
         {
             expire_times.insert(session.session_id.clone(), expire_time);
         }
     }
-    let list = online_sessions_from_bd_token(&sessions, &auth.session_id, &expire_times);
+    Ok(online_sessions_from_bd_token(
+        &sessions,
+        current_session_id,
+        &expire_times,
+    ))
+}
+
+pub async fn session_list_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Response, Response> {
+    let auth = authenticate(&state, &headers).await?;
+    let list = session_list_for_user(&state, &auth.user.id, &auth.session_id)
+        .await
+        .map_err(|error| error.into_response())?;
     Ok(web::json_response(&ApiRestResult::ok(list)))
 }
 
@@ -738,12 +752,13 @@ pub async fn session_remove_handler(
         ApiError::rejection(axum::http::StatusCode::BAD_REQUEST, rejection.body_text())
             .into_response()
     })?;
-    let selected = selected_owned_sessions(&state, &auth, &query, false).await?;
-    revoke_owned_sessions(
+    remove_owned_sessions_for_user(
         &state,
+        &auth.user.id,
         &auth.user.username,
-        &selected,
         Some(&auth.session_id),
+        &query,
+        false,
     )
     .await
     .map_err(|error| error.into_response())?;
@@ -760,12 +775,13 @@ pub async fn session_device_remove_handler(
         ApiError::rejection(axum::http::StatusCode::BAD_REQUEST, rejection.body_text())
             .into_response()
     })?;
-    let selected = selected_owned_sessions(&state, &auth, &query, true).await?;
-    revoke_owned_sessions(
+    remove_owned_sessions_for_user(
         &state,
+        &auth.user.id,
         &auth.user.username,
-        &selected,
         Some(&auth.session_id),
+        &query,
+        true,
     )
     .await
     .map_err(|error| error.into_response())?;
@@ -811,12 +827,13 @@ pub fn select_device_sessions(
 
 async fn load_owned_session_entries(
     state: &AppState,
-    auth: &AuthContext,
+    user_id: &str,
+    username: &str,
 ) -> Result<Vec<(String, Option<String>)>, ApiError> {
     let token_store = SessionStore::from_redis(state.redis.clone());
     let active = token_store
         .list_active_sessions(&SessionFilter {
-            user_id: Some(auth.user.id.clone()),
+            user_id: Some(user_id.to_string()),
             ..SessionFilter::default()
         })
         .await?;
@@ -825,7 +842,7 @@ async fn load_owned_session_entries(
         entries.insert(session.session_id, session.device_id);
     }
     let mut redis = state.redis.clone();
-    let legacy = load_principal_sessions(&mut redis, &auth.user.username).await?;
+    let legacy = load_principal_sessions(&mut redis, username).await?;
     for session in legacy {
         if entries.contains_key(&session.id) {
             continue;
@@ -833,7 +850,7 @@ async fn load_owned_session_entries(
         let Some(ParsedAuthentication::User(view)) = session_view(&session) else {
             continue;
         };
-        if view.id != auth.user.id {
+        if view.id != user_id {
             continue;
         }
         let device_id = token_store.session_device_id(&session.id).await?;
@@ -846,13 +863,13 @@ async fn load_owned_session_entries(
 
 async fn selected_owned_sessions(
     state: &AppState,
-    auth: &AuthContext,
+    user_id: &str,
+    username: &str,
+    current_session_id: Option<&str>,
     query: &SessionRemoveQuery,
     device_only: bool,
-) -> Result<Vec<String>, Response> {
-    let owned = load_owned_session_entries(state, auth)
-        .await
-        .map_err(|error| error.into_response())?;
+) -> Result<Vec<String>, ApiError> {
+    let owned = load_owned_session_entries(state, user_id, username).await?;
     let owned_ids: Vec<String> = owned
         .iter()
         .map(|(session_id, _)| session_id.clone())
@@ -866,35 +883,50 @@ async fn selected_owned_sessions(
         return Err(ApiError::from(BrainIdException::with_status(
             Messages::get0("error.uc.session.device_id_required"),
             400,
-        ))
-        .into_response());
+        )));
     }
     if !device_only && !has_session_ids && device_ids.is_empty() {
         return Err(ApiError::from(BrainIdException::with_status(
             Messages::get0("error.uc.session.id_required"),
             400,
-        ))
-        .into_response());
+        )));
     }
     let mut selected = Vec::new();
     if !device_only && has_session_ids {
-        selected = select_sessions_to_expire(
-            query.session_ids.as_deref(),
-            Some(&auth.session_id),
-            &owned_ids,
-        )
-        .map_err(|error| ApiError::from(error).into_response())?;
+        selected =
+            select_sessions_to_expire(query.session_ids.as_deref(), current_session_id, &owned_ids)
+                .map_err(ApiError::from)?;
     }
     if !device_ids.is_empty() {
         selected.extend(select_device_sessions(
             &device_ids,
-            Some(&auth.session_id),
+            current_session_id,
             &owned,
         ));
     }
     selected.sort();
     selected.dedup();
     Ok(selected)
+}
+
+pub async fn remove_owned_sessions_for_user(
+    state: &AppState,
+    user_id: &str,
+    username: &str,
+    current_session_id: Option<&str>,
+    query: &SessionRemoveQuery,
+    device_only: bool,
+) -> Result<(), ApiError> {
+    let selected = selected_owned_sessions(
+        state,
+        user_id,
+        username,
+        current_session_id,
+        query,
+        device_only,
+    )
+    .await?;
+    revoke_owned_sessions(state, username, &selected, current_session_id).await
 }
 
 async fn notify_and_enqueue_uc_revoked_sessions(state: &AppState, session_ids: &[String]) {
