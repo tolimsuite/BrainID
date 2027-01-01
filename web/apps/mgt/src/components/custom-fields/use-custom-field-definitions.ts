@@ -11,12 +11,18 @@ export interface CustomFieldDefinitionsState {
 
 export function useCustomFieldDefinitions(
   scope: CustomFieldScope,
-  enabledOnly = true
+  enabledOnly = true,
+  enabled = true
 ): CustomFieldDefinitionsState {
   const [definitions, setDefinitions] = useState<CustomFieldResult[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
 
   useEffect(() => {
+    if (!enabled) {
+      setDefinitions([]);
+      setLoading(false);
+      return undefined;
+    }
     let active = true;
     setLoading(true);
     const load = async (): Promise<void> => {
@@ -45,7 +51,7 @@ export function useCustomFieldDefinitions(
     return () => {
       active = false;
     };
-  }, [scope, enabledOnly]);
+  }, [scope, enabledOnly, enabled]);
 
   return { definitions, loading };
 }

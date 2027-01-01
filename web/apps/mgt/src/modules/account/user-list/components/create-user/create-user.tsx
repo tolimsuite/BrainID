@@ -17,6 +17,8 @@ import { createStyles } from 'antd-style';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 
+import { useAdministratorPermission } from '@/components/administrator-permission';
+
 import { USER_DRAWER_FORM_ITEM_LAYOUT } from '../../constant';
 import { createUser, passwordGenerate, userParamCheck } from '../../requests';
 import {
@@ -66,8 +68,9 @@ export const CreateUser = ({
   const { message } = App.useApp();
   const [form] = Form.useForm<CreateUserFormValues>();
   const [submitLoading, setSubmitLoading] = useState(false);
+  const { hasPermission } = useAdministratorPermission();
   const { definitions: customFieldDefinitions, loading: customFieldsLoading } =
-    useCustomFieldDefinitions('USER');
+    useCustomFieldDefinitions('USER', true, hasPermission('account:custom_field:view'));
   const { styles } = useStyle();
 
   const disabledDate: RangePickerProps['disabledDate'] = (current) =>

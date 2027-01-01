@@ -12,7 +12,7 @@ import {
 } from '@ant-design/pro-components';
 import { App, Col, Row, Space, Spin, TreeSelect, Upload } from 'antd';
 import type { UploadProps } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { useAdministratorPermission } from '@/components/administrator-permission';
@@ -43,6 +43,8 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
   const { message } = App.useApp();
   const { hasPermission } = useAdministratorPermission();
   const canManage = hasPermission('app:manage');
+  const canViewOrganizations = hasPermission('account:user:view');
+  const orgTreeRequestedRef = useRef(false);
   const [form] = ProForm.useForm();
   const [loading, setLoading] = useState(true);
   const [iconUploadLoading, setIconUploadLoading] = useState(false);
@@ -69,8 +71,11 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
     };
   }, [app, form]);
 
-  useEffect(() => {
-    let active = true;
+  const loadOrgTree = (): void => {
+    if (!canViewOrganizations || orgTreeRequestedRef.current) {
+      return;
+    }
+    orgTreeRequestedRef.current = true;
     const buildNode = async (id: string, name: string): Promise<OrganizationTreeOption> => {
       const children = await getChildOrganization(id);
       const childNodes: OrganizationTreeOption[] = [];
@@ -87,19 +92,13 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
           return;
         }
         const tree = [await buildNode(root.id, root.name ?? root.id)];
-        if (active) {
-          setOrgTreeData(tree);
-        }
+        setOrgTreeData(tree);
       })
       .catch(() => {
-        if (active) {
-          message.error(t('app.operation_failed'));
-        }
+        orgTreeRequestedRef.current = false;
+        message.error(t('app.operation_failed'));
       });
-    return () => {
-      active = false;
-    };
-  }, []);
+  };
 
   const readIcon: UploadProps['customRequest'] = ({ file, onSuccess, onError }) => {
     setIconUploadLoading(true);
@@ -392,6 +391,11 @@ export const AppConfig = ({ app, onUpdate }: AppConfigProps): ReactElement => {
                 treeCheckable
                 showCheckedStrategy={TreeSelect.SHOW_PARENT}
                 treeDefaultExpandAll
+                onOpenChange={(open) => {
+                  if (open) {
+                    loadOrgTree();
+                  }
+                }}
                 allowClear
                 placeholder={t(
                   'pages.app.config.detail.config.open_api_organization_ids.placeholder'

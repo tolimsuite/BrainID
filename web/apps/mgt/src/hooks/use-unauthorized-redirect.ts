@@ -10,9 +10,6 @@ export function useUnauthorizedRedirect(): void {
       isIgnoredUrl: (url) => !url || IGNORED_URLS.some((part) => url.includes(part)),
       onUnauthorized: () => {
         window.location.assign('/oauth2/authorization/mgt');
-      },
-      onForbidden: () => {
-        window.location.assign('/403');
       }
     });
   }, []);
