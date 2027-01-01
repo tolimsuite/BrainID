@@ -384,9 +384,15 @@ lists the complete set. SDK configuration is documented in the individual
 | `BRAINID_SESSION_COOKIE_DOMAIN` | empty | Shared parent domain for the four applications |
 | `BRAINID_SESSION_COOKIE_SECURE` / `BRAINID_SESSION_COOKIE_SAME_SITE` | `true` / `none` | Session cookie attributes |
 | `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | empty | Extra trusted reverse-proxy ranges for right-to-left `X-Forwarded-For` resolution |
-| `BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT` | `false` | Opt in to counting failed OAuth2 password grants toward account lockout (0.1.7-compatible default); IP rate limiting remains active |
+| `BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT` | `true` | Failed OAuth2 password grants count toward account lockout (the bypass switch is retired; lockout is always enforced); IP rate limiting also applies |
 | `BRAINID_OPENAPI_ACCESSTOKENRATELIMIT` / `BRAINID_OPENAPI_ACCESSTOKENFAILURETHRESHOLD` | `60` / `5` | Per-minute access-token request limit and consecutive failures before exponential backoff |
-| `BRAINID_AUTH_REMEMBER_ME_KEY` | generated per boot | Optional stable remember-me signing key |
+| `BRAINID_AUTH_REMEMBER_ME_KEY` | empty (legacy remember-me disabled) | Optional stable HMAC key for remember-me cookies; when blank, legacy remember-me cookies are rejected while session-id remember-me cookies still work |
+| `BRAINID_SECURITY_AESMASTERKEY` (or `_FILE`) | empty (legacy `security.aes_secret` database row) | External base64 256-bit master key for encrypted secrets at rest; takes precedence over the legacy row, is validated at startup, and must not be stored in the database |
+| `BRAINID_SECURITY_OUTBOUNDALLOWLOOPBACK` / `BRAINID_SECURITY_OUTBOUNDALLOWPRIVATE` | `false` / `false` | Allow loopback or private-network destinations for webhooks and logout notifications; keep disabled unless a trusted on-prem target requires it |
+| `BRAINID_SECURITY_RATELIMITSAML` | `60` | Per-IP per-minute limit shared by SAML SSO/SLO and unified protocol login routes |
+| `BRAINID_SECURITY_OTPHMACKKEY` | derived (master key / datasource password / ephemeral) | Optional dedicated HMAC key material for OTP codes stored at rest |
+| `BRAINID_REQUEST_TIMEOUT_SECONDS` / `BRAINID_REQUEST_CONCURRENCY_LIMIT` | `60` / auth `512`, others `256` | Per-request timeout and in-flight request cap |
+| `BRAINID_STORAGE_UPLOAD_CONCURRENCY` | `4` | Maximum concurrent storage uploads (capped at 32) |
 | `BRAINID_INITIAL_PASSWORD_TYPE` | empty | Initial administrator only: set to `value` to use `BRAINID_INITIAL_PASSWORD_VALUE`; otherwise a random password is written to the password file at startup |
 | `BRAINID_INITIAL_PASSWORD_VALUE` | empty | Initial administrator only: fixed password used when the type is `value` |
 | `RUST_LOG` | `info` | `tracing` filter for application logs |
@@ -400,7 +406,15 @@ in the image). To keep the plaintext defaults, leave both `BRAINID_REDIS_TLS` an
 
 Operational tuning is available through `BRAINID_SECURITY_RATELIMITLOGIN` (20),
 `BRAINID_SECURITY_RATELIMITOTPSEND` (5), `BRAINID_SECURITY_RATELIMITOTPVERIFY` (30),
-`BRAINID_SCHEDULER_ENABLED`, and the `BRAINID_MESSAGE_*` delivery retry settings.
+`BRAINID_SECURITY_RATELIMITSAML` (60), `BRAINID_SCHEDULER_ENABLED`, and the
+`BRAINID_MESSAGE_*` delivery retry settings. Encrypted secrets at rest (third-party credentials,
+TOTP seeds, signing keys and app client secrets) use a versioned AES-256-GCM envelope; set
+`BRAINID_SECURITY_AESMASTERKEY` (or point `BRAINID_SECURITY_AESMASTERKEY_FILE` at a read-only
+0400 secret file) so the master key lives outside the database. Legacy unfixed ciphertext and
+the `security.aes_secret` database fallback remain readable during migration and are re-encrypted
+at startup when the external key is configured. Outbound webhooks and logout notifications reject
+loopback, private, link-local and metadata destinations by default; opt in explicitly for
+trusted on-prem integrations.
 
 ## Build and verify
 

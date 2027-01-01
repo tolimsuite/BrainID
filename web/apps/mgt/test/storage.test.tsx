@@ -91,7 +91,7 @@ describe('StoragePage', () => {
     setInput('请输入 S3域名', 's3.brainid.cn');
     setInput('请输入S3 外链域名', 'files.brainid.cn');
     setInput('请输入S3 AccessKeyId', 's3-access-key');
-    setInput('请输入S3 SecretAccessKey', 's3-secret-key');
+    setInput('已保存，留空或保持掩码表示不修改', 's3-secret-key');
     setInput('请输入S3 Bucket', 'brainid-s3');
     fireEvent.click(screen.getByRole('button', { name: /提\s?交/ }));
 

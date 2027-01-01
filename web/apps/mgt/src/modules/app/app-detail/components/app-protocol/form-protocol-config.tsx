@@ -204,8 +204,7 @@ export const FormProtocolConfig = ({ app }: FormProtocolConfigProps): ReactEleme
             name="passwordEncryptType"
             options={[
               { value: FormEncryptType.aes, label: 'AES' },
-              { value: FormEncryptType.base64, label: 'BASE64' },
-              { value: FormEncryptType.md5, label: 'MD5' }
+              { value: FormEncryptType.base64, label: 'BASE64' }
             ]}
             rules={[
               {

@@ -338,9 +338,15 @@ SDK 配置见各 `platform/oapi-sdk-*/README.md`。
 | `BRAINID_SESSION_COOKIE_DOMAIN` | 空 | 四个应用共享的父域 |
 | `BRAINID_SESSION_COOKIE_SECURE` / `BRAINID_SESSION_COOKIE_SAME_SITE` | `true` / `none` | 会话 Cookie 属性 |
 | `BRAINID_SERVER_TRUSTEDPROXYCIDRS` | 空 | 额外可信反向代理网段，用于从右向左解析 `X-Forwarded-For` |
-| `BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT` | `false` | 设为开启后，OAuth2 password grant 失败计入账号锁定；默认关闭以兼容 0.1.7，IP 限流仍生效 |
+| `BRAINID_AUTH_PASSWORD_GRANT_LOCKOUT` | `true` | OAuth2 password grant 失败计入账号锁定（已移除绕过开关，锁定始终生效）；IP 限流同时生效 |
 | `BRAINID_OPENAPI_ACCESSTOKENRATELIMIT` / `BRAINID_OPENAPI_ACCESSTOKENFAILURETHRESHOLD` | `60` / `5` | 每分钟访问令牌请求上限与触发指数退避的连续失败次数 |
-| `BRAINID_AUTH_REMEMBER_ME_KEY` | 每次启动随机 | 可选的稳定“记住我”签名密钥 |
+| `BRAINID_AUTH_REMEMBER_ME_KEY` | 空（禁用旧版“记住我”） | 可选的稳定“记住我” HMAC 密钥；留空时拒绝旧版“记住我”Cookie，基于会话 ID 的新版“记住我”Cookie 仍可用 |
+| `BRAINID_SECURITY_AESMASTERKEY`（或 `_FILE`） | 空（回退旧版 `security.aes_secret` 数据库行） | 用于静态加密机密的外部 base64 256 位主密钥；优先于旧数据库行，启动时校验，不得存入数据库 |
+| `BRAINID_SECURITY_OUTBOUNDALLOWLOOPBACK` / `BRAINID_SECURITY_OUTBOUNDALLOWPRIVATE` | `false` / `false` | 是否允许 Webhook 与注销通知访问回环或私网目标；默认关闭以防止 SSRF，仅在受信任内网集成时开启 |
+| `BRAINID_SECURITY_RATELIMITSAML` | `60` | SAML SSO/SLO 与统一协议登录共享的每 IP 每分钟限流 |
+| `BRAINID_SECURITY_OTPHMACKKEY` | 派生（主密钥 / 数据源密码 / 进程内随机） | 可选的 OTP 静态存储 HMAC 密钥材料 |
+| `BRAINID_REQUEST_TIMEOUT_SECONDS` / `BRAINID_REQUEST_CONCURRENCY_LIMIT` | `60` / auth `512`，其余 `256` | 单请求超时与并发请求上限 |
+| `BRAINID_STORAGE_UPLOAD_CONCURRENCY` | `4` | 存储上传最大并发数（上限 32） |
 | `BRAINID_INITIAL_PASSWORD_TYPE` | 空 | 仅初始管理员：设为 `value` 时使用 `BRAINID_INITIAL_PASSWORD_VALUE`；否则启动时随机生成密码并写入密码文件 |
 | `BRAINID_INITIAL_PASSWORD_VALUE` | 空 | 仅初始管理员：类型为 `value` 时使用的固定初始密码 |
 | `RUST_LOG` | `info` | 应用日志的 `tracing` 过滤器 |
@@ -351,8 +357,13 @@ SDK 配置见各 `platform/oapi-sdk-*/README.md`。
 如需保持明文默认行为，不设置或将 `BRAINID_REDIS_TLS`、`BRAINID_RABBITMQ_TLS` 设为 `false`。
 
 运行期调优可使用 `BRAINID_SECURITY_RATELIMITLOGIN`（20）、`BRAINID_SECURITY_RATELIMITOTPSEND`
-（5）、`BRAINID_SECURITY_RATELIMITOTPVERIFY`（30）、`BRAINID_SCHEDULER_ENABLED` 以及
-`BRAINID_MESSAGE_*` 投递重试设置。
+（5）、`BRAINID_SECURITY_RATELIMITOTPVERIFY`（30）、`BRAINID_SECURITY_RATELIMITSAML`（60）、
+`BRAINID_SCHEDULER_ENABLED` 以及 `BRAINID_MESSAGE_*` 投递重试设置。静态加密机密（第三方凭证、
+TOTP 种子、签名私钥与应用客户端密钥）使用带版本号的 AES-256-GCM 信封；请配置
+`BRAINID_SECURITY_AESMASTERKEY`（或让 `BRAINID_SECURITY_AESMASTERKEY_FILE` 指向只读 0400 密钥文件），
+使主密钥不落在数据库中。迁移期仍可读取旧版未加前缀的密文与 `security.aes_secret` 数据库回退值，
+配置外部主密钥后启动时会把旧数据重新加密。Webhook 与注销通知的出口默认拒绝回环、私网、
+链路本地与元数据地址；仅对受信任的内网集成显式开启。
 
 ## 构建与验证
 

@@ -147,7 +147,6 @@ num-bigint = "0.5"
 data-encoding = "2"
 pbkdf2 = "0.12"
 zeroize = "1"
-secrecy = "0.10"
 pinyin = "0.11"
 phonenumber = "0.3"
 

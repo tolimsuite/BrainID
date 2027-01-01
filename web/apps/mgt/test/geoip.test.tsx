@@ -80,7 +80,7 @@ describe('GeoIpPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByText('MaxMind'));
-    const input = await screen.findByPlaceholderText('请输入MaxMind注册码');
+    const input = await screen.findByPlaceholderText('已保存，留空或保持掩码表示不修改');
     fireEvent.change(input, { target: { value: 'maxmind-license-key' } });
     fireEvent.click(screen.getByRole('button', { name: /提\s?交/ }));
 

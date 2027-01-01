@@ -19,19 +19,15 @@ use brainid_support::security::outbound::{
     OutboundPolicy, OutboundUrlError, ValidatedOutboundUrl, validate_outbound_url,
 };
 use chrono::{DateTime, NaiveDateTime, SecondsFormat, Utc};
-use hmac::{Hmac, Mac};
-use rand::Rng;
 use reqwest::dns::{Addrs, Name as DnsName, Resolve, Resolving};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sha2::Sha256;
 use sqlx::{PgPool, Postgres, QueryBuilder};
 
 use crate::AppState;
 use crate::access_context::expand_allowed_organization_ids;
 use crate::principal::OpenApiPrincipal;
 
-type HmacSha256 = Hmac<Sha256>;
 type WebhookRow = (
     String,
     String,
@@ -417,8 +413,7 @@ fn parse_event_types(raw: &str) -> Vec<String> {
 }
 
 fn generate_secret() -> String {
-    let mut bytes = [0u8; 32];
-    rand::rng().fill_bytes(&mut bytes);
+    let bytes = brainid_support::crypto::random_bytes(32);
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }
 
@@ -1228,12 +1223,12 @@ pub async fn poll_audit_events(pool: &PgPool) -> Result<usize, sqlx::Error> {
 }
 
 fn signature(timestamp: i64, payload: &str, secret: &str) -> Option<String> {
-    let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).ok()?;
-    mac.update(format!("{timestamp}.{payload}").as_bytes());
-    Some(format!(
-        "sha256={}",
-        hex::encode(mac.finalize().into_bytes())
-    ))
+    let digest = brainid_support::crypto::hmac_sha256(
+        secret.as_bytes(),
+        format!("{timestamp}.{payload}").as_bytes(),
+    )
+    .ok()?;
+    Some(format!("sha256={}", hex::encode(digest)))
 }
 
 fn retry_backoff(attempts: i32) -> i64 {

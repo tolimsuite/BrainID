@@ -163,7 +163,11 @@ These instructions apply to the entire repository.
   `brainid.logout.notification` routing key. The token issuer is the per-app
   `{auth}/connect/{appCode}`, its audience contains the app id and client id, and its `events`
   carries the standard back-channel logout event; apps verify it with `/connect/jwks`. Session-
-  to-app participation is recorded in `brainid_session_application`. SAML uses the `saml2` crate.
+  to-app participation is recorded in `brainid_session_application`. SAML XML parsing,
+  canonicalization and XML DSig validation live in `brainid-protocol-saml` using `roxmltree`
+  with bounded element depth and node counts before signature validation (there is no `saml2`
+  dependency); logout tokens carry `sid` only for OIDC/SAML/JWT protocols and fall back to `sub`
+  for CAS/Form.
 - Fine-grained password policies live in `brainid_password_policies` /
   `brainid_password_policy_subjects` and are evaluated by priority for the target user
   (`ALL_USERS` or `CUSTOM` users/user groups/organizations, with excluded users), falling back
@@ -190,11 +194,14 @@ These instructions apply to the entire repository.
   `verify_pbkdf2`).
 - The Authentication Center rate-limits login and OTP endpoints per client IP with Redis counters
   (`apps/brainid-auth/src/rate_limit.rs` and the rate-limit middleware), on top of per-account
-  lockout and per-recipient OTP throttling. The defaults are 20 login attempts, 5 OTP sends, and
-  30 OTP verifications per minute; tune them with `brainid.security.rate-limit-login`,
-  `rate-limit-otp-send`, and `rate-limit-otp-verify` (environment variables
-  `BRAINID_SECURITY_RATELIMITLOGIN`, `BRAINID_SECURITY_RATELIMITOTPSEND`,
-  `BRAINID_SECURITY_RATELIMITOTPVERIFY`). The client IP comes from `X-Forwarded-For` parsed right
+  lockout and per-recipient OTP throttling. The defaults are 20 login attempts, 5 OTP sends,
+  30 OTP verifications and 60 SAML/unified-login requests per minute per client IP; tune them
+  with `brainid.security.rate-limit-login`, `rate-limit-otp-send`, `rate-limit-otp-verify` and
+  `rate-limit-saml` (environment variables `BRAINID_SECURITY_RATELIMITLOGIN`,
+  `BRAINID_SECURITY_RATELIMITOTPSEND`, `BRAINID_SECURITY_RATELIMITOTPVERIFY`,
+  `BRAINID_SECURITY_RATELIMITSAML`). Redis counter failures fall back to a bounded in-process
+  per-IP counter. Failed OAuth2 password grants always count toward account lockout. The client IP
+  comes from `X-Forwarded-For` parsed right
   to left through trusted proxies (`brainid.server.trusted-proxy-cidrs`, environment
   `BRAINID_SERVER_TRUSTEDPROXYCIDRS`); loopback is trusted by default and deployments behind an
   external TLS proxy must list the proxy address ranges. Scheduled maintenance tasks guard
@@ -545,15 +552,23 @@ These instructions apply to the entire repository.
   `brainid_changelog_lock_table` lock row as Liquibase, so they wait for each other instead of
   applying DDL concurrently. The script only manages the schema; it does not seed rows.
 - `brainid-mgt` runs the Rust system initializers in `apps/brainid-mgt/src/initializer.rs`
-  before serving. They create, when missing, `security.aes_secret` (a random 32-byte base64 key),
-  the root organization, the `geoip.config` default, the `parsonbyte` administrator with root
-  membership, and the three default app groups; existing rows are never overwritten. The initial
-  administrator password is random and written to `$HOME/.brainid/secrets/initialAdminPassword`
+  before serving. They create, when missing, the legacy fallback `security.aes_secret` (a random
+  32-byte base64 key), the root organization, the `geoip.config` default, the `parsonbyte`
+  administrator with root membership, and the three default app groups; existing rows are never
+  overwritten. Production deployments should set an external AES-256 master key through
+  `BRAINID_SECURITY_AESMASTERKEY` (or `BRAINID_SECURITY_AESMASTERKEY_FILE`); it takes precedence
+  over `security.aes_secret`, is validated at startup, and is never stored in the database. New
+  ciphertext uses the versioned `v1:` AES-GCM envelope and legacy rows are re-encrypted on
+  startup when the master key is present; signing private keys, IdP app secrets and application
+  client secrets use AES-GCM envelopes (client secrets additionally store an Argon2id verifier).
+  The initial administrator password is random and written to `$HOME/.brainid/secrets/initialAdminPassword`
   (`/data/.brainid/secrets/initialAdminPassword` in the container) with owner-only permissions;
   set `BRAINID_INITIAL_PASSWORD_TYPE=value` and `BRAINID_INITIAL_PASSWORD_VALUE` to use a fixed
   initial password instead. The other applications do not run these initializers. New schema
-  changes go into `migrations/db/*.xml` and are included from the master changelog. Back up the
-  generated `security.aes_secret` from `brainid_setting` before encrypted values are stored.
+  changes go into `migrations/db/*.xml` and are included from the master changelog. Outbound
+  webhook and logout-notification URLs pass through `brainid_support::security::outbound`
+  (HTTPS required except explicitly opted-in loopback, loopback/private/link-local/metadata
+  destinations rejected by default, resolved IPs pinned against rebinding).
 - Each application exposes `/actuator/health`, `/actuator/health/readiness` and
   `/actuator/health/liveness` on its own port; the container health check probes readiness and
   `/healthz` through nginx (every HTTP and HTTPS domain server serves `/healthz`), and the nginx
