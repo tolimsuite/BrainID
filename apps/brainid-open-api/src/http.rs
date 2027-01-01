@@ -37,7 +37,7 @@ use crate::repository::user::SqlxUserStore;
 use crate::response::OpenApiResponse;
 use crate::service::app_account::AppAccountService;
 use crate::service::organization::OrganizationService;
-use crate::service::user::{PgDynamicGroupRefresher, UserService};
+use crate::service::user::{MgtUserSessionTerminator, PgDynamicGroupRefresher, UserService};
 use crate::status::OpenApiStatus;
 
 pub fn api_path(path: &str) -> String {
@@ -705,12 +705,14 @@ async fn get_user_list(
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
     let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
+    let session_terminator = MgtUserSessionTerminator { state: &state.mgt };
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
         dynamic_groups: &dynamic_groups,
+        session_terminator: &session_terminator,
     };
     ok(service.get_user_list(&page, query).await)
 }
@@ -725,12 +727,14 @@ async fn get_user(
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
     let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
+    let session_terminator = MgtUserSessionTerminator { state: &state.mgt };
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
         dynamic_groups: &dynamic_groups,
+        session_terminator: &session_terminator,
     };
     ok_option(service.get_user(&id).await)
 }
@@ -758,12 +762,14 @@ async fn get_user_id_by_params(
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
     let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
+    let session_terminator = MgtUserSessionTerminator { state: &state.mgt };
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
         dynamic_groups: &dynamic_groups,
+        session_terminator: &session_terminator,
     };
     ok(service
         .get_user_id_by_params(
@@ -792,12 +798,14 @@ async fn create_user(
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
     let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
+    let session_terminator = MgtUserSessionTerminator { state: &state.mgt };
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
         dynamic_groups: &dynamic_groups,
+        session_terminator: &session_terminator,
     };
     ok_empty(service.create_user(&param).await)
 }
@@ -819,12 +827,14 @@ async fn update_user(
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
     let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
+    let session_terminator = MgtUserSessionTerminator { state: &state.mgt };
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
         dynamic_groups: &dynamic_groups,
+        session_terminator: &session_terminator,
     };
     ok_empty(service.update_user(&param).await)
 }
@@ -839,12 +849,14 @@ async fn delete_user(
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
     let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
+    let session_terminator = MgtUserSessionTerminator { state: &state.mgt };
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
         dynamic_groups: &dynamic_groups,
+        session_terminator: &session_terminator,
     };
     ok_empty(service.delete_user(&id).await)
 }
@@ -860,12 +872,14 @@ async fn change_user_status_handler(
     let encoder = Argon2PasswordEncoder::new();
     let policy = CorePasswordPolicy { pool: &state.pool };
     let dynamic_groups = PgDynamicGroupRefresher::new(&state.pool);
+    let session_terminator = MgtUserSessionTerminator { state: &state.mgt };
     let service = UserService {
         store: &store,
         access: &context,
         password_encoder: &encoder,
         password_policy: &policy,
         dynamic_groups: &dynamic_groups,
+        session_terminator: &session_terminator,
     };
     ok_empty(service.change_user_status(&id, status).await)
 }
@@ -1074,6 +1088,34 @@ pub fn router(state: AppState) -> Router {
             &api_path("/app/account/{appId}"),
             get(crate::app_gateway::app_accounts),
         )
+        .route(
+            &api_path("/account/login_records"),
+            get(crate::account_gateway::login_records),
+        )
+        .route(
+            &api_path("/app/access_request/create"),
+            post(crate::app_gateway::access_request_create),
+        )
+        .route(
+            &api_path("/app/access_request/cancel/{id}"),
+            delete(crate::app_gateway::access_request_cancel),
+        )
+        .route(
+            &api_path("/app/access_request/my_list"),
+            get(crate::app_gateway::access_request_my_list),
+        )
+        .route(
+            &api_path("/session/list"),
+            get(crate::session_gateway::session_list),
+        )
+        .route(
+            &api_path("/session/remove"),
+            delete(crate::session_gateway::session_remove),
+        )
+        .route(
+            &api_path("/session/device/remove"),
+            delete(crate::session_gateway::session_device_remove),
+        )
         .with_state(state.clone())
         .layer(middleware::from_fn_with_state(
             state.clone(),
@@ -1083,6 +1125,7 @@ pub fn router(state: AppState) -> Router {
     let management = Router::new()
         .merge(mgt_protected)
         .merge(user_routes)
+        .merge(brainid_mgt::handlers::profile::public_router().with_state(mgt_state.clone()))
         .merge(
             Router::new()
                 .route(
@@ -1202,8 +1245,7 @@ pub fn router(state: AppState) -> Router {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn router_builds_with_management_and_user_routes() {
+    fn test_router_state() -> AppState {
         let pool = sqlx::postgres::PgPoolOptions::new()
             .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
             .unwrap();
@@ -1255,7 +1297,7 @@ mod tests {
                     pool.clone(),
                 )),
             ));
-        let state = AppState {
+        AppState {
             pool,
             redis,
             audit,
@@ -1264,8 +1306,93 @@ mod tests {
             password_reset,
             http: reqwest::Client::new(),
             auth_base_url: "http://127.0.0.1:1".to_string(),
-        };
-        let _ = router(state);
+        }
+    }
+
+    #[tokio::test]
+    async fn router_builds_with_management_and_user_routes() {
+        let _ = router(test_router_state());
+    }
+
+    #[tokio::test]
+    async fn uc_self_service_and_profile_password_reset_routes_reach_registered_handlers() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, router(test_router_state()))
+                .await
+                .unwrap();
+        });
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .build()
+            .unwrap();
+
+        for (method, suffix) in [
+            ("GET", "/session/list"),
+            ("DELETE", "/session/remove"),
+            ("DELETE", "/session/device/remove"),
+            ("GET", "/account/login_records"),
+            ("POST", "/app/access_request/create"),
+            ("DELETE", "/app/access_request/cancel/req-1"),
+            ("GET", "/app/access_request/my_list"),
+        ] {
+            let response = client
+                .request(
+                    method.parse().unwrap(),
+                    format!("http://{address}{}{suffix}", web::API_PREFIX),
+                )
+                .header("authorization", "Bearer opaque-token")
+                .header("content-type", "application/json")
+                .body("{}")
+                .send()
+                .await
+                .unwrap();
+            let status = response.status();
+            let body = response
+                .json::<serde_json::Value>()
+                .await
+                .unwrap_or_default();
+            assert_eq!(status, StatusCode::OK, "{method} {suffix}: {body}");
+            assert_eq!(
+                body.get("code").and_then(serde_json::Value::as_str),
+                Some(crate::status::OpenApiStatus::UserNotAllowed.code()),
+                "{method} {suffix} did not reach UserOnly route middleware: {body}"
+            );
+        }
+
+        for (method, url_suffix) in [
+            (
+                "GET",
+                "/user/profile/forget_password_code?recipient=invalid",
+            ),
+            ("POST", "/user/profile/prepare_forget_password"),
+            ("PUT", "/user/profile/forget_password"),
+        ] {
+            let response = client
+                .request(
+                    method.parse().unwrap(),
+                    format!("http://{address}{}{url_suffix}", web::API_PREFIX),
+                )
+                .header("authorization", "Bearer opaque-non-jwt-token")
+                .header("content-type", "application/json")
+                .body("{}")
+                .send()
+                .await
+                .unwrap();
+            let status = response.status();
+            let body = response
+                .json::<serde_json::Value>()
+                .await
+                .unwrap_or_default();
+            assert_eq!(
+                body.get("code").and_then(serde_json::Value::as_str),
+                Some(crate::status::OpenApiStatus::UserNotAllowed.code()),
+                "{method} {url_suffix} should be routed under UserOnly (status {status}, body {body})"
+            );
+        }
+
+        server.abort();
     }
 
     #[tokio::test]

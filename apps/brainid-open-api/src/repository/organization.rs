@@ -114,6 +114,15 @@ impl OrganizationStore for SqlxOrganizationStore {
         row.map(row_to_organization).transpose()
     }
 
+    async fn code_exists(&self, code: &str) -> Result<bool, sqlx::Error> {
+        sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM brainid_organization WHERE code_ = $1::citext AND (is_deleted IS NULL OR is_deleted = FALSE))",
+        )
+        .bind(code)
+        .fetch_one(&self.pool)
+        .await
+    }
+
     async fn insert(&self, entity: &OrganizationEntity) -> Result<(), sqlx::Error> {
         let custom_fields = serialize_entity_custom_fields(entity);
         sqlx::query(
@@ -261,5 +270,70 @@ impl OrganizationStore for SqlxOrganizationStore {
         scope: CustomFieldScope,
     ) -> Result<Vec<CustomFieldDefinition>, sqlx::Error> {
         load_custom_field_definitions(&self.pool, scope).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use uuid::Uuid;
+
+    #[tokio::test]
+    async fn organization_code_exists_ignores_soft_deleted_rows_and_allows_reuse() {
+        let Some(url) = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())
+        else {
+            return;
+        };
+        let pool = PgPool::connect(&url).await.expect("postgres pool");
+        let store = SqlxOrganizationStore::new(pool.clone());
+        let suffix = Uuid::new_v4().simple().to_string();
+        let code = format!("Oapi-Org-{suffix}");
+        let id_a = format!("oapi-t5a-a-{suffix}");
+        let id_b = format!("oapi-t5a-b-{suffix}");
+
+        let entity = |id: &str| OrganizationEntity {
+            base: BaseEntity {
+                id: Some(id.to_string()),
+                ..BaseEntity::default()
+            },
+            name: Some(format!("Oapi Test {id}")),
+            code: Some(code.clone()),
+            r#type: Some(OrganizationType::Department),
+            path: Some(format!("/{id}")),
+            display_path: Some(format!("/Oapi Test {id}")),
+            data_origin: Some("input".to_string()),
+            enabled: Some(true),
+            leaf: Some(true),
+            ..OrganizationEntity::default()
+        };
+
+        let outcome: Result<(bool, bool, bool), sqlx::Error> = async {
+            store.insert(&entity(&id_a)).await?;
+            let active_exists = store.code_exists(&code.to_lowercase()).await?;
+
+            sqlx::query("UPDATE brainid_organization SET is_deleted = TRUE WHERE id_ = $1")
+                .bind(&id_a)
+                .execute(&pool)
+                .await?;
+            let after_soft_delete = store.code_exists(&code).await?;
+
+            store.insert(&entity(&id_b)).await?;
+            let reused_exists = store.code_exists(&code).await?;
+            Ok((active_exists, after_soft_delete, reused_exists))
+        }
+        .await;
+
+        sqlx::query("DELETE FROM brainid_organization WHERE id_ = ANY($1)")
+            .bind(vec![id_a.clone(), id_b.clone()])
+            .execute(&pool)
+            .await
+            .expect("clean up test organizations");
+
+        let (active_exists, after_soft_delete, reused_exists) = outcome.expect("org code fixture");
+        assert!(active_exists);
+        assert!(!after_soft_delete);
+        assert!(reused_exists);
     }
 }

@@ -1,17 +1,21 @@
 use axum::Json;
-use axum::extract::rejection::{JsonRejection, PathRejection};
-use axum::extract::{Path, State};
+use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use brainid_core::web;
 use brainid_support::i18n::Messages;
+use brainid_support::repository::page::{DEFAULT_CURRENT, DEFAULT_PAGE_SIZE, PageModel};
 use brainid_support::result::ApiRestResult;
 use brainid_uc::account::model::{
     ChangeEmailRequest, ChangePasswordRequest, ChangePhoneRequest, PrepareChangeEmailRequest,
     PrepareChangePasswordRequest, PrepareChangePhoneRequest, ResetPasswordRequest,
     UpdateUserInfoRequest,
 };
-use brainid_uc::error::ApiError;
+use brainid_uc::error::{ApiError, FieldViolation};
+use brainid_uc::login_record::{
+    LoginRecordQueryParams, LoginRecordService, PostgresLoginRecordStore,
+};
 
 use crate::AppState;
 use crate::principal::OpenApiPrincipal;
@@ -35,6 +39,43 @@ fn path_value(path: Result<Path<String>, PathRejection>) -> Result<String, Respo
     path.map(|Path(value)| value).map_err(|rejection| {
         ApiError::rejection(StatusCode::BAD_REQUEST, rejection.body_text()).into_response()
     })
+}
+
+pub async fn login_records(
+    State(state): State<AppState>,
+    axum::Extension(principal): axum::Extension<OpenApiPrincipal>,
+    query: Result<Query<LoginRecordQueryParams>, QueryRejection>,
+) -> Response {
+    let user_id = match user_id(&principal) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
+    let Query(query) = match query {
+        Ok(value) => value,
+        Err(rejection) => {
+            return ApiError::rejection(rejection.status(), rejection.body_text()).into_response();
+        }
+    };
+    let page_model = PageModel {
+        current: query.current.unwrap_or(DEFAULT_CURRENT),
+        page_size: query.page_size.unwrap_or(DEFAULT_PAGE_SIZE),
+        ..PageModel::default()
+    };
+    if let Err(violations) = page_model.validate() {
+        let fields: Vec<FieldViolation> = violations
+            .iter()
+            .map(|violation| FieldViolation::new(violation.field, violation.message_key))
+            .collect();
+        return ApiError::Validation(fields).into_response();
+    }
+    let store = PostgresLoginRecordStore::new(state.pool.clone());
+    match LoginRecordService::new(&store)
+        .list_login_records(&user_id, &page_model)
+        .await
+    {
+        Ok(page) => web::json_response(&ApiRestResult::ok(page)),
+        Err(error) => error.into_response(),
+    }
 }
 
 pub async fn change_info(

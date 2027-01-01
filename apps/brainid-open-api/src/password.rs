@@ -4,14 +4,17 @@ use async_trait::async_trait;
 use brainid_communal::entity::account::UserEntity;
 use rand::Rng;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
 use brainid_core::error::CoreError;
 use brainid_core::security::password::manager::{
     DefaultPasswordPolicyManager, UserHistoryPasswordRepository, UserInfo, UserRepository,
 };
-use brainid_core::security::password::resolution::effective_password_policy_settings_for_optional_user;
+use brainid_core::security::password::resolution::{
+    PasswordPolicyMembership, effective_password_policy_settings_for_membership,
+    effective_password_policy_settings_for_optional_user,
+};
 use brainid_core::setting::SettingRepository;
 use brainid_support::security::password::{DefaultPasswordWeakLib, PasswordMatcher};
 use sqlx::PgPool;
@@ -21,6 +24,15 @@ use crate::error::{ServiceError, ServiceResult};
 #[async_trait]
 pub trait PasswordPolicy: Send + Sync {
     async fn validate(&self, user: &UserEntity, password: &str) -> ServiceResult<()>;
+
+    async fn validate_new_user(
+        &self,
+        _organization_id: Option<&str>,
+        user: &UserEntity,
+        password: &str,
+    ) -> ServiceResult<()> {
+        self.validate(user, password).await
+    }
 }
 
 pub trait PasswordEncoder: Send + Sync {
@@ -104,6 +116,43 @@ pub struct CorePasswordPolicy<'a> {
     pub pool: &'a PgPool,
 }
 
+fn validate_with_values(
+    values: HashMap<String, String>,
+    user: &UserEntity,
+    password: &str,
+) -> ServiceResult<()> {
+    let settings = Arc::new(SnapshotSettings {
+        values: Mutex::new(values),
+    });
+    let user_info = UserInfo {
+        id: user.base.id.clone(),
+        username: user.username.clone().unwrap_or_default(),
+        full_name: user.full_name.clone().unwrap_or_default(),
+        nick_name: user.nick_name.clone().unwrap_or_default(),
+        phone: user.phone.clone().unwrap_or_default(),
+        email: user.email.clone().unwrap_or_default(),
+    };
+    let matcher: Arc<dyn PasswordMatcher> = Arc::new(|_: &str, _: &str| false);
+    let manager = DefaultPasswordPolicyManager::new(
+        Arc::new(NoopUserRepository),
+        Arc::new(NoopHistoryRepository),
+        settings,
+        Arc::new(DefaultPasswordWeakLib::new()),
+        matcher,
+    )
+    .map_err(|error| ServiceError::Internal(error.to_string()))?;
+    manager
+        .validate_for_user(&user_info, password)
+        .map_err(|error| {
+            let message = error
+                .as_brain_id()
+                .map(|exception| exception.description().to_string())
+                .unwrap_or_else(|| error.to_string());
+            tracing::warn!(error = %message, "{}", brainid_support::i18n::Messages::get0("log.open_api.password_policy.rejected"));
+            ServiceError::PasswordPolicy
+        })
+}
+
 #[async_trait]
 impl PasswordPolicy for CorePasswordPolicy<'_> {
     async fn validate(&self, user: &UserEntity, password: &str) -> ServiceResult<()> {
@@ -113,36 +162,30 @@ impl PasswordPolicy for CorePasswordPolicy<'_> {
         )
         .await
         .map_err(|error| ServiceError::Internal(error.to_string()))?;
-        let settings = Arc::new(SnapshotSettings {
-            values: Mutex::new(values),
-        });
-        let user_info = UserInfo {
-            id: user.base.id.clone(),
-            username: user.username.clone().unwrap_or_default(),
-            full_name: user.full_name.clone().unwrap_or_default(),
-            nick_name: user.nick_name.clone().unwrap_or_default(),
-            phone: user.phone.clone().unwrap_or_default(),
-            email: user.email.clone().unwrap_or_default(),
+        validate_with_values(values, user, password)
+    }
+
+    async fn validate_new_user(
+        &self,
+        organization_id: Option<&str>,
+        user: &UserEntity,
+        password: &str,
+    ) -> ServiceResult<()> {
+        let organization_ids = organization_id
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(|value| BTreeSet::from([value.to_string()]))
+            .unwrap_or_default();
+        let membership = PasswordPolicyMembership {
+            user_id: String::new(),
+            organization_ids,
+            user_group_ids: BTreeSet::new(),
+            position_ids: BTreeSet::new(),
         };
-        let matcher: Arc<dyn PasswordMatcher> = Arc::new(|_: &str, _: &str| false);
-        let manager = DefaultPasswordPolicyManager::new(
-            Arc::new(NoopUserRepository),
-            Arc::new(NoopHistoryRepository),
-            settings,
-            Arc::new(DefaultPasswordWeakLib::new()),
-            matcher,
-        )
-        .map_err(|error| ServiceError::Internal(error.to_string()))?;
-        manager
-            .validate_for_user(&user_info, password)
-            .map_err(|error| {
-                let message = error
-                    .as_brain_id()
-                    .map(|exception| exception.description().to_string())
-                    .unwrap_or_else(|| error.to_string());
-                tracing::warn!(error = %message, "{}", brainid_support::i18n::Messages::get0("log.open_api.password_policy.rejected"));
-                ServiceError::PasswordPolicy
-            })
+        let values = effective_password_policy_settings_for_membership(self.pool, &membership)
+            .await
+            .map_err(|error| ServiceError::Internal(error.to_string()))?;
+        validate_with_values(values, user, password)
     }
 }
 
@@ -157,5 +200,80 @@ mod tests {
         assert!(!hash.contains("secret"));
         let second = Argon2PasswordEncoder::new().encode("secret").unwrap();
         assert_ne!(hash, second);
+    }
+
+    #[tokio::test]
+    async fn validate_new_user_matches_custom_policy_for_target_organization() {
+        let Some(url) = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())
+        else {
+            return;
+        };
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(2)
+            .connect(&url)
+            .await
+            .expect("postgres pool");
+        let suffix = uuid::Uuid::new_v4().simple().to_string();
+        let policy_id = format!("oapi-pw-pol-{suffix}");
+        let subject_id = format!("oapi-pw-sub-{suffix}");
+        let org_a = format!("oapi-pw-org-a-{suffix}");
+        let org_b = format!("oapi-pw-org-b-{suffix}");
+
+        type PolicyOutcomes = (ServiceResult<()>, ServiceResult<()>, ServiceResult<()>);
+
+        let outcome: Result<PolicyOutcomes, sqlx::Error> = async {
+            sqlx::query(
+                "INSERT INTO brainid_password_policies (id_, name_, priority_, user_scope, password_least_length, password_complexity, weak_password_check, include_account_check, history_password_check, is_enabled, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, 1, 'CUSTOM', 12, '0', FALSE, FALSE, FALSE, TRUE, 'oapi-test', 'oapi-test', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            )
+            .bind(&policy_id)
+            .bind(format!("oapi-test-{suffix}"))
+            .execute(&pool)
+            .await?;
+            sqlx::query(
+                "INSERT INTO brainid_password_policy_subjects (id_, policy_id, subject_type, subject_id, excluded, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, 'ORGANIZATION', $3, FALSE, 'oapi-test', 'oapi-test', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            )
+            .bind(&subject_id)
+            .bind(&policy_id)
+            .bind(&org_a)
+            .execute(&pool)
+            .await?;
+
+            let policy = CorePasswordPolicy { pool: &pool };
+            let user = UserEntity {
+                username: Some("oapi-new-user".to_string()),
+                ..UserEntity::default()
+            };
+            let short_in_a = policy
+                .validate_new_user(Some(&org_a), &user, "Zx9Qw7Er")
+                .await;
+            let short_in_b = policy
+                .validate_new_user(Some(&org_b), &user, "Zx9Qw7Er")
+                .await;
+            let long_in_a = policy
+                .validate_new_user(Some(&org_a), &user, "Zx9Qw7ErT5yH")
+                .await;
+            Ok((short_in_a, short_in_b, long_in_a))
+        }
+        .await;
+
+        let mut tx = pool.begin().await.expect("cleanup tx");
+        sqlx::query("DELETE FROM brainid_password_policy_subjects WHERE policy_id = $1")
+            .bind(&policy_id)
+            .execute(&mut *tx)
+            .await
+            .expect("clean up test policy subjects");
+        sqlx::query("DELETE FROM brainid_password_policies WHERE id_ = $1")
+            .bind(&policy_id)
+            .execute(&mut *tx)
+            .await
+            .expect("clean up test policies");
+        tx.commit().await.expect("cleanup commit");
+
+        let (short_in_a, short_in_b, long_in_a) = outcome.expect("policy fixture");
+        assert!(matches!(short_in_a, Err(ServiceError::PasswordPolicy)));
+        assert!(short_in_b.is_ok());
+        assert!(long_in_a.is_ok());
     }
 }

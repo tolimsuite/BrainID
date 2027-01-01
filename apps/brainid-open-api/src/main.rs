@@ -178,7 +178,7 @@ async fn main() {
             }
         };
     spawn_dynamic_group_refresh(state.pool.clone());
-    brainid_open_api::integration::spawn_worker(state.pool.clone(), state.http.clone());
+    brainid_open_api::integration::spawn_worker(state.pool.clone());
     let audit = state.audit.clone();
     let app = brainid_open_api::router(state);
     let port = config::listen_port(1988);

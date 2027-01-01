@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use axum::extract::rejection::QueryRejection;
+use axum::Json;
+use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{Path, Query, RawQuery, State};
 use axum::response::{IntoResponse, Response};
 use brainid_communal::enums::app::AppProtocol;
@@ -13,6 +14,8 @@ use brainid_uc::app::handlers::{AppCountQuery, AppListQueryParams};
 use brainid_uc::app::model::{GetAppGroupListQuery, GetAppListQuery};
 use brainid_uc::app::service::AppService;
 use brainid_uc::app::store::PostgresAppStore;
+use brainid_uc::app_access_request::model::{AppAccessRequestCreateParam, MyAccessRequestQuery};
+use brainid_uc::app_access_request::service::parse_status_filter;
 use brainid_uc::error::{ApiError as UcApiError, FieldViolation};
 use brainid_uc::user::{PostgresUserStore, UserService};
 
@@ -198,6 +201,107 @@ pub async fn app_group_list(
         .await
     {
         Ok(list) => web::json_response(&ApiRestResult::ok(list)),
+        Err(error) => error.into_response(),
+    }
+}
+
+fn actor_name(principal: &OpenApiPrincipal, user_id: &str) -> String {
+    principal
+        .user
+        .as_ref()
+        .and_then(|user| user.username.as_deref())
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| user_id.to_string())
+}
+
+pub async fn access_request_create(
+    State(state): State<AppState>,
+    axum::Extension(principal): axum::Extension<OpenApiPrincipal>,
+    body: Result<Json<AppAccessRequestCreateParam>, JsonRejection>,
+) -> Response {
+    let user_id = match user_id(&principal) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
+    let Json(request) = match body {
+        Ok(value) => value,
+        Err(rejection) => {
+            return UcApiError::rejection(rejection.status(), rejection.body_text())
+                .into_response();
+        }
+    };
+    let actor = actor_name(&principal, &user_id);
+    let subjects = match user_subjects(&state, &user_id).await {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
+    let service =
+        brainid_uc::app_access_request::handlers::build_app_access_request_service(&state.uc);
+    match service
+        .create_request(&user_id, &actor, &subjects, &request)
+        .await
+    {
+        Ok(result) => web::json_response(&ApiRestResult::ok(result)),
+        Err(error) => error.into_response(),
+    }
+}
+
+pub async fn access_request_cancel(
+    State(state): State<AppState>,
+    axum::Extension(principal): axum::Extension<OpenApiPrincipal>,
+    Path(id): Path<String>,
+) -> Response {
+    let user_id = match user_id(&principal) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
+    let actor = actor_name(&principal, &user_id);
+    let service =
+        brainid_uc::app_access_request::handlers::build_app_access_request_service(&state.uc);
+    match service.cancel_request(&user_id, &actor, &id).await {
+        Ok(result) => web::json_response(&ApiRestResult::ok(result)),
+        Err(error) => error.into_response(),
+    }
+}
+
+pub async fn access_request_my_list(
+    State(state): State<AppState>,
+    axum::Extension(principal): axum::Extension<OpenApiPrincipal>,
+    query: Result<Query<MyAccessRequestQuery>, QueryRejection>,
+) -> Response {
+    let user_id = match user_id(&principal) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
+    let query = match query_value(query) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
+    let page_model = PageModel {
+        current: query.current.unwrap_or(DEFAULT_CURRENT),
+        page_size: query.page_size.unwrap_or(DEFAULT_PAGE_SIZE),
+        ..PageModel::default()
+    };
+    if let Err(violations) = page_model.validate() {
+        let fields: Vec<FieldViolation> = violations
+            .iter()
+            .map(|violation| FieldViolation::new(violation.field, violation.message_key))
+            .collect();
+        return UcApiError::Validation(fields).into_response();
+    }
+    let status = match parse_status_filter(query.status.as_deref()) {
+        Ok(value) => value,
+        Err(error) => return error.into_response(),
+    };
+    let service =
+        brainid_uc::app_access_request::handlers::build_app_access_request_service(&state.uc);
+    match service
+        .list_my_requests(&user_id, status, &page_model)
+        .await
+    {
+        Ok(page) => web::json_response(&ApiRestResult::ok(page)),
         Err(error) => error.into_response(),
     }
 }

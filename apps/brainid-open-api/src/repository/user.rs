@@ -582,6 +582,17 @@ impl UserStore for SqlxUserStore {
         .bind(now())
         .execute(&mut *tx)
         .await?;
+        if let Some(password) = user.password.as_deref().filter(|value| !value.is_empty()) {
+            sqlx::query(
+                "INSERT INTO brainid_user_history_password (id_, user_id, password_, change_time, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, $4, $4, FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            )
+            .bind(Uuid::new_v4().to_string())
+            .bind(user.base.id.as_deref())
+            .bind(password)
+            .bind(AUDIT_USER)
+            .execute(&mut *tx)
+            .await?;
+        }
         sqlx::query(
             "INSERT INTO brainid_user_detail (id_, user_id, id_card, address_, create_by, update_by, create_time, update_time, is_deleted) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, FALSE)",
         )
@@ -676,6 +687,12 @@ impl UserStore for SqlxUserStore {
         .bind(id)
         .execute(&mut *tx)
         .await?;
+        sqlx::query(
+            "UPDATE brainid_user_idp_bind SET is_deleted = TRUE, update_time = CURRENT_TIMESTAMP WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(())
     }
@@ -685,5 +702,188 @@ impl UserStore for SqlxUserStore {
         scope: CustomFieldScope,
     ) -> Result<Vec<CustomFieldDefinition>, sqlx::Error> {
         load_custom_field_definitions(&self.pool, scope).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn test_pool() -> Option<PgPool> {
+        let url = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())?;
+        Some(
+            sqlx::postgres::PgPoolOptions::new()
+                .max_connections(2)
+                .connect(&url)
+                .await
+                .expect("postgres pool"),
+        )
+    }
+
+    fn test_user(user_id: &str, username: &str, password: Option<&str>) -> UserEntity {
+        UserEntity {
+            base: BaseEntity {
+                id: Some(user_id.to_string()),
+                ..BaseEntity::default()
+            },
+            username: Some(username.to_string()),
+            password: password.map(str::to_string),
+            user_type: Some(UserType::user()),
+            status: Some(UserStatus::Enabled),
+            data_origin: Some("input".to_string()),
+            ..UserEntity::default()
+        }
+    }
+
+    async fn cleanup_test_user(pool: &PgPool, user_id: &str, third_party_id: Option<&str>) {
+        for sql in [
+            "DELETE FROM brainid_user_history_password WHERE user_id = $1",
+            "DELETE FROM brainid_user_idp_bind WHERE user_id = $1",
+            "DELETE FROM brainid_organization_member WHERE user_id = $1",
+            "DELETE FROM brainid_user_detail WHERE user_id = $1",
+            "DELETE FROM brainid_user WHERE id_ = $1",
+        ] {
+            sqlx::query(sql)
+                .bind(user_id)
+                .execute(pool)
+                .await
+                .expect("clean up test user");
+        }
+        if let Some(third_party_id) = third_party_id {
+            sqlx::query("DELETE FROM brainid_third_party_user WHERE id_ = $1")
+                .bind(third_party_id)
+                .execute(pool)
+                .await
+                .expect("clean up third party user");
+        }
+    }
+
+    #[tokio::test]
+    async fn create_user_persists_initial_password_history_matching_stored_hash() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let store = SqlxUserStore::new(pool.clone());
+        let suffix = Uuid::new_v4().simple().to_string();
+        let user_id = format!("oapi-t3-u-{suffix}");
+        let detail_id = format!("oapi-t3-d-{suffix}");
+        let org_id = format!("oapi-t3-org-{suffix}");
+        let username = format!("oapi_t3_{suffix}");
+        let hash = "{argon2}$argon2id$v=19$m=16384,t=2,p=1$c2FsdA$aGFzaA";
+
+        let outcome: Result<(Vec<(String, String)>, String), sqlx::Error> = async {
+            let user = test_user(&user_id, &username, Some(hash));
+            let detail = UserDetailEntity {
+                base: BaseEntity {
+                    id: Some(detail_id.clone()),
+                    ..BaseEntity::default()
+                },
+                user_id: Some(user_id.clone()),
+                ..UserDetailEntity::default()
+            };
+            store
+                .create_user_with_detail_and_membership(&user, &detail, &org_id)
+                .await?;
+            let history: Vec<(String, String)> = sqlx::query_as(
+                "SELECT password_, create_by FROM brainid_user_history_password WHERE user_id = $1 AND (is_deleted IS NULL OR is_deleted = FALSE)",
+            )
+            .bind(&user_id)
+            .fetch_all(&pool)
+            .await?;
+            let stored_hash: String =
+                sqlx::query_scalar("SELECT password_ FROM brainid_user WHERE id_ = $1")
+                    .bind(&user_id)
+                    .fetch_one(&pool)
+                    .await?;
+            Ok((history, stored_hash))
+        }
+        .await;
+
+        cleanup_test_user(&pool, &user_id, None).await;
+
+        let (history, stored_hash) = outcome.expect("create user fixture");
+        assert_eq!(history.len(), 1);
+        assert_eq!(history[0].0, hash);
+        assert_eq!(history[0].0, stored_hash);
+        assert_eq!(history[0].1, AUDIT_USER);
+    }
+
+    #[tokio::test]
+    async fn soft_delete_user_marks_idp_bindings_deleted() {
+        let Some(pool) = test_pool().await else {
+            return;
+        };
+        let store = SqlxUserStore::new(pool.clone());
+        let suffix = Uuid::new_v4().simple().to_string();
+        let user_id = format!("oapi-t2-u-{suffix}");
+        let detail_id = format!("oapi-t2-d-{suffix}");
+        let org_id = format!("oapi-t2-org-{suffix}");
+        let username = format!("oapi_t2_{suffix}");
+        let third_party_id = format!("oapi-t2-tp-{suffix}");
+        let bind_id = format!("oapi-t2-b-{suffix}");
+        let idp_id = format!("oapi-t2-idp-{suffix}");
+        let open_id = format!("oapi-t2-open-{suffix}");
+
+        let outcome: Result<(i64, Option<bool>, i64), sqlx::Error> = async {
+            let user = test_user(&user_id, &username, Some("{argon2}hash"));
+            let detail = UserDetailEntity {
+                base: BaseEntity {
+                    id: Some(detail_id.clone()),
+                    ..BaseEntity::default()
+                },
+                user_id: Some(user_id.clone()),
+                ..UserDetailEntity::default()
+            };
+            store
+                .create_user_with_detail_and_membership(&user, &detail, &org_id)
+                .await?;
+            sqlx::query(
+                "INSERT INTO brainid_third_party_user (id_, open_id, idp_id, idp_type, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, $3, 'dingtalk', 'oapi-test', 'oapi-test', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            )
+            .bind(&third_party_id)
+            .bind(&open_id)
+            .bind(&idp_id)
+            .execute(&pool)
+            .await?;
+            sqlx::query(
+                "INSERT INTO brainid_user_idp_bind (id_, user_id, third_party_user_id, bind_time, create_by, update_by, is_deleted, create_time, update_time) VALUES ($1, $2, $3, CURRENT_TIMESTAMP, 'oapi-test', 'oapi-test', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            )
+            .bind(&bind_id)
+            .bind(&user_id)
+            .bind(&third_party_id)
+            .execute(&pool)
+            .await?;
+
+            let lookup_sql = "SELECT COUNT(*) FROM brainid_user_idp_bind b JOIN brainid_third_party_user t ON t.id_ = b.third_party_user_id WHERE t.idp_id = $1 AND t.open_id = $2 AND COALESCE(b.is_deleted, false) = false AND COALESCE(t.is_deleted, false) = false";
+            let before: i64 = sqlx::query_scalar(lookup_sql)
+                .bind(&idp_id)
+                .bind(&open_id)
+                .fetch_one(&pool)
+                .await?;
+
+            store.soft_delete_user_with_relations(&user_id).await?;
+
+            let is_deleted: Option<bool> =
+                sqlx::query_scalar("SELECT is_deleted FROM brainid_user_idp_bind WHERE id_ = $1")
+                    .bind(&bind_id)
+                    .fetch_one(&pool)
+                    .await?;
+            let after: i64 = sqlx::query_scalar(lookup_sql)
+                .bind(&idp_id)
+                .bind(&open_id)
+                .fetch_one(&pool)
+                .await?;
+            Ok((before, is_deleted, after))
+        }
+        .await;
+
+        cleanup_test_user(&pool, &user_id, Some(&third_party_id)).await;
+
+        let (before, is_deleted, after) = outcome.expect("soft delete fixture");
+        assert_eq!(before, 1);
+        assert_eq!(is_deleted, Some(true));
+        assert_eq!(after, 0);
     }
 }
