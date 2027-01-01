@@ -123,6 +123,7 @@ mod tests {
             username: "alice".to_string(),
             authentication_provider: Some("oidc".to_string()),
             login_time: None,
+            need_change_password: false,
         };
         let actor = actor_from_session_user(&session_user);
         let mut headers = HeaderMap::new();
@@ -171,6 +172,7 @@ mod tests {
             username: "alice".to_string(),
             authentication_provider: None,
             login_time: None,
+            need_change_password: false,
         };
         let actor = actor_from_session_user(&session_user);
         let mut headers = HeaderMap::new();

@@ -312,6 +312,16 @@ async fn jwt_sso_inner(
         )
         .await);
     };
+    if session_user.need_change_password {
+        return Ok(
+            crate::protocol_support::protocol_password_reset_required_response(
+                state,
+                &request.headers,
+                &request.unauthorized_context(),
+            )
+            .await,
+        );
+    }
     let gate = crate::consent::enforce_consent_gate(
         state.consent.as_ref(),
         crate::consent::ConsentGateRequest {
@@ -324,6 +334,7 @@ async fn jwt_sso_inner(
             redirect_uri: None,
             state: None,
             prompt_none: false,
+            force_consent: false,
             auth_public_base_url: &crate::auth_public_base_url(),
         },
     )
@@ -570,6 +581,8 @@ async fn jwt_slo_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::consent::ConsentService;
+    use crate::oidc_client::OidcClientStore;
 
     fn config(subject_type: Option<JwtIdTokenSubjectType>) -> JwtProtocolConfig {
         JwtProtocolConfig {
@@ -696,5 +709,210 @@ mod tests {
             jwt_error_response(&invalid, true).status(),
             StatusCode::BAD_REQUEST
         );
+    }
+
+    async fn call_jwt(
+        env: &crate::test_support::HostingTestEnv,
+        session_id: &str,
+        app_code: &str,
+        endpoint: &str,
+        method: Method,
+        query: Option<&str>,
+        body: Option<&str>,
+    ) -> Response {
+        let uri = match query {
+            Some(query) => format!("/connect/{app_code}/jwt/{endpoint}?{query}"),
+            None => format!("/connect/{app_code}/jwt/{endpoint}"),
+        };
+        let builder = axum::http::Request::builder()
+            .method(method)
+            .uri(&uri)
+            .header(
+                axum::http::header::COOKIE,
+                format!("{}={session_id}", brainid_core::web::SESSION_COOKIE_NAME),
+            )
+            .header(axum::http::header::ACCEPT, "text/html");
+        let http_request = match body {
+            Some(body) => builder
+                .header(
+                    axum::http::header::CONTENT_TYPE,
+                    "application/x-www-form-urlencoded",
+                )
+                .body(axum::body::Body::from(body.to_string()))
+                .unwrap(),
+            None => builder.body(axum::body::Body::empty()).unwrap(),
+        };
+        if endpoint == "slo" {
+            jwt_slo_inner(&env.state, app_code, http_request)
+                .await
+                .unwrap_or_else(IntoResponse::into_response)
+        } else {
+            jwt_sso_inner(&env.state, app_code, http_request)
+                .await
+                .unwrap_or_else(IntoResponse::into_response)
+        }
+    }
+
+    #[tokio::test]
+    async fn jwt_sso_need_change_password_redirects_before_consent_and_token() {
+        use crate::test_support::{body_string, location, reset_password_location, setup_env};
+
+        let Some(env) = setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("jwt", true).await;
+        let target_url = format!("https://jwt-rp.example.com/{}/home", app.app_code);
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("target_url", &target_url)
+            .finish();
+
+        let user = env.seed_user(true).await;
+        env.seed_session(
+            &user.session_id,
+            &user.user_id,
+            &user.username,
+            "username_password",
+            true,
+        )
+        .await;
+        let blocked = call_jwt(
+            &env,
+            &user.session_id,
+            &app.app_code,
+            "sso",
+            Method::GET,
+            Some(&query),
+            None,
+        )
+        .await;
+        assert_eq!(blocked.status(), StatusCode::FOUND);
+        assert_eq!(
+            location(&blocked).as_deref(),
+            Some(reset_password_location().as_str())
+        );
+        assert_eq!(env.consent.pending_count(), 0);
+        let saved = env
+            .saved_redirect(&user.session_id)
+            .await
+            .expect("JWT saved redirect");
+        assert_eq!(
+            saved.action.as_deref(),
+            Some(format!("/connect/{}/jwt/sso", app.app_code).as_str())
+        );
+        let mut redis = env.state.redis.clone();
+        let keys = jwt_redis_keys(&app.client_id, "placeholder");
+        let stored_ids: Vec<String> = redis::cmd("SMEMBERS")
+            .arg(&keys.cid_to_authorizations)
+            .query_async(&mut redis)
+            .await
+            .unwrap();
+        assert!(
+            stored_ids.is_empty(),
+            "no JWT authorization may be stored before password reset"
+        );
+
+        env.set_session_need_change_password(&user.session_id, false)
+            .await;
+        env.consent
+            .record_consent(&app.app_id, &user.user_id, &[])
+            .await
+            .unwrap();
+        let after_reset = call_jwt(
+            &env,
+            &user.session_id,
+            &app.app_code,
+            "sso",
+            Method::GET,
+            Some(&query),
+            None,
+        )
+        .await;
+        assert_eq!(after_reset.status(), StatusCode::OK);
+        let html = body_string(after_reset).await;
+        assert!(
+            html.contains("name=\"id_token\" value=\""),
+            "expected id_token form field after reset"
+        );
+
+        let normal_app = env.seed_app("jwt", false).await;
+        let normal_user = env.seed_user(false).await;
+        env.seed_session(
+            &normal_user.session_id,
+            &normal_user.user_id,
+            &normal_user.username,
+            "oidc",
+            false,
+        )
+        .await;
+        let normal = call_jwt(
+            &env,
+            &normal_user.session_id,
+            &normal_app.app_code,
+            "sso",
+            Method::GET,
+            Some(&query),
+            None,
+        )
+        .await;
+        assert_eq!(normal.status(), StatusCode::OK);
+        assert!(
+            body_string(normal)
+                .await
+                .contains("name=\"id_token\" value=\"")
+        );
+
+        env.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn jwt_slo_is_not_blocked_by_need_change_password() {
+        use crate::test_support::{location, setup_env};
+
+        let Some(env) = setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("jwt", false).await;
+        let user = env.seed_user(true).await;
+        env.seed_session(
+            &user.session_id,
+            &user.user_id,
+            &user.username,
+            "oidc",
+            true,
+        )
+        .await;
+        let body = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("post_logout_redirect_uri", "https://jwt-rp.example.com/out")
+            .finish();
+        let response = call_jwt(
+            &env,
+            &user.session_id,
+            &app.app_code,
+            "slo",
+            Method::POST,
+            None,
+            Some(&body),
+        )
+        .await;
+        let status = response.status();
+        let redirect_location = location(&response);
+        assert_eq!(
+            status,
+            StatusCode::FOUND,
+            "unexpected JWT SLO status (location: {redirect_location:?})"
+        );
+        assert_eq!(
+            redirect_location.as_deref(),
+            Some("https://jwt-rp.example.com/out")
+        );
+        assert!(
+            env.store
+                .load_session(&user.session_id)
+                .await
+                .unwrap()
+                .is_none(),
+            "JWT SLO must still terminate the session"
+        );
+        env.cleanup().await;
     }
 }

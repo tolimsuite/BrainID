@@ -582,6 +582,32 @@ pub async fn protocol_unauthorized_response(
     response
 }
 
+pub async fn protocol_password_reset_required_response(
+    state: &AppState,
+    headers: &HeaderMap,
+    context: &ProtocolUnauthorizedContext<'_>,
+) -> Response {
+    let created_session = match save_protocol_unauthorized_redirect(state, headers, context).await {
+        Ok(session_id) => session_id,
+        Err(error) => return error.into_response(),
+    };
+    let mut response = redirect_response(format!(
+        "{}/reset-password",
+        crate::auth_public_base_url().trim_end_matches('/')
+    ));
+    match created_session {
+        Some(session_id) => {
+            response
+                .extensions_mut()
+                .insert(web::SessionCookie(session_id));
+        }
+        None => {
+            response.extensions_mut().remove::<web::SessionCookie>();
+        }
+    }
+    response
+}
+
 pub fn response_with_content_type(
     status: StatusCode,
     content_type: Option<&str>,
@@ -821,6 +847,66 @@ mod tests {
         );
         assert_eq!(value["status"], "401");
         assert_eq!(value["success"], false);
+    }
+
+    #[tokio::test]
+    async fn password_reset_required_saves_request_on_existing_session_and_redirects() {
+        let store = std::sync::Arc::new(crate::oidc_client::MemoryOidcClientStore::new());
+        seed_authenticated_session(&store).await;
+        let state = crate::test_state_with_store(store.clone());
+        let path = "/connect/app/cas/login";
+        let query = "service=https%3A%2F%2Fapp.example.com%2Fcas";
+        let parameters = BTreeMap::from([(
+            "service".to_string(),
+            vec!["https://app.example.com/cas".to_string()],
+        )]);
+        let method = Method::GET;
+        let context = ProtocolUnauthorizedContext {
+            method: &method,
+            path,
+            query: Some(query),
+            parameters: &parameters,
+            client_key: "test-client",
+        };
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            header::HeaderValue::from_static(
+                "__Secure-Session-Cookie-44wiygwj=authenticated-session",
+            ),
+        );
+        let response = protocol_password_reset_required_response(&state, &headers, &context).await;
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let expected_location = format!("{}/reset-password", crate::auth_public_base_url());
+        assert_eq!(
+            response
+                .headers()
+                .get(header::LOCATION)
+                .and_then(|value| value.to_str().ok()),
+            Some(expected_location.as_str())
+        );
+        assert!(response.extensions().get::<web::SessionCookie>().is_none());
+        let session = store
+            .load_session("authenticated-session")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            session
+                .attributes
+                .contains_key("brainid.auth.authentication")
+        );
+        let saved: SavedRedirect = serde_json::from_value(
+            session
+                .attributes
+                .get(BRAINID_SECURITY_SAVED_REDIRECT)
+                .unwrap()
+                .clone(),
+        )
+        .unwrap();
+        assert_eq!(saved.action.as_deref(), Some(path));
+        assert_eq!(saved.raw_query.as_deref(), Some(query));
+        assert_eq!(saved.method, "GET");
     }
 
     fn unauthorized_context<'a>(

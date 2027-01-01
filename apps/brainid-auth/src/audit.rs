@@ -119,19 +119,18 @@ pub struct AppSsoAudit<'a> {
 }
 
 pub fn app_sso_audit_client_ip(headers: &HeaderMap) -> Option<String> {
-    for name in ["x-forwarded-for", "x-real-ip"] {
-        let Some(value) = headers.get(name).and_then(|value| value.to_str().ok()) else {
-            continue;
-        };
-        if let Some(candidate) = value
-            .split(',')
-            .map(str::trim)
-            .find(|candidate| !candidate.is_empty())
-        {
-            return Some(candidate.to_string());
-        }
-    }
-    None
+    let remote_address = headers
+        .get("x-real-ip")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| value.parse::<std::net::IpAddr>().is_ok());
+    let forwarded: Vec<&str> = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .collect();
+    let ip = brainid_audit::request::resolve_client_ip(&forwarded, remote_address);
+    (!ip.is_empty()).then_some(ip)
 }
 
 pub fn publish_app_sso_success<S: AuditEventSink>(
@@ -344,6 +343,10 @@ mod tests {
             axum::http::HeaderValue::from_static("node"),
         );
         headers.insert(
+            "x-real-ip",
+            axum::http::HeaderValue::from_static("127.0.0.1"),
+        );
+        headers.insert(
             "x-forwarded-for",
             axum::http::HeaderValue::from_static("10.0.0.5, 127.0.0.1"),
         );
@@ -390,6 +393,30 @@ mod tests {
             Some("10.0.0.5")
         );
         assert!(audit.user_agent.is_some());
+    }
+
+    #[test]
+    fn app_sso_client_ip_rejects_forwarded_for_from_untrusted_or_missing_peer() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-real-ip",
+            axum::http::HeaderValue::from_static("198.51.100.9"),
+        );
+        headers.insert(
+            "x-forwarded-for",
+            axum::http::HeaderValue::from_static("203.0.113.99"),
+        );
+        assert_eq!(
+            app_sso_audit_client_ip(&headers).as_deref(),
+            Some("198.51.100.9")
+        );
+
+        let mut forwarded_only = HeaderMap::new();
+        forwarded_only.insert(
+            "x-forwarded-for",
+            axum::http::HeaderValue::from_static("203.0.113.99"),
+        );
+        assert_eq!(app_sso_audit_client_ip(&forwarded_only), None);
     }
 
     #[test]

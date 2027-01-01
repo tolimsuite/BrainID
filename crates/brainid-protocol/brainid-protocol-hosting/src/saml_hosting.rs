@@ -486,6 +486,16 @@ async fn saml_sso_inner(
         )
         .await);
     }
+    if session_user.need_change_password {
+        return Ok(
+            crate::protocol_support::protocol_password_reset_required_response(
+                state,
+                &request.headers,
+                &request.unauthorized_context(),
+            )
+            .await,
+        );
+    }
     if !idp_initiated
         && let Err(error) =
             validate_saml_authn_request_checks(state, &config, &urls, &authn_request)
@@ -513,6 +523,7 @@ async fn saml_sso_inner(
             redirect_uri: None,
             state: None,
             prompt_none: false,
+            force_consent: false,
             auth_public_base_url: &crate::auth_public_base_url(),
         },
     )
@@ -828,6 +839,9 @@ async fn saml_slo_init_inner(
 mod tests {
     use std::sync::OnceLock;
 
+    use crate::consent::ConsentService;
+    use crate::oidc_client::OidcClientStore;
+    use axum::http::header;
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
     use brainid_support::crypto::{self, CertificateInput};
@@ -1202,5 +1216,267 @@ mod tests {
         assert!(body.contains("Whitelabel Error Page"));
         assert!(!body.contains("INVALID_CONFIG"));
         assert!(!body.contains("private"));
+    }
+
+    fn saml_sso_uri_and_form(
+        app: &crate::test_support::TestApp,
+        binding: &str,
+        relay_state: &str,
+    ) -> (String, String, String) {
+        let urls = SamlEndpointUrls::new(crate::auth_public_base_url());
+        let destination = urls.sso_url(&app.app_code);
+        let id = format!("_{}", uuid::Uuid::new_v4().simple());
+        let xml = format!(
+            "<saml2p:AuthnRequest xmlns:saml2p=\"{}\" xmlns:saml2=\"{}\" ID=\"{}\" Version=\"2.0\" IssueInstant=\"{}\" Destination=\"{}\" AssertionConsumerServiceURL=\"{}\"><saml2:Issuer>{}</saml2:Issuer></saml2p:AuthnRequest>",
+            brainid_protocol_saml::constant::SAML_PROTOCOL_NS,
+            brainid_protocol_saml::constant::SAML_ASSERTION_NS,
+            id,
+            brainid_protocol_saml::message::format_instant(Utc::now()),
+            destination,
+            app.acs_url,
+            app.sp_entity_id,
+        );
+        let encoded = if binding == "GET" {
+            brainid_protocol_saml::redirect::deflate_and_base64(&xml).expect("deflate SAMLRequest")
+        } else {
+            STANDARD.encode(xml.as_bytes())
+        };
+        let encoded_pairs = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("SAMLRequest", &encoded)
+            .append_pair("RelayState", relay_state)
+            .finish();
+        let uri = format!("/connect/{}/saml/sso", app.app_code);
+        if binding == "GET" {
+            (format!("{uri}?{encoded_pairs}"), encoded_pairs, encoded)
+        } else {
+            (uri, encoded_pairs, encoded)
+        }
+    }
+
+    async fn call_saml_sso(
+        env: &crate::test_support::HostingTestEnv,
+        app_code: &str,
+        session_id: &str,
+        uri: &str,
+        method: Method,
+        body: String,
+    ) -> Response {
+        let headers = crate::test_support::session_headers(session_id);
+        let cookie = headers.get(header::COOKIE).unwrap().clone();
+        let builder = axum::http::Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(header::COOKIE, cookie)
+            .header(header::ACCEPT, "text/html");
+        let http_request = if body.is_empty() {
+            builder.body(axum::body::Body::empty()).unwrap()
+        } else {
+            builder
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(axum::body::Body::from(body))
+                .unwrap()
+        };
+        saml_sso_inner(&env.state, app_code, http_request)
+            .await
+            .unwrap_or_else(IntoResponse::into_response)
+    }
+
+    #[tokio::test]
+    async fn saml_sso_need_change_password_redirects_before_consent_and_assertion() {
+        use crate::authentication::{LoginResume, resume_after_login};
+        use crate::test_support::{body_string, location, reset_password_location, setup_env};
+
+        let Some(env) = setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("saml", true).await;
+        let relay = format!("relay-{}", uuid::Uuid::new_v4().simple());
+
+        let post_user = env.seed_user(true).await;
+        env.seed_session(
+            &post_user.session_id,
+            &post_user.user_id,
+            &post_user.username,
+            "username_password",
+            true,
+        )
+        .await;
+        let (post_uri, post_body, post_encoded) = saml_sso_uri_and_form(&app, "POST", &relay);
+        let post_response = call_saml_sso(
+            &env,
+            &app.app_code,
+            &post_user.session_id,
+            &post_uri,
+            Method::POST,
+            post_body,
+        )
+        .await;
+        assert_eq!(post_response.status(), StatusCode::FOUND);
+        assert_eq!(
+            location(&post_response).as_deref(),
+            Some(reset_password_location().as_str())
+        );
+        assert_eq!(env.consent.pending_count(), 0);
+        let post_saved = env
+            .saved_redirect(&post_user.session_id)
+            .await
+            .expect("post SAML saved request");
+        assert_eq!(
+            post_saved.action.as_deref(),
+            Some(format!("/connect/{}/saml/sso", app.app_code).as_str())
+        );
+        assert_eq!(post_saved.method, "POST");
+        assert!(
+            post_saved
+                .parameters
+                .iter()
+                .any(|parameter| parameter.key == "SAMLRequest" && parameter.value == post_encoded)
+        );
+        assert!(
+            post_saved
+                .parameters
+                .iter()
+                .any(|parameter| parameter.key == "RelayState" && parameter.value == relay)
+        );
+        let LoginResume::Html(html) = resume_after_login(Some(&post_saved), "csrf-token") else {
+            panic!("POST saved redirect resumes through auto-submit form");
+        };
+        assert!(html.contains("name=\"SAMLRequest\""));
+
+        let get_user = env.seed_user(true).await;
+        env.seed_session(
+            &get_user.session_id,
+            &get_user.user_id,
+            &get_user.username,
+            "oidc",
+            true,
+        )
+        .await;
+        let (get_uri, get_query, _) = saml_sso_uri_and_form(&app, "GET", &relay);
+        let get_response = call_saml_sso(
+            &env,
+            &app.app_code,
+            &get_user.session_id,
+            &get_uri,
+            Method::GET,
+            String::new(),
+        )
+        .await;
+        assert_eq!(get_response.status(), StatusCode::FOUND);
+        assert_eq!(
+            location(&get_response).as_deref(),
+            Some(reset_password_location().as_str())
+        );
+        let get_saved = env
+            .saved_redirect(&get_user.session_id)
+            .await
+            .expect("get SAML saved request");
+        assert_eq!(get_saved.method, "GET");
+        assert_eq!(get_saved.raw_query.as_deref(), Some(get_query.as_str()));
+
+        env.set_session_need_change_password(&get_user.session_id, false)
+            .await;
+        env.consent
+            .record_consent(&app.app_id, &get_user.user_id, &[])
+            .await
+            .unwrap();
+        let LoginResume::Redirect(resume_location) = resume_after_login(Some(&get_saved), "csrf")
+        else {
+            panic!("expected GET SAML resume redirect");
+        };
+        let after_reset = call_saml_sso(
+            &env,
+            &app.app_code,
+            &get_user.session_id,
+            &resume_location,
+            Method::GET,
+            String::new(),
+        )
+        .await;
+        assert_eq!(after_reset.status(), StatusCode::OK);
+        let html = body_string(after_reset).await;
+        assert!(
+            html.contains("name=\"SAMLResponse\""),
+            "expected SAML assertion after reset"
+        );
+
+        let normal_app = env.seed_app("saml", false).await;
+        let normal_user = env.seed_user(false).await;
+        env.seed_session(
+            &normal_user.session_id,
+            &normal_user.user_id,
+            &normal_user.username,
+            "oidc",
+            false,
+        )
+        .await;
+        let (normal_uri, normal_body, _) = saml_sso_uri_and_form(&normal_app, "POST", &relay);
+        let normal_response = call_saml_sso(
+            &env,
+            &normal_app.app_code,
+            &normal_user.session_id,
+            &normal_uri,
+            Method::POST,
+            normal_body,
+        )
+        .await;
+        assert_eq!(normal_response.status(), StatusCode::OK);
+        assert!(
+            body_string(normal_response)
+                .await
+                .contains("name=\"SAMLResponse\"")
+        );
+
+        env.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn saml_slo_initiator_is_not_blocked_by_need_change_password() {
+        use crate::test_support::{location, session_headers, setup_env};
+
+        let Some(env) = setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("saml", false).await;
+        let user = env.seed_user(true).await;
+        env.seed_session(
+            &user.session_id,
+            &user.user_id,
+            &user.username,
+            "oidc",
+            true,
+        )
+        .await;
+        let uri = format!("/connect/{}/saml/slo/init", app.app_code);
+        let mut headers = session_headers(&user.session_id);
+        headers.insert(
+            header::CONTENT_TYPE,
+            axum::http::HeaderValue::from_static("application/x-www-form-urlencoded"),
+        );
+        let request = axum::http::Request::builder()
+            .method(Method::POST)
+            .uri(&uri)
+            .header(header::COOKIE, headers.get(header::COOKIE).unwrap())
+            .header(header::ACCEPT, "text/html")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let response = saml_slo_init_inner(&env.state, &app.app_code, request)
+            .await
+            .unwrap_or_else(IntoResponse::into_response);
+        assert_eq!(response.status(), StatusCode::FOUND);
+        let target = location(&response).unwrap_or_default();
+        assert!(
+            target.starts_with(&app.slo_url) && target.contains("SAMLRequest="),
+            "expected SAML SLO redirect to SP slo_url, got {target}"
+        );
+        assert!(
+            env.store
+                .load_session(&user.session_id)
+                .await
+                .unwrap()
+                .is_none(),
+            "SAML SLO must still terminate the session"
+        );
+        env.cleanup().await;
     }
 }

@@ -32,5 +32,6 @@ pub const ENCRYPTED_ELEMENT_TYPE: &str = "http://www.w3.org/2001/04/xmlenc#Eleme
 
 pub const MAX_PAST_SECONDS: i64 = 300;
 pub const MAX_FUTURE_SECONDS: i64 = 60;
-pub const REPLAY_TTL_SECONDS: i64 = 300;
+// A request stamped with the maximum future skew stays acceptable until IssueInstant + MAX_PAST_SECONDS.
+pub const REPLAY_TTL_SECONDS: i64 = MAX_PAST_SECONDS + MAX_FUTURE_SECONDS + 60;
 pub const MAX_MESSAGE_BYTES: u64 = 5 * 1024 * 1024;

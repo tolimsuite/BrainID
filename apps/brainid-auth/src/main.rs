@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use axum::Json;
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::{ConnectInfo, Extension, FromRef, Query, Request, State};
+use axum::extract::{ConnectInfo, Extension, FromRef, Query, RawQuery, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -186,17 +186,6 @@ struct PublicSecretQuery {
 #[derive(Debug, Deserialize)]
 struct ForgetPasswordCodeQuery {
     recipient: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct MfaMethodQuery {
-    method: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct MfaVerifyQuery {
-    method: Option<String>,
-    code: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1010,7 +999,32 @@ async fn login_continue(State(state): State<AppState>, headers: HeaderMap) -> Re
             }
         }
     }
-    match continue_redirect(saved.as_ref(), &state.server.uc_public_base_url) {
+    let csrf_token = brainid_protocol_hosting::csrf_policy::csrf_token_from_headers(&headers)
+        .unwrap_or_default();
+    continue_login_response(
+        saved.as_ref(),
+        &csrf_token,
+        &state.server.uc_public_base_url,
+    )
+}
+
+fn continue_login_response(
+    saved: Option<&SavedRedirect>,
+    csrf_token: &str,
+    uc_public_base_url: &str,
+) -> Response {
+    if saved.is_some_and(|value| value.method.eq_ignore_ascii_case("POST")) {
+        return match brainid_protocol_hosting::authentication::resume_after_login(saved, csrf_token)
+        {
+            brainid_protocol_hosting::authentication::LoginResume::Html(html) => {
+                brainid_auth::login_flow::html_response(html)
+            }
+            brainid_protocol_hosting::authentication::LoginResume::Redirect(url) => {
+                redirect_response(url)
+            }
+        };
+    }
+    match continue_redirect(saved, uc_public_base_url) {
         Ok(url) => redirect_response(url),
         Err(exception) => exception_response(&exception),
     }
@@ -1272,83 +1286,110 @@ async fn finalize_login(state: &AppState, request: LoginCompletionRequest) -> Re
     response
 }
 
+async fn evaluate_authentication_policy(
+    state: &AppState,
+    user_id: &str,
+    client_ip: Option<&str>,
+) -> Result<
+    (
+        brainid_auth::policy::AuthenticationPolicyDecision,
+        Option<brainid_audit::entity::GeoLocation>,
+    ),
+    BrainIdException,
+> {
+    let snapshot = brainid_auth::infra::load_policy_snapshot(&state.pool, user_id).await?;
+    let geo = login_geo_location(state, client_ip).await;
+    let evaluator = AuthenticationPolicyEvaluator::new(&snapshot);
+    let decision = evaluator.evaluate(user_id, geo.as_ref(), Utc::now())?;
+    Ok((decision, geo))
+}
+
+async fn clear_login_policy_attributes(state: &AppState, session_id: &str) {
+    let store = RedisSessionStore::new(state.redis.clone());
+    for attribute in [SESSION_AUTHENTICATION_ATTRIBUTE, BIND_REDIRECT_ATTRIBUTE] {
+        let _ = brainid_auth::ports::SessionAttributes::remove(&store, session_id, attribute).await;
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn reject_login_by_policy(
+    state: &AppState,
+    session_id: &str,
+    user_id: &str,
+    username: &str,
+    user_type: UserType,
+    provider_type: Option<&str>,
+    user_agent: Option<&str>,
+    geo: Option<&brainid_audit::entity::GeoLocation>,
+    popup: bool,
+) -> Response {
+    tracing::info!(
+        "{}",
+        Messages::get(
+            "log.auth.mfa.policy_denied",
+            std::slice::from_ref(&username.to_string())
+        )
+    );
+    clear_login_policy_attributes(state, session_id).await;
+    brainid_auth::audit::publish_login_denied(
+        state.audit.event_publish(),
+        user_id,
+        username,
+        user_type,
+        provider_type,
+        session_id,
+        user_agent,
+        geo,
+    );
+    let denied = ApiRestResult::<()>::err_message(
+        Messages::get0("error.auth.mfa.policy_denied"),
+        "login_denied",
+    );
+    let mut response = if popup {
+        let json = serde_json::to_string(&denied).unwrap_or_default();
+        bind_redirect_response(&json)
+    } else {
+        let mut response = filter_json_response(&denied);
+        *response.status_mut() = StatusCode::FORBIDDEN;
+        response
+    };
+    append_clear_remember_me(&mut response);
+    response
+}
+
 async fn complete_login(state: &AppState, request: LoginCompletionRequest) -> Response {
     if request.bind_after_auth {
         return finalize_login(state, request).await;
     }
-    let store = RedisSessionStore::new(state.redis.clone());
-    let snapshot =
-        match brainid_auth::infra::load_policy_snapshot(&state.pool, &request.details.id).await {
-            Ok(snapshot) => snapshot,
-            Err(exception) => return exception_response(&exception),
-        };
-    let geo = login_geo_location(state, request.client_ip.as_deref()).await;
-    let evaluator = AuthenticationPolicyEvaluator::new(&snapshot);
-    let decision = match evaluator.evaluate(&request.details.id, geo.as_ref(), Utc::now()) {
-        Ok(decision) => decision,
+    let (decision, geo) = match evaluate_authentication_policy(
+        state,
+        &request.details.id,
+        request.client_ip.as_deref(),
+    )
+    .await
+    {
+        Ok(result) => result,
         Err(exception) => {
-            let _ = brainid_auth::ports::SessionAttributes::remove(
-                &store,
-                &request.session_id,
-                SESSION_AUTHENTICATION_ATTRIBUTE,
-            )
-            .await;
-            let _ = brainid_auth::ports::SessionAttributes::remove(
-                &store,
-                &request.session_id,
-                BIND_REDIRECT_ATTRIBUTE,
-            )
-            .await;
+            clear_login_policy_attributes(state, &request.session_id).await;
             return exception_response(&exception);
         }
     };
     if !decision.allowed() {
-        tracing::info!(
-            "{}",
-            Messages::get(
-                "log.auth.mfa.policy_denied",
-                std::slice::from_ref(&request.details.username)
-            )
-        );
-        let _ = brainid_auth::ports::SessionAttributes::remove(
-            &store,
+        return reject_login_by_policy(
+            state,
             &request.session_id,
-            SESSION_AUTHENTICATION_ATTRIBUTE,
-        )
-        .await;
-        let popup = request.is_html && request.bind_redirect;
-        let _ = brainid_auth::ports::SessionAttributes::remove(
-            &store,
-            &request.session_id,
-            BIND_REDIRECT_ATTRIBUTE,
-        )
-        .await;
-        brainid_auth::audit::publish_login_denied(
-            state.audit.event_publish(),
             &request.details.id,
             &request.details.username,
             request.details.user_type.clone(),
             Some(&request.provider_type),
-            &request.session_id,
             request.user_agent.as_deref(),
             geo.as_ref(),
-        );
-        let denied = ApiRestResult::<()>::err_message(
-            Messages::get0("error.auth.mfa.policy_denied"),
-            "login_denied",
-        );
-        let mut response = if popup {
-            let json = serde_json::to_string(&denied).unwrap_or_default();
-            bind_redirect_response(&json)
-        } else {
-            let mut response = filter_json_response(&denied);
-            *response.status_mut() = StatusCode::FORBIDDEN;
-            response
-        };
-        append_clear_remember_me(&mut response);
-        return response;
+            request.is_html && request.bind_redirect,
+        )
+        .await;
     }
     if decision.mfa_required() {
+        let store = RedisSessionStore::new(state.redis.clone());
         let _ = brainid_auth::ports::SessionAttributes::remove(
             &store,
             &request.session_id,
@@ -1518,12 +1559,14 @@ async fn mfa_get_challenge(State(state): State<AppState>, headers: HeaderMap) ->
 async fn mfa_send_code(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(query): Query<MfaMethodQuery>,
+    RawQuery(query): RawQuery,
+    body: Bytes,
 ) -> Response {
     let Some(session_id) = session_id_from_headers(&headers) else {
         return exception_response(&unauthorized("error.auth.mfa.challenge_expired"));
     };
-    let method = match parse_mfa_method(query.method.as_deref()) {
+    let params = brainid_auth::login_flow::form_parameter_map(query.as_deref(), &body);
+    let method = match parse_mfa_method(params.get("method").map(String::as_str)) {
         Ok(method) => method,
         Err(exception) => return exception_response(&exception),
     };
@@ -1553,20 +1596,69 @@ async fn mfa_verify(
     State(state): State<AppState>,
     headers: HeaderMap,
     client_ip: Option<Extension<LoginClientIp>>,
-    Query(query): Query<MfaVerifyQuery>,
+    RawQuery(query): RawQuery,
+    body: Bytes,
 ) -> Response {
     let Some(session_id) = session_id_from_headers(&headers) else {
         return exception_response(&unauthorized("error.auth.mfa.challenge_expired"));
     };
-    let method = match parse_mfa_method(query.method.as_deref()) {
+    let params = brainid_auth::login_flow::form_parameter_map(query.as_deref(), &body);
+    let method = match parse_mfa_method(params.get("method").map(String::as_str)) {
         Ok(method) => method,
         Err(exception) => return exception_response(&exception),
     };
     match build_mfa_service(&state)
-        .verify(&session_id, method, query.code.as_deref(), Utc::now())
+        .verify(
+            &session_id,
+            method,
+            params.get("code").map(String::as_str),
+            Utc::now(),
+        )
         .await
     {
         Ok(completion) => {
+            let client_ip = client_ip.map(|Extension(LoginClientIp(ip))| ip);
+            let user_agent = brainid_auth::audit::user_agent_header(&headers);
+            let users = PgUserRepository::new(state.pool.clone());
+            let user = match users.find_by_id(&completion.authentication.user_id).await {
+                Ok(user) => user,
+                Err(exception) => return exception_response(&exception),
+            };
+            let user_type = user
+                .as_ref()
+                .and_then(|user| user.user_type.clone())
+                .unwrap_or_else(UserType::user);
+            let (decision, geo) = match evaluate_authentication_policy(
+                &state,
+                &completion.authentication.user_id,
+                client_ip.as_deref(),
+            )
+            .await
+            {
+                Ok(result) => result,
+                Err(exception) => {
+                    clear_login_policy_attributes(&state, &session_id).await;
+                    return exception_response(&exception);
+                }
+            };
+            // A completed factor only satisfies a remaining MFA requirement when the current policy accepts it.
+            let mfa_factor_accepted = !decision.mfa_required()
+                || decision.mfa_methods().is_empty()
+                || decision.mfa_methods().contains(&method);
+            if !decision.allowed() || !mfa_factor_accepted {
+                return reject_login_by_policy(
+                    &state,
+                    &session_id,
+                    &completion.authentication.user_id,
+                    &completion.authentication.username,
+                    user_type,
+                    completion.authentication.primary_factor_type.as_deref(),
+                    user_agent.as_deref(),
+                    geo.as_ref(),
+                    false,
+                )
+                .await;
+            }
             let store = RedisSessionStore::new(state.redis.clone());
             let previous_session_id = session_id;
             let session_id = match store.rotate_session_id(&previous_session_id).await {
@@ -1584,19 +1676,7 @@ async fn mfa_verify(
             {
                 return exception_response(&exception);
             }
-            let users = PgUserRepository::new(state.pool.clone());
-            let user = users
-                .find_by_id(&completion.authentication.user_id)
-                .await
-                .ok()
-                .flatten();
             enforce_session_maximum(&state, &session_id, &completion.authentication.user_id).await;
-            let client_ip = client_ip.map(|Extension(LoginClientIp(ip))| ip);
-            let geo = login_geo_location(&state, client_ip.as_deref()).await;
-            let user_type = user
-                .as_ref()
-                .and_then(|user| user.user_type.clone())
-                .unwrap_or_else(UserType::user);
             brainid_auth::audit::publish_login_success(
                 state.audit.event_publish(),
                 &completion.authentication.user_id,
@@ -1604,7 +1684,7 @@ async fn mfa_verify(
                 user_type,
                 completion.authentication.primary_factor_type.as_deref(),
                 &session_id,
-                brainid_auth::audit::user_agent_header(&headers).as_deref(),
+                user_agent.as_deref(),
                 geo.as_ref(),
             );
             let mut response = web::json_response(&ApiRestResult::<MfaTotpSetupResult>::ok_empty());
@@ -2291,6 +2371,7 @@ async fn build_state() -> AppState {
         session_revoked,
         authorization_endpoint,
         password_authenticator: Some(password_authenticator),
+        app_access: None,
         device_authorizations: Some(device_authorizations),
         device_verification_uri,
         app_scoped: false,
@@ -2877,6 +2958,44 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn login_continue_replays_post_saved_redirect_via_form_and_get_via_302() {
+        let post_saved = SavedRedirect {
+            action: Some("/connect/demo/saml/sso".to_string()),
+            raw_query: None,
+            method: "POST".to_string(),
+            parameters: vec![
+                brainid_support::security::savedredirect::Parameter::new(
+                    "SAMLRequest",
+                    "PHNhbWw6QXV0aG5SZXF1ZXN0Lz4=",
+                ),
+                brainid_support::security::savedredirect::Parameter::new("RelayState", "relay-1"),
+            ],
+        };
+        let post_response =
+            continue_login_response(Some(&post_saved), "csrf-raw", "https://uc.example.com");
+        assert_eq!(post_response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(post_response.into_body(), 64 * 1024)
+            .await
+            .unwrap();
+        let html = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(html.contains("<form"), "{html}");
+        assert!(html.contains("method=\"post\""), "{html}");
+        assert!(html.contains("action=\"/connect/demo/saml/sso\""), "{html}");
+        assert!(html.contains("name=\"SAMLRequest\""), "{html}");
+        assert!(html.contains("PHNhbWw6QXV0aG5SZXF1ZXN0Lz4="), "{html}");
+
+        let get_saved = SavedRedirect {
+            action: Some("/connect/demo/cas/login".to_string()),
+            raw_query: Some("service=https%3A%2F%2Fapp.example.com%2Flogin".to_string()),
+            method: "GET".to_string(),
+            parameters: Vec::new(),
+        };
+        let get_response =
+            continue_login_response(Some(&get_saved), "csrf-raw", "https://uc.example.com");
+        assert_eq!(get_response.status(), StatusCode::FOUND);
+    }
+
+    #[tokio::test]
     async fn remember_me_cookie_restores_a_live_bd_token_remember_session() {
         let Ok(url) = std::env::var("BRAINID_TEST_REDIS_URL") else {
             return;
@@ -2990,5 +3109,836 @@ mod session_expired_tests {
         assert!(body.as_object().unwrap().contains_key("result"));
         assert!(body["result"].is_null());
         assert_eq!(body["message"], Messages::get0("error.status.ex000203"));
+    }
+}
+
+#[cfg(test)]
+mod mfa_regression_tests {
+    use std::sync::Mutex;
+
+    use axum::body::Body;
+    use axum::http::Request as HttpRequest;
+    use brainid_audit::elasticsearch::ElasticsearchAuditClient;
+    use brainid_communal::enums::MessageNoticeChannel;
+    use brainid_communal::enums::authn::{
+        AuthenticationPolicyEffect, AuthenticationPolicyRegionScope, AuthenticationPolicyTimeScope,
+        AuthenticationPolicyUserScope,
+    };
+    use brainid_core::setting::security_setting_constants::SECURITY_MFA_CONFIG;
+    use brainid_protocol_oidc::client::{InMemoryRegisteredClientRepository, OidcClientConfig};
+    use brainid_protocol_oidc::error::OidcError;
+    use brainid_protocol_oidc::principal::{SessionInformation, SessionRegistry, UserPrincipal};
+    use brainid_protocol_oidc::services::{
+        InMemoryAuthorizationConsentService, InMemoryAuthorizationService, MemoryKeyValueStore,
+    };
+    use sqlx::postgres::PgPoolOptions;
+    use tower::ServiceExt;
+
+    use brainid_auth::oidc_app::{AppAccessChecker, AppOidcConfigStore};
+    use brainid_auth::oidc_http::SessionAuthentication;
+    use brainid_auth::ports::SessionAttributes;
+
+    use super::*;
+
+    const TEST_OTP_CODE: &str = "246810";
+    const TEST_REDIS_URL: &str = "redis://127.0.0.1:6379/15";
+
+    #[derive(Default)]
+    struct RecordingOtp {
+        sends: Mutex<Vec<String>>,
+    }
+
+    #[async_trait]
+    impl OtpPort for RecordingOtp {
+        async fn send_otp(
+            &self,
+            recipient: &str,
+            _otp_type: &str,
+            _channel: MessageNoticeChannel,
+        ) -> Result<(), BrainIdException> {
+            self.sends.lock().unwrap().push(recipient.to_string());
+            Ok(())
+        }
+
+        async fn check_otp(
+            &self,
+            _otp_type: &str,
+            _channel: MessageNoticeChannel,
+            _recipient: &str,
+            code: &str,
+        ) -> Result<bool, BrainIdException> {
+            Ok(code == TEST_OTP_CODE)
+        }
+    }
+
+    struct StubSessions;
+
+    #[async_trait]
+    impl OidcSessions for StubSessions {
+        async fn authentication(
+            &self,
+            _session_id: &str,
+        ) -> Result<Option<SessionAuthentication>, BrainIdException> {
+            Ok(None)
+        }
+
+        async fn save_saved_request(
+            &self,
+            _session_id: &str,
+            _saved: &SavedRedirect,
+        ) -> Result<(), BrainIdException> {
+            Ok(())
+        }
+
+        async fn remove_saved_request(&self, _session_id: &str) -> Result<(), BrainIdException> {
+            Ok(())
+        }
+
+        async fn remove_session(&self, _session_id: &str) -> Result<(), BrainIdException> {
+            Ok(())
+        }
+
+        async fn touch_last_access(&self, _session_id: &str) -> Result<(), BrainIdException> {
+            Ok(())
+        }
+    }
+
+    struct StubUsers;
+
+    #[async_trait]
+    impl OidcUserLookup for StubUsers {
+        async fn find_user_principal(
+            &self,
+            _user_id: &str,
+        ) -> Result<Option<UserPrincipal>, BrainIdException> {
+            Ok(None)
+        }
+    }
+
+    struct StubRegistry;
+
+    impl SessionRegistry for StubRegistry {
+        fn get_all_sessions(
+            &self,
+            _principal: &str,
+            _include_expired: bool,
+        ) -> Result<Vec<SessionInformation>, OidcError> {
+            Ok(Vec::new())
+        }
+    }
+
+    struct StubExchangeLock;
+
+    impl ExchangeLock for StubExchangeLock {
+        fn try_lock(
+            &self,
+            _key: &str,
+            _ttl: chrono::Duration,
+        ) -> Result<Option<String>, OidcError> {
+            Ok(None)
+        }
+
+        fn unlock(&self, _key: &str, _lease_token: &str) -> Result<(), OidcError> {
+            Ok(())
+        }
+    }
+
+    struct StubConfigStore;
+
+    #[async_trait]
+    impl AppOidcConfigStore for StubConfigStore {
+        async fn find_by_app_code(
+            &self,
+            _app_code: &str,
+        ) -> Result<Option<OidcClientConfig>, BrainIdException> {
+            Ok(None)
+        }
+
+        async fn is_enabled(&self, _app_code: &str) -> Result<bool, BrainIdException> {
+            Ok(false)
+        }
+    }
+
+    struct StubAppAccess;
+
+    #[async_trait]
+    impl AppAccessChecker for StubAppAccess {
+        async fn can_access(
+            &self,
+            _app_code: &str,
+            _user_id: &str,
+        ) -> Result<bool, BrainIdException> {
+            Ok(true)
+        }
+    }
+
+    fn build_test_app_state(
+        pool: PgPool,
+        redis: redis::aio::ConnectionManager,
+        otp: Arc<RecordingOtp>,
+        audit: AuditRuntime,
+    ) -> AppState {
+        let oidc = OidcState {
+            auth_login_url: "https://auth.example.com/login".into(),
+            issuer: "https://auth.example.com".into(),
+            jwk_source: Arc::new(InternalJwkSource::new(
+                Arc::new(RedisKvStore::new(redis.clone())),
+                CACHE_PREFIX,
+            )),
+            clients: Arc::new(InMemoryRegisteredClientRepository::new()),
+            authorizations: Arc::new(InMemoryAuthorizationService::new()),
+            consents: Arc::new(InMemoryAuthorizationConsentService::new()),
+            exchange_lock: Arc::new(StubExchangeLock),
+            session_registry: Arc::new(StubRegistry),
+            sessions: Arc::new(StubSessions),
+            users: Arc::new(StubUsers),
+            back_channel_logout: None,
+            session_revoked: None,
+            authorization_endpoint: "https://auth.example.com/oauth2/authorize".into(),
+            password_authenticator: None,
+            app_access: None,
+            device_authorizations: None,
+            device_verification_uri: "https://auth.example.com/oauth2/device_verification".into(),
+            app_scoped: false,
+            id_token_time_to_live: None,
+            app_config: None,
+            pool: Some(pool.clone()),
+            redis: Some(redis.clone()),
+            auth_public_base_url: "https://auth.example.com".into(),
+            unified_consent: None,
+            audit: Some(audit.clone()),
+        };
+        let app_oidc: AppOidcState = Arc::new(AppOidcShared {
+            public_base_url: "https://auth.example.com".into(),
+            auth_login_url: "https://auth.example.com/login".into(),
+            configs: Arc::new(StubConfigStore),
+            app_access: Arc::new(StubAppAccess),
+            clients: Arc::new(InMemoryRegisteredClientRepository::new()),
+            value_store: Arc::new(MemoryKeyValueStore::new()),
+            consents: Arc::new(InMemoryAuthorizationConsentService::new()),
+            consent: Arc::new(brainid_protocol_hosting::consent::MemoryConsentService::new()),
+            sessions: Arc::new(StubSessions),
+            users: Arc::new(StubUsers),
+            session_registry: Arc::new(StubRegistry),
+            exchange_lock: Arc::new(StubExchangeLock),
+            password_authenticator: None,
+            device_authorizations: None,
+            back_channel_logout: None,
+            session_revoked: None,
+            redis: Some(redis.clone()),
+            pool: Some(pool.clone()),
+            audit: Some(audit.clone()),
+        });
+        let protocol = brainid_protocol_hosting::AppState {
+            pool: pool.clone(),
+            redis: redis.clone(),
+            saml_replay: Arc::new(
+                brainid_protocol_hosting::saml_hosting::RedisSamlReplayCache::new(
+                    TEST_REDIS_URL.to_string(),
+                ),
+            ),
+            oidc_client: brainid_protocol_hosting::oidc_client::OidcClientState::new(Arc::new(
+                brainid_protocol_hosting::oidc_client::RedisOidcClientStore::new(redis.clone()),
+            )),
+            rabbitmq: None,
+            audit: audit.clone(),
+            protocol_session_limiter: Arc::new(
+                brainid_protocol_hosting::protocol_support::AnonymousSessionLimiter::new(
+                    redis.clone(),
+                ),
+            ),
+            consent: Arc::new(brainid_protocol_hosting::consent::MemoryConsentService::new()),
+        };
+        AppState {
+            pool,
+            audit,
+            redis,
+            server: ServerProperties::default(),
+            settings: Arc::new(SnapshotSettings::new(HashMap::new())),
+            otp,
+            rate_limits: RateLimitSettings::default(),
+            client_ip: ClientIpResolver::without_configured_proxies(),
+            oidc,
+            app_oidc,
+            remember_me_key: "test-remember-me-key".to_string(),
+            rabbitmq: None,
+            protocol,
+        }
+    }
+
+    struct MfaFixture {
+        state: AppState,
+        admin_pool: PgPool,
+        schema: String,
+        user_id: String,
+        username: String,
+        email: String,
+        phone: String,
+        otp: Arc<RecordingOtp>,
+        session_ids: Mutex<Vec<String>>,
+    }
+
+    impl MfaFixture {
+        fn router(&self, path: &str, endpoint: axum::routing::MethodRouter<AppState>) -> Router {
+            Router::new()
+                .route(path, endpoint)
+                .layer(middleware::from_fn_with_state(
+                    self.state.clone(),
+                    attach_client_ip,
+                ))
+                .with_state(self.state.clone())
+        }
+
+        async fn start_challenge(
+            &self,
+            session_id: &str,
+            allowed: &[MfaMethod],
+        ) -> brainid_auth::mfa::MfaChallengeState {
+            self.track_session(session_id);
+            build_mfa_service(&self.state)
+                .start_challenge_with_allowed_methods(
+                    session_id,
+                    &MfaAuthenticationSnapshot::new(
+                        &self.user_id,
+                        &self.username,
+                        Some("username_password"),
+                    ),
+                    false,
+                    allowed,
+                    Utc::now(),
+                )
+                .await
+                .expect("start mfa challenge")
+        }
+
+        fn track_session(&self, session_id: &str) {
+            let mut ids = self.session_ids.lock().unwrap();
+            if !ids.iter().any(|id| id == session_id) {
+                ids.push(session_id.to_string());
+            }
+        }
+
+        async fn session_auth_attribute(&self, session_id: &str) -> Option<Value> {
+            let store = RedisSessionStore::new(self.state.redis.clone());
+            SessionAttributes::get(&store, session_id, SESSION_AUTHENTICATION_ATTRIBUTE)
+                .await
+                .expect("read session auth attribute")
+        }
+
+        async fn audit_statuses(&self) -> Vec<String> {
+            self.state.audit.drain().await;
+            sqlx::query_as::<_, (String,)>("SELECT event_status FROM brainid_audit")
+                .fetch_all(&self.state.pool)
+                .await
+                .expect("query isolated audit rows")
+                .into_iter()
+                .map(|(status,)| status)
+                .collect()
+        }
+
+        async fn cleanup(self) {
+            self.state.audit.drain().await;
+            sqlx::query(&format!(
+                "DROP SCHEMA IF EXISTS \"{}\" CASCADE",
+                self.schema
+            ))
+            .execute(&self.admin_pool)
+            .await
+            .expect("drop isolated test schema");
+            self.admin_pool.close().await;
+            self.state.pool.close().await;
+
+            let mut redis = self.state.redis.clone();
+            let mut markers = vec![self.user_id, self.username];
+            markers.extend(self.session_ids.lock().unwrap().iter().cloned());
+            for marker in markers {
+                loop {
+                    let mut cursor: u64 = 0;
+                    let mut matched = Vec::new();
+                    loop {
+                        let (next, keys): (u64, Vec<String>) = redis::cmd("SCAN")
+                            .arg(cursor)
+                            .arg("MATCH")
+                            .arg(format!("*{marker}*"))
+                            .arg("COUNT")
+                            .arg(200)
+                            .query_async(&mut redis)
+                            .await
+                            .expect("scan test redis db");
+                        matched.extend(keys);
+                        cursor = next;
+                        if cursor == 0 {
+                            break;
+                        }
+                    }
+                    if matched.is_empty() {
+                        break;
+                    }
+                    matched.sort();
+                    matched.dedup();
+                    for chunk in matched.chunks(100) {
+                        redis::cmd("DEL")
+                            .arg(chunk)
+                            .query_async::<i64>(&mut redis)
+                            .await
+                            .expect("delete test redis keys");
+                    }
+                }
+            }
+        }
+    }
+
+    async fn fixture() -> Option<MfaFixture> {
+        let url = std::env::var("BRAINID_TEST_DATABASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())?;
+        let admin_pool = PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&url)
+            .await
+            .expect("connect to postgres for mfa tests");
+        let schema = format!("brainid_mfa_test_{}", uuid::Uuid::new_v4().simple());
+        sqlx::query(&format!("CREATE SCHEMA \"{schema}\""))
+            .execute(&admin_pool)
+            .await
+            .expect("create isolated test schema");
+
+        let pg_options: sqlx::postgres::PgConnectOptions = url.parse().expect("valid postgres url");
+        let pool = PgPoolOptions::new()
+            .max_connections(4)
+            .connect_with(pg_options.options([("search_path", format!("{schema},public"))]))
+            .await
+            .expect("connect to isolated schema pool");
+
+        for table in [
+            "brainid_user",
+            "brainid_setting",
+            "brainid_authentication_policies",
+            "brainid_authentication_policy_subjects",
+            "brainid_authentication_policy_regions",
+            "brainid_user_mfa_credentials",
+            "brainid_audit",
+        ] {
+            sqlx::query(&format!(
+                "CREATE TABLE \"{schema}\".{table} (LIKE public.{table} INCLUDING DEFAULTS)"
+            ))
+            .execute(&pool)
+            .await
+            .expect("clone table structure into isolated schema");
+        }
+
+        sqlx::query(
+            "INSERT INTO brainid_setting (id_, name_, value_, create_by, update_by) VALUES ($1, $2, 'SMS,EMAIL,OTP', 'test', 'test')",
+        )
+        .bind(format!("ms-{}", uuid::Uuid::new_v4().simple()))
+        .bind(SECURITY_MFA_CONFIG)
+        .execute(&pool)
+        .await
+        .expect("seed isolated mfa setting");
+
+        let user_id = format!("mu-{}", uuid::Uuid::new_v4().simple());
+        let username = format!("mfa-{}", uuid::Uuid::new_v4().simple());
+        let suffix = uuid::Uuid::new_v4().simple().to_string();
+        let email = format!("m{}@example.com", &suffix[..16]);
+        let phone = format!(
+            "138{:08}",
+            u32::from_str_radix(&suffix[..7], 16).unwrap() % 100_000_000
+        );
+        sqlx::query(
+            "INSERT INTO brainid_user (id_, username_, password_, email_, phone_, phone_area_code, data_origin, status_, need_change_password, create_by, update_by, user_type) VALUES ($1, $2, 'hash', $3, $4, '86', 'manual', 'enabled', false, 'test', 'test', 'user')",
+        )
+        .bind(&user_id)
+        .bind(&username)
+        .bind(&email)
+        .bind(&phone)
+        .execute(&pool)
+        .await
+        .expect("insert isolated test user");
+
+        let client = redis::Client::open(TEST_REDIS_URL).expect("valid redis url");
+        let redis = redis::aio::ConnectionManager::new(client)
+            .await
+            .expect("connect to redis db 15");
+        let otp = Arc::new(RecordingOtp::default());
+        let audit = AuditRuntime::new(
+            pool.clone(),
+            ElasticsearchAuditClient::new("http://127.0.0.1:1"),
+        );
+        let state = build_test_app_state(pool, redis, otp.clone(), audit);
+
+        Some(MfaFixture {
+            state,
+            admin_pool,
+            schema,
+            user_id,
+            username,
+            email,
+            phone,
+            otp,
+            session_ids: Mutex::new(Vec::new()),
+        })
+    }
+
+    async fn insert_policy(
+        pool: &PgPool,
+        policy_id: &str,
+        effect: AuthenticationPolicyEffect,
+        require_mfa: bool,
+        mfa_methods: &str,
+        priority: i32,
+    ) {
+        sqlx::query(
+            "INSERT INTO brainid_authentication_policies (id_, name_, priority_, effect_, user_scope, time_scope, region_scope, require_mfa, mfa_methods, is_enabled, create_by, update_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE, 'test', 'test')",
+        )
+        .bind(policy_id)
+        .bind(policy_id)
+        .bind(priority)
+        .bind(effect.code_str())
+        .bind(AuthenticationPolicyUserScope::AllUsers.code_str())
+        .bind(AuthenticationPolicyTimeScope::Unlimited.code_str())
+        .bind(AuthenticationPolicyRegionScope::Unlimited.code_str())
+        .bind(require_mfa)
+        .bind(mfa_methods)
+        .execute(pool)
+        .await
+        .expect("insert isolated policy");
+    }
+
+    fn session_cookie_header(session_id: &str) -> String {
+        format!(
+            "{}={}",
+            web::SESSION_COOKIE_NAME,
+            web::session_cookie_value(session_id)
+        )
+    }
+
+    async fn post_form(app: &Router, uri: &str, session_id: &str, form_body: &str) -> Response {
+        let mut request = HttpRequest::builder()
+            .method("POST")
+            .uri(uri)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .header(header::COOKIE, session_cookie_header(session_id))
+            .header(header::USER_AGENT, "mfa-regression-agent")
+            .body(Body::from(form_body.to_string()))
+            .unwrap();
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 43123))));
+        app.clone().oneshot(request).await.unwrap()
+    }
+
+    async fn response_json(response: Response) -> (StatusCode, Value, Option<String>) {
+        let status = response.status();
+        let rotated = response
+            .extensions()
+            .get::<SessionCookie>()
+            .map(|cookie| cookie.0.clone());
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, body, rotated)
+    }
+
+    #[tokio::test]
+    async fn mfa_send_code_accepts_form_body_and_query_method() {
+        let Some(fixture) = fixture().await else {
+            return;
+        };
+        let session_id = uuid::Uuid::new_v4().to_string();
+        fixture
+            .start_challenge(&session_id, &[MfaMethod::Sms, MfaMethod::Email])
+            .await;
+        let app = fixture.router("/login/mfa/send", post(mfa_send_code));
+
+        let (status, body, _) =
+            response_json(post_form(&app, "/login/mfa/send", &session_id, "method=EMAIL").await)
+                .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["success"], true);
+        assert_eq!(
+            fixture.otp.sends.lock().unwrap().as_slice(),
+            std::slice::from_ref(&fixture.email)
+        );
+
+        let (status, body, _) =
+            response_json(post_form(&app, "/login/mfa/send?method=SMS", &session_id, "").await)
+                .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["success"], true);
+        assert_eq!(
+            fixture.otp.sends.lock().unwrap().last().map(String::as_str),
+            Some(format!("+86{}", fixture.phone).as_str())
+        );
+
+        let (status, body, _) =
+            response_json(post_form(&app, "/login/mfa/send", &session_id, "").await).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            body["message"],
+            Messages::get0("error.auth.mfa.method_not_allowed")
+        );
+
+        let (status, _, _) = response_json(
+            post_form(
+                &app,
+                "/login/mfa/send?method=EMAIL",
+                &session_id,
+                "method=SMS",
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            fixture.otp.sends.lock().unwrap().last().map(String::as_str),
+            Some(fixture.email.as_str())
+        );
+
+        fixture.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn mfa_verify_accepts_form_body_and_query_and_establishes_session() {
+        let Some(fixture) = fixture().await else {
+            return;
+        };
+        let app = fixture.router("/login/mfa/verify", post(mfa_verify));
+
+        let form_session = uuid::Uuid::new_v4().to_string();
+        fixture
+            .start_challenge(&form_session, &[MfaMethod::Email, MfaMethod::Otp])
+            .await;
+        let (status, body, _) = response_json(
+            post_form(&app, "/login/mfa/verify", &form_session, "method=EMAIL").await,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            body["message"],
+            Messages::get0("error.auth.mfa.code_invalid")
+        );
+
+        let otp_session = uuid::Uuid::new_v4().to_string();
+        fixture
+            .start_challenge(&otp_session, &[MfaMethod::Otp])
+            .await;
+        let (status, body, _) = response_json(
+            post_form(
+                &app,
+                "/login/mfa/verify",
+                &otp_session,
+                "method=OTP&code=000000",
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            body["message"],
+            Messages::get0("error.auth.mfa.code_invalid")
+        );
+
+        let (status, body, rotated) = response_json(
+            post_form(
+                &app,
+                "/login/mfa/verify",
+                &form_session,
+                &format!("method=EMAIL&code={TEST_OTP_CODE}"),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["success"], true);
+        let rotated = rotated.expect("successful mfa rotates session cookie");
+        assert_ne!(rotated, form_session);
+        fixture.track_session(&rotated);
+        let authentication = fixture
+            .session_auth_attribute(&rotated)
+            .await
+            .expect("rotated session holds authentication");
+        assert_eq!(authentication["authenticated"], true);
+        assert_eq!(authentication["userId"], fixture.user_id);
+
+        let query_session = uuid::Uuid::new_v4().to_string();
+        fixture
+            .start_challenge(&query_session, &[MfaMethod::Email])
+            .await;
+        let (status, body, rotated) = response_json(
+            post_form(
+                &app,
+                &format!("/login/mfa/verify?method=EMAIL&code={TEST_OTP_CODE}"),
+                &query_session,
+                "",
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["success"], true);
+        if let Some(rotated) = rotated {
+            fixture.track_session(&rotated);
+        }
+
+        fixture.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn mfa_verify_denies_when_policy_changes_to_deny_during_mfa_window() {
+        let Some(fixture) = fixture().await else {
+            return;
+        };
+        let policy_id = format!("pol-{}", uuid::Uuid::new_v4().simple());
+        insert_policy(
+            &fixture.state.pool,
+            &policy_id,
+            AuthenticationPolicyEffect::Allow,
+            true,
+            "EMAIL",
+            10,
+        )
+        .await;
+
+        let snapshot =
+            brainid_auth::infra::load_policy_snapshot(&fixture.state.pool, &fixture.user_id)
+                .await
+                .expect("load initial policy snapshot");
+        let initial_decision = AuthenticationPolicyEvaluator::new(&snapshot)
+            .evaluate(&fixture.user_id, None, Utc::now())
+            .expect("evaluate initial policy");
+        assert!(initial_decision.allowed());
+        assert!(initial_decision.mfa_required());
+
+        let session_id = uuid::Uuid::new_v4().to_string();
+        fixture
+            .start_challenge(&session_id, initial_decision.mfa_methods())
+            .await;
+
+        sqlx::query(
+            "UPDATE brainid_authentication_policies SET effect_ = 'DENY', require_mfa = false WHERE id_ = $1",
+        )
+        .bind(&policy_id)
+        .execute(&fixture.state.pool)
+        .await
+        .expect("switch policy to deny");
+
+        let app = fixture.router("/login/mfa/verify", post(mfa_verify));
+        let (status, body, rotated) = response_json(
+            post_form(
+                &app,
+                "/login/mfa/verify",
+                &session_id,
+                &format!("method=EMAIL&code={TEST_OTP_CODE}"),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["status"], "login_denied");
+        assert_eq!(body["success"], false);
+        assert_eq!(
+            body["message"],
+            Messages::get0("error.auth.mfa.policy_denied")
+        );
+        assert!(rotated.is_none());
+        assert!(fixture.session_auth_attribute(&session_id).await.is_none());
+        let statuses = fixture.audit_statuses().await;
+        assert!(!statuses.is_empty());
+        assert!(statuses.iter().all(|status| status == "fail"));
+
+        fixture.cleanup().await;
+    }
+
+    #[tokio::test]
+    async fn mfa_verify_enforces_policy_mfa_method_set_and_fails_closed_on_snapshot_error() {
+        let Some(fixture) = fixture().await else {
+            return;
+        };
+        let policy_id = format!("pol-{}", uuid::Uuid::new_v4().simple());
+        insert_policy(
+            &fixture.state.pool,
+            &policy_id,
+            AuthenticationPolicyEffect::Allow,
+            true,
+            "SMS,EMAIL",
+            10,
+        )
+        .await;
+
+        sqlx::query(
+            "UPDATE brainid_authentication_policies SET mfa_methods = 'SMS' WHERE id_ = $1",
+        )
+        .bind(&policy_id)
+        .execute(&fixture.state.pool)
+        .await
+        .expect("narrow policy mfa methods to SMS");
+
+        let app = fixture.router("/login/mfa/verify", post(mfa_verify));
+        let email_session = uuid::Uuid::new_v4().to_string();
+        fixture
+            .start_challenge(&email_session, &[MfaMethod::Sms, MfaMethod::Email])
+            .await;
+        let (status, body, rotated) = response_json(
+            post_form(
+                &app,
+                "/login/mfa/verify",
+                &email_session,
+                &format!("method=EMAIL&code={TEST_OTP_CODE}"),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["status"], "login_denied");
+        assert!(rotated.is_none());
+        assert!(
+            fixture
+                .session_auth_attribute(&email_session)
+                .await
+                .is_none()
+        );
+
+        let sms_session = uuid::Uuid::new_v4().to_string();
+        fixture
+            .start_challenge(&sms_session, &[MfaMethod::Sms, MfaMethod::Email])
+            .await;
+        let (status, body, rotated) = response_json(
+            post_form(
+                &app,
+                "/login/mfa/verify",
+                &sms_session,
+                &format!("method=SMS&code={TEST_OTP_CODE}"),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["success"], true);
+        assert!(rotated.is_some());
+        if let Some(rotated) = rotated {
+            fixture.track_session(&rotated);
+        }
+
+        let broken_pool = PgPoolOptions::new()
+            .max_connections(1)
+            .acquire_timeout(Duration::from_millis(300))
+            .connect_lazy("postgres://brainid:brainid@127.0.0.1:1/brainid")
+            .expect("lazy pool to closed port");
+        let broken_state = AppState {
+            pool: broken_pool,
+            ..fixture.state.clone()
+        };
+        let error =
+            evaluate_authentication_policy(&broken_state, &fixture.user_id, Some("127.0.0.1"))
+                .await
+                .expect_err("policy snapshot load error must fail closed");
+        assert_eq!(error.http_status(), 500);
+        assert_eq!(
+            exception_response(&error).status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+
+        fixture.cleanup().await;
     }
 }

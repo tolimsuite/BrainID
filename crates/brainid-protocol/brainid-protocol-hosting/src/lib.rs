@@ -15,6 +15,9 @@ pub mod saml_hosting;
 pub mod session;
 pub mod user;
 
+#[cfg(test)]
+pub(crate) mod test_support;
+
 use std::sync::Arc;
 
 use axum::Router;

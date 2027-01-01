@@ -205,6 +205,16 @@ async fn form_dispatch_inner(
         )
         .await);
     };
+    if session_user.need_change_password {
+        return Ok(
+            crate::protocol_support::protocol_password_reset_required_response(
+                state,
+                &request.headers,
+                &request.unauthorized_context(),
+            )
+            .await,
+        );
+    }
     let gate = crate::consent::enforce_consent_gate(
         state.consent.as_ref(),
         crate::consent::ConsentGateRequest {
@@ -217,6 +227,7 @@ async fn form_dispatch_inner(
             redirect_uri: None,
             state: None,
             prompt_none: false,
+            force_consent: false,
             auth_public_base_url: &crate::auth_public_base_url(),
         },
     )
@@ -300,6 +311,7 @@ async fn form_dispatch_inner(
 
 #[cfg(test)]
 mod tests {
+    use crate::consent::ConsentService;
     use axum::http::StatusCode;
 
     use super::*;
@@ -352,5 +364,132 @@ mod tests {
         assert_eq!(parse_form_submit_type("post"), Some(FormSubmitType::Post));
         assert_eq!(parse_form_submit_type("GET"), Some(FormSubmitType::Get));
         assert_eq!(parse_form_encrypt_type("unknown"), None);
+    }
+
+    #[tokio::test]
+    async fn form_sso_need_change_password_redirects_before_consent_and_credentials() {
+        use crate::test_support::{body_string, location, reset_password_location, setup_env};
+
+        let Some(env) = setup_env().await else {
+            return;
+        };
+        let app = env.seed_app("form", true).await;
+        let user = env.seed_user(true).await;
+        env.seed_form_account(&app, &user.user_id, "form-acct", "form-pass-123")
+            .await;
+        env.seed_session(
+            &user.session_id,
+            &user.user_id,
+            &user.username,
+            "username_password",
+            true,
+        )
+        .await;
+
+        let uri = format!("/connect/{}/form/sso", app.app_code);
+        let blocked_request = axum::http::Request::builder()
+            .method("GET")
+            .uri(&uri)
+            .header(
+                axum::http::header::COOKIE,
+                format!(
+                    "{}={}",
+                    brainid_core::web::SESSION_COOKIE_NAME,
+                    user.session_id
+                ),
+            )
+            .header(axum::http::header::ACCEPT, "text/html")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let blocked = form_dispatch_inner(&env.state, &app.app_code, blocked_request)
+            .await
+            .unwrap_or_else(IntoResponse::into_response);
+        assert_eq!(blocked.status(), StatusCode::FOUND);
+        assert_eq!(
+            location(&blocked).as_deref(),
+            Some(reset_password_location().as_str())
+        );
+        assert_eq!(env.consent.pending_count(), 0);
+        let saved = env
+            .saved_redirect(&user.session_id)
+            .await
+            .expect("form saved redirect");
+        assert_eq!(
+            saved.action.as_deref(),
+            Some(format!("/connect/{}/form/sso", app.app_code).as_str())
+        );
+
+        env.set_session_need_change_password(&user.session_id, false)
+            .await;
+        env.consent
+            .record_consent(&app.app_id, &user.user_id, &[])
+            .await
+            .unwrap();
+        let after_request = axum::http::Request::builder()
+            .method("GET")
+            .uri(&uri)
+            .header(
+                axum::http::header::COOKIE,
+                format!(
+                    "{}={}",
+                    brainid_core::web::SESSION_COOKIE_NAME,
+                    user.session_id
+                ),
+            )
+            .header(axum::http::header::ACCEPT, "text/html")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let after = form_dispatch_inner(&env.state, &app.app_code, after_request)
+            .await
+            .unwrap_or_else(IntoResponse::into_response);
+        assert_eq!(after.status(), StatusCode::OK);
+        let html = body_string(after).await;
+        let expected_password_b64 = brainid_support::crypto::base64(b"form-pass-123");
+        assert!(
+            html.contains(&format!(
+                "name=\"login_pwd\" value=\"{expected_password_b64}\""
+            )),
+            "expected form credential field after password reset"
+        );
+
+        let normal_app = env.seed_app("form", false).await;
+        let normal_user = env.seed_user(false).await;
+        env.seed_form_account(
+            &normal_app,
+            &normal_user.user_id,
+            "form-acct-2",
+            "other-pass-9",
+        )
+        .await;
+        env.seed_session(
+            &normal_user.session_id,
+            &normal_user.user_id,
+            &normal_user.username,
+            "oidc",
+            false,
+        )
+        .await;
+        let normal_request = axum::http::Request::builder()
+            .method("GET")
+            .uri(format!("/connect/{}/form/sso", normal_app.app_code))
+            .header(
+                axum::http::header::COOKIE,
+                format!(
+                    "{}={}",
+                    brainid_core::web::SESSION_COOKIE_NAME,
+                    normal_user.session_id
+                ),
+            )
+            .header(axum::http::header::ACCEPT, "text/html")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let normal = form_dispatch_inner(&env.state, &normal_app.app_code, normal_request)
+            .await
+            .unwrap_or_else(IntoResponse::into_response);
+        assert_eq!(normal.status(), StatusCode::OK);
+        let normal_html = body_string(normal).await;
+        assert!(normal_html.contains(&brainid_support::crypto::base64(b"other-pass-9")));
+
+        env.cleanup().await;
     }
 }

@@ -143,6 +143,11 @@ impl PasswordGrantAuthenticator {
                 description: Messages::get0("error.uc.userdetail.invalid_credentials"),
             });
         }
+        if details.need_change_password {
+            return Err(PasswordAuthenticationError::AccountStatus {
+                description: Messages::get0("error.core.authentication.password_expired"),
+            });
+        }
         let principal = UserPrincipal {
             id: details.id.clone(),
             username: details.username.clone(),
@@ -755,6 +760,41 @@ mod tests {
             error.description(),
             Messages::get0("error.uc.userdetail.invalid_credentials")
         );
+    }
+
+    #[tokio::test]
+    async fn password_grant_rejects_user_when_password_change_is_required() {
+        let password = crate::password::Argon2PasswordEncoder
+            .encode("secret")
+            .unwrap();
+        let lookup = Arc::new(FakeLookup {
+            user: Mutex::new(Some(UserEntity {
+                base: BaseEntity {
+                    id: Some("user-1".into()),
+                    ..Default::default()
+                },
+                username: Some("alice".into()),
+                password: Some(password),
+                status: Some(brainid_communal::enums::UserStatus::Enabled),
+                need_change_password: Some(true),
+                ..Default::default()
+            })),
+        });
+        let authenticator = PasswordGrantAuthenticator::new(
+            lookup,
+            Arc::new(crate::password::Argon2PasswordEncoder),
+        );
+        let error = crate::oidc_http::OidcPasswordAuthenticator::authenticate_password(
+            &authenticator,
+            "alice",
+            "secret",
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            PasswordAuthenticationError::AccountStatus { .. }
+        ));
     }
 
     #[tokio::test]
