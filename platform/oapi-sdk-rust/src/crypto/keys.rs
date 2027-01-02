@@ -2,7 +2,7 @@ use aes::Aes256;
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD};
 use cbc::cipher::block_padding::Pkcs7;
-use cbc::cipher::{BlockDecryptMut, KeyIvInit};
+use cbc::cipher::{BlockModeDecrypt, KeyIvInit};
 use rsa::pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey};
 use rsa::pkcs1v15::{Signature, SigningKey, VerifyingKey};
 use rsa::pkcs8::{DecodePrivateKey, DecodePublicKey};
@@ -208,6 +208,6 @@ pub(crate) fn aes256_cbc_pkcs7_decrypt(
 ) -> Result<Vec<u8>, String> {
     let cipher = Aes256CbcDec::new_from_slices(key, iv).map_err(|error| error.to_string())?;
     cipher
-        .decrypt_padded_vec_mut::<Pkcs7>(ciphertext)
+        .decrypt_padded_vec::<Pkcs7>(ciphertext)
         .map_err(|error| error.to_string())
 }
