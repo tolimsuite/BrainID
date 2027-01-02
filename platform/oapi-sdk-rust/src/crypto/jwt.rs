@@ -1,5 +1,5 @@
 use base64::Engine;
-use rsa::RsaPublicKey;
+use rsa::PublicKey;
 use serde_json::{Map, Value};
 
 use crate::crypto::keys::{decode_base64url, verify_rs256};
@@ -70,7 +70,7 @@ fn decode_json_part(part: &str) -> Result<Value, BrainIDError> {
         .map_err(|_| BrainIDError::InvalidToken("invalid JWT JSON".to_string()))
 }
 
-pub(crate) fn verify_jwt_with_key(parsed: &ParsedJwt, public_key: &RsaPublicKey) -> bool {
+pub(crate) fn verify_jwt_with_key(parsed: &ParsedJwt, public_key: &PublicKey) -> bool {
     verify_rs256(
         public_key,
         parsed.signing_input.as_bytes(),
@@ -81,7 +81,7 @@ pub(crate) fn verify_jwt_with_key(parsed: &ParsedJwt, public_key: &RsaPublicKey)
 /// Encode and sign an RS256 JWT (used by tests/helpers when generating tokens).
 #[allow(dead_code)]
 pub(crate) fn sign_jwt_rs256(
-    private_key: &rsa::RsaPrivateKey,
+    private_key: &rsa::PrivateKey,
     header: &Value,
     claims: &Value,
 ) -> Result<String, String> {

@@ -7,7 +7,7 @@ use rsa::pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey};
 use rsa::pkcs1v15::{Signature, SigningKey, VerifyingKey};
 use rsa::pkcs8::{DecodePrivateKey, DecodePublicKey};
 use rsa::signature::{SignatureEncoding, Signer, Verifier};
-use rsa::{Oaep, RsaPrivateKey, RsaPublicKey};
+use rsa::{PrivateKey, PublicKey};
 use sha1::Sha1;
 use sha2::{Sha256, Sha384, Sha512};
 use x509_parser::parse_x509_certificate;
@@ -73,43 +73,43 @@ pub(crate) fn load_certificate_der(input: &str) -> Result<Vec<u8>, String> {
     Ok(der)
 }
 
-pub(crate) fn certificate_public_key(certificate_der: &[u8]) -> Result<RsaPublicKey, String> {
+pub(crate) fn certificate_public_key(certificate_der: &[u8]) -> Result<PublicKey, String> {
     let (_, certificate) =
         parse_x509_certificate(certificate_der).map_err(|error| error.to_string())?;
-    RsaPublicKey::from_public_key_der(certificate.public_key().raw)
+    PublicKey::from_public_key_der(certificate.public_key().raw)
         .map_err(|error| error.to_string())
 }
 
-pub(crate) fn load_private_key_pem(input: &str) -> Result<RsaPrivateKey, String> {
+pub(crate) fn load_private_key_pem(input: &str) -> Result<PrivateKey, String> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
         return Err("empty private key".to_string());
     }
     if trimmed.contains("-----BEGIN ") {
-        if let Ok(key) = RsaPrivateKey::from_pkcs8_pem(trimmed) {
+        if let Ok(key) = PrivateKey::from_pkcs8_pem(trimmed) {
             return Ok(key);
         }
-        if let Ok(key) = RsaPrivateKey::from_pkcs1_pem(trimmed) {
+        if let Ok(key) = PrivateKey::from_pkcs1_pem(trimmed) {
             return Ok(key);
         }
         if let Some(body) = pem_body(trimmed) {
             let der = STANDARD
                 .decode(body)
                 .map_err(|error| error.to_string())?;
-            return RsaPrivateKey::from_pkcs8_der(&der)
-                .or_else(|_| RsaPrivateKey::from_pkcs1_der(&der))
+            return PrivateKey::from_pkcs8_der(&der)
+                .or_else(|_| PrivateKey::from_pkcs1_der(&der))
                 .map_err(|error| error.to_string());
         }
         return Err("invalid RSA private key PEM".to_string());
     }
     let der = decode_base64_loose(trimmed)?;
-    RsaPrivateKey::from_pkcs8_der(&der)
-        .or_else(|_| RsaPrivateKey::from_pkcs1_der(&der))
+    PrivateKey::from_pkcs8_der(&der)
+        .or_else(|_| PrivateKey::from_pkcs1_der(&der))
         .map_err(|error| error.to_string())
 }
 
 /// Load an RSA public key from a PEM certificate, PEM public key or RSA JWK/JWKS JSON.
-pub(crate) fn load_public_key(input: &str) -> Result<RsaPublicKey, String> {
+pub(crate) fn load_public_key(input: &str) -> Result<PublicKey, String> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
         return Err("empty public key".to_string());
@@ -129,12 +129,12 @@ pub(crate) fn load_public_key(input: &str) -> Result<RsaPublicKey, String> {
         return certificate_public_key(&der);
     }
     if trimmed.contains("-----BEGIN RSA PUBLIC KEY-----") {
-        if let Ok(key) = RsaPublicKey::from_pkcs1_pem(trimmed) {
+        if let Ok(key) = PublicKey::from_pkcs1_pem(trimmed) {
             return Ok(key);
         }
     }
     if trimmed.contains("-----BEGIN PUBLIC KEY-----") {
-        if let Ok(key) = RsaPublicKey::from_public_key_pem(trimmed) {
+        if let Ok(key) = PublicKey::from_public_key_pem(trimmed) {
             return Ok(key);
         }
     }
@@ -143,19 +143,19 @@ pub(crate) fn load_public_key(input: &str) -> Result<RsaPublicKey, String> {
             let der = STANDARD
                 .decode(body)
                 .map_err(|error| error.to_string())?;
-            return RsaPublicKey::from_public_key_der(&der)
-                .or_else(|_| RsaPublicKey::from_pkcs1_der(&der))
+            return PublicKey::from_public_key_der(&der)
+                .or_else(|_| PublicKey::from_pkcs1_der(&der))
                 .map_err(|error| error.to_string());
         }
     }
     let der = decode_base64_loose(trimmed)?;
-    RsaPublicKey::from_public_key_der(&der)
-        .or_else(|_| RsaPublicKey::from_pkcs1_der(&der))
+    PublicKey::from_public_key_der(&der)
+        .or_else(|_| PublicKey::from_pkcs1_der(&der))
         .map_err(|error| error.to_string())
 }
 
 pub(crate) fn sign_rsa_sha256(
-    private_key: &RsaPrivateKey,
+    private_key: &PrivateKey,
     data: &[u8],
 ) -> Result<Vec<u8>, String> {
     let signing_key = SigningKey::<Sha256>::new(private_key.clone());
@@ -163,7 +163,7 @@ pub(crate) fn sign_rsa_sha256(
 }
 
 pub(crate) fn verify_rs256(
-    public_key: &RsaPublicKey,
+    public_key: &PublicKey,
     data: &[u8],
     signature: &[u8],
 ) -> bool {
@@ -172,7 +172,7 @@ pub(crate) fn verify_rs256(
 
 pub(crate) fn verify_rsa_signature(
     digest: RsaDigest,
-    public_key: &RsaPublicKey,
+    public_key: &PublicKey,
     data: &[u8],
     signature: &[u8],
 ) -> bool {
@@ -193,11 +193,11 @@ pub(crate) fn verify_rsa_signature(
 }
 
 pub(crate) fn rsa_oaep_sha1_decrypt(
-    private_key: &RsaPrivateKey,
+    private_key: &PrivateKey,
     ciphertext: &[u8],
 ) -> Result<Vec<u8>, String> {
     private_key
-        .decrypt(Oaep::new::<Sha1>(), ciphertext)
+        .oaep_decrypt::<Sha1>(ciphertext)
         .map_err(|error| error.to_string())
 }
 

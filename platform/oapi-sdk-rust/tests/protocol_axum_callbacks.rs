@@ -19,7 +19,7 @@ use http_body_util::BodyExt;
 use rsa::pkcs1v15::SigningKey;
 use rsa::pkcs8::DecodePrivateKey;
 use rsa::signature::{SignatureEncoding, Signer};
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey;
 use serde_json::{Value, json};
 use sha2::Sha256;
 use tower::ServiceExt;
@@ -209,8 +209,8 @@ async fn axum_cas_post_callback_and_error_response() {
     );
 }
 
-fn fixture_private_key() -> RsaPrivateKey {
-    RsaPrivateKey::from_pkcs8_pem(FIXTURE_KEY_PEM).expect("fixture key")
+fn fixture_private_key() -> PrivateKey {
+    PrivateKey::from_pkcs8_pem(FIXTURE_KEY_PEM).expect("fixture key")
 }
 
 fn sign_fixture_rs256(claims: Value) -> String {

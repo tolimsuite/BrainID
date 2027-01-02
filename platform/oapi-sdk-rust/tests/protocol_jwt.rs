@@ -12,7 +12,7 @@ use rsa::pkcs8::{DecodePrivateKey, EncodePublicKey, LineEnding};
 use rsa::pkcs1v15::SigningKey;
 use rsa::signature::{SignatureEncoding, Signer};
 use rsa::traits::PublicKeyParts;
-use rsa::{RsaPrivateKey, RsaPublicKey};
+use rsa::{PrivateKey, PublicKey};
 use serde_json::{Value, json};
 use sha2::Sha256;
 use url::Url;
@@ -25,14 +25,14 @@ use common::{
 const FIXTURE_KEY_PEM: &str = include_str!("../../contract-fixtures/saml-test-key.pem");
 const FIXTURE_CERT_PEM: &str = include_str!("../../contract-fixtures/saml-test-cert.pem");
 
-fn fixture_private_key() -> RsaPrivateKey {
-    RsaPrivateKey::from_pkcs8_pem(FIXTURE_KEY_PEM)
-        .or_else(|_| RsaPrivateKey::from_pkcs1_pem(FIXTURE_KEY_PEM))
+fn fixture_private_key() -> PrivateKey {
+    PrivateKey::from_pkcs8_pem(FIXTURE_KEY_PEM)
+        .or_else(|_| PrivateKey::from_pkcs1_pem(FIXTURE_KEY_PEM))
         .expect("fixture private key")
 }
 
-fn fixture_public_key() -> RsaPublicKey {
-    RsaPublicKey::from(&fixture_private_key())
+fn fixture_public_key() -> PublicKey {
+    PublicKey::from(&fixture_private_key())
 }
 
 fn sign_fixture_jwt(header: Value, claims: Value) -> String {
@@ -112,8 +112,8 @@ fn jwt_protocol_requires_public_key_and_parses_all_key_formats() {
         "kty": "RSA",
         "kid": "jwt-test",
         "alg": "RS256",
-        "n": URL_SAFE_NO_PAD.encode(public.n().to_bytes_be()),
-        "e": URL_SAFE_NO_PAD.encode(public.e().to_bytes_be()),
+        "n": URL_SAFE_NO_PAD.encode(public.n_bytes()),
+        "e": URL_SAFE_NO_PAD.encode(public.e_bytes()),
     });
     let mut jwk_config = base.clone();
     jwk_config.protocol = "jwt".to_string();
@@ -527,7 +527,7 @@ async fn jwt_callback_rejects_invalid_requests_and_tokens() {
         "bad signature",
         {
             // Signed with a different key (common app_key), using fixture cert for validation.
-            let private = RsaPrivateKey::new(&mut rand::thread_rng(), 2048).unwrap();
+            let private = PrivateKey::new(&mut rand::rng(), 2048).unwrap();
             let header_b64 = URL_SAFE_NO_PAD.encode(
                 serde_json::to_vec(&json!({"alg": "RS256", "typ": "JWT"})).unwrap(),
             );

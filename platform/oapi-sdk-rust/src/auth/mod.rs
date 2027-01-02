@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rsa::RsaPublicKey;
+use rsa::PublicKey;
 
 use crate::config::BrainIDConfig;
 use crate::crypto::jwks::JwksCache;
@@ -39,11 +39,11 @@ pub struct BrainIDAuth {
     pub(crate) jwks_cache: JwksCache,
     pub(crate) http: reqwest::Client,
     pub(crate) now_fn: ClockFn,
-    pub(crate) jwt_public_key: Option<RsaPublicKey>,
+    pub(crate) jwt_public_key: Option<PublicKey>,
     pub(crate) saml_metadata_cache: SamlMetadataCache,
 }
 
-fn prepare_config(config: BrainIDConfig) -> Result<(BrainIDConfig, Option<RsaPublicKey>), BrainIDError> {
+fn prepare_config(config: BrainIDConfig) -> Result<(BrainIDConfig, Option<PublicKey>), BrainIDError> {
     config.validate()?;
     let mut normalized = config;
     normalized.normalize();
