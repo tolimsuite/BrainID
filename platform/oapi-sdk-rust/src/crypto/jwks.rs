@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use reqwest::header::ACCEPT;
-use rsa::{BigUint, RsaPublicKey};
+use rsa::{BoxedUint, PublicKey};
 use serde_json::Value;
 
 use crate::crypto::jwt::ParsedJwt;
@@ -12,7 +12,7 @@ use crate::error::BrainIDError;
 #[derive(Debug, Clone)]
 pub(crate) struct RsaJwk {
     pub kid: Option<String>,
-    pub key: RsaPublicKey,
+    pub key: PublicKey,
 }
 
 /// Parse a JWKS document (`{"keys":[...]}`) or a single JWK object.
@@ -52,9 +52,9 @@ fn parse_jwk(value: &Value) -> Option<RsaJwk> {
     if modulus.is_empty() || exponent.is_empty() {
         return None;
     }
-    let key = RsaPublicKey::new(
-        BigUint::from_bytes_be(&modulus),
-        BigUint::from_bytes_be(&exponent),
+    let key = PublicKey::new(
+        BoxedUint::from_be_slice_vartime(&modulus),
+        BoxedUint::from_be_slice_vartime(&exponent),
     )
     .ok()?;
     Some(RsaJwk { kid, key })
@@ -206,7 +206,7 @@ mod tests {
     use base64::Engine;
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     use rsa::traits::PublicKeyParts;
-    use rsa::{RsaPrivateKey, RsaPublicKey};
+    use rsa::{PrivateKey, PublicKey};
     use serde_json::json;
     use tokio::net::TcpListener;
     use tokio::sync::{Barrier, Notify, oneshot};
@@ -224,16 +224,16 @@ mod tests {
     }
 
     fn jwk_document(kid: &str) -> String {
-        let private = RsaPrivateKey::new(&mut rand::thread_rng(), 2048).expect("generate RSA key");
-        let public = RsaPublicKey::from(&private);
+        let private = PrivateKey::new(&mut rand::rng(), 2048).expect("generate RSA key");
+        let public = PublicKey::from(&private);
         json!({
             "keys": [{
                 "kty": "RSA",
                 "kid": kid,
                 "use": "sig",
                 "alg": "RS256",
-                "n": URL_SAFE_NO_PAD.encode(public.n().to_bytes_be()),
-                "e": URL_SAFE_NO_PAD.encode(public.e().to_bytes_be()),
+                "n": URL_SAFE_NO_PAD.encode(public.n_bytes()),
+                "e": URL_SAFE_NO_PAD.encode(public.e_bytes()),
             }]
         })
         .to_string()

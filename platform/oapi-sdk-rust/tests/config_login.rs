@@ -10,7 +10,7 @@ use brainid_oapi_sdk::{
     BrainIDConfig, BrainIDError, ClockFn, InMemoryPendingLoginStore, PendingLogin,
     PendingLoginStore, compute_test_proof, pkce_s256_challenge, verify_test_proof,
 };
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use url::Url;

@@ -16,11 +16,11 @@ use brainid_oapi_sdk::{
     BrainIDAuth, BrainIDConfig, InMemoryLogoutStore, InMemoryPendingLoginStore,
     InMemorySessionStore, Session, SessionStore,
 };
-use rand::thread_rng;
+use rand::rng;
 use rsa::pkcs1v15::SigningKey;
 use rsa::signature::{SignatureEncoding, Signer};
 use rsa::traits::PublicKeyParts;
-use rsa::{RsaPrivateKey, RsaPublicKey};
+use rsa::{PrivateKey, PublicKey};
 use serde_json::{Map, Value, json};
 use sha2::Sha256;
 use tokio::net::TcpListener;
@@ -32,14 +32,14 @@ pub const CLIENT_SECRET: &str = "secret-value";
 pub const LOGOUT_EVENT: &str = "http://schemas.openid.net/event/backchannel-logout";
 
 pub struct TestKey {
-    private: RsaPrivateKey,
+    private: PrivateKey,
     pub kid: String,
 }
 
 impl TestKey {
     pub fn generate(kid: &str) -> Self {
-        let mut rng = thread_rng();
-        let private = RsaPrivateKey::new(&mut rng, 2048).expect("generate RSA test key");
+        let mut rng = rng();
+        let private = PrivateKey::new(&mut rng, 2048).expect("generate RSA test key");
         Self {
             private,
             kid: kid.to_string(),
@@ -47,9 +47,9 @@ impl TestKey {
     }
 
     pub fn jwk(&self) -> Value {
-        let public = RsaPublicKey::from(&self.private);
-        let n = URL_SAFE_NO_PAD.encode(public.n().to_bytes_be());
-        let e = URL_SAFE_NO_PAD.encode(public.e().to_bytes_be());
+        let public = PublicKey::from(&self.private);
+        let n = URL_SAFE_NO_PAD.encode(public.n_bytes());
+        let e = URL_SAFE_NO_PAD.encode(public.e_bytes());
         json!({
             "kty": "RSA",
             "kid": self.kid,

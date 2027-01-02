@@ -15,7 +15,7 @@ use flate2::read::DeflateDecoder;
 use rsa::pkcs1v15::{Signature, VerifyingKey};
 use rsa::pkcs8::{DecodePublicKey, EncodePrivateKey, LineEnding};
 use rsa::signature::Verifier;
-use rsa::{RsaPrivateKey, RsaPublicKey};
+use rsa::{PrivateKey, PublicKey};
 use serde_json::json;
 use sha2::Sha256;
 use url::Url;
@@ -166,7 +166,7 @@ fn replace_once(xml: &str, from: &str, to: &str) -> String {
     xml.replacen(from, to, 1)
 }
 
-fn fixture_cert_public_key() -> RsaPublicKey {
+fn fixture_cert_public_key() -> PublicKey {
     let pem = CERT_PEM.trim();
     let body: String = pem
         .lines()
@@ -174,7 +174,7 @@ fn fixture_cert_public_key() -> RsaPublicKey {
         .collect();
     let der = STANDARD.decode(body).unwrap();
     let (_, certificate) = parse_x509_certificate(&der).unwrap();
-    RsaPublicKey::from_public_key_der(certificate.public_key().raw).unwrap()
+    PublicKey::from_public_key_der(certificate.public_key().raw).unwrap()
 }
 
 fn metadata_xml(entity_id: &str, certificate_b64: &str) -> String {
@@ -815,7 +815,7 @@ async fn saml_xml_signature_rejections_and_encryption_errors() {
     ));
 
     // Encrypted assertion with the wrong SP private key.
-    let wrong_key = RsaPrivateKey::new(&mut rand::thread_rng(), 2048).unwrap();
+    let wrong_key = PrivateKey::new(&mut rand::rng(), 2048).unwrap();
     let wrong_key_pem = wrong_key.to_pkcs8_pem(LineEnding::LF).unwrap().to_string();
     let mut wrong_key_config = fixture_config();
     wrong_key_config.saml_sp_encryption_private_key = wrong_key_pem;
